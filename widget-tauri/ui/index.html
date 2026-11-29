@@ -9,19 +9,21 @@
 <body>
 
     <!-- Botão engrenagem (sempre visível) -->
-    <button id="btn-settings" title="Configurações">⚙</button>
+    <button id="btn-settings" title="Configurações" aria-label="Abrir configurações" aria-expanded="false">⚙</button>
 
     <!-- Painel de configurações (abre com a engrenagem) -->
     <div id="chrome" data-tauri-drag-region>
         <span class="drag-handle" data-tauri-drag-region>⋮⋮</span>
         <span class="chrome-label" data-tauri-drag-region>MYRA</span>
-        <button id="btn-theme" title="Tema claro/escuro">🌙</button>
-        <button id="btn-sound" title="Sons on/off">🔊</button>
-        <button id="btn-dnd" title="Não perturbe">🔕</button>
-        <button id="btn-top" title="Sempre no topo">📌</button>
+        <button id="btn-theme" title="Alternar tema claro/escuro" aria-label="Alternar tema">&#9681; Tema</button>
+        <button id="btn-sound" title="Ativar ou desativar sons" aria-label="Alternar sons">&#9835; Som</button>
+        <button id="btn-dnd" title="Ativar ou desativar Não perturbe" aria-label="Alternar Não perturbe">&#9728; Foco</button>
+        <button id="btn-top" title="Fixar MYRA no topo" aria-label="Alternar sempre no topo">&#8593; No topo</button>
+        <button id="btn-lock" title="Travar ou liberar a posição da janela" aria-label="Travar posição">&#128275; Posição</button>
+        <button id="btn-compact" title="Alternar tamanho compacto" aria-label="Alternar modo compacto">Compacto</button>
         <input type="range" id="opacity" min="30" max="100" value="95" title="Opacidade">
         <input type="color" id="mascot-color" value="#6366f1" title="Cor do mascote">
-        <button id="btn-close" title="Fechar">✕</button>
+        <button id="btn-close" title="Fechar">&#215;</button>
     </div>
 
     <div id="island" class="island idle">
@@ -57,6 +59,11 @@
                 <div class="tool-row">
                     <span class="tool-name" id="tool-name">—</span>
                 </div>
+                <section class="task-progress" aria-label="Progresso da tarefa">
+                    <div class="task-progress-head"><span id="progress-label">Preparando execução</span><strong id="progress-count">0 / 0</strong></div>
+                    <div class="task-progress-track" role="progressbar" id="task-progress-bar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="task-progress-fill"></span></div>
+                    <p id="progress-detail">A MYRA atualizará o progresso conforme avançar.</p>
+                </section>
                 <div class="quick-actions" id="quick-actions-running">
                     <button class="qa" onclick="cancelTask()">Cancelar</button>
                 </div>

@@ -171,6 +171,23 @@ async function cancelTask() {
     setTimeout(() => { resetting = false; }, 1200);
 }
 
+function updateTaskProgress(status = {}) {
+    const label = document.getElementById("progress-label");
+    const count = document.getElementById("progress-count");
+    const detail = document.getElementById("progress-detail");
+    const bar = document.getElementById("task-progress-bar");
+    const fill = document.getElementById("task-progress-fill");
+    if (!label || !count || !detail || !bar || !fill) return;
+    const current = Math.max(0, Number(status.passo_num) || 0);
+    const total = Math.max(0, Number(status.passo_total) || 0);
+    const pct = total > 0 ? Math.min(100, Math.round(current / total * 100)) : 0;
+    label.textContent = status.passo_atual || (current ? "Etapa em andamento" : "Preparando execução");
+    count.textContent = total > 0 ? `${current} / ${total}` : `${current} etapa(s)`;
+    detail.textContent = total > 0 ? `${pct}% concluído` : "O total de etapas será atualizado durante a execução.";
+    fill.style.width = `${pct}%`;
+    bar.setAttribute("aria-valuenow", String(pct));
+}
+
 async function pollStatus() {
     if (resetting) return;
     try {
@@ -197,6 +214,7 @@ async function pollStatus() {
             if (state === "running") {
                 const tool = document.getElementById("tool-name");
                 if (tool && status.passo_atual) tool.textContent = status.passo_atual;
+                updateTaskProgress(status);
             }
             if (state === "done") {
                 const result = document.getElementById("result-text");
@@ -215,6 +233,7 @@ async function pollStatus() {
             }
             switchView(state);
         } else if (state === "running") {
+            updateTaskProgress(status);
             const tool = document.getElementById("tool-name");
             if (tool && status.passo_atual) tool.textContent = status.passo_atual;
             const tempo = document.getElementById("meta-tempo");
@@ -245,14 +264,30 @@ const chromeEl = document.getElementById('chrome');
 const btnSettings = document.getElementById('btn-settings');
 const btnClose = document.getElementById('btn-close');
 
-btnSettings?.addEventListener('click', (e) => {
+btnSettings?.addEventListener('click', async (e) => {
     e.stopPropagation();
-    chromeEl.classList.toggle('show');
+    const opened = chromeEl.classList.toggle('show');
+    btnSettings.setAttribute('aria-expanded', String(opened));
+    try { const restore = lastState === 'running' && document.body.dataset.runningMode === 'pill' ? { width: IDLE_W, height: IDLE_H } : (lastState === 'running' || lastState === 'done' || lastState === 'error' ? { width: CARD_W, height: CARD_H } : { width: IDLE_W, height: IDLE_H }); await invoke('resize_window', opened ? { width: 360, height: 142 } : restore); }
+    catch (error) { console.warn('[SETTINGS] Não foi possível ajustar a janela:', error); }
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !chromeEl.classList.contains('show')) return;
+    chromeEl.classList.remove('show');
+    btnSettings?.setAttribute('aria-expanded', 'false');
+    const restore = lastState === 'running' && document.body.dataset.runningMode === 'pill' ? { width: IDLE_W, height: IDLE_H } : (lastState === 'running' || lastState === 'done' || lastState === 'error' ? { width: CARD_W, height: CARD_H } : { width: IDLE_W, height: IDLE_H });
+    invoke('resize_window', restore).catch(() => {});
 });
 
 document.addEventListener('click', (e) => {
     if (!chromeEl.contains(e.target) && e.target !== btnSettings) {
-        chromeEl.classList.remove('show');
+        if (chromeEl.classList.contains('show')) {
+            chromeEl.classList.remove('show');
+            btnSettings?.setAttribute('aria-expanded', 'false');
+            const restore = lastState === 'running' && document.body.dataset.runningMode === 'pill' ? { width: IDLE_W, height: IDLE_H } : (lastState === 'running' || lastState === 'done' || lastState === 'error' ? { width: CARD_W, height: CARD_H } : { width: IDLE_W, height: IDLE_H });
+            invoke('resize_window', restore).catch(() => {});
+        }
     }
 });
 
@@ -370,62 +405,8 @@ window.closeWidget = closeWidget;
 // Handlers dos botoes das Configuracoes
 // ============================================================
 window.addEventListener("DOMContentLoaded", () => {
-    // --- Tema ---
-    const btnTheme = document.getElementById("btn-theme");
-    if (btnTheme) {
-        btnTheme.addEventListener("click", () => {
-            const cur = document.body.dataset.theme || "dark";
-            const nxt = cur === "dark" ? "light" : "dark";
-            document.body.dataset.theme = nxt;
-            localStorage.setItem("myra-theme", nxt);
-            btnTheme.classList.toggle("active", nxt === "light");
-        });
-        const saved = localStorage.getItem("myra-theme");
-        if (saved) document.body.dataset.theme = saved;
-        btnTheme.classList.toggle("active", document.body.dataset.theme === "light");
-    }
-
-    // --- Compacto ---
-    const btnCompact = document.getElementById("btn-compact");
-    if (btnCompact) {
-        btnCompact.addEventListener("click", () => {
-            const cur = document.body.dataset.compact === "on";
-            document.body.dataset.compact = cur ? "off" : "on";
-            localStorage.setItem("myra-compact", cur ? "off" : "on");
-            btnCompact.classList.toggle("active", !cur);
-            // Redimensiona janela
-            setWindowSize(lastState || "idle");
-        });
-        const saved = localStorage.getItem("myra-compact");
-        if (saved === "on") {
-            document.body.dataset.compact = "on";
-            btnCompact.classList.add("active");
-        }
-    }
-
-    // --- Som ---
-    const btnSound = document.getElementById("btn-sound");
-    if (btnSound) {
-        btnSound.addEventListener("click", () => {
-            const cur = localStorage.getItem("myra-sound") === "on";
-            const nxt = !cur;
-            localStorage.setItem("myra-sound", nxt ? "on" : "off");
-            btnSound.classList.toggle("active", nxt);
-        });
-        btnSound.classList.toggle("active", localStorage.getItem("myra-sound") === "on");
-    }
-
-    // --- Nao perturbe ---
-    const btnDnd = document.getElementById("btn-dnd");
-    if (btnDnd) {
-        btnDnd.addEventListener("click", () => {
-            const cur = localStorage.getItem("myra-dnd") === "on";
-            const nxt = !cur;
-            localStorage.setItem("myra-dnd", nxt ? "on" : "off");
-            btnDnd.classList.toggle("active", nxt);
-        });
-        btnDnd.classList.toggle("active", localStorage.getItem("myra-dnd") === "on");
-    }
+    // Theme, sound, compact mode and DND are owned by features.js.
+    // Keeping one source of truth prevents duplicate click handlers.
 
     // --- Modo pilula em running ---
     const btnToggleMode = document.getElementById("btn-toggle-running-mode");
@@ -469,7 +450,7 @@ window.addEventListener("DOMContentLoaded", () => {
     }
 
     // --- Travar posicao (NAO mexe em alwaysOnTop, que fica sempre ligado) ---
-    const btnTop = document.getElementById("btn-top");
+    const btnTop = document.getElementById("btn-lock");
     if (btnTop) {
         let travado = localStorage.getItem("myra-travado") === "on"; // default: destravado
 

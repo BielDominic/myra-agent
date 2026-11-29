@@ -61,7 +61,11 @@ function applyColor() {
 function applyCompact() {
     document.body.dataset.compact = state.compact ? 'on' : 'off';
     const btn = document.getElementById('btn-compact');
-    if (btn) btn.classList.toggle('active', state.compact);
+    if (btn) {
+        btn.classList.toggle('active', state.compact);
+        btn.setAttribute('aria-pressed', String(state.compact));
+        btn.textContent = state.compact ? 'Compacto: ativo' : 'Compacto';
+    }
 }
 
 // ---------- DND ----------
@@ -306,7 +310,10 @@ function bindButtons() {
         e.stopPropagation();
         state.compact = !state.compact;
         localStorage.setItem('myra-compact', state.compact ? 'on' : 'off');
-        applyCompact(); playSound('pop');
+        applyCompact();
+        const island = document.getElementById('island');
+        applyWindowSize(island?.classList.contains('idle') ? 'idle' : 'card');
+        playSound('pop');
     });
 
     // DND

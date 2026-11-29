@@ -758,3 +758,55 @@ body[data-running-mode="pill"] .view-running .btn-close {
 body[data-running-mode="pill"] .view-running .btn-toggle-mode {
     margin-left: 0;
 }
+
+/* MYRA 0.26.12 — desktop polish: settings popover, task progress and accessible states */
+#btn-settings {
+    position: absolute; top: 7px; right: 8px; z-index: 30;
+    width: 27px; height: 27px; border-radius: 9px;
+    display: grid; place-items: center; padding: 0;
+    color: var(--text-soft); font-size: 14px;
+    background: rgba(124, 58, 237, .13);
+    border: 1px solid var(--border-accent);
+    box-shadow: 0 4px 16px rgba(0,0,0,.18);
+    transition: transform .18s ease, background .18s ease, border-color .18s ease;
+}
+#btn-settings:hover, #btn-settings[aria-expanded="true"] {
+    color: #fff; background: var(--myra-accent); border-color: var(--myra-accent);
+    transform: rotate(28deg);
+}
+#chrome {
+    position: absolute; z-index: 25; top: 7px; left: 8px; right: 42px;
+    display: none; align-items: center; flex-wrap: wrap; gap: 6px;
+    min-height: 32px; padding: 7px 9px;
+    border-radius: 13px; border: 1px solid var(--border-accent);
+    background: color-mix(in srgb, var(--bg-island) 94%, #7c3aed 6%);
+    box-shadow: 0 10px 30px rgba(0,0,0,.28), inset 0 1px rgba(255,255,255,.06);
+    backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
+}
+#chrome.show { display: flex; animation: myra-panel-in .18s ease-out both; }
+#chrome .drag-handle { display: none; }
+#chrome .chrome-label { color: var(--text-main); font-size: 10px; font-weight: 800; letter-spacing: .12em; margin-right: auto; }
+#chrome button {
+    min-height: 27px; padding: 4px 8px; border-radius: 8px;
+    color: var(--text-soft); background: var(--bg-card);
+    border: 1px solid var(--border-accent-soft); font-size: 10px; font-weight: 650;
+    transition: background .16s ease, color .16s ease, border-color .16s ease;
+}
+#chrome button:hover, #chrome button.active { color: #fff; background: var(--myra-accent); border-color: var(--myra-accent); }
+#chrome #btn-close:hover { background: #dc3545; border-color: #dc3545; }
+#chrome #opacity { width: 58px; accent-color: var(--myra-accent); }
+#chrome #mascot-color { width: 26px; height: 26px; padding: 2px; border-radius: 8px; border: 1px solid var(--border-accent); background: transparent; cursor: pointer; }
+.task-progress {
+    display: grid; gap: 7px; margin-top: 5px; padding: 12px 13px;
+    border: 1px solid var(--border-accent-soft); border-radius: 13px;
+    background: linear-gradient(135deg, rgba(124,58,237,.10), rgba(6,182,212,.045));
+}
+.task-progress-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.task-progress-head span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-soft); font-size: 11px; font-weight: 650; }
+.task-progress-head strong { flex: none; color: var(--text-accent); font: 700 10px/1.2 "Consolas", monospace; }
+.task-progress-track { height: 6px; overflow: hidden; border-radius: 99px; background: rgba(148,163,184,.17); }
+.task-progress-track span { display: block; width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7c3aed, #06b6d4); box-shadow: 0 0 12px rgba(6,182,212,.35); transition: width .35s ease; }
+.task-progress p { color: var(--text-dim); font-size: 9px; line-height: 1.4; }
+button:focus-visible, input:focus-visible { outline: 2px solid #06b6d4; outline-offset: 2px; }
+@keyframes myra-panel-in { from { opacity: 0; transform: translateY(-5px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@media (prefers-reduced-motion: reduce) { #btn-settings, #chrome, .task-progress-track span { transition: none; animation: none; } }

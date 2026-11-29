@@ -103,7 +103,7 @@
   function appendMessage(role,content,scroll=true){
     const row=document.createElement("div");row.className="message "+(role==="user"?"user":"assistant");
     const body=document.createElement("div");body.className="message-content";
-    const label=document.createElement("div");label.className="message-label";label.textContent=role==="user"?"VOC?":"MYRA";
+    const label=document.createElement("div");label.className="message-label";label.textContent=role==="user"?"VOC\u00ca":"MYRA";
     const text=document.createElement("div");let questionnaire=null,display=String(content||"");
     if(role!=="user"){
       const openTags=["[[MYRA_QUESTIONS]]","[[MYRA_QUESTIONS]"],closeTags=["[[/MYRA_QUESTIONS]]","[/MYRA_QUESTIONS]"];
@@ -113,10 +113,54 @@
       if(start>=0&&end>start){try{questionnaire=JSON.parse(display.slice(start+openTag.length,end).trim());display=(display.slice(0,start)+display.slice(end+closeTag.length)).trim()}catch(e){console.warn("Questionnaire JSON inv?lido",e)}}
     }
     body.append(label);
-    if(role==="user"){if(Array.isArray(content)){const t=content.find(x=>x&&x.type==="text")?.text||"";text.textContent=t;body.append(text);content.filter(x=>x&&x.type==="image_url"&&x.image_url?.url).forEach(x=>{const img=document.createElement("img");img.className="chat-image-attachment";img.alt="Imagem anexada";img.src=x.image_url.url;img.loading="lazy";body.append(img)})}else{text.textContent=display;body.append(text)}}else{renderAssistantContent(body,display)}
+    if(role==="user"){if(Array.isArray(content)){const t=content.find(x=>x&&x.type==="text")?.text||"";text.textContent=t;body.append(text);content.filter(x=>x&&x.type==="image_url"&&x.image_url?.url).forEach(x=>{const img=document.createElement("img");img.className="chat-image-attachment";img.alt="Imagem anexada";img.src=x.image_url.url;img.loading="lazy";body.append(img)})}else{text.textContent=display;body.append(text)}}else{renderAssistantContent(body,display);const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.className="message-copy-button";copy.textContent="Copiar resposta";copy.setAttribute("aria-label","Copiar resposta da MYRA");copy.addEventListener("click",async()=>{const value=String(content||"");try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else{const field=document.createElement("textarea");field.value=value;field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();if(!document.execCommand("copy"))throw new Error("Clipboard indisponível");field.remove()}copy.textContent="Copiado";copy.classList.add("copied")}catch(error){copy.textContent="Falha ao copiar";console.warn("[CHAT COPY]",error)}setTimeout(()=>{copy.textContent="Copiar resposta";copy.classList.remove("copied")},1600)});actions.append(copy);body.append(actions)}
     row.append(body);$("messages").appendChild(row);
     if(questionnaire)renderQuestionnaire(body,questionnaire);
     if(scroll)$("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
+  }
+  function appendInlineMarkdown(parent,value){
+    const pattern=/(`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
+    let cursor=0,match;
+    while((match=pattern.exec(value))){
+      if(match.index>cursor)parent.append(document.createTextNode(value.slice(cursor,match.index)));
+      const token=match[0];let node;
+      if(token.startsWith('`')){node=document.createElement('code');node.textContent=token.slice(1,-1)}
+      else if(token.startsWith('**')){node=document.createElement('strong');node.textContent=token.slice(2,-2)}
+      else if(token.startsWith('~~')){node=document.createElement('del');node.textContent=token.slice(2,-2)}
+      else if(token.startsWith('*')){node=document.createElement('em');node.textContent=token.slice(1,-1)}
+      else{
+        const link=token.match(/^\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)$/);
+        if(link){try{const url=new URL(link[2]);if(url.protocol==='http:'||url.protocol==='https:'){node=document.createElement('a');node.textContent=link[1];node.href=url.href;node.target='_blank';node.rel='noopener noreferrer'}}catch(_){}}
+        if(!node){parent.append(document.createTextNode(token));cursor=pattern.lastIndex;continue}
+      }
+      parent.append(node);cursor=pattern.lastIndex;
+    }
+    if(cursor<value.length)parent.append(document.createTextNode(value.slice(cursor)));
+  }
+  function renderMarkdownInto(host,source){
+    const lines=String(source||'').replace(/\r\n?/g,'\n').split('\n');let i=0;
+    while(i<lines.length){
+      const line=lines[i];if(!line.trim()){i++;continue}
+      const tableSeparator=lines[i+1]&&/^\s*\|?\s*:?-{3,}:?\s*(?:\|\s*:?-{3,}:?\s*)+\|?\s*$/.test(lines[i+1]);
+      if(line.includes('|')&&tableSeparator){
+        const cells=value=>value.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(cell=>cell.trim());
+        const headers=cells(line),alignments=cells(lines[i+1]).map(cell=>cell.startsWith(':')&&cell.endsWith(':')?'center':cell.endsWith(':')?'right':'left');
+        const table=document.createElement('table'),thead=document.createElement('thead'),headRow=document.createElement('tr');
+        headers.forEach((value,index)=>{const th=document.createElement('th');th.style.textAlign=alignments[index]||'left';appendInlineMarkdown(th,value);headRow.append(th)});
+        thead.append(headRow);table.append(thead);const tbody=document.createElement('tbody');i+=2;
+        while(i<lines.length&&lines[i].includes('|')&&lines[i].trim()){const values=cells(lines[i]),row=document.createElement('tr');headers.forEach((_,index)=>{const td=document.createElement('td');td.style.textAlign=alignments[index]||'left';appendInlineMarkdown(td,values[index]||'');row.append(td)});tbody.append(row);i++}
+        table.append(tbody);host.append(table);continue;
+      }
+      const heading=line.match(/^(#{1,3})\s+(.+)$/);
+      if(heading){const h=document.createElement('h'+heading[1].length);appendInlineMarkdown(h,heading[2]);host.append(h);i++;continue}
+      if(/^\s*(---|___|\*\*\*)\s*$/.test(line)){host.append(document.createElement('hr'));i++;continue}
+      if(/^\s*>/.test(line)){const quote=document.createElement('blockquote');while(i<lines.length&&/^\s*>/.test(lines[i])){const p=document.createElement('p');appendInlineMarkdown(p,lines[i].replace(/^\s*>\s?/,''));quote.append(p);i++}host.append(quote);continue}
+      const unordered=/^\s*[-*+]\s+/.test(line),ordered=/^\s*\d+[.)]\s+/.test(line);
+      if(unordered||ordered){const list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&(ordered?/^\s*\d+[.)]\s+/:/^\s*[-*+]\s+/).test(lines[i])){const li=document.createElement('li');appendInlineMarkdown(li,lines[i].replace(ordered?/^\s*\d+[.)]\s+/:/^\s*[-*+]\s+/,''));list.append(li);i++}host.append(list);continue}
+      const paragraph=document.createElement('p');let first=true;
+      while(i<lines.length&&lines[i].trim()&&!/^#{1,3}\s+/.test(lines[i])&&!/^\s*>/.test(lines[i])&&!/^\s*([-*+]\s+|\d+[.)]\s+)/.test(lines[i])&&!/^\s*(---|___|\*\*\*)\s*$/.test(lines[i])){if(!first)paragraph.append(document.createElement('br'));appendInlineMarkdown(paragraph,lines[i]);first=false;i++}
+      host.append(paragraph);
+    }
   }
   function renderAssistantContent(parent,content){
     const source=String(content||""),fence=String.fromCharCode(96).repeat(3),parts=source.split(fence),blocks=[];
@@ -128,7 +172,7 @@
       blocks.push({lang,code:raw.slice(newline+1).trimEnd()});
       plain+=(parts[i+1]||"");
     }
-    const prose=document.createElement("div");prose.className="assistant-prose";prose.textContent=plain.trim();if(plain.trim())parent.append(prose);if(!blocks.length)return;
+    const prose=document.createElement("div");prose.className="assistant-prose";if(plain.trim()){renderMarkdownInto(prose,plain.trim());parent.append(prose)}if(!blocks.length)return;
     const files=[];
     blocks.forEach(block=>{
       const ext=block.lang==="html"||block.lang==="htm"?"html":block.lang==="css"?"css":(["js","javascript","jsx","ts","typescript"].includes(block.lang)?"js":null);
