@@ -619,6 +619,10 @@ class ReadFile(BaseModel):
     caminho: str
 
 
+class FileInfo(BaseModel):
+    caminho: str = Field(min_length=1, max_length=4096)
+
+
 class WriteFile(BaseModel):
     caminho: str
     conteudo: str
@@ -2595,6 +2599,42 @@ def read_file(data: ReadFile):
         return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
 
 
+@app.post("/file_info")
+def file_info(data: FileInfo):
+    """Retorna metadados seguros de um arquivo ou pasta autorizada."""
+    try:
+        if _caminho_contem_link(data.caminho):
+            return {"status": "erro", "result": "Acesso negado: symlink/junction nao permitido para consulta de metadados."}
+        try:
+            caminho = caminho_arquivo_leitura(data.caminho)
+        except ValueError as exc:
+            return {"status": "erro", "result": f"Acesso negado: {exc}"}
+        if not os.path.exists(caminho):
+            return {"status": "erro", "result": f"Caminho nao encontrado: {data.caminho}"}
+        info = os.stat(caminho, follow_symlinks=False)
+        eh_pasta = os.path.isdir(caminho)
+        nome = os.path.basename(os.path.normpath(caminho)) or caminho
+        nascimento = getattr(info, "st_birthtime", info.st_ctime if os.name == "nt" else None)
+        criado_em = datetime.datetime.fromtimestamp(nascimento).astimezone().isoformat(timespec="seconds") if nascimento is not None else None
+        atributos_windows = getattr(info, "st_file_attributes", None)
+        somente_leitura = bool(atributos_windows & 1) if atributos_windows is not None else not bool(info.st_mode & 0o222)
+        oculto = bool(atributos_windows & 2) or nome.startswith(".") if atributos_windows is not None else nome.startswith(".")
+        resultado = {
+            "name": nome,
+            "path": caminho,
+            "type": "directory" if eh_pasta else "file",
+            "size_bytes": None if eh_pasta else info.st_size,
+            "extension": "" if eh_pasta else Path(nome).suffix,
+            "created_at": criado_em,
+            "modified_at": datetime.datetime.fromtimestamp(info.st_mtime).astimezone().isoformat(timespec="seconds"),
+            "is_hidden": oculto,
+            "is_readonly": somente_leitura,
+        }
+        return {"status": "ok", "result": resultado}
+    except (OSError, ValueError) as exc:
+        return {"status": "erro", "result": f"Erro ao consultar metadados: {type(exc).__name__}: {exc}"}
+
+
 @app.post("/write_file")
 def write_file(data: WriteFile):
     print(f"[WRITE_FILE] caminho={data.caminho}")
@@ -3130,8 +3170,7 @@ def search_in_files(data: SearchInFiles):
     try:
         os.makedirs(WORKSPACE_DIR, exist_ok=True)
         try:
-            caminho_lexical = str(Path(data.caminho).expanduser())
-            if os.path.islink(caminho_lexical) or (hasattr(os.path, "isjunction") and os.path.isjunction(caminho_lexical)):
+            if _caminho_contem_link(data.caminho):
                 return {"status": "erro", "result": "Acesso negado: nao e permitido iniciar pesquisa por symlink/junction."}
             raiz_busca = caminho_arquivo_leitura(data.caminho)
         except ValueError as e:
@@ -3211,6 +3250,23 @@ def search_in_files(data: SearchInFiles):
     except Exception as e:
         print(f"[SEARCH_IN_FILES] ERRO: {e}")
         return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
+
+
+def _caminho_contem_link(caminho: str) -> bool:
+    """Detecta symlinks/junctions em qualquer segmento, inclusive caminhos relativos ao workspace."""
+    candidato = Path(caminho).expanduser()
+    if not candidato.is_absolute():
+        candidato = Path(WORKSPACE_DIR).expanduser() / candidato
+    atual = Path(os.path.abspath(str(candidato)))
+    while True:
+        texto = str(atual)
+        if atual.is_symlink() or (hasattr(os.path, "isjunction") and os.path.isjunction(texto)):
+            return True
+        pai = atual.parent
+        if pai == atual:
+            break
+        atual = pai
+    return False
 
 
 def _diretorio_leitura_seguro(caminho: str) -> bool:

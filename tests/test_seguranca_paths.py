@@ -202,6 +202,21 @@ class RotasFicheirosTestCase(unittest.TestCase):
             listagem = self._post("/list_dir", {"caminho": str(pasta)})
             self.assertEqual(listagem.json()["status"], "ok")
             self.assertIn("readme.txt", listagem.json()["result"])
+            metadados = self._post("/file_info", {"caminho": str(arquivo)}).json()
+            self.assertEqual(metadados["status"], "ok")
+            self.assertEqual(metadados["result"]["type"], "file")
+            self.assertEqual(metadados["result"]["size_bytes"], len("conteudo fora do workspace".encode("utf-8")))
+            self.assertEqual(metadados["result"]["extension"], ".txt")
+
+    def test_file_info_bloqueia_credenciais_e_aceita_pasta(self):
+        segredo = self.ws / ".env"
+        segredo.write_text("SECRET=nao_expor", encoding="utf-8")
+        bloqueado = self._post("/file_info", {"caminho": str(segredo)}).json()
+        self.assertEqual(bloqueado["status"], "erro")
+        pasta = self._post("/file_info", {"caminho": str(self.ws)}).json()
+        self.assertEqual(pasta["status"], "ok")
+        self.assertEqual(pasta["result"]["type"], "directory")
+        self.assertIsNone(pasta["result"]["size_bytes"])
 
     def test_endpoint_descobre_unidades_locais(self):
         with mock.patch.object(self.agent, "_listar_unidades_locais", return_value=["C:\\\\", "D:\\\\"]):

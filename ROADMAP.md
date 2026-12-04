@@ -581,7 +581,7 @@
 | Interface nativa e plugins (FASE 32) | Workspace e catalogo declarativo implementados; runtime seguro de plugins e polimento pendentes |
 | Runtime local (FASE 33) | Configuracao e gestao basica implementadas; healthchecks/recuperacao e instalacao limpa pendentes |
 | Voz local (FASE 34) | STT/TTS locais e prototipo de ativacao implementados; teste fisico de microfone/alto-falante pendente |
-| Arquivos e autorizacoes (FASE 35) | Prioridade ativa; mutacoes exigem aprovacao; leitura/listagem/busca textual cobrem perfil e unidades locais com bloqueios |
+| Arquivos e autorizacoes (FASE 35) | Prioridade ativa; leitura/listagem/busca/metadados sob politica comum; mutacoes exigem aprovacao |
 | GitHub MCP (FASE 36) | Planejado; integrar internamente ao MYRA, sem produto separado |
 | iOS, Siri, WidgetKit e CarPlay | Adiados para backlog final; codigo existente deve ser preservado |
 | Testes e qualidade | Suites automatizadas existentes; homologacao real por fluxo continua obrigatoria |
@@ -591,15 +591,15 @@
 ---
 ## Proxima acao — atualizacao de 2026-12-04
 
-**Prioridade ativa: FASE 35 — acesso universal a arquivos com autorizacao por acao.** Leitura/listagem e busca textual limitada agora cobrem workspace, perfil atual e unidades locais fixas/removiveis, sem cadastro manual de cada pasta. Areas do Windows, credenciais, perfis de outros usuarios e caminhos UNC sao bloqueados. Escrita/sobrescrita, criacao de pasta, movimento e exclusao exigem aprovacao desktop. A auditoria JSONL persistente registra solicitacao, aprovacao, cancelamento, expiracao e resultado sem gravar conteudo dos arquivos. Metadados, concorrencia/timeout e homologacao instalada continuam pendentes.
+**Prioridade ativa: FASE 35 — acesso universal a arquivos com autorizacao por acao.** Leitura/listagem e busca textual limitada agora cobrem workspace, perfil atual e unidades locais fixas/removiveis, sem cadastro manual de cada pasta. Areas do Windows, credenciais, perfis de outros usuarios e caminhos UNC sao bloqueados. Escrita/sobrescrita, criacao de pasta, movimento e exclusao exigem aprovacao desktop. A auditoria JSONL persistente registra solicitacao, aprovacao, cancelamento, expiracao e resultado sem gravar conteudo dos arquivos. Metadados de arquivos/pastas agora estao implementados; concorrencia/timeout no fluxo de aprovacao e homologacao instalada continuam pendentes.
 
-1. Concluir metadados de arquivos e validar descoberta, leitura, listagem e pesquisa em unidades/pastas acessiveis sem cadastro manual. Busca textual ja esta limitada a 5000 arquivos, 1 MB por arquivo e 50 ocorrencias; preservar bloqueios de sistema, credenciais, outros perfis e symlinks.
+1. Validar descoberta, leitura, listagem, pesquisa e metadados em unidades/pastas acessiveis sem cadastro manual. Busca textual limitada a 5000 arquivos visitados, 2000 diretorios, 10 segundos, 1 MB por arquivo e 50 ocorrencias; preservar bloqueios de sistema, credenciais, outros perfis e symlinks/junctions.
 2. Criar autorizacao antes de qualquer escrita, substituicao, criacao, movimento ou exclusao: mostrar caminho, operacao e impacto; permitir aprovar ou cancelar; registrar resultado. Leitura nao deve pedir confirmacao repetitiva.
 3. Validar a politica com testes de traversal, symlinks, caminhos UNC, unidades removiveis, arquivos grandes, concorrencia e falhas; depois testar na interface nativa e no Windows real.
 4. Em seguida, executar a FASE 36 — integrar o MCP GitHub ao MYRA como componente interno, reutilizando o que ja existir e mantendo uma unica experiencia/produto. Inspecionar ferramentas, permissoes, autenticacao, limites e isolamento antes de habilitar chamadas.
 5. Retomar as pendencias de distribuicao, voz, instalacao limpa e testes end-to-end; nao declarar 100% apenas com testes unitarios.
 
-**Estado confirmado nesta iteracao:** leitura/listagem e busca textual limitada em unidades locais e perfil atual, descoberta de unidades (`list_drives`), bloqueios para areas protegidas/credenciais e auditoria persistente foram adicionados. A suite completa passou apos as alteracoes de busca: 1333 passed, 9 skipped, 12 xfailed, 3275 subtests. O backend reiniciado foi validado: busca encontrou arquivo de teste na pasta indicada e negou busca em `C:\\Windows`. Os commits `a23f971` e `15628a4` estao no GitHub; esta iteracao de busca e limites ainda esta local.
+**Estado confirmado nesta iteracao:** busca textual limitada e consulta de metadados de arquivos/pastas foram implementadas; wrappers, planner e testes de contrato atualizados. Suite completa apos metadados: 1335 passed, 9 skipped, 12 xfailed, 3292 subtests. `py_compile`, `node --check` e `git diff --check` passaram. Backend reiniciado e rota `/file_info` testada com arquivo real do projeto. Commit `79ba8f3` (busca limitada) esta no GitHub; metadados validados e prontos para commit.
 
 **Percentual global:** nao publicar um numero unico por enquanto. O antigo badge de 50% estava desatualizado e a contagem simples de checkboxes nao representa complexidade, validacao real ou prontidao de produto. Acompanhar por fase e criterio de aceite.
 
@@ -1131,7 +1131,7 @@ Detailed status and validation evidence: `PHASE28_MOBILE.md`.
 | Native interface and plugins (PHASE 32) | Workspace and declarative catalogue implemented; secure executable plugin runtime and polish remain |
 | Local runtime (PHASE 33) | Basic configuration/management implemented; health checks/recovery and clean-install validation remain |
 | Local voice (PHASE 34) | Local STT/TTS and wake-phrase prototype implemented; physical microphone/speaker test remains |
-| Files and approvals (PHASE 35) | Active priority; file mutations now pause for API/desktop approval; read access remains root-limited |
+| Files and approvals (PHASE 35) | Active priority; shared read/list/search/metadata path policy and per-action mutation approval |
 | GitHub MCP (PHASE 36) | Planned; integrate internally into MYRA, not as a separate product |
 | iOS, Siri, WidgetKit and CarPlay | Deferred to final backlog; preserve existing code |
 | Testing and quality | Automated suites exist; real workflow acceptance remains required |
@@ -1141,15 +1141,15 @@ Detailed status and validation evidence: `PHASE28_MOBILE.md`.
 ---
 ## Next action — updated 2026-12-04
 
-**Active priority: PHASE 35 — universal file access with per-action approval.** Read/list and bounded text search now cover the workspace, current user profile and local fixed/removable drives without manual per-folder registration. Windows system areas, credential files/folders, other user profiles and UNC paths are blocked. Writes/overwrites, directory creation, moves and deletion require desktop approval. A persistent JSONL audit records request, approval, cancellation, expiration and outcome without storing file contents. File metadata, concurrency/timeout handling and installed acceptance remain outstanding.
+**Active priority: PHASE 35 — universal file access with per-action approval.** Read/list and bounded text search now cover the workspace, current user profile and local fixed/removable drives without manual per-folder registration. Windows system areas, credential files/folders, other user profiles and UNC paths are blocked. Writes/overwrites, directory creation, moves and deletion require desktop approval. A persistent JSONL audit records request, approval, cancellation, expiration and outcome without storing file contents. File metadata is implemented; approval-flow concurrency/timeout handling and installed acceptance remain outstanding.
 
-1. Complete file metadata and validate discovery, listing, reading and bounded content search across user-accessible drives/folders without manual registration. Text search is capped at 5,000 files, 1 MB per file and 50 matches; keep safeguards for Windows areas, credentials, other profiles and symlinks.
+1. Validate discovery, listing, reading, bounded content search and metadata across user-accessible drives/folders without manual registration. Search is capped at 5,000 visited files, 2,000 directories, 10 seconds, 1 MB per file and 50 matches; keep safeguards for Windows areas, credentials, other profiles and symlinks/junctions.
 2. Require approval before writes, overwrites, creation, moves or deletion. Present the exact path, operation and impact; allow approve/cancel; record the outcome. Ordinary reads should not trigger repetitive prompts.
 3. Test traversal, symlinks, UNC paths, removable drives, large files, concurrency and failures; then validate through the native UI and on real Windows.
 4. Next, deliver PHASE 36 — integrate the GitHub MCP project into MYRA as an internal component, reusing existing code where appropriate and keeping one MYRA product/experience. Inspect tools, permissions, authentication, limits and isolation before enabling calls.
 5. Resume distribution, voice, clean-install and end-to-end validation. Do not declare 100% based on unit tests alone.
 
-**Confirmed in this iteration:** local-drive/current-profile read/list and bounded text search, drive discovery (`list_drives`), protected-area/credential blocks and persistent approval audit were added. The full suite passed after the search changes: 1,333 passed, 9 skipped, 12 xfailed, 3,275 subtests. The restarted backend was verified: it found a test file in the selected folder and denied a search in `C:\\Windows`. Commits `a23f971` and `15628a4` are on GitHub; this search iteration remains local.
+**Confirmed in this iteration:** bounded text search and file/directory metadata lookup were added; planner wrappers, descriptions and contract tests were updated. Full suite after metadata: 1,335 passed, 9 skipped, 12 xfailed, 3,292 subtests. `py_compile`, `node --check` and `git diff --check` passed. Backend restarted and `/file_info` was tested against a real project file. Commit `79ba8f3` (bounded search) is on GitHub; metadata is validated and ready to commit.
 
 **Overall percentage:** do not publish a single number yet. The old 50% badge was stale, and raw checkbox counts do not represent complexity, real-world validation or product readiness. Track progress by phase and acceptance criteria.
 
@@ -1337,11 +1337,11 @@ Technical note: this initial version uses browser voice-activity detection plus 
 
 ## FASE 35 — Acesso universal a arquivos e autorizacao por acao (2026-12-04)
 
-**Status: em andamento / prioridade ativa.** Leitura/listagem agora cobre workspace, perfil atual e unidades locais fixas/removiveis, sem cadastro manual; bloqueia areas do Windows, credenciais, perfis de outros usuarios e UNC. A descoberta de unidades ja esta disponivel como ferramenta `list_drives`. Escrita/sobrescrita, criacao de pasta, movimento e exclusao exigem confirmacao explicita pela interface desktop. Auditoria JSONL persistente cobre solicitacao, aprovacao, cancelamento, expiracao e resultado sem registrar conteudo. Busca de conteudo em pastas escolhidas foi implementada com limites de 5000 arquivos, 1 MB por arquivo, 50 ocorrencias e extensoes textuais; metadados, concorrencia e homologacao visual instalada continuam pendentes.
+**Status: em andamento / prioridade ativa.** Leitura/listagem, busca textual limitada e consulta de metadados agora usam a politica comum de caminhos para workspace, perfil atual e unidades locais fixas/removiveis, sem cadastro manual. Areas do Windows, credenciais, perfis de outros usuarios, UNC e symlink/junction traversal sao bloqueados. Busca limitada a 5000 arquivos visitados, 2000 diretorios, 10 segundos, 1 MB por arquivo e 50 ocorrencias. Escrita/sobrescrita, criacao de pasta, movimento e exclusao exigem confirmacao explicita pela interface desktop. Auditoria JSONL persistente cobre solicitacao, aprovacao, cancelamento, expiracao e resultado sem registrar conteudo. Concorrencia e homologacao visual instalada continuam pendentes.
 
 - [x] 35.1 — Definir e implementar leitura/listagem em workspace, perfil atual e unidades locais fixas/removiveis sem cadastro manual; busca textual limitada adicionada.
 - [x] 35.2 — Bloquear areas protegidas do Windows, arquivos/pastas de credenciais, perfis de outros usuarios, UNC e symlink/junction traversal.
-- [ ] 35.3 — Unificar listar, pesquisar e ler sob a politica nova; leitura/listagem/busca estao implementadas, metadados de arquivos ainda pendentes.
+- [x] 35.3 — Unificar listar, pesquisar, ler e consultar metadados sob a politica nova; `/list_dir`, `/search_in_files`, `/read_file` e `/file_info` usam a mesma protecao de caminhos.
 - [x] 35.4 — Interceptar escrita, sobrescrita, criacao de pasta, movimento e exclusao na API antes da execucao.
 - [x] 35.5 — Conectar o cartao desktop de aprovacao com caminho/acao e opcoes aprovar/cancelar para essas mutacoes (homologacao visual instalada ainda pendente).
 - [x] 35.6 — Registrar solicitacao, aprovacao, cancelamento, expiracao e resultado em JSONL sem conteudo dos arquivos; timeout e duplicidade basicos cobertos. Concorrencia e tarefas retomadas seguem pendentes.
@@ -1350,11 +1350,11 @@ Technical note: this initial version uses browser voice-activity detection plus 
 
 ## PHASE 35 — Universal file access and per-action approval (2026-12-04)
 
-**Status: in progress / active priority.** Read/list now covers the workspace, current user profile and local fixed/removable drives without manual per-folder registration; Windows areas, credentials, other user profiles and UNC paths are blocked. Drive discovery is exposed as the `list_drives` tool. Writes/overwrites, directory creation, moves and deletion require explicit desktop approval. A persistent JSONL audit records request, approval, cancellation, expiration and outcome without file contents. Bounded content search is implemented; file metadata, concurrency and installed visual acceptance remain open.
+**Status: in progress / active priority.** Read/list, bounded text search and file metadata use the shared path policy for the workspace, current user profile and local fixed/removable drives without manual per-folder registration. Windows areas, credentials, other profiles, UNC paths and symlink/junction traversal are blocked. Search is capped at 5,000 visited files, 2,000 directories, 10 seconds, 1 MB per file and 50 matches. Drive discovery is exposed as `list_drives`. Writes/overwrites, directory creation, moves and deletion require explicit desktop approval. A persistent JSONL audit records request, approval, cancellation, expiration and outcome without file contents. Approval concurrency and installed visual acceptance remain open.
 
 - [x] 35.1 — Implement read/list access for the workspace, current profile and local fixed/removable drives without manual registration; bounded text search added.
 - [x] 35.2 — Block protected Windows areas, credential files/folders, other user profiles, UNC paths and symlink/junction traversal.
-- [ ] 35.3 — Unify listing, search and reading under the new policy; read/list/search are implemented, file metadata remains open.
+- [x] 35.3 — Unify listing, search, reading and metadata under the new policy; `/list_dir`, `/search_in_files`, `/read_file` and `/file_info` share the path guard.
 - [x] 35.4 — Intercept writes, overwrites, directory creation, moves and deletion in the API before execution.
 - [x] 35.5 — Connect the desktop approval card with path/action and approve/cancel for these mutations (installed visual acceptance remains pending).
 - [x] 35.6 — Persist request, approval, cancellation, expiration and outcome as JSONL metadata without file contents; basic timeout and duplicate handling are covered. Concurrency and resumed tasks remain open.

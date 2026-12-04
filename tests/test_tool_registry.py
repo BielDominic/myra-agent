@@ -59,7 +59,7 @@ GRUPOS_ESPERADOS = {
     }),
     "ficheiros": frozenset({
         "write_file", "read_file", "list_dir", "list_drives", "delete_file",
-        "create_dir", "move_file", "search_in_files",
+        "create_dir", "move_file", "search_in_files", "file_info",
     }),
     "codigo": frozenset({"code_run", "run_python"}),
     "email": frozenset({
@@ -80,7 +80,7 @@ GRUPOS_ESPERADOS = {
 TAMANHOS_ESPERADOS = {
     "browser_bridge": 13,
     "visao_pc": 18,
-    "ficheiros": 8,
+    "ficheiros": 9,
     "codigo": 2,
     "email": 5,
     "web_youtube_estruturado": 6,
@@ -92,7 +92,7 @@ TAMANHOS_ESPERADOS = {
 NOMES_ESPERADOS = frozenset(
     nome for grupo in GRUPOS_ESPERADOS.values() for nome in grupo
 )
-TOTAL_FERRAMENTAS = 65
+TOTAL_FERRAMENTAS = 66
 
 # Aliases legados (rotas HTTP antigas) que o registo do planner ja nao expoe.
 LEGADOS_ESPERADOS = frozenset({

@@ -1382,6 +1382,9 @@ Se o objetivo menciona CRIAR, ESCREVER ou SALVAR arquivo:
 Se o objetivo menciona LER ou MOSTRAR arquivo:
   -> use read_file(caminho) ou list_dir. Leitura aceita caminhos absolutos em unidades locais/removiveis e no perfil atual; areas protegidas, credenciais, UNC e perfis de outros usuarios sao bloqueados.
 
+Se o objetivo menciona DETALHES, TAMANHO, DATA DE MODIFICACAO ou PROPRIEDADES de arquivo/pasta:
+  -> use file_info(caminho) para consultar metadados sem abrir nem alterar o conteudo.
+
 Se o objetivo menciona LISTAR arquivos de uma pasta ou descobrir discos:
   -> use list_drives primeiro para descobrir unidades locais/removiveis; depois list_dir(caminho) com o caminho absoluto da unidade/pasta.
 

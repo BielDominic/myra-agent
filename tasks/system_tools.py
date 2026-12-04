@@ -42,6 +42,11 @@ def read_file(caminho: str) -> dict:
     return _post("/read_file", {"caminho": caminho})
 
 
+def file_info(caminho: str) -> dict:
+    """Consulta metadados de um arquivo ou pasta autorizada."""
+    return _post("/file_info", {"caminho": caminho})
+
+
 def list_dir(caminho: str = ".") -> dict:
     """Lista pastas/arquivos em unidades locais e no perfil atual, ocultando areas protegidas."""
     return _post("/list_dir", {"caminho": caminho})
@@ -237,6 +242,8 @@ def registrar_todas(registrar_ferramenta):
         "Cria ou sobrescreve arquivo: caminho relativo no workspace ou caminho absoluto em pasta pessoal autorizada. Obrigatorio: caminho, conteudo.")
     registrar_ferramenta("read_file", read_file,
         "Le arquivo no workspace, perfil atual ou unidades locais/removiveis; bloqueia areas protegidas, credenciais, UNC e outros perfis. Obrigatorio: caminho.")
+    registrar_ferramenta("file_info", file_info,
+        "Consulta nome, tipo, tamanho, extensao, datas de criacao/modificacao e atributo somente leitura de arquivo/pasta autorizada. Nao altera o item. Obrigatorio: caminho absoluto fora do workspace.")
     registrar_ferramenta("list_dir", list_dir,
         "Lista arquivos/pastas do workspace, perfil atual e unidades locais/removiveis. Areas protegidas do Windows, credenciais e outros perfis sao ocultados. Obrigatorio: caminho; use caminho absoluto para navegar fora do workspace.")
     registrar_ferramenta("list_drives", list_drives,

@@ -98,6 +98,7 @@ ROTAS_CORPO_OBRIGATORIO = (
     "/email_reply",
     "/run_python",
     "/read_file",
+    "/file_info",
     "/write_file",
     "/web_search",
     "/delete_file",
