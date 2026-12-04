@@ -4,7 +4,7 @@ The single source of truth for overall MYRA progress, current priorities and pha
 
 ## Current active work (2026-12-04)
 
-- **Phase 35 — Universal file access and per-action approval:** active priority. Read/list access remains restricted to configured roots; writes/overwrites, directory creation, moves and deletion now pause for approval through the desktop card. Broad safe read access, persistent audit and installed end-to-end acceptance remain open. See the root roadmap for the full checklist.
+- **Phase 35 — Universal file access and per-action approval:** active priority. Read/list now covers the workspace, current user profile and local fixed/removable drives, while blocking Windows system areas, credential folders, other profiles and UNC shares. `list_drives` exposes local drive discovery to the planner. File mutations pause for desktop approval; a persistent metadata-only JSONL audit is implemented. Broad content search, concurrency hardening and installed end-to-end acceptance remain open. See the root roadmap for the full checklist.
 - **Phase 36 — GitHub MCP integration into MYRA:** near-term planned work. Integrate it as an internal MYRA component, not as a separate product or experience.
 
 ## Historical phase specifications

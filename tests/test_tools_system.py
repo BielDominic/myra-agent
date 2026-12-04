@@ -49,6 +49,7 @@ TABELA = (
     ("write_file", "/write_file", ("a.txt", "x"), {}),
     ("read_file", "/read_file", ("a.txt",), {}),
     ("list_dir", "/list_dir", (), {}),
+    ("list_drives", "/files/drives", (), {}),
     ("delete_file", "/delete_file", ("a.txt",), {}),
     ("create_dir", "/create_dir", ("nova",), {}),
     ("move_file", "/move_file", ("a.txt", "b.txt"), {}),
@@ -690,15 +691,15 @@ class RotasEPayloadsTestCase(_BaseComCaptura):
 
     def test_tabela_de_rotas_completa_e_sem_duplicados(self):
         rotas_esperadas = [linha[1] for linha in TABELA]
-        self.assertEqual(len(rotas_esperadas), 33)
-        self.assertEqual(len(set(rotas_esperadas)), 32, "a unica rota duplicada deve ser o alias run_python/code_run")
+        self.assertEqual(len(rotas_esperadas), 34)
+        self.assertEqual(len(set(rotas_esperadas)), 33, "a unica rota duplicada deve ser o alias run_python/code_run")
         self.assertEqual(rotas_esperadas.count("/code_run"), 2)
         nomes = [linha[0] for linha in TABELA]
-        self.assertEqual(len(set(nomes)), 33)
+        self.assertEqual(len(set(nomes)), 34)
         for nome, rota, _args, _kwargs in TABELA:
             with self.subTest(nome=nome):
                 self.assertTrue(callable(getattr(st, nome)))
-                rota_esperada = "/code_run" if nome == "run_python" else "/" + nome
+                rota_esperada = "/code_run" if nome == "run_python" else ("/files/drives" if nome == "list_drives" else "/" + nome)
                 self.assertEqual(rota, rota_esperada)
 
 
@@ -716,7 +717,7 @@ class IntegracaoWrapperTestCase(_BaseComCaptura):
                     resultado = getattr(st, nome)(*args, **kwargs)
                     self.assertEqual(resultado, {"status": "ok", "result": "ok"})
         self.assertEqual([p["rota"] for p in http.pedidos], [linha[1] for linha in TABELA])
-        self.assertEqual(len(http.pedidos), 33)
+        self.assertEqual(len(http.pedidos), 34)
         self.assertTrue(all(p["metodo"] == "POST" for p in http.pedidos))
         self.assertTrue(all(p["timeout"] == 120 for p in http.pedidos))
 
@@ -1020,7 +1021,7 @@ class SemEfeitosReaisTestCase(_BaseComCaptura):
             for nome, _rota, args, kwargs in TABELA:
                 with self.subTest(nome=nome):
                     self.assertEqual(getattr(st, nome)(*args, **kwargs), {"status": "ok"})
-        self.assertEqual(m.call_count, 33)
+        self.assertEqual(m.call_count, 34)
 
     def test_todos_os_wrappers_devolvem_erro_estruturado_sem_rede(self):
         with sem_rede():
@@ -1051,7 +1052,7 @@ class SemEfeitosReaisTestCase(_BaseComCaptura):
 # ============================================================
 
 class RegistroTestCase(_BaseComCaptura):
-    """``registrar_todas`` tem de expor as 29 ferramentas."""
+    """``registrar_todas`` tem de expor as ferramentas publicas do planner."""
 
     def _coletar(self):
         registros: dict[str, tuple] = {}
@@ -1060,7 +1061,7 @@ class RegistroTestCase(_BaseComCaptura):
 
     def test_registra_32_ferramentas(self):
         registros = self._coletar()
-        self.assertEqual(len(registros), 33)
+        self.assertEqual(len(registros), 34)
         self.assertEqual(set(registros), {linha[0] for linha in TABELA})
 
     def test_mapeia_cada_nome_para_a_funcao_certa(self):
@@ -1081,8 +1082,8 @@ class RegistroTestCase(_BaseComCaptura):
     def test_nomes_sao_unicos_e_ordenados_por_grupo(self):
         nomes = []
         st.registrar_todas(lambda nome, fn, desc: nomes.append(nome))
-        self.assertEqual(len(nomes), 33)
-        self.assertEqual(len(set(nomes)), 33)
+        self.assertEqual(len(nomes), 34)
+        self.assertEqual(len(set(nomes)), 34)
         self.assertEqual(nomes, [linha[0] for linha in TABELA])
 
     def test_todos_os_wrappers_publicos_estao_registrados(self):
@@ -1108,7 +1109,7 @@ class RegistroTestCase(_BaseComCaptura):
         primeiro = set(self._coletar())
         segundo = set(self._coletar())
         self.assertEqual(primeiro, segundo)
-        self.assertEqual(len(segundo), 33)
+        self.assertEqual(len(segundo), 34)
 
     def test_registrador_recebe_sempre_tres_argumentos_do_tipo_certo(self):
         vistos = []

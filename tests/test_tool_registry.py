@@ -58,7 +58,7 @@ GRUPOS_ESPERADOS = {
         "pc_list_applications", "pc_open_application", "pc_uninstall_application", "pc_list_controls", "pc_control_action", "pc_window_action",
     }),
     "ficheiros": frozenset({
-        "write_file", "read_file", "list_dir", "delete_file",
+        "write_file", "read_file", "list_dir", "list_drives", "delete_file",
         "create_dir", "move_file", "search_in_files",
     }),
     "codigo": frozenset({"code_run", "run_python"}),
@@ -80,7 +80,7 @@ GRUPOS_ESPERADOS = {
 TAMANHOS_ESPERADOS = {
     "browser_bridge": 13,
     "visao_pc": 18,
-    "ficheiros": 7,
+    "ficheiros": 8,
     "codigo": 2,
     "email": 5,
     "web_youtube_estruturado": 6,
@@ -92,7 +92,7 @@ TAMANHOS_ESPERADOS = {
 NOMES_ESPERADOS = frozenset(
     nome for grupo in GRUPOS_ESPERADOS.values() for nome in grupo
 )
-TOTAL_FERRAMENTAS = 64
+TOTAL_FERRAMENTAS = 65
 
 # Aliases legados (rotas HTTP antigas) que o registo do planner ja nao expoe.
 LEGADOS_ESPERADOS = frozenset({
@@ -169,7 +169,7 @@ class RegistoRealTestCase(_BaseRegisto):
         self.assertEqual(AGENT.executar_task.__module__, simple_task.__name__)
 
     # -- item (1): conjunto exacto, ordenado --------------------------------
-    def test_registo_exato_de_64_ferramentas(self):
+    def test_registo_exato_de_65_ferramentas(self):
         reais = sorted(simple_task.FERRAMENTAS_DISPONIVEIS)
         self.assertEqual(
             len(reais), TOTAL_FERRAMENTAS,
@@ -186,7 +186,7 @@ class RegistoRealTestCase(_BaseRegisto):
             "ferramentas em falta no registo",
         )
 
-    def test_grupos_somam_64_e_nao_se_sobrepoem(self):
+    def test_grupos_somam_65_e_nao_se_sobrepoem(self):
         todos: list[str] = []
         for grupo, nomes in GRUPOS_ESPERADOS.items():
             with self.subTest(grupo=grupo):

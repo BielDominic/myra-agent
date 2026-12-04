@@ -132,6 +132,7 @@ WORKSPACE_DIR = os.environ.get("MYRA_WORKSPACE", str(MYRA_DATA_DIR / "workspace"
 
 
 FILE_ACCESS_CONFIG = Path(os.environ.get("MYRA_FILE_ACCESS_CONFIG", str(MYRA_DATA_DIR / "file_access_roots.json")))
+FILE_APPROVAL_AUDIT_PATH = Path(os.environ.get("MYRA_FILE_APPROVAL_AUDIT", str(MYRA_DATA_DIR / "audit" / "file_approvals.jsonl")))
 
 
 def _managed_file_roots() -> list[Path]:
@@ -169,6 +170,29 @@ def _raizes_arquivos_autorizadas() -> list[Path]:
     for raiz in raizes:
         unicas[str(raiz).casefold()] = raiz
     return list(unicas.values())
+
+
+def _listar_unidades_locais() -> list[str]:
+    """Descobre unidades locais/removiveis no Windows, sem incluir shares de rede."""
+    if os.name != "nt":
+        return []
+    import ctypes
+    mascara = ctypes.windll.kernel32.GetLogicalDrives()
+    unidades = []
+    for indice in range(26):
+        if not (mascara & (1 << indice)):
+            continue
+        raiz = f"{chr(65 + indice)}:\\"
+        tipo = ctypes.windll.kernel32.GetDriveTypeW(raiz)
+        if tipo in (2, 3, 5, 6) and Path(raiz).exists():
+            unidades.append(raiz)
+    return unidades
+
+
+@app.get("/files/drives")
+@app.post("/files/drives")
+def files_drives_list():
+    return {"status": "ok", "drives": _listar_unidades_locais()}
 
 
 def _save_managed_file_roots(values: list[str]) -> None:
@@ -285,6 +309,67 @@ def caminho_no_workspace(caminho: str, base: str | None = None) -> str:
     raise ValueError(f"caminho fora das pastas autorizadas: {caminho!r}")
 
 
+def caminho_arquivo_leitura(caminho: str) -> str:
+    """Resolve leitura ampla em volumes locais sem liberar areas protegidas ou outros perfis."""
+    if not isinstance(caminho, str) or "\x00" in caminho:
+        raise ValueError("caminho invalido")
+    informado = Path(caminho).expanduser()
+    if not informado.is_absolute():
+        destino = Path(caminho_no_workspace(caminho)).resolve(strict=False)
+    else:
+        destino = informado.resolve(strict=False)
+    workspace = Path(WORKSPACE_DIR).expanduser().resolve(strict=False)
+    try:
+        destino.relative_to(workspace)
+        return str(destino)
+    except ValueError:
+        pass
+    if os.name == "nt":
+        texto = str(destino)
+        if texto.startswith("\\\\"):
+            raise ValueError("caminhos de rede/UNC nao estao habilitados para leitura ampla")
+        if not destino.anchor or not Path(destino.anchor).exists():
+            raise ValueError("unidade indisponivel")
+        partes = [parte.casefold() for parte in destino.parts[1:]]
+        bloqueados = {
+            "windows", "program files", "program files (x86)", "programdata",
+            "system volume information", "$recycle.bin", "recovery", "msocache",
+            "$sysreset", "$winreagent", "$getcurrent", "$windows.~bt", "$windows.~ws",
+            "perflogs", "documents and settings", "config.msi", "dumpstack.log", "dumpstack.log.tmp",
+            "hiberfil.sys", "pagefile.sys", "swapfile.sys", "bootmgr", "bootmgr.efi", "bootnxt", "appverifui.dll", "vfcompat.dll",
+            "appdata", ".ssh", ".gnupg", ".aws", ".azure", ".kube", ".docker",
+        }
+        partes_lexicais = [parte.casefold() for parte in informado.parts[1:]]
+        if any(parte in bloqueados for parte in partes + partes_lexicais):
+            raise ValueError("area protegida do sistema ou de credenciais")
+        perfil = Path.home().resolve(strict=False)
+        perfis_raiz = perfil.parent
+        try:
+            destino.relative_to(perfis_raiz)
+            esta_no_perfil = True
+        except ValueError:
+            esta_no_perfil = False
+        if esta_no_perfil and destino != perfis_raiz:
+            try:
+                destino.relative_to(perfil)
+            except ValueError:
+                public_root = perfis_raiz / "Public"
+                try:
+                    destino.relative_to(public_root)
+                except ValueError:
+                    raise ValueError("acesso a perfis de outros usuarios bloqueado")
+        return str(destino)
+
+    raizes = _raizes_arquivos_autorizadas() + [Path.home().resolve(strict=False)]
+    for raiz in raizes:
+        try:
+            destino.relative_to(raiz)
+            return str(destino)
+        except ValueError:
+            continue
+    raise ValueError(f"caminho fora das areas de leitura permitidas: {caminho!r}")
+
+
 SCREENSHOTS_DIR = os.environ.get("MYRA_SCREENSHOTS", str(MYRA_DATA_DIR / "screenshots"))
 LLM_EYES_URL = "http://127.0.0.1:8081/v1/chat/completions"
 
@@ -299,6 +384,32 @@ CIDADE_PADRAO = "Tarmonbarry, Ireland"
 pending_confirmation = None
 CONFIRMATION_TIMEOUT = 300
 _file_mutation_approval = threading.local()
+_file_approval_audit_lock = threading.Lock()
+_FILE_MUTATION_ACTIONS = {"write_file", "delete_file", "move_file", "create_dir"}
+
+
+def _registrar_auditoria_aprovacao(evento: str, pending: dict | None, resultado: str = ""):
+    """Registra metadados de aprovacoes de arquivos sem gravar conteudo dos arquivos."""
+    if not isinstance(pending, dict) or pending.get("acao_pendente") not in _FILE_MUTATION_ACTIONS:
+        return
+    params = pending.get("parametros") or {}
+    registro = {
+        "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "event": evento,
+        "action": pending.get("acao_pendente"),
+        "details": str(pending.get("detalhes", ""))[:1000],
+        "paths": {key: str(params[key])[:2000] for key in ("caminho", "origem", "destino") if params.get(key)},
+        "result": str(resultado)[:500],
+    }
+    try:
+        FILE_APPROVAL_AUDIT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        linha = json.dumps(registro, ensure_ascii=False) + "\n"
+        with _file_approval_audit_lock:
+            with FILE_APPROVAL_AUDIT_PATH.open("a", encoding="utf-8") as audit:
+                audit.write(linha)
+                audit.flush()
+    except OSError as exc:
+        print(f"[FILE_APPROVAL_AUDIT] Falha ao registrar evento: {exc}")
 
 
 def _arquivo_aprovado():
@@ -321,6 +432,8 @@ def _solicitar_aprovacao_arquivo(acao: str, detalhes: str, parametros: dict):
     global pending_confirmation
     if pending_confirmation is not None and time.time() - pending_confirmation.get("timestamp", 0) <= CONFIRMATION_TIMEOUT:
         return {"status": "bloqueado", "result": "Ja existe uma acao aguardando aprovacao. Aprove ou cancele antes de solicitar outra."}
+    if pending_confirmation is not None:
+        _registrar_auditoria_aprovacao("expired", pending_confirmation)
     pending_confirmation = {
         "acao": acao,
         "detalhes": detalhes,
@@ -329,6 +442,7 @@ def _solicitar_aprovacao_arquivo(acao: str, detalhes: str, parametros: dict):
         "acao_pendente": acao,
         "parametros": parametros,
     }
+    _registrar_auditoria_aprovacao("requested", pending_confirmation)
     return {"status": "aguardando", "result": f"Aprovacao necessaria: {detalhes}. Nenhuma alteracao foi feita."}
 
 _chat_cache = {"data": None, "timestamp": 0}
@@ -1879,10 +1993,12 @@ def confirm_action(request: Request):
         return {"status": "erro", "result": "Nenhuma acao pendente de confirmacao."}
 
     if time.time() - pending_confirmation["timestamp"] > CONFIRMATION_TIMEOUT:
+        _registrar_auditoria_aprovacao("expired", pending_confirmation)
         pending_confirmation = None
         return {"status": "erro", "result": "Confirmacao expirada (mais de 5 minutos). Refaca a solicitacao."}
 
     pending_confirmation["confirmada"] = True
+    _registrar_auditoria_aprovacao("approved", pending_confirmation)
     acao = pending_confirmation["acao"]
     return {"status": "ok", "result": f"Confirmacao registrada para: {acao}. Agora voce pode executar a acao."}
 
@@ -1894,6 +2010,7 @@ def cancel_confirmation(request: Request):
     print("[CANCEL_CONFIRMATION]")
     if pending_confirmation is None:
         return {"status": "ok", "result": "Nenhuma acao pendente para cancelar."}
+    _registrar_auditoria_aprovacao("cancelled", pending_confirmation)
     pending_confirmation = None
     return {"status": "ok", "result": "Confirmacao cancelada."}
 
@@ -1926,6 +2043,7 @@ def confirm_and_execute(request: Request):
         return {"status": "erro", "result": "Nenhuma acao pendente de confirmacao."}
 
     if time.time() - pending_confirmation["timestamp"] > CONFIRMATION_TIMEOUT:
+        _registrar_auditoria_aprovacao("expired", pending_confirmation)
         pending_confirmation = None
         return {"status": "erro", "result": "Confirmacao expirada."}
     if not pending_confirmation.get("confirmada"):
@@ -1958,9 +2076,11 @@ def confirm_and_execute(request: Request):
         else:
             return {"status": "erro", "result": f"Acao desconhecida: {acao}"}
 
+        _registrar_auditoria_aprovacao("executed", pending_confirmation, str(resultado.get("result", resultado.get("status", "ok"))) if isinstance(resultado, dict) else str(resultado))
         pending_confirmation = None
         return resultado
     except Exception as e:
+        _registrar_auditoria_aprovacao("execution_failed", pending_confirmation, f"{type(e).__name__}: {e}")
         print(f"[CONFIRM_AND_EXECUTE] ERRO: {e}")
         return {"status": "erro", "result": f"Erro ao executar {acao}: {type(e).__name__}: {e}"}
     finally:
@@ -2421,7 +2541,7 @@ def list_dir(data: ListDir):
     try:
         os.makedirs(WORKSPACE_DIR, exist_ok=True)
         try:
-            caminho_completo = caminho_no_workspace(data.caminho)
+            caminho_completo = caminho_arquivo_leitura(data.caminho)
         except ValueError as e:
             return {"status": "erro", "result": f"Acesso negado: {e}"}
 
@@ -2431,6 +2551,10 @@ def list_dir(data: ListDir):
         itens = []
         for item in os.listdir(caminho_completo):
             item_path = os.path.join(caminho_completo, item)
+            try:
+                caminho_arquivo_leitura(item_path)
+            except ValueError:
+                continue
             tipo = "DIR" if os.path.isdir(item_path) else "FILE"
             tamanho = os.path.getsize(item_path) if os.path.isfile(item_path) else 0
             itens.append(f"{tipo}: {item} ({tamanho} bytes)")
@@ -2446,7 +2570,7 @@ def read_file(data: ReadFile):
     print(f"[READ_FILE] caminho={data.caminho}")
     try:
         try:
-            caminho_completo = caminho_no_workspace(data.caminho)
+            caminho_completo = caminho_arquivo_leitura(data.caminho)
         except ValueError as e:
             return {"status": "erro", "result": f"Acesso negado: {e}"}
 

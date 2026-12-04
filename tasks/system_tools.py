@@ -27,6 +27,7 @@ def _post(rota: str, payload: dict) -> dict:
         return {"status": "erro", "result": f"{type(e).__name__}: {e}"}
 
 
+
 # ============================================================
 # ARQUIVOS
 # ============================================================
@@ -42,8 +43,13 @@ def read_file(caminho: str) -> dict:
 
 
 def list_dir(caminho: str = ".") -> dict:
-    """Lista arquivos/pastas: caminho relativo no workspace ou absoluto em pasta pessoal autorizada."""
+    """Lista pastas/arquivos em unidades locais e no perfil atual, ocultando areas protegidas."""
     return _post("/list_dir", {"caminho": caminho})
+
+
+def list_drives() -> dict:
+    """Descobre unidades locais/removiveis; shares de rede nao sao incluidos."""
+    return _post("/files/drives", {})
 
 
 def delete_file(caminho: str) -> dict:
@@ -227,9 +233,11 @@ def registrar_todas(registrar_ferramenta):
     registrar_ferramenta("write_file", write_file,
         "Cria ou sobrescreve arquivo: caminho relativo no workspace ou caminho absoluto em pasta pessoal autorizada. Obrigatorio: caminho, conteudo.")
     registrar_ferramenta("read_file", read_file,
-        "Le arquivo: caminho relativo no workspace ou absoluto em pasta pessoal autorizada. Obrigatorio: caminho.")
+        "Le arquivo no workspace, perfil atual ou unidades locais/removiveis; bloqueia areas protegidas, credenciais, UNC e outros perfis. Obrigatorio: caminho.")
     registrar_ferramenta("list_dir", list_dir,
-        "Lista arquivos/pastas: caminho relativo no workspace ou absoluto em pasta pessoal autorizada. Opcional: default '.'.")
+        "Lista arquivos/pastas do workspace, perfil atual e unidades locais/removiveis. Areas protegidas do Windows, credenciais e outros perfis sao ocultados. Obrigatorio: caminho; use caminho absoluto para navegar fora do workspace.")
+    registrar_ferramenta("list_drives", list_drives,
+        "Descobre as letras das unidades locais/removiveis disponiveis para leitura; nao inclui compartilhamentos de rede.")
     registrar_ferramenta("delete_file", delete_file,
         "Apaga arquivo dentro do workspace ou pasta pessoal autorizada. Obrigatorio: caminho; exige confirmacao explicita do usuario.")
     registrar_ferramenta("create_dir", create_dir,

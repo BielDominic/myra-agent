@@ -490,8 +490,8 @@ myra-agent/
 
 The bilingual [ROADMAP.md](ROADMAP.md) is the single source of truth for overall progress, phase status and acceptance criteria. Current priorities (2026-12-04) are:
 
-- **Phase 35 — Universal file access:** broad read/list/search across user-accessible folders without manual folder-by-folder registration, while preserving protected-system boundaries.
-- **Per-action approval:** the API now pauses file writes/overwrites, directory creation, moves and deletion until the desktop approval card is accepted; installed end-to-end acceptance and persistent audit remain pending.
+- **Phase 35 — Universal file access:** read/list now covers the workspace, current user profile and local fixed/removable drives. Windows system areas, credential folders, other profiles and UNC shares are blocked; broad content search remains open.
+- **Per-action approval:** writes/overwrites, directory creation, moves and deletion pause until the desktop approval card is accepted. A persistent JSONL audit records request, approval, cancellation, expiration and outcome without storing file contents; installed end-to-end acceptance remains pending.
 - **Phase 36 — GitHub MCP integration:** incorporate the MCP project internally into MYRA, retaining one product and user experience.
 - Continue distribution, voice, installation, security and real end-to-end validation.
 
@@ -504,7 +504,7 @@ MYRA can interact with authenticated browser sessions, files, email, and desktop
 - **Protect tokens and credentials.** Keep secrets in local configuration/environment variables and ensure they are excluded from Git.
 - **Use a dedicated browser profile.** This reduces the chance of interfering with personal browsing sessions, but does not remove all risk.
 - **Review destructive actions.** Deleting files or email, moving messages, and sending communications can have irreversible consequences.
-- **Protect file changes.** Reads remain limited to configured roots; file writes, overwrites, directory creation, moves and deletion require explicit approval. Do not grant roots containing credentials or other sensitive data.
+- **Protect file changes.** Read/list can traverse local drives and the current user profile, but protected system areas, credential folders, other profiles and UNC shares are blocked. File writes, overwrites, directory creation, moves and deletion require explicit approval.
 - **Review generated code.** Code execution should be limited to trusted workspaces and reviewed before running.
 - **Assume external services receive requests when used.** Websites, search, weather services, YouTube, and email providers may process data needed for those operations.
 - **Do not rely solely on model judgement.** Models can misunderstand page content, choose the wrong tool, or report success incorrectly.

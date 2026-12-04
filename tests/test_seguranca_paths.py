@@ -72,6 +72,42 @@ class PathGuardUnitTestCase(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.agent.caminho_no_workspace(str(alvo))
 
+    def test_leitura_ampla_em_pastas_do_perfil_sem_cadastro(self):
+        import shutil
+        home = Path(tempfile.mkdtemp(prefix="myra_profile_read_", dir=str(Path.home())))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        documento = home / "Documents" / "projeto" / "notas.txt"
+        documento.parent.mkdir(parents=True)
+        documento.write_text("leitura permitida", encoding="utf-8")
+        with mock.patch.object(Path, "home", return_value=home):
+            resolvido = Path(self.agent.caminho_arquivo_leitura(str(documento))).resolve()
+            self.assertEqual(resolvido, documento.resolve())
+            self.assertEqual(self.agent.caminho_arquivo_leitura(str(home / "Documents")), str((home / "Documents").resolve()))
+
+    def test_leitura_ampla_bloqueia_credenciais_e_outros_perfis(self):
+        import shutil
+        home = Path(tempfile.mkdtemp(prefix="myra_profile_guard_", dir=str(Path.home())))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        with mock.patch.object(Path, "home", return_value=home):
+            with self.assertRaises(ValueError):
+                self.agent.caminho_arquivo_leitura(str(home / ".ssh" / "id_rsa"))
+            with self.assertRaises(ValueError):
+                self.agent.caminho_arquivo_leitura(str(home.parent / "OtherUser" / "Documents" / "private.txt"))
+
+    def test_leitura_ampla_bloqueia_diretorios_do_sistema_e_unc(self):
+        import shutil
+        home = Path(tempfile.mkdtemp(prefix="myra_profile_system_", dir=str(Path.home())))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        with mock.patch.object(Path, "home", return_value=home):
+            if os.name == "nt":
+                with self.assertRaises(ValueError):
+                    self.agent.caminho_arquivo_leitura(r"C:\\Windows\\win.ini")
+                for protegido in (r"C:\\hiberfil.sys", r"C:\\pagefile.sys", r"C:\\Documents and Settings\\Administrator\\secret.txt"):
+                    with self.subTest(protegido=protegido), self.assertRaises(ValueError):
+                        self.agent.caminho_arquivo_leitura(protegido)
+                with self.assertRaises(ValueError):
+                    self.agent.caminho_arquivo_leitura(r"\\\\server\\share\\secret.txt")
+
     def test_base_diferente_e_respeitada(self):
         base = self.ws / "code"
         base.mkdir(parents=True, exist_ok=True)
@@ -146,6 +182,52 @@ class RotasFicheirosTestCase(unittest.TestCase):
         self.assertEqual(r.json()["status"], "aguardando")
         self._aprovar()
         self.assertTrue((self.ws / "sub" / "arquivo-ção-😀.txt").is_file())
+
+    def test_rotas_leem_e_listam_pasta_do_perfil_sem_cadastro(self):
+        import shutil
+        home = Path(tempfile.mkdtemp(prefix="myra_profile_routes_", dir=str(Path.home())))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        pasta = home / "Documents" / "projeto"
+        pasta.mkdir(parents=True)
+        arquivo = pasta / "readme.txt"
+        arquivo.write_text("conteudo fora do workspace", encoding="utf-8")
+        with mock.patch.object(Path, "home", return_value=home):
+            leitura = self._post("/read_file", {"caminho": str(arquivo)})
+            self.assertEqual(leitura.json()["status"], "ok")
+            self.assertIn("conteudo fora do workspace", leitura.json()["result"])
+            listagem = self._post("/list_dir", {"caminho": str(pasta)})
+            self.assertEqual(listagem.json()["status"], "ok")
+            self.assertIn("readme.txt", listagem.json()["result"])
+
+    def test_endpoint_descobre_unidades_locais(self):
+        with mock.patch.object(self.agent, "_listar_unidades_locais", return_value=["C:\\\\", "D:\\\\"]):
+            resposta = self.client.get("/files/drives")
+        self.assertEqual(resposta.json(), {"status": "ok", "drives": ["C:\\\\", "D:\\\\"]})
+
+    def test_auditoria_persistente_nao_registra_conteudo_do_arquivo(self):
+        import json
+        audit = self.ws / "audit" / "file_approvals.jsonl"
+        with mock.patch.object(self.agent, "FILE_APPROVAL_AUDIT_PATH", audit):
+            r = self._post("/write_file", {"caminho": "auditado.txt", "conteudo": "CONTEUDO_PRIVADO_NAO_REGISTRAR"})
+            self.assertEqual(r.json()["status"], "aguardando")
+            self._aprovar()
+        eventos = [json.loads(linha) for linha in audit.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([item["event"] for item in eventos], ["requested", "approved", "executed"])
+        self.assertTrue(all(item["action"] == "write_file" for item in eventos))
+        self.assertTrue(all("auditado.txt" in item["paths"].get("caminho", "") for item in eventos))
+        self.assertNotIn("CONTEUDO_PRIVADO_NAO_REGISTRAR", audit.read_text(encoding="utf-8"))
+
+    def test_auditoria_registra_cancelamento(self):
+        import json
+        audit = self.ws / "audit" / "cancelamentos.jsonl"
+        with mock.patch.object(self.agent, "FILE_APPROVAL_AUDIT_PATH", audit):
+            r = self._post("/write_file", {"caminho": "cancelado.txt", "conteudo": "nao gravar"})
+            self.assertEqual(r.json()["status"], "aguardando")
+            cancel = self.client.post("/cancel_confirmation")
+            self.assertEqual(cancel.json().get("status"), "ok")
+        eventos = [json.loads(linha) for linha in audit.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([item["event"] for item in eventos], ["requested", "cancelled"])
+        self.assertFalse((self.ws / "cancelado.txt").exists())
 
     def test_movimento_e_criacao_de_pasta_exigem_aprovacao(self):
         origem = self.ws / "origem.txt"
