@@ -488,18 +488,14 @@ myra-agent/
 
 ## Roadmap
 
-The roadmap is maintained in [ROADMAP.md](ROADMAP.md). Documented priorities include:
+The bilingual [ROADMAP.md](ROADMAP.md) is the single source of truth for overall progress, phase status and acceptance criteria. Current priorities (2026-12-04) are:
 
-- Improving the planner's direct responses and tool selection.
-- Better recovery from tool errors and repeated-action loops.
-- Expanding visual observation and verification of completed actions.
-- Persisting task state and history.
-- Developing a clearer desktop experience and notifications.
-- Voice interaction, additional document formats, and broader integrations.
-- More comprehensive automated tests, logging, and security controls.
+- **Phase 35 — Universal file access:** broad read/list/search across user-accessible folders without manual folder-by-folder registration, while preserving protected-system boundaries.
+- **Per-action approval:** the API now pauses file writes/overwrites, directory creation, moves and deletion until the desktop approval card is accepted; installed end-to-end acceptance and persistent audit remain pending.
+- **Phase 36 — GitHub MCP integration:** incorporate the MCP project internally into MYRA, retaining one product and user experience.
+- Continue distribution, voice, installation, security and real end-to-end validation.
 
-Roadmap entries are plans, not promises or claims that a feature is already implemented. Check the roadmap and commit history for the latest state.
-
+Roadmap entries are plans, not promises or claims that a feature is already implemented. Consult the root roadmap for the current status; documents under docs/phases are historical evidence and do not override it.
 ## Security and privacy
 
 MYRA can interact with authenticated browser sessions, files, email, and desktop applications. Treat it as privileged automation software.
@@ -508,7 +504,7 @@ MYRA can interact with authenticated browser sessions, files, email, and desktop
 - **Protect tokens and credentials.** Keep secrets in local configuration/environment variables and ensure they are excluded from Git.
 - **Use a dedicated browser profile.** This reduces the chance of interfering with personal browsing sessions, but does not remove all risk.
 - **Review destructive actions.** Deleting files or email, moving messages, and sending communications can have irreversible consequences.
-- **Limit file access.** Keep the workspace boundary enabled and avoid granting access to directories containing sensitive data.
+- **Protect file changes.** Reads remain limited to configured roots; file writes, overwrites, directory creation, moves and deletion require explicit approval. Do not grant roots containing credentials or other sensitive data.
 - **Review generated code.** Code execution should be limited to trusted workspaces and reviewed before running.
 - **Assume external services receive requests when used.** Websites, search, weather services, YouTube, and email providers may process data needed for those operations.
 - **Do not rely solely on model judgement.** Models can misunderstand page content, choose the wrong tool, or report success incorrectly.

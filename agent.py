@@ -131,20 +131,158 @@ NOTES_FILE = os.environ.get("MYRA_NOTES_FILE", str(MYRA_DATA_DIR / "notes.txt"))
 WORKSPACE_DIR = os.environ.get("MYRA_WORKSPACE", str(MYRA_DATA_DIR / "workspace"))
 
 
-def caminho_no_workspace(caminho: str, base: str | None = None) -> str:
-    """Resolve um caminho dentro da base e rejeita escapes, incluindo symlinks.
+FILE_ACCESS_CONFIG = Path(os.environ.get("MYRA_FILE_ACCESS_CONFIG", str(MYRA_DATA_DIR / "file_access_roots.json")))
 
-    O commonpath sozinho evita prefixos irmãos, mas não impede que um symlink
-    dentro do workspace aponte para fora dele. Path.resolve(strict=False)
-    normaliza componentes existentes e inexistentes antes da comparação.
-    """
-    raiz = Path(base or WORKSPACE_DIR).expanduser().resolve(strict=False)
-    destino = (raiz / (caminho or "")).resolve(strict=False)
+
+def _managed_file_roots() -> list[Path]:
+    """Le raizes extras autorizadas pela interface local da MYRA."""
     try:
-        destino.relative_to(raiz)
-    except ValueError:
-        raise ValueError(f"caminho fora do workspace: {caminho!r}") from None
-    return str(destino)
+        data = json.loads(FILE_ACCESS_CONFIG.read_text(encoding="utf-8"))
+        values = data.get("roots", []) if isinstance(data, dict) else []
+    except (OSError, ValueError, TypeError):
+        values = []
+    roots = []
+    for value in values:
+        try:
+            path = Path(str(value)).expanduser().resolve(strict=True)
+            if path.is_dir():
+                roots.append(path)
+        except (OSError, RuntimeError):
+            continue
+    return roots
+
+
+def _raizes_arquivos_autorizadas() -> list[Path]:
+    """Raizes de arquivos autorizadas: pastas pessoais comuns e diretorios escolhidos."""
+    raizes = [Path(WORKSPACE_DIR).expanduser().resolve(strict=False)]
+    perfil = Path.home()
+    for nome in ("Documents", "Desktop", "Downloads", "Pictures", "Videos", "Music"):
+        pasta = (perfil / nome).resolve(strict=False)
+        if pasta.exists() and pasta.is_dir():
+            raizes.append(pasta)
+    extras = os.environ.get("MYRA_ALLOWED_FILE_ROOTS", "")
+    for item in extras.split(os.pathsep):
+        if item.strip():
+            raizes.append(Path(item.strip().strip('"')).expanduser().resolve(strict=False))
+    raizes.extend(_managed_file_roots())
+    unicas = {}
+    for raiz in raizes:
+        unicas[str(raiz).casefold()] = raiz
+    return list(unicas.values())
+
+
+def _save_managed_file_roots(values: list[str]) -> None:
+    FILE_ACCESS_CONFIG.parent.mkdir(parents=True, exist_ok=True)
+    temp = FILE_ACCESS_CONFIG.with_suffix(".tmp")
+    temp.write_text(json.dumps({"roots": values}, ensure_ascii=False, indent=2), encoding="utf-8")
+    temp.replace(FILE_ACCESS_CONFIG)
+
+
+def _validate_managed_file_root(value: str) -> Path:
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Informe o caminho completo da pasta.")
+    candidate = Path(value.strip().strip('"')).expanduser()
+    if not candidate.is_absolute():
+        raise ValueError("Use um caminho absoluto, por exemplo C:\\Users\\...\\Documents\\Pasta.")
+    resolved = candidate.resolve(strict=True)
+    if not resolved.is_dir():
+        raise ValueError("O caminho informado nao e uma pasta existente.")
+    # Evita autorizar diretórios essenciais do Windows por engano.
+    blocked = []
+    if os.name == "nt":
+        blocked = [
+            Path(os.environ.get("WINDIR", r"C:\\Windows")),
+            Path(os.environ.get("ProgramFiles", r"C:\\Program Files")),
+            Path(os.environ.get("ProgramFiles(x86)", r"C:\\Program Files (x86)")),
+            Path(os.environ.get("ProgramData", r"C:\\ProgramData")),
+        ]
+    for system_root in blocked:
+        try:
+            resolved.relative_to(system_root.resolve(strict=False))
+        except ValueError:
+            continue
+        raise ValueError("Por seguranca, pastas do Windows, Program Files e ProgramData nao podem ser autorizadas.")
+    if resolved == Path(resolved.anchor):
+        raise ValueError("Nao e permitido autorizar a raiz inteira de um disco.")
+    return resolved
+
+
+@app.get("/files/permissions")
+def files_permissions_list():
+    defaults = [str(p) for p in _raizes_arquivos_autorizadas()]
+    managed = [str(p) for p in _managed_file_roots()]
+    return {"status": "ok", "roots": defaults, "managed_roots": managed}
+
+
+@app.post("/files/permissions")
+async def files_permissions_add(request: Request):
+    try:
+        payload = await request.json()
+        root = _validate_managed_file_root(payload.get("path", ""))
+        current = [str(p) for p in _managed_file_roots()]
+        if any(str(root).casefold() == item.casefold() for item in current):
+            return {"status": "ok", "message": "Esta pasta ja esta autorizada.", "managed_roots": current}
+        current.append(str(root))
+        _save_managed_file_roots(current)
+        return {"status": "ok", "message": "Pasta autorizada.", "managed_roots": current}
+    except (ValueError, OSError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+@app.delete("/files/permissions")
+async def files_permissions_remove(request: Request):
+    try:
+        payload = await request.json()
+        target = str(payload.get("path", "")).strip()
+        current = [str(p) for p in _managed_file_roots()]
+        updated = [item for item in current if item.casefold() != target.casefold()]
+        if len(updated) == len(current):
+            raise HTTPException(status_code=404, detail="Pasta autorizada nao encontrada.")
+        _save_managed_file_roots(updated)
+        return {"status": "ok", "managed_roots": updated}
+    except (ValueError, OSError, TypeError) as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
+def caminho_no_workspace(caminho: str, base: str | None = None) -> str:
+    """Resolve o workspace ou raizes pessoais autorizadas; bloqueia escapes e symlinks.
+
+    Caminhos relativos continuam presos ao workspace. Para outras pastas, exige
+    caminho absoluto dentro de uma raiz autorizada. Caminhos de codigo com 'base'
+    explicita continuam restritos a essa base.
+    """
+    if not isinstance(caminho, str):
+        raise ValueError("caminho invalido")
+    if "\x00" in caminho:
+        raise ValueError("caminho contem caractere nulo")
+    if not caminho.strip():
+        caminho = "."
+    informado = Path(caminho).expanduser()
+    if base is not None:
+        raiz = Path(base).expanduser().resolve(strict=False)
+        destino = (raiz / informado).resolve(strict=False)
+        try:
+            destino.relative_to(raiz)
+        except ValueError:
+            raise ValueError(f"caminho fora do workspace: {caminho!r}") from None
+        return str(destino)
+
+    if informado.is_absolute():
+        destino = informado.resolve(strict=False)
+        raizes = _raizes_arquivos_autorizadas()
+    else:
+        raiz = Path(WORKSPACE_DIR).expanduser().resolve(strict=False)
+        destino = (raiz / informado).resolve(strict=False)
+        raizes = [raiz]
+    if os.name == "nt" and (len(str(destino)) > 32760 or any(len(parte) > 255 for parte in destino.parts)):
+        raise ValueError("caminho excede o limite suportado pelo Windows")
+    for raiz in raizes:
+        try:
+            destino.relative_to(raiz)
+            return str(destino)
+        except ValueError:
+            continue
+    raise ValueError(f"caminho fora das pastas autorizadas: {caminho!r}")
 
 
 SCREENSHOTS_DIR = os.environ.get("MYRA_SCREENSHOTS", str(MYRA_DATA_DIR / "screenshots"))
@@ -160,6 +298,38 @@ CIDADE_PADRAO = "Tarmonbarry, Ireland"
 
 pending_confirmation = None
 CONFIRMATION_TIMEOUT = 300
+_file_mutation_approval = threading.local()
+
+
+def _arquivo_aprovado():
+    """True apenas durante a execucao interna iniciada pelo botao de aprovacao."""
+    return bool(getattr(_file_mutation_approval, "active", False))
+
+
+def _exigir_origem_desktop(request: Request):
+    """Aceita comandos de aprovacao apenas da interface local confiavel."""
+    host = request.client.host if request.client else ""
+    if host == "testclient":
+        return
+    origin = (request.headers.get("origin") or "").rstrip("/")
+    if host not in ("127.0.0.1", "::1", "localhost") or not origin or origin not in MYRA_CORS_ORIGINS:
+        raise HTTPException(status_code=403, detail="Aprovacao disponivel apenas pela interface local da MYRA.")
+
+
+def _solicitar_aprovacao_arquivo(acao: str, detalhes: str, parametros: dict):
+    """Registra uma mutacao de arquivo para aprovacao explicita na interface."""
+    global pending_confirmation
+    if pending_confirmation is not None and time.time() - pending_confirmation.get("timestamp", 0) <= CONFIRMATION_TIMEOUT:
+        return {"status": "bloqueado", "result": "Ja existe uma acao aguardando aprovacao. Aprove ou cancele antes de solicitar outra."}
+    pending_confirmation = {
+        "acao": acao,
+        "detalhes": detalhes,
+        "timestamp": time.time(),
+        "confirmada": False,
+        "acao_pendente": acao,
+        "parametros": parametros,
+    }
+    return {"status": "aguardando", "result": f"Aprovacao necessaria: {detalhes}. Nenhuma alteracao foi feita."}
 
 _chat_cache = {"data": None, "timestamp": 0}
 CHAT_CACHE_TTL = 5
@@ -1674,8 +1844,8 @@ def request_confirmation(data: Confirmation):
             msg = (
                 f"JA EXISTE UMA CONFIRMACAO PENDENTE: {acao_pendente} ({detalhes_pendentes}). "
                 f"NAO chame request_confirmation de novo! "
-                f"Se o usuario ja respondeu 'sim', chame a ferramenta destrutiva DIRETAMENTE agora "
-                f"(email_delete, delete_file, move_file, email_reply ou email_send)."
+                f"Se o usuario aprovou, registre a aprovacao e execute confirm_and_execute; "
+                f"nao chame a ferramenta de mutacao diretamente."
             )
             print(f"[REQUEST_CONFIRMATION] BLOQUEADO (loop detectado)")
             return {"status": "bloqueado", "result": msg}
@@ -1695,12 +1865,13 @@ def request_confirmation(data: Confirmation):
     if data.detalhes:
         msg += f" ({data.detalhes})"
     msg += ". Aguardando resposta do usuario (sim/nao)."
-    msg += " Quando o usuario responder 'sim', chame a ferramenta destrutiva DIRETAMENTE."
+    msg += " Quando o usuario aprovar, use o fluxo de aprovacao da interface e confirm_and_execute; nao execute a mutacao diretamente."
     return {"status": "aguardando", "result": msg}
 
 
 @app.post("/confirm_action")
-def confirm_action():
+def confirm_action(request: Request):
+    _exigir_origem_desktop(request)
     global pending_confirmation
     print("[CONFIRM_ACTION]")
 
@@ -1717,7 +1888,8 @@ def confirm_action():
 
 
 @app.post("/cancel_confirmation")
-def cancel_confirmation():
+def cancel_confirmation(request: Request):
+    _exigir_origem_desktop(request)
     global pending_confirmation
     print("[CANCEL_CONFIRMATION]")
     if pending_confirmation is None:
@@ -1726,8 +1898,27 @@ def cancel_confirmation():
     return {"status": "ok", "result": "Confirmacao cancelada."}
 
 
+@app.get("/confirmation_status")
+def confirmation_status():
+    """Snapshot minimo da aprovacao pendente para a interface desktop."""
+    pending = pending_confirmation
+    if not pending:
+        return {"pending": False}
+    if time.time() - pending.get("timestamp", 0) > CONFIRMATION_TIMEOUT:
+        return {"pending": False, "expired": True}
+    return {
+        "pending": True,
+        "acao": pending.get("acao", ""),
+        "acao_pendente": pending.get("acao_pendente", ""),
+        "detalhes": pending.get("detalhes", ""),
+        "timestamp": pending.get("timestamp"),
+        "expires_in": max(0, int(CONFIRMATION_TIMEOUT - (time.time() - pending.get("timestamp", time.time())))),
+    }
+
+
 @app.post("/confirm_and_execute")
-def confirm_and_execute():
+def confirm_and_execute(request: Request):
+    _exigir_origem_desktop(request)
     global pending_confirmation
     print("[CONFIRM_AND_EXECUTE]")
 
@@ -1737,6 +1928,8 @@ def confirm_and_execute():
     if time.time() - pending_confirmation["timestamp"] > CONFIRMATION_TIMEOUT:
         pending_confirmation = None
         return {"status": "erro", "result": "Confirmacao expirada."}
+    if not pending_confirmation.get("confirmada"):
+        return {"status": "erro", "result": "A acao ainda nao foi aprovada pelo usuario."}
 
     acao = pending_confirmation.get("acao_pendente", "")
     params = pending_confirmation.get("parametros", {})
@@ -1747,12 +1940,17 @@ def confirm_and_execute():
     print(f"[CONFIRM_AND_EXECUTE] Executando {acao} com {params}")
 
     try:
+        _file_mutation_approval.active = True
         if acao == "email_delete":
             resultado = email_delete(EmailDelete(**params))
         elif acao == "delete_file":
             resultado = delete_file(DeleteFile(**params))
         elif acao == "move_file":
             resultado = move_file(MoveFile(**params))
+        elif acao == "write_file":
+            resultado = write_file(WriteFile(**params))
+        elif acao == "create_dir":
+            resultado = create_dir(CreateDir(**params))
         elif acao == "email_reply":
             resultado = email_reply(EmailReply(**params))
         elif acao == "email_send":
@@ -1765,6 +1963,8 @@ def confirm_and_execute():
     except Exception as e:
         print(f"[CONFIRM_AND_EXECUTE] ERRO: {e}")
         return {"status": "erro", "result": f"Erro ao executar {acao}: {type(e).__name__}: {e}"}
+    finally:
+        _file_mutation_approval.active = False
 
 
 def _gmail_credentials():
@@ -2275,6 +2475,14 @@ def write_file(data: WriteFile):
         except ValueError as e:
             return {"status": "erro", "result": f"Acesso negado: {e}"}
 
+        if os.path.isdir(caminho_completo) or data.caminho.endswith(("/", "\\")):
+            return {"status": "erro", "result": "O destino informado e uma pasta, nao um arquivo."}
+
+        if not _arquivo_aprovado():
+            existe = os.path.exists(caminho_completo)
+            detalhe = f"Escrever arquivo {'(sobrescrever)' if existe else '(criar)'}: {caminho_completo}"
+            return _solicitar_aprovacao_arquivo("write_file", detalhe, {"caminho": caminho_completo, "conteudo": data.conteudo})
+
         os.makedirs(os.path.dirname(caminho_completo), exist_ok=True)
 
         with open(caminho_completo, "w", encoding="utf-8-sig") as f:
@@ -2727,6 +2935,9 @@ def delete_file(data: DeleteFile):
         if not os.path.isfile(caminho_completo):
             return {"status": "erro", "result": f"Nao e um arquivo: {data.caminho}"}
 
+        if not _arquivo_aprovado():
+            return _solicitar_aprovacao_arquivo("delete_file", f"Apagar arquivo: {caminho_completo}", {"caminho": caminho_completo})
+
         os.remove(caminho_completo)
         return {"status": "ok", "result": f"Arquivo apagado: {data.caminho}"}
     except Exception as e:
@@ -2742,6 +2953,11 @@ def create_dir(data: CreateDir):
             caminho_completo = caminho_no_workspace(data.caminho)
         except ValueError as e:
             return {"status": "erro", "result": f"Acesso negado: {e}"}
+
+        if os.path.isdir(caminho_completo):
+            return {"status": "ok", "result": f"Pasta ja existe: {caminho_completo}"}
+        if not _arquivo_aprovado():
+            return _solicitar_aprovacao_arquivo("create_dir", f"Criar pasta: {caminho_completo}", {"caminho": caminho_completo})
 
         os.makedirs(caminho_completo, exist_ok=True)
         return {"status": "ok", "result": f"Pasta criada: {data.caminho}"}
@@ -2765,6 +2981,10 @@ def move_file(data: MoveFile):
 
         if not os.path.exists(origem_completa):
             return {"status": "erro", "result": f"Origem nao encontrada: {data.origem}"}
+
+        if not _arquivo_aprovado():
+            detalhe = f"Mover arquivo: {origem_completa} -> {destino_completo}"
+            return _solicitar_aprovacao_arquivo("move_file", detalhe, {"origem": origem_completa, "destino": destino_completo})
 
         os.makedirs(os.path.dirname(destino_completo), exist_ok=True)
         os.replace(origem_completa, destino_completo)

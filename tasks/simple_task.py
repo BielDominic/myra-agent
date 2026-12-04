@@ -1376,13 +1376,14 @@ Se o objetivo pede explicitamente uma informacao meteorologica (por exemplo,
 
 Se o objetivo menciona CRIAR, ESCREVER ou SALVAR arquivo:
   -> use write_file(caminho, conteudo).
-  Exemplos: "escreve um arquivo texto.txt com ola".
+  Caminho relativo usa o workspace; para Documentos, Desktop, Downloads, Imagens, Videos ou Musica, use caminho absoluto.
+  Exemplos: "escreve um arquivo texto.txt com ola" ou "cria C:\\Users\\...\\Documents\\nota.txt".
 
 Se o objetivo menciona LER ou MOSTRAR arquivo:
-  -> use read_file(caminho) ou list_dir.
+  -> use read_file(caminho) ou list_dir. Caminho absoluto e permitido apenas dentro das pastas pessoais autorizadas.
 
 Se o objetivo menciona LISTAR arquivos de uma pasta:
-  -> use list_dir(caminho).
+  -> use list_dir(caminho), com caminho absoluto para pastas fora do workspace.
 
 Se o objetivo menciona APAGAR ou DELETAR arquivo:
   -> use delete_file(caminho).

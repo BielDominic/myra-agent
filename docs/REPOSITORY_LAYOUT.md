@@ -22,14 +22,22 @@
 - docs/context-history/: previous handoff/context snapshots.
 - docs/project-notes/: development notes and scratch records.
 
-## Documentation
+## Documentation and roadmap ownership
 
-- README.md: product overview, install links and developer entry point.
+- ROADMAP.md: **single source of truth** for overall progress, phase status, current priorities and acceptance checklists (PT-BR and EN).
+- README.md: product overview, install links and developer entry point; links to the root roadmap.
 - INSTALL_WINDOWS.md: Windows installation steps.
-- ROADMAP.md: bilingual feature status and planned work.
 - ARCHITECTURE.md: system architecture.
 - docs/PLUGIN_ARCHITECTURE.md: plugin lifecycle, package contract and security.
 - docs/REPOSITORY_LAYOUT.md: this file.
+- docs/phases/README.md: index of historical phase documents plus links to active phases 35 and 36.
+- Individual documents under docs/phases/: historical implementation/validation evidence; they must not maintain a competing global percentage or override the root roadmap.
+
+## Current documentation priorities (2026-12-04)
+
+- Phase 35: universal user-accessible file reading/listing/search without manual folder-by-folder registration, with explicit approval before file mutations.
+- Phase 36: integrate the GitHub MCP project internally into MYRA; do not create a separate MYRA product or user experience.
+- Keep all phase checklists and their PT-BR/EN summaries aligned in ROADMAP.md. Do not infer completion from documentation alone; require code inspection and relevant tests.
 
 ## Cleanup rules
 

@@ -767,3 +767,24 @@ body[data-theme="light"] .assistant-prose a{color:#087f9b}
 .assistant-prose td{color:var(--text,#d8d5e2)}
 .assistant-prose tr:last-child td{border-bottom:0}.assistant-prose th:last-child,.assistant-prose td:last-child{border-right:0}
 body[data-theme="light"] .assistant-prose th{background:#f0eaff;color:#30224d}body[data-theme="light"] .assistant-prose td{color:#293248}
+
+.file-permissions-panel{margin:18px 0 12px;padding:15px;border:1px solid var(--line2);border-radius:10px;background:var(--surface,rgba(18,19,29,.55))}
+.file-permissions-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.file-permissions-heading h3{margin:0;font:600 13px var(--display);color:var(--text)}
+.file-permissions-heading p{margin:5px 0 12px;font-size:10px;line-height:1.5;color:var(--muted)}
+.file-permissions-add{display:flex;gap:8px;align-items:center}
+.file-permissions-add input{flex:1;min-width:0;padding:10px 11px;border:1px solid var(--line2);border-radius:7px;background:#11131d;color:var(--text);font:10px var(--mono)}
+.file-permissions-add button{white-space:nowrap}
+.file-permissions-status{padding:9px 0;font-size:10px;color:var(--muted)}
+.file-permissions-list{display:grid;gap:7px}
+.file-permission-item{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid var(--line);border-radius:7px;background:rgba(255,255,255,.018)}
+.file-permission-details{display:grid;gap:4px;min-width:0}
+.file-permission-details b{font-size:10px;color:var(--text)}
+.file-permission-details small{font:9px var(--mono);color:var(--muted);overflow-wrap:anywhere}
+.file-permission-tag{font-size:8px;letter-spacing:.08em;color:#71cbb4}
+.file-permissions-empty{padding:14px;text-align:center;color:var(--muted);font-size:10px}
+.file-permission-item .danger{color:#e59b9b;border-color:#a64b4b55}
+.file-permissions-add button:disabled{opacity:.55;cursor:wait}
+body[data-theme="light"] .file-permissions-panel{background:#fff;border-color:#cbd5e1}
+body[data-theme="light"] .file-permissions-add input{background:#fff;color:#182235;border-color:#cbd5e1}
+@media(max-width:700px){.file-permissions-add{align-items:stretch;flex-direction:column}.file-permissions-add button{width:100%}.file-permission-item{align-items:flex-start}}

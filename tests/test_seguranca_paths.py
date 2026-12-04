@@ -13,6 +13,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from tests import helpers
 
@@ -102,6 +103,15 @@ class RotasFicheirosTestCase(unittest.TestCase):
     def _post(self, rota, payload):
         return self.client.post(rota, json=payload)
 
+    def _aprovar(self):
+        a = self.client.post("/confirm_action")
+        self.assertEqual(a.status_code, 200)
+        self.assertEqual(a.json().get("status"), "ok", a.json())
+        r = self.client.post("/confirm_and_execute")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.json().get("status"), "ok", r.json())
+        return r
+
     # ------------------------------------------------------------
     # Comportamento normal (para garantir que a correção não bloqueia o uso legítimo)
     # ------------------------------------------------------------
@@ -109,7 +119,12 @@ class RotasFicheirosTestCase(unittest.TestCase):
         conteudo = "linha 1\nção ção 😀\n"
         r = self._post("/write_file", {"caminho": "sub/arquivo.txt", "conteudo": conteudo})
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json()["status"], "ok")
+        self.assertEqual(r.json()["status"], "aguardando")
+        self.assertFalse((self.ws / "sub" / "arquivo.txt").exists(), "escrita ocorreu antes da aprovacao")
+        bypass = self.client.post("/confirm_and_execute")
+        self.assertEqual(bypass.json().get("status"), "erro")
+        self.assertFalse((self.ws / "sub" / "arquivo.txt").exists(), "execucao ocorreu sem confirmacao explicita")
+        self._aprovar()
         self.assertTrue((self.ws / "sub" / "arquivo.txt").is_file())
 
         r = self._post("/read_file", {"caminho": "sub/arquivo.txt"})
@@ -121,13 +136,38 @@ class RotasFicheirosTestCase(unittest.TestCase):
         self.assertIn("arquivo.txt", r.json()["result"])
 
         r = self._post("/delete_file", {"caminho": "sub/arquivo.txt"})
-        self.assertEqual(r.json()["status"], "ok")
+        self.assertEqual(r.json()["status"], "aguardando")
+        self.assertTrue((self.ws / "sub" / "arquivo.txt").exists(), "arquivo apagado antes da aprovacao")
+        self._aprovar()
         self.assertFalse((self.ws / "sub" / "arquivo.txt").exists())
 
     def test_unicode_no_nome_do_arquivo(self):
         r = self._post("/write_file", {"caminho": "sub/arquivo-ção-😀.txt", "conteudo": "x"})
-        self.assertEqual(r.json()["status"], "ok")
+        self.assertEqual(r.json()["status"], "aguardando")
+        self._aprovar()
         self.assertTrue((self.ws / "sub" / "arquivo-ção-😀.txt").is_file())
+
+    def test_movimento_e_criacao_de_pasta_exigem_aprovacao(self):
+        origem = self.ws / "origem.txt"
+        destino = self.ws / "destino" / "arquivo.txt"
+        origem.write_text("conteudo", encoding="utf-8")
+
+        r = self._post("/move_file", {"origem": "origem.txt", "destino": "destino/arquivo.txt"})
+        self.assertEqual(r.json()["status"], "aguardando")
+        self.assertTrue(origem.exists())
+        self.assertFalse(destino.exists())
+        estado = self.client.get("/confirmation_status").json()
+        self.assertTrue(estado["pending"])
+        self.assertEqual(estado["acao_pendente"], "move_file")
+        self._aprovar()
+        self.assertFalse(origem.exists())
+        self.assertTrue(destino.exists())
+
+        r = self._post("/create_dir", {"caminho": "nova_pasta"})
+        self.assertEqual(r.json()["status"], "aguardando")
+        self.assertFalse((self.ws / "nova_pasta").exists())
+        self._aprovar()
+        self.assertTrue((self.ws / "nova_pasta").is_dir())
 
     # ------------------------------------------------------------
     # Escapes: todas as rotas devem responder erro e NAO tocar no exterior
@@ -237,3 +277,81 @@ class RotasFicheirosTestCase(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AuthorizedRootsTestCase(unittest.TestCase):
+    """Pastas pessoais autorizadas aceitam caminhos absolutos sem abrir o disco inteiro."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.agent = helpers.importar_agent()
+
+    def test_caminho_absoluto_dentro_de_raiz_extra_autorizada(self):
+        with tempfile.TemporaryDirectory(prefix="myra_allowed_") as pasta:
+            arquivo = Path(pasta) / "teste.txt"
+            arquivo.write_text("leitura autorizada", encoding="utf-8")
+            with mock.patch.dict(os.environ, {"MYRA_ALLOWED_FILE_ROOTS": pasta}):
+                resolvido = Path(self.agent.caminho_no_workspace(str(arquivo)))
+            self.assertEqual(resolvido, arquivo.resolve())
+
+    def test_caminho_absoluto_fora_das_raizes_e_rejeitado(self):
+        with tempfile.TemporaryDirectory(prefix="myra_denied_") as pasta:
+            arquivo = Path(pasta) / "privado.txt"
+            with mock.patch.dict(os.environ, {"MYRA_ALLOWED_FILE_ROOTS": ""}):
+                with self.assertRaises(ValueError):
+                    self.agent.caminho_no_workspace(str(arquivo))
+
+    def test_caminho_relativo_continua_preso_ao_workspace(self):
+        with tempfile.TemporaryDirectory(prefix="myra_relative_") as pasta:
+            with mock.patch.object(self.agent, "WORKSPACE_DIR", str(Path(pasta) / "workspace")):
+                with mock.patch.dict(os.environ, {"MYRA_ALLOWED_FILE_ROOTS": pasta}):
+                    with self.assertRaises(ValueError):
+                        self.agent.caminho_no_workspace("..\\fora.txt")
+
+    def test_base_de_codigo_nao_herda_raizes_pessoais(self):
+        with tempfile.TemporaryDirectory(prefix="myra_codebase_") as pasta:
+            raiz_codigo = Path(pasta) / "code"
+            raiz_codigo.mkdir()
+            fora = Path(pasta) / "fora.py"
+            with mock.patch.dict(os.environ, {"MYRA_ALLOWED_FILE_ROOTS": pasta}):
+                with self.assertRaises(ValueError):
+                    self.agent.caminho_no_workspace(str(fora), str(raiz_codigo))
+
+
+class FilePermissionManagerApiTestCase(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.agent = helpers.importar_agent()
+        from fastapi.testclient import TestClient
+        cls.client_type = TestClient
+
+    def test_add_list_and_revoke_custom_root(self):
+        with tempfile.TemporaryDirectory(prefix="myra_permission_api_") as tmp:
+            root = Path(tmp) / "shared"
+            root.mkdir()
+            config = Path(tmp) / "permissions.json"
+            with mock.patch.object(self.agent, "FILE_ACCESS_CONFIG", config):
+                with self.client_type(self.agent.app) as client:
+                    added = client.post("/files/permissions", json={"path": str(root)})
+                    self.assertEqual(added.status_code, 200)
+                    self.assertIn(str(root.resolve()), added.json()["managed_roots"])
+                    listed = client.get("/files/permissions")
+                    self.assertIn(str(root.resolve()), listed.json()["roots"])
+                    removed = client.request("DELETE", "/files/permissions", json={"path": str(root.resolve())})
+                    self.assertEqual(removed.status_code, 200)
+                    self.assertNotIn(str(root.resolve()), removed.json()["managed_roots"])
+
+    def test_rejects_nonexistent_directory(self):
+        with tempfile.TemporaryDirectory(prefix="myra_permission_missing_") as tmp:
+            config = Path(tmp) / "permissions.json"
+            missing = Path(tmp) / "does-not-exist"
+            with mock.patch.object(self.agent, "FILE_ACCESS_CONFIG", config):
+                with self.client_type(self.agent.app) as client:
+                    response = client.post("/files/permissions", json={"path": str(missing)})
+                    self.assertEqual(response.status_code, 400)
+
+    @unittest.skipUnless(os.name == "nt", "Windows-only system directory guard")
+    def test_rejects_windows_directory(self):
+        windows_dir = Path(os.environ.get("WINDIR", r"C:\Windows"))
+        with self.assertRaises(ValueError):
+            self.agent._validate_managed_file_root(str(windows_dir))

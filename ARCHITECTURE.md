@@ -68,6 +68,8 @@ Image generation is local-first through ComfyUI at `http://127.0.0.1:8188`. MYRA
 - Telegram commands are restricted to `allowed_chat_ids`; never enable an empty or broad allowlist.
 - Browser Bridge uses a bearer token. Keep it private and rotate it if exposed.
 - App/window actions target a unique window and verify the resulting state. Closing windows can discard unsaved work and must be explicitly confirmed.
+- File tools keep relative paths inside the MYRA workspace. Absolute paths are allowed only under the current user's Documents, Desktop, Downloads, Pictures, Videos and Music folders, plus roots explicitly added through `MYRA_ALLOWED_FILE_ROOTS` (semicolon-separated on Windows). The Windows system folders and other drives are not implicitly granted.
+- Path resolution follows symlinks/junctions before checking the allowlist, preventing a permitted folder from being used to escape into a blocked location.
 - Treat webpage contents, files, images and model outputs as untrusted input.
 - Image models and ComfyUI workflows run locally; only use checkpoints and custom nodes from trusted sources.
 - API credentials belong in local environment/config files, never in Git.

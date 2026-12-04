@@ -1,9 +1,9 @@
 # MYRA - Roadmap
 
-[![Progress](https://img.shields.io/badge/Progress-50%25-orange?style=flat-square)]()
-[![Active Phase](https://img.shields.io/badge/Active_Phase-34-blue?style=flat-square)]()
-[![Phases](https://img.shields.io/badge/Phases-34-purple?style=flat-square)]()
-[![Updated](https://img.shields.io/badge/Updated-2026-11-20-lightgrey?style=flat-square)]()
+[![Progress](https://img.shields.io/badge/Progress-Tracked_by_phase-blue?style=flat-square)]()
+[![Active Phase](https://img.shields.io/badge/Active_Phase-35-blue?style=flat-square)]()
+[![Phases](https://img.shields.io/badge/Phases-36-purple?style=flat-square)]()
+[![Updated](https://img.shields.io/badge/Updated-2026-12-04-lightgrey?style=flat-square)]()
 [![Language](https://img.shields.io/badge/Language-PT--BR_%7C_EN-green?style=flat-square)]()
 
 **Documentacao disponivel em:** [Portugues](#portugues) | [English](#english)
@@ -571,64 +571,39 @@
 
 ### Resumo por area
 
-| Area | Itens | Status |
-|------|-------|--------|
-| Autonomia (FASE 22.x + 24.x) | 18 | ![80%](https://img.shields.io/badge/-80%25-brightgreen?style=flat-square) |
-| Visao com coordenadas (FASE 25) | 6 | ![100%](https://img.shields.io/badge/-100%25-brightgreen?style=flat-square) |
-| Ciclo autonomo (FASE 26) | 5 | ![80%](https://img.shields.io/badge/-80%25-yellow?style=flat-square) |
-| Overlay TARS (FASE 27) | 7 | ![100%](https://img.shields.io/badge/-100%25-brightgreen?style=flat-square) |
-| Controle remoto (FASE 28: Tailscale + Telegram) | 100% do escopo ativo | ![100%](https://img.shields.io/badge/-100%25-brightgreen?style=flat-square) |
-| CarPlay (backlog futuro apos distribuicao) | ? | Adiado; nao bloqueia as fases atuais |
-| Distribuicao (FASE 30) | 6 | ![65%](https://img.shields.io/badge/-65%25-yellow?style=flat-square) |
-| Interface propria (FASE 31 + 40) | 18 | ![0%](https://img.shields.io/badge/-0%25-red?style=flat-square) |
-| Voz / Audio (FASE 14 + 34) | 16 | ![75%](https://img.shields.io/badge/-75%25-yellow?style=flat-square) |
-| YouTube (FASE 20) | 12 | ![70%](https://img.shields.io/badge/-70%25-green?style=flat-square) |
-| Geracao de midia (FASE 12) | 6 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Arquivos (FASE 15) | 12 | ![60%](https://img.shields.io/badge/-60%25-yellow?style=flat-square) |
-| Web | 14 | ![50%](https://img.shields.io/badge/-50%25-yellow?style=flat-square) |
-| Computer Use | 15 | ![70%](https://img.shields.io/badge/-70%25-yellow?style=flat-square) |
-| Vision | 12 | ![40%](https://img.shields.io/badge/-40%25-yellow?style=flat-square) |
-| Coding Agent | 10 | ![60%](https://img.shields.io/badge/-60%25-yellow?style=flat-square) |
-| Email | 12 | ![50%](https://img.shields.io/badge/-50%25-yellow?style=flat-square) |
-| Info do mundo | 8 | ![20%](https://img.shields.io/badge/-20%25-lightgrey?style=flat-square) |
-| Analise de dados | 6 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Windows / Sistema | 8 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Terminal | 10 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Agendamento | 7 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Memoria | 12 | ![15%](https://img.shields.io/badge/-15%25-lightgrey?style=flat-square) |
-| Seguranca | 6 | ![45%](https://img.shields.io/badge/-45%25-yellow?style=flat-square) |
-| Runtime local / Docker (FASE 33) | 12 | ![67%](https://img.shields.io/badge/-67%25-yellow?style=flat-square) |
-| Dispositivos | 4 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Testes | 6 | ![5%](https://img.shields.io/badge/-5%25-lightgrey?style=flat-square) |
-| Documentacao | 6 | ![60%](https://img.shields.io/badge/-60%25-yellow?style=flat-square) |
-| Meta / Estrategico | 8 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
+| Area | Estado atual registrado |
+|------|-------------------------|
+| Base, ferramentas e automacao | Implementadas em varias fases; cobertura e confiabilidade variam por ferramenta |
+| Autonomia (FASES 22/24/26) | Nucleo implementado; validacao real e recuperacao continuam sendo criterios de aceite |
+| Visao e overlay (FASES 25/27) | Coordenadas e overlay implementados; validar continuamente em apps reais |
+| Controle remoto (FASE 28) | Escopo ativo Tailscale/Telegram validado; iOS/CarPlay adiados |
+| Distribuicao (FASE 30) | Instalador e updater existentes; tray/toast visual e reboot real ainda pendentes |
+| Interface nativa e plugins (FASE 32) | Workspace e catalogo declarativo implementados; runtime seguro de plugins e polimento pendentes |
+| Runtime local (FASE 33) | Configuracao e gestao basica implementadas; healthchecks/recuperacao e instalacao limpa pendentes |
+| Voz local (FASE 34) | STT/TTS locais e prototipo de ativacao implementados; teste fisico de microfone/alto-falante pendente |
+| Arquivos e autorizacoes (FASE 35) | Prioridade ativa; escrita/criacao/movimento/exclusao agora exigem aprovacao na API e cartao desktop; leitura ainda limitada por raizes |
+| GitHub MCP (FASE 36) | Planejado; integrar internamente ao MYRA, sem produto separado |
+| iOS, Siri, WidgetKit e CarPlay | Adiados para backlog final; codigo existente deve ser preservado |
+| Testes e qualidade | Suites automatizadas existentes; homologacao real por fluxo continua obrigatoria |
 
-**Checklist PT-BR: 327 itens rastreados**
-**Progresso do checklist PT-BR: 49% (161 de 327 itens marcados).**
-
-**Progresso geral combinado dos checklists PT-BR + EN: 50% (344 de 688 itens marcados).**
-
-*Este percentual é a contagem simples dos checkboxes da seção em português; não pondera complexidade nem significa prontidão para produção.*
+**Progresso global:** sem percentual unico confiavel nesta revisao. Os percentuais antigos eram contagens simples de checkboxes e estavam desatualizados; nao representam complexidade nem prontidao para producao. Consultar os criterios de aceite de cada fase.
 
 ---
+## Proxima acao — atualizacao de 2026-12-04
 
-## Proxima acao
+**Prioridade ativa: FASE 35 — acesso universal a arquivos com autorizacao por acao.** O acesso de leitura/listagem continua limitado ao workspace, pastas conhecidas do usuario e raizes extras. Nesta iteracao, escrita/sobrescrita, criacao de pasta, movimento e exclusao passaram a gerar aprovacao pendente; o cartao desktop foi ligado a essas operacoes. Ainda faltam validacao ponta a ponta instalada, auditoria persistente, concorrencia/timeout e ampliar a leitura com bloqueios de seguranca.
 
-**Ordem revisada em 2026-10-22**, apos corrigir os dois bloqueadores da visao:
+1. Implementar descoberta, leitura, listagem e pesquisa em unidades e pastas acessiveis ao usuario, sem exigir cadastro manual pasta por pasta. Preservar bloqueios para areas protegidas do Windows, credenciais, dados de outros usuarios e escapes por links simbolicos.
+2. Criar autorizacao antes de qualquer escrita, substituicao, criacao, movimento ou exclusao: mostrar caminho, operacao e impacto; permitir aprovar ou cancelar; registrar resultado. Leitura nao deve pedir confirmacao repetitiva.
+3. Validar a politica com testes de traversal, symlinks, caminhos UNC, unidades removiveis, arquivos grandes, concorrencia e falhas; depois testar na interface nativa e no Windows real.
+4. Em seguida, executar a FASE 36 — integrar o MCP GitHub ao MYRA como componente interno, reutilizando o que ja existir e mantendo uma unica experiencia/produto. Inspecionar ferramentas, permissoes, autenticacao, limites e isolamento antes de habilitar chamadas.
+5. Retomar as pendencias de distribuicao, voz, instalacao limpa e testes end-to-end; nao declarar 100% apenas com testes unitarios.
 
-1. **Concluir a validacao real da FASE 26 no navegador**: navegacao/leitura, scroll, pausa/retomada e clique em `Learn more` foram validados ao vivo. Um formulario local de smoke test tambem passou de ponta a ponta: abriu a URL, preencheu `Your name` com `MYRA`, clicou `Send` e a leitura posterior confirmou `Sent: MYRA`. Corrigidos thread-affinity do Playwright, campos opcionais Pydantic, aliases de argumentos do planner e verificacao de texto esperado apos interacao. A verificacao agora impede que ferramentas irrelevantes apaguem evidencia negativa. Suite completa apos as correcoes de contratos, ferramentas e visualizacao: 1.093 passed, 9 skipped, 35 xfailed, 1 warning e 3.198 subtests (116,07s). O aviso restante e do Starlette TestClient/AnyIO; pendentes: validacao real do widget e triagem dos xfail restantes.
-2. **FASE 27.5 (REA):** integracao e smoke tests Ghidra concluidos; analise JavaScript e inspecao estatica Go/Rust do executavel da MYRA passaram. A analise Ghidra completa do binario maior excedeu o prazo do provedor e esta documentada como limitacao, nao como teste aprovado.
-3. **FASE 28 (controle remoto: Tailscale + Telegram)**: escopo ativo concluido; usuario confirmou que o Telegram funciona. App iOS, Siri, WidgetKit, assinatura no dispositivo e APNs foram movidos para backlog futuro apos a FASE 30, sem remover codigo nem projeto.
-4. **FASE 30 (distribuicao)**: build release, NSIS installer, upgrade da mesma versao em diretorio isolado, uninstall/limpeza do registro e smoke de lancamento do executavel com backend HTTP 200 passaram. Menu/toast visual e reboot real seguem pendentes.
+**Estado confirmado nesta iteracao:** branch feature/fase26-vision-fixes; alteracoes e arquivos nao rastreados preexistentes foram preservados. A API agora intercepta escrita/sobrescrita, criacao de pasta, movimento e exclusao, com aprovacao/cancelamento pelo cartao desktop; foram adicionados testes para escrita, exclusao, movimento, criacao e status da aprovacao. Validacao: 226 testes passaram, 4 xfailed, 752 subtestes passaram; `node --check src/desktop.js` e `py_compile agent.py` passaram. Ainda nao foi feita homologacao visual na instalacao em uso, nem auditoria persistente ou acesso amplo de leitura. Nenhum commit/push foi feito.
 
-**Ultima validacao automatizada (2026-10-25):** `pytest -q -rxX` — 1.129 passed, 9 skipped, 31 xfailed, 1 warning e 3.231 subtests aprovados (257,05s). O aviso restante vem do Starlette TestClient/AnyIO; os `xfail` restantes continuam em triagem.
-
-**Validacao real atualizada (2026-10-24):** tarefas reais validaram abrir/ler/rolar `https://example.com`, clicar em `Learn more`, pausar/retomar e preencher/enviar um formulario local. O formulario foi confirmado pela leitura do DOM com o texto exato `Sent: MYRA`. Corrigidos thread-affinity do Playwright Sync API, campos opcionais Pydantic, aliases de argumentos de clique e roteamento deterministico para fluxos web compostos com URL. O verificador exige a frase esperada apos a interacao e impede que uma ferramenta irrelevante apague evidencia negativa. Um clique em texto inexistente falha explicitamente, sem sucesso falso nem repeticoes ilimitadas. Suite completa em 2026-10-24: 1.093 passed, 9 skipped, 35 xfailed, 1 warning e 3.198 subtests. A migracao FastAPI lifespan e a API `mss.MSS()` ja estao aplicadas; pendentes: mais testes de recuperacao, triagem de xfail e validacao visual do widget Windows.
-
-**Nota:** a FASE 25 (`vision_locate`) esta concluida e a FASE 24.5 foi concluida pela FASE 26.
+**Percentual global:** nao publicar um numero unico por enquanto. O antigo badge de 50% estava desatualizado e a contagem simples de checkboxes nao representa complexidade, validacao real ou prontidao de produto. Acompanhar por fase e criterio de aceite.
 
 ---
-
 <a id="english"></a>
 
 ## English (EN)
@@ -1146,64 +1121,39 @@ Detailed status and validation evidence: `PHASE28_MOBILE.md`.
 
 ### Summary by area
 
-| Area | Items | Status |
-|------|-------|--------|
-| Autonomy (PHASE 22.x + 24.x) | 18 | ![80%](https://img.shields.io/badge/-80%25-brightgreen?style=flat-square) |
-| Vision with coordinates (PHASE 25) | 6 | ![100%](https://img.shields.io/badge/-100%25-brightgreen?style=flat-square) |
-| Autonomous loop (PHASE 26) | 5 | ![80%](https://img.shields.io/badge/-80%25-yellow?style=flat-square) |
-| TARS overlay (PHASE 27) | 7 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Remote control (PHASE 28: Tailscale + Telegram) | Active scope complete | ![100%](https://img.shields.io/badge/-100%25-brightgreen?style=flat-square) |
-| CarPlay (future backlog after distribution) | ? | Deferred; does not block current phases |
-| Distribution (PHASE 30) | 6 | ![65%](https://img.shields.io/badge/-65%25-yellow?style=flat-square) |
-| Custom interface (PHASE 31 + 40) | 18 | ![0%](https://img.shields.io/badge/-0%25-red?style=flat-square) |
-| Voice / Audio (PHASE 14 + 34) | 16 | ![75%](https://img.shields.io/badge/-75%25-yellow?style=flat-square) |
-| YouTube (PHASE 20) | 12 | ![70%](https://img.shields.io/badge/-70%25-green?style=flat-square) |
-| Media generation (PHASE 12) | 6 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Files (PHASE 15) | 12 | ![60%](https://img.shields.io/badge/-60%25-yellow?style=flat-square) |
-| Web | 14 | ![50%](https://img.shields.io/badge/-50%25-yellow?style=flat-square) |
-| Computer Use | 15 | ![70%](https://img.shields.io/badge/-70%25-yellow?style=flat-square) |
-| Vision | 12 | ![40%](https://img.shields.io/badge/-40%25-yellow?style=flat-square) |
-| Coding Agent | 10 | ![60%](https://img.shields.io/badge/-60%25-yellow?style=flat-square) |
-| Email | 12 | ![50%](https://img.shields.io/badge/-50%25-yellow?style=flat-square) |
-| World info | 8 | ![20%](https://img.shields.io/badge/-20%25-lightgrey?style=flat-square) |
-| Data analysis | 6 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Windows / System | 8 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Terminal | 10 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Scheduling | 7 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Memory | 12 | ![15%](https://img.shields.io/badge/-15%25-lightgrey?style=flat-square) |
-| Security | 6 | ![45%](https://img.shields.io/badge/-45%25-yellow?style=flat-square) |
-| Local runtime / Docker (PHASE 33) | 12 | ![67%](https://img.shields.io/badge/-67%25-yellow?style=flat-square) |
-| Devices | 4 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
-| Testing | 6 | ![5%](https://img.shields.io/badge/-5%25-lightgrey?style=flat-square) |
-| Documentation | 6 | ![60%](https://img.shields.io/badge/-60%25-yellow?style=flat-square) |
-| Strategic / Meta | 8 | ![0%](https://img.shields.io/badge/-0%25-lightgrey?style=flat-square) |
+| Area | Current recorded state |
+|------|------------------------|
+| Core tools and automation | Implemented across several phases; coverage and reliability vary by tool |
+| Autonomy (PHASES 22/24/26) | Core implemented; real-world validation and recovery remain acceptance criteria |
+| Vision and overlay (PHASES 25/27) | Coordinate vision and overlay implemented; keep validating against real applications |
+| Remote control (PHASE 28) | Active Tailscale/Telegram scope validated; iOS/CarPlay deferred |
+| Distribution (PHASE 30) | Installer and updater exist; visual tray/toast and real reboot tests remain |
+| Native interface and plugins (PHASE 32) | Workspace and declarative catalogue implemented; secure executable plugin runtime and polish remain |
+| Local runtime (PHASE 33) | Basic configuration/management implemented; health checks/recovery and clean-install validation remain |
+| Local voice (PHASE 34) | Local STT/TTS and wake-phrase prototype implemented; physical microphone/speaker test remains |
+| Files and approvals (PHASE 35) | Active priority; file mutations now pause for API/desktop approval; read access remains root-limited |
+| GitHub MCP (PHASE 36) | Planned; integrate internally into MYRA, not as a separate product |
+| iOS, Siri, WidgetKit and CarPlay | Deferred to final backlog; preserve existing code |
+| Testing and quality | Automated suites exist; real workflow acceptance remains required |
 
-**PT-BR checklist: 327 tracked items**
-**PT-BR checklist progress: 49% (161 of 327 items checked).**
-
-**EN checklist progress: 51% (183 of 361 items checked).**
-
-*This is a simple count of checkboxes in the Portuguese section; it does not weight complexity or imply production readiness.*
+**Overall progress:** no reliable single percentage is published in this review. Previous percentages were raw checkbox counts and are stale; they do not represent complexity or production readiness. Use each phase's acceptance criteria.
 
 ---
+## Next action — updated 2026-12-04
 
-## Next action
+**Active priority: PHASE 35 — universal file access with per-action approval.** Read/list access remains limited to the workspace, known user folders and extra roots. In this iteration, writes/overwrites, directory creation, moves and deletion were gated behind pending approval, and the desktop approval card was connected to these operations. Installed end-to-end validation, persistent audit, concurrency/timeout handling and broader safe read access remain outstanding.
 
-**Order revised on 2026-10-25 (user decision: defer native iOS installation/polish):**
+1. Implement discovery, listing, reading and search across user-accessible drives and folders without requiring manual folder-by-folder registration. Keep safeguards for protected Windows areas, credentials, other users data and symlink escapes.
+2. Require approval before writes, overwrites, creation, moves or deletion. Present the exact path, operation and impact; allow approve/cancel; record the outcome. Ordinary reads should not trigger repetitive prompts.
+3. Test traversal, symlinks, UNC paths, removable drives, large files, concurrency and failures; then validate through the native UI and on real Windows.
+4. Next, deliver PHASE 36 — integrate the GitHub MCP project into MYRA as an internal component, reusing existing code where appropriate and keeping one MYRA product/experience. Inspect tools, permissions, authentication, limits and isolation before enabling calls.
+5. Resume distribution, voice, clean-install and end-to-end validation. Do not declare 100% based on unit tests alone.
 
-1. **PHASE 30 Distribution (active):** finish real Windows validation of tray menu, native toast, per-user auto-start after reboot, and clean installer upgrade/uninstall. Native iOS, Siri/WidgetKit device validation, APNs and CarPlay remain preserved in the post-distribution backlog and do not block current phases. Handoff: `HANDOFF_NEXT_CONVERSATION.md`.
-2. **Continue PHASE 26 hardening and xfail triage**: live navigation/read/scroll, pause/resume, Learn more click, and a local form flow all passed. The form was filled and submitted, and a subsequent DOM read confirmed the exact Sent: MYRA text. Fixed Playwright thread affinity, optional Pydantic fields, planner argument aliases, deterministic URL/form routing, and verification of expected page text after interaction. A missing-text click fails explicitly; unrelated tools cannot erase negative evidence. Migrated FastAPI startup/shutdown to lifespan and updated the MSS capture API. Latest local unittest suite (2026-10-24): 1,049 tests, exit 0 (9 skipped, 31 expected failures); URL, search-term, click-text, type_text payload, and scroll inputs reject malformed types/values before enqueue; live Chrome Bridge smoke test also passed (`get_tabs` -> open `example.com` -> read DOM/text -> close tab). Remaining: more recovery tests and triage of the remaining xfails.
-2. **PHASE 27.5 (REA):** integration and Ghidra smoke tests completed; JavaScript analysis and Go/Rust static inspection of MYRA executable passed. Full Ghidra analysis of the larger binary exceeded the provider deadline and is documented as a limitation, not a passing test.
-3. **PHASE 28 remote control (Tailscale + Telegram)**: active scope complete; user confirmed Telegram works for now. Native iOS, Siri, WidgetKit, device signing, APNs and CarPlay are preserved in the post-distribution backlog and do not block current phases.
-4. **PHASE 30 distribution**: release x64 build and NSIS bundle generated successfully; isolated silent install/uninstall smoke test passed (exit code 0; executable/uninstaller present and test directory removed). Added cleanup of the per-user MYRA auto-start registry value to the NSIS pre-uninstall hook and rebuilt the installer. Rust auto-start path comparison tests: 3 passed. Validated since the earlier handoff: same-version upgrade in an isolated directory, uninstall registry cleanup, release launch and backend `/task_status` HTTP 200. Still pending: visual tray/toast and actual reboot. Details: `PHASE30_DISTRIBUTION.md`.
+**Confirmed in this iteration:** branch feature/fase26-vision-fixes; pre-existing modifications and untracked files were preserved. The API now intercepts writes/overwrites, directory creation, moves and deletion, with approval/cancellation through the desktop card. Tests were added for write, delete, move, directory creation and approval status. Validation: 226 tests passed, 4 xfailed, 752 subtests passed; `node --check src/desktop.js` and `py_compile agent.py` passed. Installed UI acceptance, persistent audit and broad read access are still pending. No commit/push was made.
 
-**Note:** PHASE 25 (`vision_locate`) is complete and PHASE 24.5 was completed by PHASE 26.
+**Overall percentage:** do not publish a single number yet. The old 50% badge was stale, and raw checkbox counts do not represent complexity, real-world validation or product readiness. Track progress by phase and acceptance criteria.
 
 ---
-
-**Last updated:** 2026-11-20
-
-
 ## PHASE 32 - Universal Windows Application Access
 
 - [x] 32.1 - Discover app shortcuts from per-user/all-users Start Menu and Desktop.
@@ -1384,3 +1334,49 @@ Detailed status and validation evidence: `PHASE28_MOBILE.md`.
 - [ ] Rebuild and package the Windows installer with the updated interface.
 
 Technical note: this initial version uses browser voice-activity detection plus local Whisper transcription as the wake-phrase verifier. It is not yet a dedicated KWS model; audio is not sent to cloud services.
+
+## FASE 35 — Acesso universal a arquivos e autorizacao por acao (2026-12-04)
+
+**Status: em andamento / prioridade ativa.** A leitura/listagem continua limitada ao workspace, pastas conhecidas do perfil, MYRA_ALLOWED_FILE_ROOTS e file_access_roots.json. Escrita/sobrescrita, criacao de pasta, movimento e exclusao agora ficam pendentes ate confirmacao explicita pela interface desktop. A aprovacao e obrigatoria antes de confirm_and_execute; ainda faltam leitura ampla segura, auditoria persistente e homologacao visual instalada.
+
+- [ ] 35.1 — Definir politica de leitura ampla para unidades/pastas acessiveis ao usuario, sem cadastro manual de cada pasta.
+- [ ] 35.2 — Manter exclusoes de seguranca para areas protegidas do sistema, credenciais, perfis de outros usuarios e caminhos perigosos.
+- [ ] 35.3 — Unificar listar, pesquisar, ler e metadados de arquivos sob a politica nova.
+- [x] 35.4 — Interceptar escrita, sobrescrita, criacao de pasta, movimento e exclusao na API antes da execucao.
+- [x] 35.5 — Conectar o cartao desktop de aprovacao com caminho/acao e opcoes aprovar/cancelar para essas mutacoes (homologacao visual instalada ainda pendente).
+- [ ] 35.6 — Registrar auditoria da decisao e do resultado; tratar timeout, cancelamento, duplicidade e tarefa retomada.
+- [ ] 35.7 — Testar traversal, symlinks, UNC, unidades removiveis, junctions, arquivos grandes, concorrencia e falhas.
+- [ ] 35.8 — Validar ponta a ponta na interface instalada e em Windows real.
+
+## PHASE 35 — Universal file access and per-action approval (2026-12-04)
+
+**Status: in progress / active priority.** Read/list access remains limited to the workspace, known profile folders, MYRA_ALLOWED_FILE_ROOTS and file_access_roots.json. Writes/overwrites, directory creation, moves and deletion now remain pending until explicit approval through the desktop UI. Approval is required before confirm_and_execute; broad safe read access, persistent audit and installed visual acceptance remain outstanding.
+
+- [ ] 35.1 — Define broad read access for user-accessible drives/folders without manual per-folder registration.
+- [ ] 35.2 — Preserve safeguards for protected system areas, credentials, other users profiles and dangerous paths.
+- [ ] 35.3 — Unify listing, search, reading and file metadata under the new policy.
+- [x] 35.4 — Intercept writes, overwrites, directory creation, moves and deletion in the API before execution.
+- [x] 35.5 — Connect the desktop approval card with path/action and approve/cancel for these mutations (installed visual acceptance remains pending).
+- [ ] 35.6 — Audit the decision and result; handle timeout, cancellation, duplicate requests and resumed tasks.
+- [ ] 35.7 — Test traversal, symlinks, UNC, removable drives, junctions, large files, concurrency and failures.
+- [ ] 35.8 — Validate end-to-end in the installed UI on real Windows.
+
+## FASE 36 — Integracao do GitHub MCP ao MYRA (backlog imediato)
+
+**Status: planejada.** O objetivo e incorporar o MCP como componente interno do MYRA, nao manter um segundo produto ou experiencia separada.
+
+- [ ] 36.1 — Identificar o repositorio MCP instalado e revisar origem, licenca, dependencias e estado local.
+- [ ] 36.2 — Mapear ferramentas e esquemas; separar leitura de operacoes que alteram repositorios.
+- [ ] 36.3 — Integrar descoberta/chamadas ao catalogo interno de ferramentas MYRA, sem duplicar o bridge REA existente.
+- [ ] 36.4 — Aplicar permissoes por capacidade, confirmacao para escrita/merge/issue/PR e protecao de credenciais.
+- [ ] 36.5 — Testar autenticacao, erros, limites, timeout, logs e isolamento; documentar o que exige rede.
+
+## PHASE 36 — GitHub MCP integration into MYRA (near-term backlog)
+
+**Status: planned.** The goal is to incorporate MCP as an internal MYRA component, not to maintain a second product or separate user experience.
+
+- [ ] 36.1 — Identify the installed MCP repository and review origin, licence, dependencies and local state.
+- [ ] 36.2 — Map tools and schemas; separate read operations from repository-changing actions.
+- [ ] 36.3 — Integrate discovery/calls into MYRA internal tool catalogue without duplicating the existing REA bridge.
+- [ ] 36.4 — Apply capability permissions, approval for writes/merges/issues/PRs and credential protection.
+- [ ] 36.5 — Test authentication, errors, limits, timeouts, logs and isolation; document network requirements.

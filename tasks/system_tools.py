@@ -32,17 +32,17 @@ def _post(rota: str, payload: dict) -> dict:
 # ============================================================
 
 def write_file(caminho: str, conteudo: str) -> dict:
-    """Cria ou sobrescreve um arquivo no workspace."""
+    """Cria ou sobrescreve arquivo no workspace ou em pasta pessoal autorizada."""
     return _post("/write_file", {"caminho": caminho, "conteudo": conteudo})
 
 
 def read_file(caminho: str) -> dict:
-    """Le um arquivo do workspace."""
+    """Le arquivo do workspace ou de pasta pessoal autorizada."""
     return _post("/read_file", {"caminho": caminho})
 
 
 def list_dir(caminho: str = ".") -> dict:
-    """Lista arquivos/pastas."""
+    """Lista arquivos/pastas: caminho relativo no workspace ou absoluto em pasta pessoal autorizada."""
     return _post("/list_dir", {"caminho": caminho})
 
 
@@ -52,12 +52,12 @@ def delete_file(caminho: str) -> dict:
 
 
 def create_dir(caminho: str) -> dict:
-    """Cria uma pasta."""
+    """Cria uma pasta no workspace ou em pasta pessoal autorizada."""
     return _post("/create_dir", {"caminho": caminho})
 
 
 def move_file(origem: str, destino: str) -> dict:
-    """Move/renomeia um arquivo."""
+    """Move/renomeia entre caminhos autorizados."""
     return _post("/move_file", {"origem": origem, "destino": destino})
 
 
@@ -225,17 +225,17 @@ def registrar_todas(registrar_ferramenta):
 
     # --- ARQUIVOS ---
     registrar_ferramenta("write_file", write_file,
-        "Cria ou sobrescreve um arquivo no workspace. Obrigatorio: caminho, conteudo.")
+        "Cria ou sobrescreve arquivo: caminho relativo no workspace ou caminho absoluto em pasta pessoal autorizada. Obrigatorio: caminho, conteudo.")
     registrar_ferramenta("read_file", read_file,
-        "Le um arquivo do workspace. Obrigatorio: caminho.")
+        "Le arquivo: caminho relativo no workspace ou absoluto em pasta pessoal autorizada. Obrigatorio: caminho.")
     registrar_ferramenta("list_dir", list_dir,
-        "Lista arquivos e pastas. Opcional: caminho (default '.').")
+        "Lista arquivos/pastas: caminho relativo no workspace ou absoluto em pasta pessoal autorizada. Opcional: default '.'.")
     registrar_ferramenta("delete_file", delete_file,
-        "Apaga um arquivo do workspace. Obrigatorio: caminho.")
+        "Apaga arquivo dentro do workspace ou pasta pessoal autorizada. Obrigatorio: caminho; exige confirmacao explicita do usuario.")
     registrar_ferramenta("create_dir", create_dir,
-        "Cria uma pasta. Obrigatorio: caminho.")
+        "Cria pasta no workspace ou pasta pessoal autorizada. Obrigatorio: caminho.")
     registrar_ferramenta("move_file", move_file,
-        "Move ou renomeia um arquivo. Obrigatorio: origem, destino.")
+        "Move/renomeia entre caminhos autorizados. Obrigatorio: origem, destino; exige confirmacao explicita do usuario.")
     registrar_ferramenta("search_in_files", search_in_files,
         "Busca texto em arquivos. Obrigatorio: termo. Opcional: extensao (default .txt).")
 

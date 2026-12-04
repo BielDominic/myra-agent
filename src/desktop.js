@@ -742,10 +742,10 @@
       const approve=document.createElement("button");approve.type="button";approve.className="primary-button";approve.textContent="Aprovar e executar";
       const cancel=document.createElement("button");cancel.type="button";cancel.className="soft-button";cancel.textContent="Cancelar";
       const status=document.createElement("p");status.className="tool-approval-status";status.setAttribute("role","status");
-      const supported=["email_delete","delete_file","move_file","email_reply","email_send"].includes(approval.acao_pendente);
+      const supported=["email_delete","delete_file","move_file","write_file","create_dir","email_reply","email_send"].includes(approval.acao_pendente);
       approve.disabled=!supported;
       if(!supported){status.textContent="Esta ação ainda não possui execução de aprovação conectada."}
-      approve.addEventListener("click",async()=>{approve.disabled=true;cancel.disabled=true;status.textContent="Executando ação aprovada…";try{const r=await fetch(API+"/confirm_and_execute",{method:"POST",signal:AbortSignal.timeout(120000)});const d=await r.json().catch(()=>({}));if(!r.ok||d.status==="erro")throw new Error(d.detail||d.result||"Falha ao executar");status.textContent=d.result||"Ação aprovada e executada.";card.dataset.approvalComplete="true"}catch(e){status.textContent="Não foi possível concluir: "+e.message;approve.disabled=false;cancel.disabled=false}});
+      approve.addEventListener("click",async()=>{approve.disabled=true;cancel.disabled=true;status.textContent="Registrando aprovação…";try{const a=await fetch(API+"/confirm_action",{method:"POST"});const approvalResult=await a.json().catch(()=>({}));if(!a.ok||approvalResult.status==="erro")throw new Error(approvalResult.detail||approvalResult.result||"Falha ao registrar aprovação");status.textContent="Executando ação aprovada…";const r=await fetch(API+"/confirm_and_execute",{method:"POST",signal:AbortSignal.timeout(120000)});const d=await r.json().catch(()=>({}));if(!r.ok||d.status==="erro")throw new Error(d.detail||d.result||"Falha ao executar");status.textContent=d.result||"Ação aprovada e executada.";card.dataset.approvalComplete="true"}catch(e){status.textContent="Não foi possível concluir: "+e.message;approve.disabled=false;cancel.disabled=false}});
       cancel.addEventListener("click",async()=>{approve.disabled=true;cancel.disabled=true;try{const r=await fetch(API+"/cancel_confirmation",{method:"POST"});const d=await r.json().catch(()=>({}));status.textContent=d.result||"Ação cancelada.";card.dataset.approvalComplete="true"}catch(e){status.textContent="Falha ao cancelar: "+e.message;approve.disabled=false;cancel.disabled=false}});
       controls.append(approve,cancel);card.append(heading,action,detail,expiry,controls,status);host.append(card);$("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
     }catch(_){}
@@ -961,6 +961,59 @@
     if(status)status.textContent="Preferências salvas neste dispositivo.";
     syncTopThemeToggle();
   }
+  async function refreshFilePermissions(){
+    const list=$("file-permissions-list"),status=$("file-permissions-status");
+    if(!list||!status)return;
+    status.textContent="Carregando permissões locais...";
+    try{
+      const response=await fetch(API+"/files/permissions",{cache:"no-store"});
+      const data=await response.json();
+      if(!response.ok)throw new Error(data.detail||"Não foi possível consultar permissões.");
+      const managed=new Set((data.managed_roots||[]).map(x=>x.toLowerCase()));
+      list.replaceChildren();
+      (data.roots||[]).forEach(path=>{
+        const row=document.createElement("div");row.className="file-permission-item";
+        const details=document.createElement("div");details.className="file-permission-details";
+        const name=document.createElement("b");name.textContent=path.split(/[\\/]/).filter(Boolean).pop()||path;
+        const full=document.createElement("small");full.textContent=path;
+        const tag=document.createElement("span");tag.className="file-permission-tag";tag.textContent=managed.has(path.toLowerCase())?"ADICIONAL":"PADRÃO";
+        details.append(name,full,tag);row.append(details);
+        if(managed.has(path.toLowerCase())){
+          const remove=document.createElement("button");remove.className="soft-button danger";remove.type="button";remove.textContent="Revogar";
+          remove.addEventListener("click",()=>removeFilePermission(path));row.append(remove);
+        }
+        list.append(row);
+      });
+      if(!(data.roots||[]).length){const empty=document.createElement("div");empty.className="file-permissions-empty";empty.textContent="Nenhuma pasta disponível.";list.append(empty);}
+      status.textContent=(data.roots||[]).length+" pastas disponíveis. As pastas padrão não podem ser revogadas aqui.";
+    }catch(error){status.textContent="Erro: "+error.message;list.replaceChildren();}
+  }
+  async function addFilePermission(){
+    const input=$("file-permission-path"),button=$("file-permission-add"),status=$("file-permissions-status");
+    const path=input?.value.trim();if(!path){status.textContent="Informe o caminho completo da pasta.";input?.focus();return;}
+    button.disabled=true;status.textContent="Validando e salvando...";
+    try{
+      const response=await fetch(API+"/files/permissions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({path})});
+      const data=await response.json();if(!response.ok)throw new Error(data.detail||"Não foi possível autorizar a pasta.");
+      input.value="";status.textContent=data.message||"Pasta autorizada.";await refreshFilePermissions();
+    }catch(error){status.textContent="Erro: "+error.message;}
+    finally{button.disabled=false;}
+  }
+  async function removeFilePermission(path){
+    if(!confirm("Revogar o acesso da MYRA a esta pasta?\\n\\n"+path))return;
+    const status=$("file-permissions-status");
+    try{
+      const response=await fetch(API+"/files/permissions",{method:"DELETE",headers:{"Content-Type":"application/json"},body:JSON.stringify({path})});
+      const data=await response.json();if(!response.ok)throw new Error(data.detail||"Não foi possível revogar.");
+      status.textContent="Acesso revogado.";await refreshFilePermissions();
+    }catch(error){status.textContent="Erro: "+error.message;}
+  }
+  function initFilePermissions(){
+    $("file-permission-add")?.addEventListener("click",addFilePermission);
+    $("file-permission-path")?.addEventListener("keydown",event=>{if(event.key==="Enter")addFilePermission();});
+    $("file-permissions-refresh")?.addEventListener("click",refreshFilePermissions);
+    refreshFilePermissions();
+  }
   function initSettings(){
     const prefs=load(PREF_KEY,{});
     settingsDraft={theme:prefs.theme||"dark",density:prefs.density||"comfortable",accent:prefs.accent||"purple",animations:prefs.animations!==false};
@@ -1065,7 +1118,7 @@
   async function githubSync(action){const path=githubProjectPath();if(!path){alert("Informe primeiro a pasta do seu projeto Git.");return}const labels={fetch:"Buscar atualizações do remoto deste projeto?",pull:"Atualizar o código deste projeto? Pull só será permitido com a árvore limpa.",push:"Enviar os commits deste projeto ao GitHub?"};if(!confirm(labels[action]))return;try{const r=await fetch(API+"/github/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,repo_path:path})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Falha na operação Git");alert(action.toUpperCase()+" concluído em "+d.root+".\n"+(d.output||""));await refreshGitHub()}catch(e){alert("GitHub: "+e.message);await refreshGitHub()}}
   async function exportWorkspace(){const path=githubProjectPath();if(!path){alert("Informe primeiro a pasta do seu projeto.");return}try{const r=await fetch(API+"/workspace/export?repo_path="+encodeURIComponent(path),{cache:"no-store"});if(!r.ok){const d=await r.json().catch(()=>({}));throw new Error(d.detail||"Falha ao exportar")}const blob=await r.blob(),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="meu-projeto-workspace.zip";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}catch(e){alert("Não foi possível baixar o projeto: "+e.message)}}
   const githubPathInput=$("github-project-path");if(githubPathInput){githubPathInput.value=localStorage.getItem(GITHUB_PROJECT_PATH_KEY)||"";githubPathInput.addEventListener("change",()=>{localStorage.setItem(GITHUB_PROJECT_PATH_KEY,githubPathInput.value.trim());refreshGitHub()});}
-  renderPlatformIcons();initAvatarSettings();initSetup();refreshVoiceStatus();setChatActivity(false);setBusy(false);if(!conversations.length)createConversation(false);renderSidebar();renderMessages();renderFiles();loadActiveCode();initSettings();renderProjects();checkBackend();refreshTaskStatus();refreshModels();renderPreview();refreshGitHub();refreshApiIntegrations();renderQueue();initWidgetSettings();initCognitiveConsole();renderPlugins();// First-run setup is optional: never hide chat or image tools behind it. The user can open Setup from the sidebar at any time.
+  renderPlatformIcons();initAvatarSettings();initSetup();refreshVoiceStatus();setChatActivity(false);setBusy(false);if(!conversations.length)createConversation(false);renderSidebar();renderMessages();renderFiles();loadActiveCode();initSettings();renderProjects();checkBackend();refreshTaskStatus();refreshModels();renderPreview();refreshGitHub();refreshApiIntegrations();renderQueue();initWidgetSettings();initFilePermissions();initCognitiveConsole();renderPlugins();// First-run setup is optional: never hide chat or image tools behind it. The user can open Setup from the sidebar at any time.
   setInterval(checkBackend,10000);setInterval(refreshTaskStatus,750);if(messageQueue.length){queueNeedsResume=true;renderQueue();}
 })();
   function initAvatarSettings(){
