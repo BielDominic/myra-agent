@@ -244,6 +244,39 @@ class RotasFicheirosTestCase(unittest.TestCase):
             self.assertEqual(resposta.json()["status"], "erro")
             self.assertIn("Acesso negado", resposta.json()["result"])
 
+    def test_busca_ignora_arquivo_maior_que_um_megabyte(self):
+        grande = self.ws / "grande.txt"
+        grande.write_text("marcador_grande " + ("x" * 1_000_100), encoding="utf-8")
+        resposta = self._post("/search_in_files", {"termo": "marcador_grande", "extensao": ".txt"}).json()
+        self.assertEqual(resposta["status"], "ok")
+        self.assertIn("Nenhuma ocorrencia", resposta["result"])
+        self.assertIn("0 arquivo(s) verificado(s)", resposta["result"])
+
+    def test_busca_rejeita_extensao_nao_textual(self):
+        resposta = self._post("/search_in_files", {"termo": "x", "extensao": ".exe"}).json()
+        self.assertEqual(resposta["status"], "erro")
+        self.assertIn("nao textual", resposta["result"])
+
+    def test_solicitacoes_concorrentes_de_aprovacao_nao_se_sobrepoem(self):
+        from concurrent.futures import ThreadPoolExecutor
+        auditoria = self.ws / "audit" / "concorrencia.jsonl"
+        with mock.patch.object(self.agent, "FILE_APPROVAL_AUDIT_PATH", auditoria):
+            with self.agent._pending_confirmation_lock:
+                self.agent.pending_confirmation = None
+            try:
+                def solicitar(indice):
+                    return self.agent._solicitar_aprovacao_arquivo("write_file", f"pedido-{indice}", {"caminho": f"{indice}.txt"})
+                with ThreadPoolExecutor(max_workers=8) as pool:
+                    resultados = list(pool.map(solicitar, range(8)))
+                estados = [resultado["status"] for resultado in resultados]
+                self.assertEqual(estados.count("aguardando"), 1)
+                self.assertEqual(estados.count("bloqueado"), 7)
+                eventos = auditoria.read_text(encoding="utf-8").splitlines()
+                self.assertEqual(len(eventos), 1)
+            finally:
+                with self.agent._pending_confirmation_lock:
+                    self.agent.pending_confirmation = None
+
     def test_auditoria_persistente_nao_registra_conteudo_do_arquivo(self):
         import json
         audit = self.ws / "audit" / "file_approvals.jsonl"
