@@ -318,6 +318,11 @@ def caminho_arquivo_leitura(caminho: str) -> str:
         destino = Path(caminho_no_workspace(caminho)).resolve(strict=False)
     else:
         destino = informado.resolve(strict=False)
+    nome_arquivo = destino.name.casefold()
+    extensao_arquivo = destino.suffix.casefold()
+    nomes_credenciais = {".env", ".env.local", ".env.production", "credentials.json", "secrets.json", "service-account.json", "client_secret.json", "id_rsa", "id_ed25519", "id_ecdsa", "id_dsa", "access_token", "refresh_token", "token", "token.txt", ".npmrc", ".pypirc"}
+    if nome_arquivo in nomes_credenciais or extensao_arquivo in {".pem", ".key", ".p12", ".pfx", ".jks", ".keystore", ".kdbx"}:
+        raise ValueError("arquivo de credenciais/segredo protegido")
     workspace = Path(WORKSPACE_DIR).expanduser().resolve(strict=False)
     try:
         destino.relative_to(workspace)
@@ -642,8 +647,9 @@ class MoveFile(BaseModel):
 
 
 class SearchInFiles(BaseModel):
-    termo: str
-    extensao: str = ".txt"
+    termo: str = Field(min_length=1, max_length=500)
+    extensao: str = Field(default=".txt", max_length=20)
+    caminho: str = Field(default=".", max_length=4096)
 
 
 class PCMoveMouse(BaseModel):
@@ -3120,39 +3126,99 @@ def move_file(data: MoveFile):
 
 @app.post("/search_in_files")
 def search_in_files(data: SearchInFiles):
-    print(f"[SEARCH_IN_FILES] termo={data.termo!r}")
+    print(f"[SEARCH_IN_FILES] termo={data.termo!r} caminho={data.caminho!r}")
     try:
         os.makedirs(WORKSPACE_DIR, exist_ok=True)
-        termo_lower = data.termo.lower()
+        try:
+            caminho_lexical = str(Path(data.caminho).expanduser())
+            if os.path.islink(caminho_lexical) or (hasattr(os.path, "isjunction") and os.path.isjunction(caminho_lexical)):
+                return {"status": "erro", "result": "Acesso negado: nao e permitido iniciar pesquisa por symlink/junction."}
+            raiz_busca = caminho_arquivo_leitura(data.caminho)
+        except ValueError as e:
+            return {"status": "erro", "result": f"Acesso negado: {e}"}
+        if not os.path.isdir(raiz_busca):
+            return {"status": "erro", "result": "O caminho de pesquisa precisa ser uma pasta."}
+        termo_lower = data.termo.casefold()
+        extensao = data.extensao.casefold().strip()
         resultados = []
+        arquivos_verificados = 0
+        limite_arquivos = 5000
+        limite_arquivos_visitados = 10000
+        limite_diretorios = 2000
+        limite_tempo_segundos = 10
+        limite_tamanho = 1_000_000
+        limite_resultados = 50
+        inicio_busca = time.monotonic()
+        arquivos_visitados = 0
+        diretorios_visitados = 0
+        tempo_esgotado = False
+        pastas_ignoradas = {".git", ".venv", "venv", "node_modules", "target", "target-fix", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".cache", "build", "dist", "wheelhouse", "wheelhouse-core", "comfyui", "models", "checkpoints", "datasets", "logs", "release", "_release_v0262", "artifacts"}
+        extensoes_texto = {".txt", ".md", ".py", ".json", ".yaml", ".yml", ".toml", ".ini", ".cfg", ".csv", ".log", ".xml", ".html", ".css", ".js", ".ts", ".tsx", ".jsx", ".rs", ".sql", ".sh", ".ps1", ".bat", ".cmd"}
+        if extensao and extensao not in extensoes_texto:
+            return {"status": "erro", "result": f"Extensao nao textual ou nao suportada: {extensao}"}
 
-        for raiz, dirs, arquivos in os.walk(WORKSPACE_DIR):
+        for raiz, dirs, arquivos in os.walk(raiz_busca, topdown=True, followlinks=False):
+            if time.monotonic() - inicio_busca >= limite_tempo_segundos:
+                tempo_esgotado = True
+                break
+            profundidade = 0 if raiz == raiz_busca else len(Path(os.path.relpath(raiz, raiz_busca)).parts)
+            if profundidade >= 12:
+                dirs[:] = []
+            dirs[:] = [d for d in dirs if d.casefold() not in pastas_ignoradas and not os.path.islink(os.path.join(raiz, d)) and not (hasattr(os.path, "isjunction") and os.path.isjunction(os.path.join(raiz, d)))]
+            diretorios_visitados += len(dirs)
+            if diretorios_visitados > limite_diretorios:
+                dirs[:] = []
+            dirs[:] = [d for d in dirs if _diretorio_leitura_seguro(os.path.join(raiz, d))]
             for nome in arquivos:
-                if data.extensao and not nome.endswith(data.extensao):
-                    continue
-                caminho_arquivo = os.path.join(raiz, nome)
-                try:
-                    with open(caminho_arquivo, "r", encoding="utf-8-sig", errors="ignore") as f:
-                        for num_linha, linha in enumerate(f, 1):
-                            if termo_lower in linha.lower():
-                                relativo = os.path.relpath(caminho_arquivo, WORKSPACE_DIR)
-                                resultados.append(f"{relativo}:{num_linha}: {linha.strip()[:120]}")
-                                if len(resultados) >= 50:
-                                    break
-                except Exception:
-                    pass
-                if len(resultados) >= 50:
+                arquivos_visitados += 1
+                if arquivos_visitados > limite_arquivos_visitados or time.monotonic() - inicio_busca >= limite_tempo_segundos:
+                    tempo_esgotado = True
                     break
-            if len(resultados) >= 50:
+                caminho_arquivo = os.path.join(raiz, nome)
+                if os.path.islink(caminho_arquivo):
+                    continue
+                try:
+                    caminho_seguro = caminho_arquivo_leitura(caminho_arquivo)
+                except ValueError:
+                    continue
+                if extensao and not nome.casefold().endswith(extensao):
+                    continue
+                if not extensao and Path(nome).suffix.casefold() not in extensoes_texto:
+                    continue
+                try:
+                    tamanho = os.path.getsize(caminho_seguro)
+                    if tamanho > limite_tamanho or not os.path.isfile(caminho_seguro):
+                        continue
+                    arquivos_verificados += 1
+                    with open(caminho_seguro, "r", encoding="utf-8-sig", errors="ignore") as arquivo:
+                        for num_linha, linha in enumerate(arquivo, 1):
+                            if termo_lower in linha.casefold():
+                                resultados.append(f"{caminho_seguro}:{num_linha}: {linha.strip()[:120]}")
+                                if len(resultados) >= limite_resultados:
+                                    break
+                except (OSError, UnicodeError):
+                    continue
+                if len(resultados) >= limite_resultados or arquivos_verificados >= limite_arquivos or tempo_esgotado:
+                    break
+            if len(resultados) >= limite_resultados or arquivos_verificados >= limite_arquivos or tempo_esgotado:
                 break
 
         if not resultados:
-            return {"status": "ok", "result": f"Nenhuma ocorrencia de {data.termo!r} encontrada."}
-
-        return {"status": "ok", "result": f"{len(resultados)} ocorrencia(s):\n" + "\n".join(resultados)}
+            sufixo = " (tempo/limite de busca atingido)" if tempo_esgotado or arquivos_verificados >= limite_arquivos else ""
+            return {"status": "ok", "result": f"Nenhuma ocorrencia de {data.termo!r} encontrada em {arquivos_verificados} arquivo(s) verificado(s){sufixo}."}
+        aviso = " (limite de busca atingido)" if len(resultados) >= limite_resultados or arquivos_verificados >= limite_arquivos or tempo_esgotado else ""
+        return {"status": "ok", "result": f"{len(resultados)} ocorrencia(s) em {arquivos_verificados} arquivo(s){aviso}:\n" + "\n".join(resultados)}
     except Exception as e:
         print(f"[SEARCH_IN_FILES] ERRO: {e}")
         return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
+
+
+def _diretorio_leitura_seguro(caminho: str) -> bool:
+    try:
+        caminho_arquivo_leitura(caminho)
+        return os.path.isdir(caminho)
+    except (ValueError, OSError):
+        return False
 
 
 @app.post("/email_delete_by_search")

@@ -467,6 +467,11 @@ class RotasEPayloadsTestCase(_BaseComCaptura):
         rota, payload = self._rota_payload(st.search_in_files, "x", "")
         self.assertEqual(payload["extensao"], "")
 
+    def test_search_in_files_aceita_pasta_absoluta_opcional(self):
+        rota, payload = self._rota_payload(st.search_in_files, "contrato", ".py", r"D:\\Documentos")
+        self.assertEqual(rota, "/search_in_files")
+        self.assertEqual(payload, {"termo": "contrato", "extensao": ".py", "caminho": r"D:\\Documentos"})
+
     # ----- CODIGO -----
     def test_code_run_usa_rota_code_run(self):
         rota, payload = self._rota_payload(st.code_run, "print(1)")
@@ -788,7 +793,7 @@ class ContratoSeveroTestCase(_BaseComCaptura):
         ("list_dir", st.list_dir, (".", "extra")),
         ("delete_file", st.delete_file, ("a.txt", "extra")),
         ("create_dir", st.create_dir, ("d", "extra")),
-        ("search_in_files", st.search_in_files, ("t", ".txt", "extra")),
+        ("search_in_files", st.search_in_files, ("t", ".txt", r"C:\\Docs", "extra")),
         ("code_run", st.code_run, ("print(1)", 15)),
         ("run_python", st.run_python, ("print(1)", 15)),
         ("email_list", st.email_list, (5, "INBOX")),

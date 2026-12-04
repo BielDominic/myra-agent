@@ -490,7 +490,7 @@ myra-agent/
 
 The bilingual [ROADMAP.md](ROADMAP.md) is the single source of truth for overall progress, phase status and acceptance criteria. Current priorities (2026-12-04) are:
 
-- **Phase 35 — Universal file access:** read/list now covers the workspace, current user profile and local fixed/removable drives. Windows system areas, credential folders, other profiles and UNC shares are blocked; broad content search remains open.
+- **Phase 35 — Universal file access:** read/list and bounded content search cover the workspace, current user profile and local fixed/removable drives. Windows system areas, credential folders, other profiles and UNC shares are blocked; file metadata and installed end-to-end acceptance remain open.
 - **Per-action approval:** writes/overwrites, directory creation, moves and deletion pause until the desktop approval card is accepted. A persistent JSONL audit records request, approval, cancellation, expiration and outcome without storing file contents; installed end-to-end acceptance remains pending.
 - **Phase 36 — GitHub MCP integration:** incorporate the MCP project internally into MYRA, retaining one product and user experience.
 - Continue distribution, voice, installation, security and real end-to-end validation.

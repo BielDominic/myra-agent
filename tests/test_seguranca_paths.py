@@ -92,6 +92,10 @@ class PathGuardUnitTestCase(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.agent.caminho_arquivo_leitura(str(home / ".ssh" / "id_rsa"))
             with self.assertRaises(ValueError):
+                self.agent.caminho_arquivo_leitura(str(home / "Documents" / ".env"))
+            with self.assertRaises(ValueError):
+                self.agent.caminho_arquivo_leitura(str(home / "Documents" / "private.pem"))
+            with self.assertRaises(ValueError):
                 self.agent.caminho_arquivo_leitura(str(home.parent / "OtherUser" / "Documents" / "private.txt"))
 
     def test_leitura_ampla_bloqueia_diretorios_do_sistema_e_unc(self):
@@ -203,6 +207,27 @@ class RotasFicheirosTestCase(unittest.TestCase):
         with mock.patch.object(self.agent, "_listar_unidades_locais", return_value=["C:\\\\", "D:\\\\"]):
             resposta = self.client.get("/files/drives")
         self.assertEqual(resposta.json(), {"status": "ok", "drives": ["C:\\\\", "D:\\\\"]})
+
+    def test_busca_de_conteudo_em_pasta_do_perfil_sem_cadastro(self):
+        import shutil
+        home = Path(tempfile.mkdtemp(prefix="myra_profile_search_", dir=str(Path.home())))
+        self.addCleanup(shutil.rmtree, home, ignore_errors=True)
+        docs = home / "Documents"
+        docs.mkdir()
+        (docs / "notas.txt").write_text("marcador_unico_myra", encoding="utf-8")
+        (docs / ".env").write_text("marcador_unico_myra=nao_expor", encoding="utf-8")
+        with mock.patch.object(Path, "home", return_value=home):
+            resposta = self._post("/search_in_files", {"termo": "marcador_unico_myra", "extensao": "", "caminho": str(docs)})
+        self.assertEqual(resposta.json()["status"], "ok")
+        self.assertIn("notas.txt", resposta.json()["result"])
+        self.assertNotIn(".env", resposta.json()["result"])
+        self.assertNotIn("nao_expor", resposta.json()["result"])
+
+    def test_busca_de_conteudo_nao_acessa_areas_protegidas(self):
+        if os.name == "nt":
+            resposta = self._post("/search_in_files", {"termo": "Windows", "extensao": ".ini", "caminho": r"C:\\Windows"})
+            self.assertEqual(resposta.json()["status"], "erro")
+            self.assertIn("Acesso negado", resposta.json()["result"])
 
     def test_auditoria_persistente_nao_registra_conteudo_do_arquivo(self):
         import json

@@ -1385,6 +1385,9 @@ Se o objetivo menciona LER ou MOSTRAR arquivo:
 Se o objetivo menciona LISTAR arquivos de uma pasta ou descobrir discos:
   -> use list_drives primeiro para descobrir unidades locais/removiveis; depois list_dir(caminho) com o caminho absoluto da unidade/pasta.
 
+Se o objetivo menciona PESQUISAR texto dentro de arquivos:
+  -> use search_in_files(termo, extensao, caminho). Para fora do workspace, informe caminho absoluto da pasta; busca limitada a 5000 arquivos, 1 MB por arquivo e 50 ocorrencias. Credenciais e areas protegidas sao ignoradas.
+
 Se o objetivo menciona APAGAR ou DELETAR arquivo:
   -> use delete_file(caminho).
 

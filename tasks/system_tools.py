@@ -67,9 +67,12 @@ def move_file(origem: str, destino: str) -> dict:
     return _post("/move_file", {"origem": origem, "destino": destino})
 
 
-def search_in_files(termo: str, extensao: str = ".txt") -> dict:
-    """Busca texto em arquivos do workspace."""
-    return _post("/search_in_files", {"termo": termo, "extensao": extensao})
+def search_in_files(termo: str, extensao: str = ".txt", caminho: str = ".") -> dict:
+    """Busca texto em pasta escolhida; limita tamanho/quantidade e ignora arquivos de credenciais."""
+    payload = {"termo": termo, "extensao": extensao}
+    if caminho != ".":
+        payload["caminho"] = caminho
+    return _post("/search_in_files", payload)
 
 
 # ============================================================
@@ -245,7 +248,7 @@ def registrar_todas(registrar_ferramenta):
     registrar_ferramenta("move_file", move_file,
         "Move/renomeia entre caminhos autorizados. Obrigatorio: origem, destino; exige confirmacao explicita do usuario.")
     registrar_ferramenta("search_in_files", search_in_files,
-        "Busca texto em arquivos. Obrigatorio: termo. Opcional: extensao (default .txt).")
+        "Busca texto em uma pasta escolhida no workspace, perfil atual ou unidade local/removivel. Obrigatorio: termo; opcionais: extensao (default '.txt') e caminho absoluto da pasta (default workspace). Limites: ate 5000 arquivos, 1 MB por arquivo e 50 ocorrencias; credenciais e areas protegidas sao ignoradas.")
 
     # --- CODIGO ---
     registrar_ferramenta("code_run", code_run,
