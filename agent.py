@@ -388,6 +388,7 @@ CIDADE_PADRAO = "Tarmonbarry, Ireland"
 
 pending_confirmation = None
 CONFIRMATION_TIMEOUT = 300
+_pending_confirmation_lock = threading.RLock()
 _file_mutation_approval = threading.local()
 _file_approval_audit_lock = threading.Lock()
 _FILE_MUTATION_ACTIONS = {"write_file", "delete_file", "move_file", "create_dir"}
@@ -435,20 +436,25 @@ def _exigir_origem_desktop(request: Request):
 def _solicitar_aprovacao_arquivo(acao: str, detalhes: str, parametros: dict):
     """Registra uma mutacao de arquivo para aprovacao explicita na interface."""
     global pending_confirmation
-    if pending_confirmation is not None and time.time() - pending_confirmation.get("timestamp", 0) <= CONFIRMATION_TIMEOUT:
-        return {"status": "bloqueado", "result": "Ja existe uma acao aguardando aprovacao. Aprove ou cancele antes de solicitar outra."}
-    if pending_confirmation is not None:
-        _registrar_auditoria_aprovacao("expired", pending_confirmation)
-    pending_confirmation = {
-        "acao": acao,
-        "detalhes": detalhes,
-        "timestamp": time.time(),
-        "confirmada": False,
-        "acao_pendente": acao,
-        "parametros": parametros,
-    }
-    _registrar_auditoria_aprovacao("requested", pending_confirmation)
-    return {"status": "aguardando", "result": f"Aprovacao necessaria: {detalhes}. Nenhuma alteracao foi feita."}
+    with _pending_confirmation_lock:
+        agora = time.time()
+        if pending_confirmation is not None:
+            idade = agora - pending_confirmation.get("timestamp", 0)
+            if idade <= CONFIRMATION_TIMEOUT or pending_confirmation.get("executing"):
+                return {"status": "bloqueado", "result": "Ja existe uma acao aguardando ou em execucao. Aprove ou cancele antes de solicitar outra."}
+            _registrar_auditoria_aprovacao("expired", pending_confirmation)
+            pending_confirmation = None
+        pending_confirmation = {
+            "acao": acao,
+            "detalhes": detalhes,
+            "timestamp": agora,
+            "confirmada": False,
+            "executing": False,
+            "acao_pendente": acao,
+            "parametros": parametros,
+        }
+        _registrar_auditoria_aprovacao("requested", pending_confirmation)
+        return {"status": "aguardando", "result": f"Aprovacao necessaria: {detalhes}. Nenhuma alteracao foi feita."}
 
 _chat_cache = {"data": None, "timestamp": 0}
 CHAT_CACHE_TTL = 5
@@ -1960,30 +1966,31 @@ def request_confirmation(data: Confirmation):
     global pending_confirmation
     print(f"[REQUEST_CONFIRMATION] acao={data.acao!r} detalhes={data.detalhes!r}")
 
-    if pending_confirmation is not None:
-        idade = time.time() - pending_confirmation["timestamp"]
-        if idade < CONFIRMATION_TIMEOUT:
-            acao_pendente = pending_confirmation["acao"]
-            detalhes_pendentes = pending_confirmation.get("detalhes", "")
-            msg = (
-                f"JA EXISTE UMA CONFIRMACAO PENDENTE: {acao_pendente} ({detalhes_pendentes}). "
-                f"NAO chame request_confirmation de novo! "
-                f"Se o usuario aprovou, registre a aprovacao e execute confirm_and_execute; "
-                f"nao chame a ferramenta de mutacao diretamente."
-            )
-            print(f"[REQUEST_CONFIRMATION] BLOQUEADO (loop detectado)")
-            return {"status": "bloqueado", "result": msg}
-        else:
+    with _pending_confirmation_lock:
+        if pending_confirmation is not None:
+            idade = time.time() - pending_confirmation.get("timestamp", 0)
+            if idade <= CONFIRMATION_TIMEOUT or pending_confirmation.get("executing"):
+                acao_pendente = pending_confirmation.get("acao", "")
+                detalhes_pendentes = pending_confirmation.get("detalhes", "")
+                msg = (
+                    f"JA EXISTE UMA CONFIRMACAO PENDENTE: {acao_pendente} ({detalhes_pendentes}). "
+                    f"NAO chame request_confirmation de novo! "
+                    f"Se o usuario aprovou, use confirm_and_execute; nao chame a ferramenta de mutacao diretamente."
+                )
+                print(f"[REQUEST_CONFIRMATION] BLOQUEADO (loop detectado)")
+                return {"status": "bloqueado", "result": msg}
+            _registrar_auditoria_aprovacao("expired", pending_confirmation)
             pending_confirmation = None
 
-    pending_confirmation = {
-        "acao": data.acao,
-        "detalhes": data.detalhes,
-        "timestamp": time.time(),
-        "confirmada": False,
-        "acao_pendente": data.acao_pendente,
-        "parametros": data.parametros,
-    }
+        pending_confirmation = {
+            "acao": data.acao,
+            "detalhes": data.detalhes,
+            "timestamp": time.time(),
+            "confirmada": False,
+            "executing": False,
+            "acao_pendente": data.acao_pendente,
+            "parametros": data.parametros,
+        }
 
     msg = f"CONFIRMACAO NECESSARIA: {data.acao}"
     if data.detalhes:
@@ -1999,18 +2006,21 @@ def confirm_action(request: Request):
     global pending_confirmation
     print("[CONFIRM_ACTION]")
 
-    if pending_confirmation is None:
-        return {"status": "erro", "result": "Nenhuma acao pendente de confirmacao."}
-
-    if time.time() - pending_confirmation["timestamp"] > CONFIRMATION_TIMEOUT:
-        _registrar_auditoria_aprovacao("expired", pending_confirmation)
-        pending_confirmation = None
-        return {"status": "erro", "result": "Confirmacao expirada (mais de 5 minutos). Refaca a solicitacao."}
-
-    pending_confirmation["confirmada"] = True
-    _registrar_auditoria_aprovacao("approved", pending_confirmation)
-    acao = pending_confirmation["acao"]
-    return {"status": "ok", "result": f"Confirmacao registrada para: {acao}. Agora voce pode executar a acao."}
+    with _pending_confirmation_lock:
+        if pending_confirmation is None:
+            return {"status": "erro", "result": "Nenhuma acao pendente de confirmacao."}
+        if pending_confirmation.get("executing"):
+            return {"status": "erro", "result": "A acao ja esta em execucao."}
+        if time.time() - pending_confirmation.get("timestamp", 0) > CONFIRMATION_TIMEOUT:
+            _registrar_auditoria_aprovacao("expired", pending_confirmation)
+            pending_confirmation = None
+            return {"status": "erro", "result": "Confirmacao expirada (mais de 5 minutos). Refaca a solicitacao."}
+        if pending_confirmation.get("confirmada"):
+            return {"status": "ok", "result": "Esta acao ja foi aprovada; aguardando execucao."}
+        pending_confirmation["confirmada"] = True
+        _registrar_auditoria_aprovacao("approved", pending_confirmation)
+        acao = pending_confirmation.get("acao", "")
+        return {"status": "ok", "result": f"Confirmacao registrada para: {acao}. Agora voce pode executar a acao."}
 
 
 @app.post("/cancel_confirmation")
@@ -2018,27 +2028,35 @@ def cancel_confirmation(request: Request):
     _exigir_origem_desktop(request)
     global pending_confirmation
     print("[CANCEL_CONFIRMATION]")
-    if pending_confirmation is None:
-        return {"status": "ok", "result": "Nenhuma acao pendente para cancelar."}
-    _registrar_auditoria_aprovacao("cancelled", pending_confirmation)
-    pending_confirmation = None
-    return {"status": "ok", "result": "Confirmacao cancelada."}
+    with _pending_confirmation_lock:
+        if pending_confirmation is None:
+            return {"status": "ok", "result": "Nenhuma acao pendente para cancelar."}
+        if pending_confirmation.get("executing"):
+            return {"status": "erro", "result": "A acao ja esta em execucao e nao pode ser cancelada neste momento."}
+        _registrar_auditoria_aprovacao("cancelled", pending_confirmation)
+        pending_confirmation = None
+        return {"status": "ok", "result": "Confirmacao cancelada."}
 
 
 @app.get("/confirmation_status")
 def confirmation_status():
-    """Snapshot minimo da aprovacao pendente para a interface desktop."""
-    pending = pending_confirmation
-    if not pending:
-        return {"pending": False}
-    if time.time() - pending.get("timestamp", 0) > CONFIRMATION_TIMEOUT:
-        return {"pending": False, "expired": True}
+    """Snapshot consistente da aprovacao pendente para a interface desktop."""
+    global pending_confirmation
+    with _pending_confirmation_lock:
+        if not pending_confirmation:
+            return {"pending": False}
+        if time.time() - pending_confirmation.get("timestamp", 0) > CONFIRMATION_TIMEOUT and not pending_confirmation.get("executing"):
+            _registrar_auditoria_aprovacao("expired", pending_confirmation)
+            pending_confirmation = None
+            return {"pending": False, "expired": True}
+        pending = dict(pending_confirmation)
     return {
         "pending": True,
         "acao": pending.get("acao", ""),
         "acao_pendente": pending.get("acao_pendente", ""),
         "detalhes": pending.get("detalhes", ""),
         "timestamp": pending.get("timestamp"),
+        "executing": bool(pending.get("executing")),
         "expires_in": max(0, int(CONFIRMATION_TIMEOUT - (time.time() - pending.get("timestamp", time.time())))),
     }
 
@@ -2049,24 +2067,27 @@ def confirm_and_execute(request: Request):
     global pending_confirmation
     print("[CONFIRM_AND_EXECUTE]")
 
-    if pending_confirmation is None:
-        return {"status": "erro", "result": "Nenhuma acao pendente de confirmacao."}
+    with _pending_confirmation_lock:
+        if pending_confirmation is None:
+            return {"status": "erro", "result": "Nenhuma acao pendente de confirmacao."}
+        if pending_confirmation.get("executing"):
+            return {"status": "bloqueado", "result": "Esta acao ja esta em execucao."}
+        if time.time() - pending_confirmation.get("timestamp", 0) > CONFIRMATION_TIMEOUT:
+            _registrar_auditoria_aprovacao("expired", pending_confirmation)
+            pending_confirmation = None
+            return {"status": "erro", "result": "Confirmacao expirada."}
+        if not pending_confirmation.get("confirmada"):
+            return {"status": "erro", "result": "A acao ainda nao foi aprovada pelo usuario."}
 
-    if time.time() - pending_confirmation["timestamp"] > CONFIRMATION_TIMEOUT:
-        _registrar_auditoria_aprovacao("expired", pending_confirmation)
-        pending_confirmation = None
-        return {"status": "erro", "result": "Confirmacao expirada."}
-    if not pending_confirmation.get("confirmada"):
-        return {"status": "erro", "result": "A acao ainda nao foi aprovada pelo usuario."}
+        pending = pending_confirmation
+        acao = pending.get("acao_pendente", "")
+        params = pending.get("parametros", {})
+        acoes_permitidas = {"email_delete", "delete_file", "move_file", "write_file", "create_dir", "email_reply", "email_send"}
+        if acao not in acoes_permitidas:
+            return {"status": "erro", "result": f"Acao desconhecida ou nao permitida: {acao}"}
+        pending["executing"] = True
 
-    acao = pending_confirmation.get("acao_pendente", "")
-    params = pending_confirmation.get("parametros", {})
-
-    if not acao:
-        return {"status": "erro", "result": "Nenhuma acao pendente configurada."}
-
-    print(f"[CONFIRM_AND_EXECUTE] Executando {acao} com {params}")
-
+    print(f"[CONFIRM_AND_EXECUTE] Executando {acao}")
     try:
         _file_mutation_approval.active = True
         if acao == "email_delete":
@@ -2081,17 +2102,21 @@ def confirm_and_execute(request: Request):
             resultado = create_dir(CreateDir(**params))
         elif acao == "email_reply":
             resultado = email_reply(EmailReply(**params))
-        elif acao == "email_send":
+        else:  # email_send
             resultado = email_send(EmailSend(**params))
-        else:
-            return {"status": "erro", "result": f"Acao desconhecida: {acao}"}
 
-        _registrar_auditoria_aprovacao("executed", pending_confirmation, str(resultado.get("result", resultado.get("status", "ok"))) if isinstance(resultado, dict) else str(resultado))
-        pending_confirmation = None
+        detalhe_resultado = str(resultado.get("result", resultado.get("status", "ok"))) if isinstance(resultado, dict) else str(resultado)
+        _registrar_auditoria_aprovacao("executed", pending, detalhe_resultado)
+        with _pending_confirmation_lock:
+            if pending_confirmation is pending:
+                pending_confirmation = None
         return resultado
     except Exception as e:
-        _registrar_auditoria_aprovacao("execution_failed", pending_confirmation, f"{type(e).__name__}: {e}")
+        _registrar_auditoria_aprovacao("execution_failed", pending, f"{type(e).__name__}: {e}")
         print(f"[CONFIRM_AND_EXECUTE] ERRO: {e}")
+        with _pending_confirmation_lock:
+            if pending_confirmation is pending:
+                pending_confirmation = None
         return {"status": "erro", "result": f"Erro ao executar {acao}: {type(e).__name__}: {e}"}
     finally:
         _file_mutation_approval.active = False

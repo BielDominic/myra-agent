@@ -732,21 +732,24 @@
       const approval=await response.json();if(!approval.pending)return;
       const host=$("messages");if(!host)return;
       const key=String(approval.timestamp||"")+"|"+String(approval.acao||"");
-      if(host.querySelector(`[data-approval-key="${CSS.escape(key)}"]`))return;
+      const existing=host.querySelector(`[data-approval-key="${CSS.escape(key)}"]`);
+      if(existing){if(approval.executing){const title=existing.querySelector("strong"),status=existing.querySelector(".tool-approval-status");if(title)title.textContent="Ação aprovada — em execução";if(status)status.textContent="Execução em andamento. Aguarde o resultado.";existing.querySelectorAll("button").forEach(button=>button.disabled=true)}return}
       const card=document.createElement("article");card.className="tool-approval-card";card.dataset.approvalKey=key;
-      const heading=document.createElement("strong");heading.textContent="Ação requer sua aprovação";
+      const isExecuting=!!approval.executing;
+      const heading=document.createElement("strong");heading.textContent=isExecuting?"Ação aprovada — em execução":"Ação requer sua aprovação";
       const action=document.createElement("b");action.textContent=approval.acao||"Ação protegida";
       const detail=document.createElement("p");detail.textContent=approval.detalhes||"A MYRA solicitou autorização antes de continuar.";
-      const expiry=document.createElement("small");expiry.textContent="Expira em "+Math.ceil((approval.expires_in||0)/60)+" min. Nenhuma ação será executada sem sua aprovação.";
+      const expiry=document.createElement("small");expiry.textContent=isExecuting?"A ação já foi aprovada e está em execução.":"Expira em "+Math.ceil((approval.expires_in||0)/60)+" min. Nenhuma ação será executada sem sua aprovação.";
       const controls=document.createElement("div");controls.className="tool-approval-actions";
       const approve=document.createElement("button");approve.type="button";approve.className="primary-button";approve.textContent="Aprovar e executar";
       const cancel=document.createElement("button");cancel.type="button";cancel.className="soft-button";cancel.textContent="Cancelar";
       const status=document.createElement("p");status.className="tool-approval-status";status.setAttribute("role","status");
       const supported=["email_delete","delete_file","move_file","write_file","create_dir","email_reply","email_send"].includes(approval.acao_pendente);
-      approve.disabled=!supported;
-      if(!supported){status.textContent="Esta ação ainda não possui execução de aprovação conectada."}
-      approve.addEventListener("click",async()=>{approve.disabled=true;cancel.disabled=true;status.textContent="Registrando aprovação…";try{const a=await fetch(API+"/confirm_action",{method:"POST"});const approvalResult=await a.json().catch(()=>({}));if(!a.ok||approvalResult.status==="erro")throw new Error(approvalResult.detail||approvalResult.result||"Falha ao registrar aprovação");status.textContent="Executando ação aprovada…";const r=await fetch(API+"/confirm_and_execute",{method:"POST",signal:AbortSignal.timeout(120000)});const d=await r.json().catch(()=>({}));if(!r.ok||d.status==="erro")throw new Error(d.detail||d.result||"Falha ao executar");status.textContent=d.result||"Ação aprovada e executada.";card.dataset.approvalComplete="true"}catch(e){status.textContent="Não foi possível concluir: "+e.message;approve.disabled=false;cancel.disabled=false}});
-      cancel.addEventListener("click",async()=>{approve.disabled=true;cancel.disabled=true;try{const r=await fetch(API+"/cancel_confirmation",{method:"POST"});const d=await r.json().catch(()=>({}));status.textContent=d.result||"Ação cancelada.";card.dataset.approvalComplete="true"}catch(e){status.textContent="Falha ao cancelar: "+e.message;approve.disabled=false;cancel.disabled=false}});
+      approve.disabled=!supported||isExecuting;cancel.disabled=isExecuting;
+      if(isExecuting){status.textContent="Execução em andamento. Aguarde o resultado."}
+      else if(!supported){status.textContent="Esta ação ainda não possui execução de aprovação conectada."}
+      approve.addEventListener("click",async()=>{approve.disabled=true;cancel.disabled=true;status.textContent="Registrando aprovação…";try{const a=await fetch(API+"/confirm_action",{method:"POST"});const approvalResult=await a.json().catch(()=>({}));if(!a.ok||approvalResult.status==="erro")throw new Error(approvalResult.detail||approvalResult.result||"Falha ao registrar aprovação");status.textContent="Executando ação aprovada…";const r=await fetch(API+"/confirm_and_execute",{method:"POST",signal:AbortSignal.timeout(120000)});const d=await r.json().catch(()=>({}));if(!r.ok||d.status==="erro"||d.status==="bloqueado")throw new Error(d.detail||d.result||"Falha ao executar");status.textContent=d.result||"Ação aprovada e executada.";card.dataset.approvalComplete="true"}catch(e){status.textContent="Não foi possível concluir: "+e.message;approve.disabled=false;cancel.disabled=false}});
+      cancel.addEventListener("click",async()=>{approve.disabled=true;cancel.disabled=true;try{const r=await fetch(API+"/cancel_confirmation",{method:"POST"});const d=await r.json().catch(()=>({}));if(!r.ok||d.status==="erro"||d.status==="bloqueado")throw new Error(d.detail||d.result||"Falha ao cancelar");status.textContent=d.result||"Ação cancelada.";card.dataset.approvalComplete="true"}catch(e){status.textContent="Falha ao cancelar: "+e.message;approve.disabled=false;cancel.disabled=false}});
       controls.append(approve,cancel);card.append(heading,action,detail,expiry,controls,status);host.append(card);$("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
     }catch(_){}
   }

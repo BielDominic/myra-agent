@@ -269,6 +269,32 @@ class RotasFicheirosTestCase(unittest.TestCase):
         self.assertEqual([item["event"] for item in eventos], ["requested", "cancelled"])
         self.assertFalse((self.ws / "cancelado.txt").exists())
 
+    def test_estado_em_execucao_bloqueia_duplicata_e_cancelamento(self):
+        pedido = self._post("/write_file", {"caminho": "execucao_unica.txt", "conteudo": "uma vez"})
+        self.assertEqual(pedido.json()["status"], "aguardando")
+        aprovado = self.client.post("/confirm_action")
+        self.assertEqual(aprovado.json()["status"], "ok")
+        aprovado_novamente = self.client.post("/confirm_action")
+        self.assertEqual(aprovado_novamente.json()["status"], "ok")
+        self.assertIn("ja foi aprovada", aprovado_novamente.json()["result"])
+
+        self.agent.pending_confirmation["executing"] = True
+        duplicado = self._post("/write_file", {"caminho": "segunda.txt", "conteudo": "nao"})
+        self.assertEqual(duplicado.json()["status"], "bloqueado")
+        cancelamento = self.client.post("/cancel_confirmation")
+        self.assertEqual(cancelamento.json()["status"], "erro")
+        estado = self.client.get("/confirmation_status").json()
+        self.assertTrue(estado["pending"])
+        self.assertTrue(estado["executing"])
+
+        self.agent.pending_confirmation["executing"] = False
+        executado = self.client.post("/confirm_and_execute")
+        self.assertEqual(executado.json()["status"], "ok")
+        self.assertTrue((self.ws / "execucao_unica.txt").is_file())
+        repetido = self.client.post("/confirm_and_execute")
+        self.assertEqual(repetido.json()["status"], "erro")
+        self.assertFalse((self.ws / "segunda.txt").exists())
+
     def test_movimento_e_criacao_de_pasta_exigem_aprovacao(self):
         origem = self.ws / "origem.txt"
         destino = self.ws / "destino" / "arquivo.txt"
