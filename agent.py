@@ -313,6 +313,8 @@ def caminho_arquivo_leitura(caminho: str) -> str:
     """Resolve leitura ampla em volumes locais sem liberar areas protegidas ou outros perfis."""
     if not isinstance(caminho, str) or "\x00" in caminho:
         raise ValueError("caminho invalido")
+    if _caminho_contem_link(caminho):
+        raise ValueError("symlink/junction nao permitido no caminho de leitura")
     informado = Path(caminho).expanduser()
     if not informado.is_absolute():
         destino = Path(caminho_no_workspace(caminho)).resolve(strict=False)
@@ -3278,19 +3280,22 @@ def search_in_files(data: SearchInFiles):
 
 
 def _caminho_contem_link(caminho: str) -> bool:
-    """Detecta symlinks/junctions em qualquer segmento, inclusive caminhos relativos ao workspace."""
+    """Detecta symlinks/junctions antes de normalizar segmentos '..'."""
     candidato = Path(caminho).expanduser()
     if not candidato.is_absolute():
         candidato = Path(WORKSPACE_DIR).expanduser() / candidato
-    atual = Path(os.path.abspath(str(candidato)))
-    while True:
+    atual = Path(candidato.anchor)
+    partes = candidato.parts[1:] if candidato.anchor else candidato.parts
+    for parte in partes:
+        if parte in ("", "."):
+            continue
+        if parte == "..":
+            atual = atual.parent
+            continue
+        atual = atual / parte
         texto = str(atual)
         if atual.is_symlink() or (hasattr(os.path, "isjunction") and os.path.isjunction(texto)):
             return True
-        pai = atual.parent
-        if pai == atual:
-            break
-        atual = pai
     return False
 
 

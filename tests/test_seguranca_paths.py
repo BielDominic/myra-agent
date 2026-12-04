@@ -328,6 +328,22 @@ class RotasFicheirosTestCase(unittest.TestCase):
         self.assertEqual(repetido.json()["status"], "erro")
         self.assertFalse((self.ws / "segunda.txt").exists())
 
+    def test_falha_na_execucao_limpa_pendencia_e_registra_auditoria(self):
+        import json
+        audit = self.ws / "audit" / "falha_execucao.jsonl"
+        with mock.patch.object(self.agent, "FILE_APPROVAL_AUDIT_PATH", audit):
+            pedido = self._post("/write_file", {"caminho": "falha.txt", "conteudo": "nao gravar"})
+            self.assertEqual(pedido.json().get("status"), "aguardando")
+            aprovado = self.client.post("/confirm_action")
+            self.assertEqual(aprovado.json().get("status"), "ok")
+            with mock.patch.object(self.agent, "write_file", side_effect=RuntimeError("falha simulada")):
+                resultado = self.client.post("/confirm_and_execute")
+            self.assertEqual(resultado.json().get("status"), "erro")
+            self.assertFalse(self.client.get("/confirmation_status").json().get("pending"))
+        eventos = [json.loads(linha) for linha in audit.read_text(encoding="utf-8").splitlines()]
+        self.assertEqual([item["event"] for item in eventos], ["requested", "approved", "execution_failed"])
+        self.assertNotIn("nao gravar", audit.read_text(encoding="utf-8"))
+
     def test_movimento_e_criacao_de_pasta_exigem_aprovacao(self):
         origem = self.ws / "origem.txt"
         destino = self.ws / "destino" / "arquivo.txt"
@@ -368,6 +384,64 @@ class RotasFicheirosTestCase(unittest.TestCase):
         r = self._post("/write_file", {"caminho": caminho_relativo, "conteudo": "pwn"})
         self.assertEqual(r.json()["status"], "erro")
         self.assertFalse(irmao.exists(), "explorou prefixo irmao do workspace")
+
+    def test_read_and_list_rejeitam_symlink(self):
+        externo = self.ws.parent / f"{self.ws.name}_externo_link"
+        externo.mkdir(exist_ok=True)
+        alvo = externo / "segredo.txt"
+        alvo.write_text("conteudo externo", encoding="utf-8")
+        link = self.ws / "atalho_externo_api"
+        try:
+            link.symlink_to(externo, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"symlink indisponivel neste ambiente: {exc}")
+        self.addCleanup(lambda: link.unlink(missing_ok=True))
+        self.addCleanup(lambda: __import__("shutil").rmtree(externo, ignore_errors=True))
+
+        leitura = self._post("/read_file", {"caminho": str(link / "segredo.txt")})
+        listagem = self._post("/list_dir", {"caminho": str(link)})
+        self.assertEqual(leitura.json().get("status"), "erro", leitura.json())
+        self.assertEqual(listagem.json().get("status"), "erro", listagem.json())
+        self.assertNotIn("conteudo externo", leitura.json().get("result", ""))
+
+    def test_junction_rejeitada_em_read_list_and_metadata(self):
+        import subprocess
+        if os.name != "nt" or not hasattr(os.path, "isjunction"):
+            self.skipTest("junction nao suportada neste ambiente")
+        externo = self.ws.parent / f"{self.ws.name}_externo_junction"
+        externo.mkdir(exist_ok=True)
+        (externo / "segredo.txt").write_text("nao ler", encoding="utf-8")
+        junction = self.ws / "junction_externa"
+        criado = subprocess.run(["cmd", "/c", "mklink", "/J", str(junction), str(externo)], capture_output=True, text=True)
+        if criado.returncode != 0 or not os.path.isjunction(str(junction)):
+            __import__("shutil").rmtree(externo, ignore_errors=True)
+            self.skipTest(f"nao foi possivel criar junction: {criado.stderr or criado.stdout}")
+        self.addCleanup(lambda: subprocess.run(["cmd", "/c", "rmdir", str(junction)], capture_output=True))
+        self.addCleanup(lambda: __import__("shutil").rmtree(externo, ignore_errors=True))
+
+        for rota, payload in (
+            ("/read_file", {"caminho": str(junction / "segredo.txt")}),
+            ("/list_dir", {"caminho": str(junction)}),
+            ("/file_info", {"caminho": str(junction)}),
+            ("/search_in_files", {"termo": "nao ler", "extensao": ".txt", "caminho": str(junction)}),
+        ):
+            with self.subTest(rota=rota):
+                resposta = self._post(rota, payload)
+                self.assertEqual(resposta.json().get("status"), "erro", resposta.json())
+
+    def test_symlink_antes_de_parent_traversal_nao_e_normalizado(self):
+        externo = self.ws.parent / f"{self.ws.name}_externo_parent"
+        externo.mkdir(exist_ok=True)
+        link = self.ws / "atalho_parent"
+        try:
+            link.symlink_to(externo, target_is_directory=True)
+        except (OSError, NotImplementedError) as exc:
+            self.skipTest(f"symlink indisponivel neste ambiente: {exc}")
+        self.addCleanup(lambda: link.unlink(missing_ok=True))
+        self.addCleanup(lambda: __import__("shutil").rmtree(externo, ignore_errors=True))
+        caminho = str(link / ".." / "fora.txt")
+        with self.assertRaises(ValueError):
+            self.agent.caminho_arquivo_leitura(caminho)
 
     def test_read_absoluto_rejeitado(self):
         alvo = Path(tempfile.gettempdir()) / "myra_segredo_leitura.txt"
