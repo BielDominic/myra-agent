@@ -1,0 +1,87 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "MYRA",
+  "version": "0.26.12",
+  "identifier": "com.myra.widget",
+  "build": {
+    "frontendDist": "../src"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "desktop",
+        "title": "MYRA Desktop",
+        "url": "desktop.html",
+        "width": 1440,
+        "height": 780,
+        "minWidth": 980,
+        "minHeight": 600,
+        "resizable": true,
+        "decorations": true,
+        "transparent": false,
+        "center": true,
+        "focus": true
+      },
+      {
+        "label": "main",
+        "visible": false,
+        "title": "MYRA",
+        "width": 200,
+        "height": 44,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "backgroundColor": [0, 0, 0, 0],
+        "noRedirectionBitmap": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "center": false
+      },
+      {
+        "label": "overlay",
+        "title": "MYRA Visual Overlay",
+        "url": "overlay.html",
+        "width": 1920,
+        "height": 1080,
+        "resizable": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": false,
+        "fullscreen": true,
+        "focus": false,
+        "visible": false
+      }
+    ],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerHooks": "./windows/hooks.nsh",
+        "compression": "zlib"
+      }
+    },
+    "resources": {
+      "../scripts/myra-updater.ps1": "resources/myra-updater.ps1",
+      "../scripts/myra-updater-loop.ps1": "resources/myra-updater-loop.ps1",
+      "../scripts/start_comfyui.ps1": "resources/start_comfyui.ps1",
+      "../scripts/stop_comfyui.ps1": "resources/stop_comfyui.ps1"
+    }
+  }
+}
+
+[executed on device: H9746J3 (97c58ac3-ab87-49f8-8c6c-8688bcc95094)]
