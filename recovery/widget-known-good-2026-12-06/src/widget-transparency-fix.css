@@ -1,0 +1,26 @@
+/* Native floating widget: no rectangular WebView canvas in either theme. */
+html, html body, body {
+  width: 100% !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: transparent !important;
+  background-color: rgba(0,0,0,0) !important;
+  background-image: none !important;
+  overflow: hidden !important;
+}
+#island {
+  margin: 0 !important;
+  width: 200px;
+  height: 44px;
+  border-radius: 999px !important;
+}
+body[data-theme="light"] #island,
+body[data-theme="dark"] #island {
+  background: #090909 !important;
+  border: 1px solid rgba(255,255,255,.16) !important;
+  box-shadow: 0 5px 18px rgba(0,0,0,.18), inset 0 1px 0 rgba(255,255,255,.08) !important;
+}
+#particles, #confetti-layer { background: transparent !important; }
+
+[executed on device: H9746J3 (97c58ac3-ab87-49f8-8c6c-8688bcc95094)]
