@@ -9,6 +9,9 @@ The snapshot mirrors the build inputs under `recovery/widget-known-good-2026-12-
 - `src/index.html`
 - `src/main.js`
 - `src/style.css` — full 1,119-line stylesheet, including the final light-theme capsule surface, readable controls, preferences-panel rounded rectangle, transparent WebView canvas, and the unchanged dark-theme styling
+- Widget UI dependencies: `src/components/ui/`, `src/tauri-widget.js`, `src/features.js`, `src/features-vida.js`, and `src/widget-transparency-fix.css`
+- Overlay files: `src/overlay.html`, `src/overlay.css`, and `src/overlay.js`
+- MYRA mark SVG and app icon (the PNG is stored as Base64 text so GitHub's text-file backup can preserve it)
 - `src-tauri/tauri.conf.json`
 - `src-tauri/src/lib.rs`
 - `src-tauri/Cargo.toml`
