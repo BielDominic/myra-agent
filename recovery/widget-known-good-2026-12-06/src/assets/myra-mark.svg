@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="MYRA M">
+<defs><linearGradient id="silver" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset=".48" stop-color="#e7e7e7"/><stop offset="1" stop-color="#aeb2b8"/></linearGradient></defs>
+<path fill="url(#silver)" d="M12 16 50 39 88 16 88 84 74 75 74 42 50 57 26 42 26 75 12 84Z"/>
+</svg>
+
+[executed on device: H9746J3 (97c58ac3-ab87-49f8-8c6c-8688bcc95094)]
