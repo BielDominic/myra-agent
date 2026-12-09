@@ -104,3 +104,7 @@ if ($ollama_ok -and $docker_ok -and $agent_ok) {
     Write-Host "===============================================" -ForegroundColor Yellow
 }
 Write-Host ""
+
+# 5. Widget (interface embutida no .exe: recompila se src/ mudou)
+Write-Host "[5/5] Abrindo widget atualizado..." -ForegroundColor Yellow
+& "$PSScriptRoot\scripts\atualizar_e_abrir.ps1" -SemPull
