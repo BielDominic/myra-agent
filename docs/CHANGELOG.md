@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.26.17 — Pílula do widget vazia/cortada corrigida
+
+- Ilha sempre opaca (variáveis padrão + tema "darker" tratado),
+  ancorada no canto sem margin:auto, view ativa absoluta dentro da
+  ilha (conteúdo nunca empilha/vaza para baixo da borda), sem zoom
+  de TV na pílula e opacidade com piso de 85% (nunca só contorno).
+- Compacto: mascote + engrenagem sempre visíveis; completo com
+  conteúdo dentro da ilha opaca, claro e escuro.
+- Resize sem pedido atrasado com modo antigo e com autocorreção:
+  se a janela não ficar do tamanho da ilha, pede de novo.
+
 ## 0.26.16 — Versão no rodapé e verificar atualização
 
 - Rodapé da plataforma e das configurações do widget mostram a versão

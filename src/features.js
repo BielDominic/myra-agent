@@ -8,7 +8,7 @@ const _invoke = window.__TAURI__.core.invoke;
 
 // ---------- Estado ----------
 const state = {
-    theme:   localStorage.getItem('myra-theme')   || 'dark',
+    theme:   localStorage.getItem('myra-theme') === 'light' ? 'light' : 'dark',
     sound:   localStorage.getItem('myra-sound')   !== 'off',
     compact: localStorage.getItem('myra-compact') === 'on',
     dnd:     localStorage.getItem('myra-dnd')     === 'on',
@@ -22,7 +22,7 @@ const SZ = {
     compact:  { w: 84,  h: 44  },
     'compact-playing': { w: 152, h: 44 },
     settings: { w: 380, h: 550 },
-    card:     { w: 340, h: 260 },
+    card:     { w: 340, h: 340 },
 };
 
 async function applyWindowSize(mode) {
@@ -34,12 +34,12 @@ async function applyWindowSize(mode) {
     const size = mode === 'idle' ? (compact ? (document.body.dataset.musicPlaying === 'on' ? 'compact-playing' : 'compact') : 'idle')
         : mode === 'settings' ? null
         : (document.body.dataset.runningMode === 'pill' ? 'pill' : 'running');
-    setTimeout(() => {
-        const request = size
-            ? _invoke('set_widget_size', { size })
-            : _invoke('resize_window', { width: s.w, height: s.h });
-        request.catch(e => console.warn('[RESIZE]', e));
-    }, 320);
+    // Sem atraso: pedido atrasado com modo antigo encolhia a janela
+    // por cima do modo novo e cortava o conteúdo da pílula.
+    const request = size
+        ? _invoke('set_widget_size', { size })
+        : _invoke('resize_window', { width: s.w, height: s.h });
+    request.catch(e => console.warn('[RESIZE]', e));
 }
 
 // ---------- Tema ----------
@@ -380,13 +380,13 @@ function setupOpacity() {
     const el = document.getElementById('opacity');
     const island = document.getElementById('island');
     if (!el || !island) return;
-    const saved = localStorage.getItem('myra-opacity') || '100';
+    const saved = String(Math.max(85, Math.min(100, Number(localStorage.getItem('myra-opacity')) || 100)));
     const opacityValue = document.getElementById('opacity-value');
     el.value = saved;
     island.style.opacity = saved / 100;
     if (opacityValue) opacityValue.textContent = saved + '%';
     el.addEventListener('input', () => {
-        island.style.opacity = el.value / 100;
+        island.style.opacity = Math.max(85, Math.min(100, Number(el.value) || 100)) / 100;
         localStorage.setItem('myra-opacity', el.value);
         if (opacityValue) opacityValue.textContent = el.value + '%';
     });

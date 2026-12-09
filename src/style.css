@@ -1361,3 +1361,28 @@ myra-orb[data-ready] .orb-fallback-logo{display:none}
 .settings-footer .update-footer-button:disabled{opacity:.55;cursor:wait}
 .settings-footer .update-footer-apply{background:var(--text-main);color:var(--bg-island);font-weight:700}
 body[data-compact="on"] .settings-footer{display:none}
+
+/* ---------- Pílula vazia/cortada (foto Gabriel 23:50) ----------
+   Causas possíveis combinadas: tema desconhecido (ex.: "darker" da
+   plataforma) apagava as variáveis e o fundo ficava transparente;
+   opacidade salva baixa deixava só o contorno; ilha centrada com
+   margin:auto numa janela de tamanho divergente e views empilhadas
+   empurravam o conteúdo para baixo da borda; zoom de TV escalava a
+   ilha. Correção estrutural: variáveis padrão sempre definidas,
+   ilha opaca ancorada no canto, view ativa absoluta dentro da ilha
+   (nunca empilha nem vaza), compacto mascote+engrenagem sempre
+   visíveis e sem zoom na pílula. */
+:root{--bg-island:#070708;--bg-card:rgba(255,255,255,.045);--bg-footer:rgba(255,255,255,.03);--border-accent:rgba(255,255,255,.28);--border-accent-soft:rgba(255,255,255,.13);--text-main:#f5f5f4;--text-dim:#b8b8b8;--text-soft:#d4d4d4;--text-accent:#fff;--ui-accent:#f5f5f4;--ui-accent-2:#a3a3a3;--ui-on-accent:#0a0a0a;--ui-soft:rgba(255,255,255,.08);--ui-softer:rgba(255,255,255,.05);--ui-strong:rgba(255,255,255,.16)}
+body[data-theme="darker"]{--bg-island:#000;--text-main:#f5f5f4;--text-soft:#d4d4d4;--border-accent:rgba(255,255,255,.3);--border-accent-soft:rgba(255,255,255,.14);--ui-accent:#f5f5f4;--ui-on-accent:#0a0a0a;--ui-soft:rgba(255,255,255,.08);--ui-softer:rgba(255,255,255,.05);--ui-strong:rgba(255,255,255,.16)}
+html,body{padding:0!important}
+body{align-items:flex-start!important;justify-content:flex-start!important}
+.island{margin:0!important;zoom:1!important;background-color:var(--bg-island,#070708)!important;border-color:var(--border-accent-soft,rgba(255,255,255,.2))}
+body[data-theme="light"] .island{background-color:#fafafa!important}
+.island .view{position:absolute;inset:0;height:auto;min-height:0}
+.island .view:not(.active){display:none!important}
+.island .view.active{display:flex}
+.view-idle{justify-content:flex-start;overflow:hidden}
+.idle-row{flex:none}
+body[data-compact="on"] .view-idle{align-items:center!important;justify-content:center!important}
+body[data-compact="on"] .view-idle .mascot{display:flex!important;visibility:visible!important;opacity:1!important}
+body[data-compact="on"] .view-idle #btn-open-settings{display:flex!important;visibility:visible!important;opacity:1!important}
