@@ -1,6 +1,6 @@
 # MYRA — Handoff de Contexto
 
-- **Última atualização:** 2026-10-15
+- **Última atualização:** 2026-12-09 (sprint de segurança/organização em branch; ver `docs/SECURITY.md`)
 - **Progresso declarado no roadmap:** ~72%
 - **Branch de referência:** `main`
 - **Último commit conhecido antes desta atualização:** `4dddd09e`

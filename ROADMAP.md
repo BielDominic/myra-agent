@@ -166,7 +166,7 @@
 - [x] Analise limitada a raizes configuradas; sem instalacao global nem execucao no startup.
 - [ ] Configurar MYRA_REA_ALLOWED_ROOTS e validar com um app JavaScript autorizado.
 
-**Aviso legal:** usar somente software proprio ou explicitamente autorizado. Detalhes em PHASE27_5_REA.md.
+**Aviso legal:** usar somente software proprio ou explicitamente autorizado. Detalhes em docs/archive/PHASE27_5_REA.md.
 
 ### FASE 28 - Controle Mobile
 ![Em progresso](https://img.shields.io/badge/-EM_PROGRESSO-yellow?style=flat-square)
@@ -174,7 +174,7 @@
 ##### 28.1 - Infra de acesso remoto (Tailscale)
 - [x] Diagnostico local implementado em tasks/remote_access.py e GET /remote_access/status.
 - [x] O diagnostico valida o IPv4 Tailscale do proprio PC e nao expoe a lista de peers.
-- [x] Documentadas instalacao oficial e etapas de conexao: PHASE28_1_TAILSCALE.md.
+- [x] Documentadas instalacao oficial e etapas de conexao: docs/archive/PHASE28_1_TAILSCALE.md.
 - [ ] Instalar e autenticar Tailscale no PC Windows.
 - [ ] Instalar e autenticar Tailscale no iPhone na mesma conta.
 - [ ] Antes de acesso direto remoto, implementar autenticacao de API e restringir rotas sensiveis.

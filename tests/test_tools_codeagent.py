@@ -634,7 +634,7 @@ class PostDiretoTests(helpers.CasoBase):
             codeagent.Tools().code_run("print(1)")
             self.assertNotIn("files", http.ultima["kwargs"])
             self.assertNotIn("data", http.ultima["kwargs"])
-            self.assertEqual(set(http.ultima["kwargs"]), {"json", "timeout"})
+            self.assertEqual(set(http.ultima["kwargs"]), {"json", "headers", "timeout"})
 
 
 # ============================================================
@@ -874,10 +874,10 @@ class SegurancaLocalTests(helpers.CasoBase):
                 nomes.add(no.module.split(".")[0])
         return nomes
 
-    def test_imports_limitados_a_requests_e_pydantic(self):
+    def test_imports_limitados_a_os_requests_e_pydantic(self):
         for modulo in (codeagent, browseragent):
             with self.subTest(modulo=modulo.__name__):
-                self.assertEqual(self._imports(modulo), {"requests", "pydantic"})
+                self.assertEqual(self._imports(modulo), {"os", "requests", "pydantic"})
 
     def test_codigo_fonte_sem_chamadas_perigosas(self):
         proibidos = [
@@ -961,8 +961,10 @@ class SegurancaLocalTests(helpers.CasoBase):
         """Os modulos alvo nao conhecem o filesystem: nao ha escritas fora do tmp."""
         fonte = inspect.getsource(codeagent) + inspect.getsource(browseragent)
         self.assertNotIn("WORKSPACE", fonte)
-        self.assertNotIn("MYRA_", fonte)
-        self.assertNotIn("os.environ", fonte)
+        # MYRA_AGENT_URL/MYRA_LOCAL_TOKEN são configuração do cliente Docker;
+        # o que continua proibido é conhecer/escrever o filesystem local.
+        self.assertNotIn("open(", fonte)
+        self.assertNotIn("Path(", fonte)
 
 
 # ============================================================

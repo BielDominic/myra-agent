@@ -1,3 +1,12 @@
+
+let __myraLocalToken = "";
+async function myraAuthFetch(url, options = {}) {
+    if (!__myraLocalToken) __myraLocalToken = await window.__TAURI__.core.invoke("get_local_token");
+    const headers = { ...(options.headers || {}), Authorization: "Bearer " + __myraLocalToken };
+    const response = await fetch(url, { ...options, headers });
+    if (response.status === 401) __myraLocalToken = "";
+    return response;
+}
 // ============================================================
 // MYRA Widget - Tauri (mascote expressivo + chrome toggle)
 // ============================================================
@@ -300,7 +309,7 @@ async function repeatTask() {
     }
     try {
         // Volta pra idle e manda o mesmo objetivo pro backend
-        await fetch("http://127.0.0.1:8000/task_simple", {
+        await myraAuthFetch("http://127.0.0.1:8000/task_simple", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ objetivo: objetivo })

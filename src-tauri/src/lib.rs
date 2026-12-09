@@ -150,6 +150,38 @@ fn set_overlay_visible(app: tauri::AppHandle, visible: bool) -> Result<(), Strin
     Ok(())
 }
 
+
+// Token local criado pelo backend fora do repositório. O widget apenas lê o
+// mesmo arquivo (ou MYRA_LOCAL_TOKEN) para autenticar suas chamadas locais.
+fn local_token() -> Result<String, String> {
+    if let Ok(token) = std::env::var("MYRA_LOCAL_TOKEN") {
+        let token = token.trim().to_string();
+        if !token.is_empty() { return Ok(token); }
+    }
+    let path = if let Ok(configured) = std::env::var("MYRA_LOCAL_TOKEN_FILE") {
+        std::path::PathBuf::from(configured)
+    } else if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        std::path::PathBuf::from(local_app_data).join("Myra").join("local_token")
+    } else {
+        let home = std::env::var("HOME").map_err(|_| "HOME indisponivel".to_string())?;
+        std::path::PathBuf::from(home).join(".local").join("share").join("myra").join("local_token")
+    };
+    let token = std::fs::read_to_string(path)
+        .map_err(|_| "token local ainda nao criado; inicie o backend".to_string())?
+        .trim()
+        .to_string();
+    if token.len() < 32 { return Err("token local invalido".to_string()); }
+    Ok(token)
+}
+
+#[tauri::command]
+fn get_local_token() -> Result<String, String> { local_token() }
+
+fn powershell_auth_header() -> Result<String, String> {
+    let token = local_token()?.replace(''', "''");
+    Ok(format!("-Headers @{{ Authorization = 'Bearer {}' }}", token))
+}
+
 // ============================================================
 // IPC: task status
 // ============================================================
@@ -157,14 +189,15 @@ fn set_overlay_visible(app: tauri::AppHandle, visible: bool) -> Result<(), Strin
 #[tauri::command]
 async fn get_task_status() -> Result<serde_json::Value, String> {
     let url = "http://127.0.0.1:8000/task_status";
+    let auth = powershell_auth_header()?;
     let response = std::thread::spawn(move || {
         std::process::Command::new("powershell")
             .args([
                 "-NoProfile",
                 "-Command",
                 &format!(
-                    "(Invoke-WebRequest -Uri '{}' -UseBasicParsing -TimeoutSec 3).Content",
-                    url
+                    "(Invoke-WebRequest -Uri '{}' {} -UseBasicParsing -TimeoutSec 3).Content",
+                    url, auth
                 ),
             ])
             .output()
@@ -186,14 +219,15 @@ async fn get_task_status() -> Result<serde_json::Value, String> {
 #[tauri::command]
 async fn cancel_task() -> Result<serde_json::Value, String> {
     let url = "http://127.0.0.1:8000/task_cancel";
+    let auth = powershell_auth_header()?;
     let response = std::thread::spawn(move || {
         std::process::Command::new("powershell")
             .args([
                 "-NoProfile",
                 "-Command",
                 &format!(
-                    "(Invoke-WebRequest -Uri '{}' -Method POST -UseBasicParsing -TimeoutSec 3).Content",
-                    url
+                    "(Invoke-WebRequest -Uri '{}' -Method POST {} -UseBasicParsing -TimeoutSec 3).Content",
+                    url, auth
                 ),
             ])
             .output()
@@ -235,7 +269,8 @@ pub fn run() {
             get_cursor_relative_to_window,
             get_mouse_pos,
             set_ignore_cursor_events,
-            set_overlay_visible
+            set_overlay_visible,
+            get_local_token
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

@@ -7,7 +7,7 @@ The first source scaffold lives in `MyraMobile/`. It is not an Xcode project yet
 1. On a Mac, open Xcode and create **iOS App** named `MyraMobile`, interface **SwiftUI**, language **Swift**, deployment target **iOS 17** or later.
 2. Add `MyraMobileApp.swift`, `ContentView.swift` and `RemoteAPI.swift` to the app target.
 3. Build and run in the iOS Simulator before configuring remote access.
-4. Configure the Windows backend with `MYRA_REMOTE_API_TOKEN` as described in `../PHASE28_3_IOS.md`.
+4. Configure the Windows backend with `MYRA_REMOTE_API_TOKEN` as described in `../docs/archive/../docs/archive/PHASE28_3_IOS.md`.
 5. Use the HTTPS MagicDNS URL for the Tailscale Serve path `/remote/v1`, and paste the token into the app. The app stores the token in iOS Keychain.
 
 ## Current scope

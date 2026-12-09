@@ -4,6 +4,7 @@ Transparencia real via WS_EX_LAYERED + LWA_COLORKEY (chroma key).
 Chromakey so fica ativo em idle (pilula). Em card, e removido
 pra devolver os cliques a janela.
 """
+import os
 import sys
 import json
 import time
@@ -28,6 +29,28 @@ BACKGROUND_COLOR_WIN32 = 0x00150a0a
 
 WIDGET_DIR = Path(__file__).parent.resolve()
 INDEX_HTML = WIDGET_DIR / "index.html"
+
+def _local_token():
+    token = os.environ.get("MYRA_LOCAL_TOKEN", "").strip()
+    if token:
+        return token
+    configured = os.environ.get("MYRA_LOCAL_TOKEN_FILE", "").strip()
+    if configured:
+        path = Path(configured)
+    elif os.environ.get("LOCALAPPDATA"):
+        path = Path(os.environ["LOCALAPPDATA"]) / "Myra" / "local_token"
+    else:
+        path = Path.home() / ".local" / "share" / "myra" / "local_token"
+    try:
+        return path.read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+class WidgetApi:
+    def get_local_token(self):
+        return _local_token()
+
 
 
 def _declarar_win32():
@@ -184,7 +207,7 @@ class StatusMonitor(threading.Thread):
                     time.sleep(0.05)
 
             try:
-                req = urllib.request.Request(f"{AGENT_URL}/task_status", method="GET")
+                req = urllib.request.Request(f"{AGENT_URL}/task_status", method="GET", headers={"Authorization": f"Bearer {_local_token()}"})
                 with urllib.request.urlopen(req, timeout=3) as r:
                     status = json.loads(r.read().decode("utf-8"))
                 state = status.get("state", "idle")
@@ -259,6 +282,7 @@ def main():
         frameless=True,
         easy_drag=False,
         background_color="#0a0a15",
+        js_api=WidgetApi(),
     )
 
     def _on_loaded():

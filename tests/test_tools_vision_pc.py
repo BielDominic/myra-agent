@@ -1522,7 +1522,7 @@ class RotasVisionTestCase(helpers.CasoBase):
     def setUpClass(cls):
         from fastapi.testclient import TestClient
 
-        cls.client = TestClient(agent_mod.app)
+        cls.client = TestClient(agent_mod.app, headers={"Authorization": "Bearer test-local-token-for-unittest-only"})
 
     def setUp(self):
         super().setUp()

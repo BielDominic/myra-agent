@@ -8,6 +8,8 @@ from __future__ import annotations
 import json
 import urllib.request
 
+from tasks.local_auth import auth_headers
+
 
 API_URL = "http://127.0.0.1:8000"
 
@@ -18,7 +20,7 @@ def _post(rota: str, payload: dict) -> dict:
         req = urllib.request.Request(
             API_URL + rota,
             data=json.dumps(payload).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
+            headers={"Content-Type": "application/json", **auth_headers()},
             method="POST",
         )
         with urllib.request.urlopen(req, timeout=120) as r:

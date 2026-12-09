@@ -9,6 +9,7 @@ Integrado com o widget: notifica passo_atual, passo_num, historico.
 import json
 from tasks.cancel_state import esta_cancelada, esta_pausada, resetar, resetar_pausa
 from tasks import autonomy, task_store
+from tasks import structured_memory
 import re
 import time
 import unicodedata
@@ -312,8 +313,16 @@ def _decidir_proximo_passo(
         lista = "\n".join(f"- {assinatura}" for assinatura in acoes_bloqueadas)
         bloco_recuperacao += f"\nACOES BLOQUEADAS (nao repita nenhuma):\n{lista}\n"
 
+    try:
+        _memorias = structured_memory.context_for(objetivo, limit=3)
+    except Exception:
+        _memorias = []
+    bloco_memoria = ""
+    if _memorias:
+        bloco_memoria = "\nMEMÓRIA ESTRUTURADA RELEVANTE:\n" + "\n".join(
+            f"- [{m['kind']}] {m['title']}: {m['content']} (fonte: {m['source']})" for m in _memorias) + "\n"
     prompt = f"""OBJETIVO: {objetivo}
-
+{bloco_memoria}
 HISTORICO DE PASSOS JA EXECUTADOS:
 {historico_str}
 {bloco_recuperacao}

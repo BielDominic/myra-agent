@@ -27,4 +27,4 @@ Write-Host "  Endpoint: http://localhost:8081" -ForegroundColor Green
 Write-Host "  Ctrl+C para parar" -ForegroundColor Green
 Write-Host "============================================`n" -ForegroundColor Green
 
-& $llama -m $modelo --mmproj $mmproj -ngl 99 --host 0.0.0.0 --port 8081
+& $llama -m $modelo --mmproj $mmproj -ngl 99 --host 127.0.0.1 --port 8081

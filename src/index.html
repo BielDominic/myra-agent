@@ -22,6 +22,7 @@
             </div>
             <span class="label" data-tauri-drag-region>MYRA</span>
             <span class="status-dot"></span>
+            <button id="btn-remira" title="Remira — chamada de voz com a Myra" aria-label="Iniciar chamada Remira">Remira</button>
             <button id="btn-open-settings" title="Configurações">&#9881;</button>
         </div>
 
@@ -88,6 +89,15 @@
                     <div class="set-panel opacity-panel">
                         <input type="range" id="opacity" min="30" max="100" value="100" aria-label="Transpar&ecirc;ncia do widget">
                         <div class="range-labels"><span>Mais transparente</span><span>Mais s&oacute;lido</span></div>
+                    </div>
+                </section>
+                <section class="set-section">
+                    <div class="set-title">Remira — chamada de voz</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name" id="remira-state">Desligada</span><span class="set-description" id="remira-transcript">Um toque inicia a chamada. Fale naturalmente; toque de novo para interromper ou encerrar.</span></div>
+                            <button class="set-btn set-btn-small" id="btn-remira-settings">Ligar</button>
+                        </div>
                     </div>
                 </section>
                 <section class="set-section">

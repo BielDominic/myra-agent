@@ -1,4 +1,4 @@
-﻿"""
+"""
 title: MYRA Local
 author: MYRA
 version: 1.0.0
@@ -41,6 +41,10 @@ class Pipe:
         )
         MAX_HISTORY_TURNS: int = Field(default=12, ge=2, le=40)
         MAX_MESSAGE_CHARS: int = Field(default=3900, ge=500, le=12000)
+        LOCAL_TOKEN: str = Field(
+            default_factory=lambda: os.getenv("MYRA_LOCAL_TOKEN", ""),
+            description="Token local da MYRA; prefira configurar MYRA_LOCAL_TOKEN no container",
+        )
         REQUEST_TIMEOUT: int = Field(default=90, ge=5, le=300)
         TASK_TIMEOUT: int = Field(default=1800, ge=30, le=3600)
 
@@ -171,9 +175,15 @@ class Pipe:
             )
         return None
 
+    def _auth_headers(self):
+        token = (self.valves.LOCAL_TOKEN or os.getenv("MYRA_LOCAL_TOKEN", "")).strip()
+        return {"Authorization": f"Bearer {token}"} if token else {}
+
     def _get(self, route: str, timeout=10):
         response = requests.get(
-            self.valves.AGENT_URL.rstrip("/") + route, timeout=timeout
+            self.valves.AGENT_URL.rstrip("/") + route,
+            headers=self._auth_headers(),
+            timeout=timeout,
         )
         response.raise_for_status()
         result = response.json()
@@ -183,6 +193,7 @@ class Pipe:
         response = requests.post(
             self.valves.AGENT_URL.rstrip("/") + route,
             json=payload,
+            headers=self._auth_headers(),
             timeout=timeout,
         )
         response.raise_for_status()

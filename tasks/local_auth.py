@@ -1,0 +1,203 @@
+"""Autenticação local da API da Myra.
+
+O token principal é gerado automaticamente fora do repositório. Clientes
+locais leem o mesmo arquivo; clientes em Docker recebem o valor por variável
+de ambiente. Tokens opcionais por escopo permitem dar a um cliente apenas
+leitura, escrita, execução ou controle de PC, sem mudar rotas nem payloads.
+"""
+from __future__ import annotations
+
+import hmac
+import json
+import logging
+import os
+import secrets
+from pathlib import Path
+
+logger = logging.getLogger("myra.local_auth")
+
+ALL_SCOPES = frozenset({"read", "write", "execute", "pc"})
+_EXEMPT_PREFIXES = ("/browser_bridge/", "/remote/v1/")
+_READ_POSTS = frozenset({
+    "/get_current_url", "/read_page", "/read_page_structured", "/search_in_page",
+    "/email_list", "/email_read", "/email_search", "/read_notes", "/list_dir",
+    "/read_file", "/search_in_files", "/youtube_list", "/youtube_read",
+    "/youtube_transcript", "/get_current_time", "/get_weather", "/memory/search",
+})
+_PC_PREFIXES = ("/pc_", "/vision_click", "/vision_type", "/click_by_description")
+_EXECUTE_POSTS = frozenset({
+    "/task_simple", "/task_resume", "/confirm_and_execute", "/run_python",
+    "/code_run", "/code_run_file", "/code_test", "/code_benchmark",
+    "/open_url", "/click_element", "/type_text", "/press_key", "/go_back",
+    "/telegram/start", "/telegram/stop", "/v1/chat/completions", "/remira/turn", "/remira/stream",
+})
+
+
+def auth_mode() -> str:
+    mode = os.environ.get("MYRA_AUTH_MODE", "enforce").strip().lower()
+    return mode if mode in {"off", "warn", "enforce"} else "enforce"
+
+
+def default_token_file() -> Path:
+    configured = os.environ.get("MYRA_LOCAL_TOKEN_FILE", "").strip()
+    if configured:
+        return Path(configured).expanduser()
+    local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+    if local_app_data:
+        return Path(local_app_data) / "Myra" / "local_token"
+    return Path.home() / ".local" / "share" / "myra" / "local_token"
+
+
+def get_or_create_local_token() -> str:
+    configured = os.environ.get("MYRA_LOCAL_TOKEN", "").strip()
+    if configured:
+        return configured
+    path = default_token_file()
+    try:
+        existing = path.read_text(encoding="utf-8").strip()
+        if len(existing) >= 32:
+            return existing
+    except OSError:
+        pass
+    token = secrets.token_urlsafe(48)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        existing = path.read_text(encoding="utf-8").strip()
+        if len(existing) >= 32:
+            return existing
+        # Arquivo vazio/corrompido: substitui atomicamente.
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(token + "\n", encoding="utf-8")
+        try:
+            tmp.chmod(0o600)
+        except OSError:
+            pass
+        tmp.replace(path)
+        return token
+    with os.fdopen(fd, "w", encoding="utf-8") as handle:
+        handle.write(token + "\n")
+    try:
+        path.chmod(0o600)
+    except OSError:
+        pass
+    return token
+
+
+def read_local_token() -> str:
+    configured = os.environ.get("MYRA_LOCAL_TOKEN", "").strip()
+    if configured:
+        return configured
+    try:
+        return default_token_file().read_text(encoding="utf-8").strip()
+    except OSError:
+        return ""
+
+
+def auth_headers() -> dict[str, str]:
+    token = get_or_create_local_token()
+    return {"Authorization": f"Bearer {token}"} if token else {}
+
+
+def _scoped_tokens() -> list[tuple[str, frozenset[str]]]:
+    tokens: list[tuple[str, frozenset[str]]] = []
+    primary = get_or_create_local_token()
+    if primary:
+        tokens.append((primary, ALL_SCOPES))
+    for env_name, scope in (
+        ("MYRA_READ_TOKEN", "read"),
+        ("MYRA_WRITE_TOKEN", "write"),
+        ("MYRA_EXECUTE_TOKEN", "execute"),
+        ("MYRA_PC_TOKEN", "pc"),
+    ):
+        value = os.environ.get(env_name, "").strip()
+        if value:
+            # Escopos maiores incluem leitura para o cliente conseguir
+            # consultar estado sem receber o token principal.
+            tokens.append((value, frozenset({"read", scope})))
+    return tokens
+
+
+def required_scope(method: str, path: str) -> str:
+    if method.upper() == "GET":
+        return "read"
+    if path.startswith(_PC_PREFIXES):
+        return "pc"
+    if path in _EXECUTE_POSTS:
+        return "execute"
+    if path in _READ_POSTS:
+        return "read"
+    return "write"
+
+
+def _is_exempt(method: str, path: str) -> bool:
+    return (
+        method.upper() == "OPTIONS"
+        or (method.upper() == "GET" and path == "/")
+        or path.startswith(_EXEMPT_PREFIXES)
+    )
+
+
+def _bearer_token(headers: list[tuple[bytes, bytes]]) -> str:
+    for name, value in headers:
+        if name.lower() == b"authorization":
+            text = value.decode("latin-1").strip()
+            if text.lower().startswith("bearer "):
+                return text[7:].strip()
+    return ""
+
+
+def _scopes_for(token: str) -> frozenset[str] | None:
+    if not token:
+        return None
+    matched: frozenset[str] | None = None
+    for candidate, scopes in _scoped_tokens():
+        if hmac.compare_digest(token, candidate):
+            matched = scopes
+    return matched
+
+
+class LocalAuthMiddleware:
+    """Middleware ASGI puro; preserva streaming/SSE e contratos existentes."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope.get("type") != "http":
+            await self.app(scope, receive, send)
+            return
+        method = str(scope.get("method") or "GET").upper()
+        path = str(scope.get("path") or "/")
+        mode = auth_mode()
+        if mode == "off" or _is_exempt(method, path):
+            await self.app(scope, receive, send)
+            return
+        scopes = _scopes_for(_bearer_token(scope.get("headers") or []))
+        needed = required_scope(method, path)
+        if scopes is not None and needed in scopes:
+            await self.app(scope, receive, send)
+            return
+        if mode == "warn":
+            logger.warning(
+                "MYRA_AUTH_MODE=warn: requisição sem escopo válido aceita method=%s path=%s needed=%s authenticated=%s",
+                method, path, needed, scopes is not None,
+            )
+            await self.app(scope, receive, send)
+            return
+        status = 401 if scopes is None else 403
+        body = json.dumps(
+            {"status": "erro", "result": "não autorizado" if status == 401 else "escopo insuficiente"},
+            ensure_ascii=False,
+        ).encode("utf-8")
+        await send({
+            "type": "http.response.start",
+            "status": status,
+            "headers": [
+                (b"content-type", b"application/json; charset=utf-8"),
+                (b"content-length", str(len(body)).encode("ascii")),
+                (b"www-authenticate", b"Bearer"),
+            ],
+        })
+        await send({"type": "http.response.body", "body": body})

@@ -1,5 +1,16 @@
 // MYRA Widget — Logica da island
 const AGENT_URL = "http://127.0.0.1:8000";
+
+let __myraLocalToken = "";
+async function myraAuthFetch(url, options = {}) {
+    if (!__myraLocalToken && window.pywebview?.api?.get_local_token) {
+        __myraLocalToken = await window.pywebview.api.get_local_token();
+    }
+    const headers = { ...(options.headers || {}), Authorization: "Bearer " + __myraLocalToken };
+    const response = await fetch(url, { ...options, headers });
+    if (response.status === 401) __myraLocalToken = "";
+    return response;
+}
 const POLL_INTERVAL = 1000;
 
 let currentState = "idle";
@@ -51,7 +62,7 @@ function switchToState(state, status) {
 
 async function pollStatus() {
     try {
-        const resp = await fetch(`${AGENT_URL}/task_status`, { method: "GET", cache: "no-store" });
+        const resp = await myraAuthFetch(`${AGENT_URL}/task_status`, { method: "GET", cache: "no-store" });
         if (!resp.ok) return;
         const status = await resp.json();
         if (!status || !status.state) return;
@@ -67,7 +78,7 @@ pollStatus();
 
 async function cancelTask() {
     try {
-        await fetch(`${AGENT_URL}/task_cancel`, { method: "POST" });
+        await myraAuthFetch(`${AGENT_URL}/task_cancel`, { method: "POST" });
         switchToState("idle");
     } catch (e) {
         console.error("Erro ao cancelar:", e);
@@ -81,7 +92,7 @@ function closeWidget() {
 function resetWidget() {
     switchToState("idle");
     // Avisa o agent pra resetar o state (pro caso de uma nova task começar)
-    fetch(`${AGENT_URL}/task_cancel`, { method: "POST" }).catch(() => {});
+    myraAuthFetch(`${AGENT_URL}/task_cancel`, { method: "POST" }).catch(() => {});
 }
 
 island.addEventListener("click", (e) => {

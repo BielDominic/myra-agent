@@ -1140,7 +1140,7 @@ class IntegracaoAgentTests(unittest.TestCase):
         from fastapi.testclient import TestClient
         with sem_rede_http():
             agente = importar_agent()
-        client = TestClient(agente.app)
+        client = TestClient(agente.app, headers={"Authorization": "Bearer test-local-token-for-unittest-only"})
         # Sem token: 401/403 (rota existe, bloqueada por auth); nunca 404.
         r1 = client.get("/browser_bridge/next")
         self.assertNotEqual(

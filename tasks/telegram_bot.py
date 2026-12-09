@@ -15,6 +15,8 @@ from typing import Any
 
 import requests
 
+from tasks.local_auth import auth_headers
+
 
 DEFAULT_AGENT_URL = "http://127.0.0.1:8000"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
@@ -217,6 +219,7 @@ class TelegramBot:
             method,
             f"{self.agent_url}{route}",
             json=payload,
+            headers=auth_headers(),
             timeout=timeout,
         )
         response.raise_for_status()

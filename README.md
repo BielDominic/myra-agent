@@ -7,7 +7,7 @@
 [![Docker](https://img.shields.io/badge/UI-Open%20WebUI-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docs.openwebui.com/)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
 [![Status](https://img.shields.io/badge/Status-Active%20development-orange?style=flat-square)]()
-[![Repository](https://img.shields.io/badge/Repository-Private-lightgrey?style=flat-square)]()
+[![Repository](https://img.shields.io/badge/Repository-Public-lightgrey?style=flat-square)]()
 
 **MYRA is a local-first personal AI agent designed to do more than answer questions: it can use tools to interact with a browser and desktop, work with files, handle email, assist with code, and carry out multi-step tasks.**
 
@@ -146,7 +146,8 @@ The project documents YouTube transcript retrieval, summarisation, question answ
 | **tools/codeagent.py** | Coding assistant tools |
 | **tools/visuals_core.py** | Charts and visualisations |
 | **llm-eyes/** | Local vision service and model assets |
-| **widget-tauri/** | Desktop widget prototype, where present in the checkout |
+| **src/ + src-tauri/** | Official Tauri widget and overlay |
+| **widget/ + widget-tauri/** | Legacy widgets kept until functional coverage is proven |
 | **workspace/** | Working area for supported file operations |
 
 ## Technology stack
@@ -177,7 +178,7 @@ The following are documented defaults. A service may be disabled or mapped to a 
 | Ollama | **11434** | Local LLM inference |
 | Open WebUI / local proxy | **8082 and/or configured container port** | Chat interface |
 
-Do not expose these services to a public network without reviewing authentication, firewall rules, and the security of each route.
+The backend requires a local bearer token by default, binds to `127.0.0.1:8000`, and restricts CORS to known local/Tauri origins. See [docs/SECURITY.md](docs/SECURITY.md) for the Docker/Open WebUI profile and scoped tokens. Do not expose these services to a public network.
 
 ## Requirements
 

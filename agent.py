@@ -28,6 +28,7 @@ from tasks import rea_tools as rea_tools
 from tasks import remote_access as remote_access
 from tasks.telegram_bot import criar_bot_do_ambiente
 from tasks.remote_api_auth import validar_token_remoto
+from tasks.local_auth import LocalAuthMiddleware, auth_headers, auth_mode
 from email.message import EmailMessage
 from email.header import decode_header
 import email as email_lib
@@ -45,13 +46,33 @@ app = FastAPI()
 telegram_bot = criar_bot_do_ambiente()
 app.include_router(browser_bridge.router)
 
-# CORS ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â permite o widget (pywebview) acessar a API
+# Autenticação local obrigatória por padrão. Bridge e remote/v1 mantêm os
+# esquemas próprios. MYRA_AUTH_MODE=warn/off existe apenas para transição e
+# rollback controlado; o padrão seguro é enforce.
+app.add_middleware(LocalAuthMiddleware)
+
+# CORS restrito às origens locais reais. Clientes não-navegador não dependem
+# de CORS. MYRA_CORS_ORIGINS aceita lista separada por vírgulas para ajustes.
+_default_cors_origins = [
+    "http://127.0.0.1:8080",
+    "http://localhost:8080",
+    "http://127.0.0.1:3000",
+    "http://localhost:3000",
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+]
+_cors_origins = [
+    origin.strip()
+    for origin in os.environ.get("MYRA_CORS_ORIGINS", "").split(",")
+    if origin.strip()
+] or _default_cors_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 browser = None
@@ -3997,7 +4018,7 @@ def _myra_control_intent(text):
 def _myra_http_json(path, payload=None, timeout=30):
     url = "http://127.0.0.1:8000" + path
     body = None if payload is None else json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"},
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", **auth_headers()},
                                  method="GET" if payload is None else "POST")
     with urllib.request.urlopen(req, timeout=timeout) as response:
         result = json.loads(response.read().decode("utf-8"))
@@ -4144,6 +4165,137 @@ async def openai_list_models():
         "data": [{"id": "myra-agent", "object": "model", "created": int(time.time()), "owned_by": "myra"}]
     }
 
+
+# ============================================================
+# EVOLUÇÃO — timeline, memória estruturada e Remira (voz)
+# ============================================================
+from tasks.task_timeline import timeline as _task_timeline
+from tasks import structured_memory as _structured_memory
+
+
+@app.get("/task_timeline/{task_id}")
+def task_timeline(task_id: str):
+    result = _task_timeline(task_id)
+    if result is None:
+        return JSONResponse({"status": "erro", "result": "tarefa não encontrada"}, status_code=404)
+    return {"status": "ok", "timeline": result}
+
+
+@app.post("/memory/search")
+def memory_search(payload: dict):
+    return {"status": "ok", "memories": _structured_memory.search(
+        str(payload.get("query") or ""), payload.get("kind"), int(payload.get("limit") or 20))}
+
+
+@app.post("/memory/remember")
+def memory_remember(payload: dict):
+    try:
+        item = _structured_memory.remember(
+            payload.get("kind") or "nota", payload.get("title") or "",
+            payload.get("content") or "", payload.get("source") or "manual")
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
+    return {"status": "ok", "memory": item}
+
+
+@app.get("/remira/status")
+def remira_status():
+    return {
+        "status": "ok",
+        "remira": True,
+        "model": os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M")),
+        "stt": "web_speech_api_no_widget",
+        "tts": "speech_synthesis_no_widget",
+        "fallback": "Se STT/TTS não estiverem disponíveis no WebView, o widget mostra o erro e mantém o chat por texto/tarefa existente.",
+    }
+
+
+@app.post("/remira/turn")
+async def remira_turn(payload: dict):
+    """Um turno da chamada Remira: texto transcrito -> resposta curta falável."""
+    text = str(payload.get("text") or "").strip()
+    if not text:
+        return JSONResponse({"status": "erro", "result": "transcrição vazia"}, status_code=422)
+    history = payload.get("history") if isinstance(payload.get("history"), list) else []
+    messages = [{"role": "system", "content": "Você é a Myra em uma chamada de voz em tempo real. Responda em português do Brasil, de forma curta, natural e falável. Não use markdown."}]
+    for item in history[-12:]:
+        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
+            messages.append({"role": item["role"], "content": str(item["content"])[:2000]})
+    memories = _structured_memory.context_for(text, limit=3)
+    if memories:
+        messages.append({"role": "system", "content": "Memórias relevantes: " + "; ".join(
+            f"{m['title']}: {m['content']}" for m in memories)})
+    messages.append({"role": "user", "content": text[:4000]})
+    model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
+    ollama_url = os.environ.get("MYRA_OLLAMA_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")).rstrip("/")
+    body = json.dumps({"model": model, "messages": messages, "stream": False}).encode("utf-8")
+    request = urllib.request.Request(
+        ollama_url + "/api/chat", data=body,
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        result = await asyncio.to_thread(_myra_ollama_call, request)
+        reply = str((result.get("message") or {}).get("content") or "").strip()
+    except Exception as exc:
+        return JSONResponse({
+            "status": "erro",
+            "result": "Não consegui falar com o modelo local agora. Verifique se o Ollama está rodando e se o modelo da Remira está instalado.",
+            "detail": type(exc).__name__,
+        }, status_code=503)
+    if not reply:
+        return JSONResponse({"status": "erro", "result": "O modelo não retornou resposta."}, status_code=503)
+    return {"status": "ok", "reply": reply, "model": model}
+
+
+
+
+@app.post("/remira/stream")
+async def remira_stream(payload: dict):
+    """Remira em streaming: SSE com tokens do Ollama para fala por frases."""
+    from fastapi.responses import StreamingResponse
+    text = str(payload.get("text") or "").strip()
+    if not text:
+        return JSONResponse({"status": "erro", "result": "transcrição vazia"}, status_code=422)
+    history = payload.get("history") if isinstance(payload.get("history"), list) else []
+    messages = [{"role": "system", "content": "Você é a Myra em uma chamada de voz em tempo real. Responda em português do Brasil, curto, natural e falável, sem markdown."}]
+    for item in history[-12:]:
+        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
+            messages.append({"role": item["role"], "content": str(item["content"])[:2000]})
+    messages.append({"role": "user", "content": text[:4000]})
+    model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
+    ollama_url = os.environ.get("MYRA_OLLAMA_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")).rstrip("/")
+    body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
+
+    def generate():
+        request = urllib.request.Request(ollama_url + "/api/chat", data=body,
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                for line in response:
+                    if not line.strip():
+                        continue
+                    chunk = json.loads(line.decode("utf-8"))
+                    token = str((chunk.get("message") or {}).get("content") or "")
+                    if token:
+                        yield "data: " + json.dumps({"token": token}, ensure_ascii=False) + "\n\n"
+                    if chunk.get("done"):
+                        break
+        except Exception as exc:
+            yield "data: " + json.dumps({"error": "Ollama indisponível: " + type(exc).__name__}, ensure_ascii=False) + "\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(generate(), media_type="text/event-stream")
+
+
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000, workers=1)
+
+    bind_host = os.environ.get("MYRA_BIND_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    bind_port = int(os.environ.get("MYRA_BIND_PORT", "8000"))
+    loopback_hosts = {"127.0.0.1", "localhost", "::1"}
+    if bind_host not in loopback_hosts and auth_mode() != "enforce":
+        raise SystemExit(
+            "MYRA_BIND_HOST não-loopback exige MYRA_AUTH_MODE=enforce. "
+            "Para Open WebUI em Docker, mantenha enforce e configure "
+            "MYRA_LOCAL_TOKEN no container."
+        )
+    uvicorn.run(app, host=bind_host, port=bind_port, workers=1)

@@ -39,6 +39,25 @@ mod win32 {
     pub fn cursor_pos() -> POINT { POINT::default() }
 }
 
+
+fn local_token() -> String {
+    if let Ok(token) = std::env::var("MYRA_LOCAL_TOKEN") {
+        if !token.trim().is_empty() { return token.trim().to_string(); }
+    }
+    let path = if let Ok(configured) = std::env::var("MYRA_LOCAL_TOKEN_FILE") {
+        std::path::PathBuf::from(configured)
+    } else if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        std::path::PathBuf::from(local_app_data).join("Myra").join("local_token")
+    } else {
+        std::path::PathBuf::from(std::env::var("HOME").unwrap_or_default())
+            .join(".local").join("share").join("myra").join("local_token")
+    };
+    std::fs::read_to_string(path).map(|value| value.trim().to_string()).unwrap_or_default()
+}
+
+#[tauri::command]
+fn get_local_token() -> String { local_token() }
+
 // ============================================================
 // Comandos
 // ============================================================
@@ -53,7 +72,7 @@ async fn get_task_status() -> Value {
             Ok(c) => c,
             Err(_) => return serde_json::json!({ "state": "idle", "error": "client" }),
         };
-        match client.get(format!("{}/task_status", AGENT_URL)).send() {
+        match client.get(format!("{}/task_status", AGENT_URL)).bearer_auth(local_token()).send() {
             Ok(r) => r.json().unwrap_or_else(|_| serde_json::json!({ "state": "idle" })),
             Err(_) => serde_json::json!({ "state": "idle", "error": "offline" }),
         }
@@ -64,7 +83,7 @@ async fn get_task_status() -> Value {
 async fn cancel_task() -> Value {
     tauri::async_runtime::spawn_blocking(|| {
         let client = reqwest::blocking::Client::new();
-        match client.post(format!("{}/task_cancel", AGENT_URL)).send() {
+        match client.post(format!("{}/task_cancel", AGENT_URL)).bearer_auth(local_token()).send() {
             Ok(r) => r.json().unwrap_or_else(|_| serde_json::json!({ "status": "ok" })),
             Err(_) => serde_json::json!({ "status": "erro" }),
         }
@@ -169,7 +188,8 @@ fn main() {
             resize_window,
             get_gpu_info,
             toggle_always_on_top,
-            get_cursor_relative_to_window
+            get_cursor_relative_to_window,
+            get_local_token
         ])
         .run(tauri::generate_context!())
         .expect("error while running myra-widget");
