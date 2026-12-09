@@ -6,6 +6,39 @@
   "use strict";
   var KEY = "myra-lang";
   var DICT = {
+    "Pense além. Crie com a": "Think beyond. Create with",
+    "SEU AMBIENTE DE INTELIGÊNCIA": "YOUR INTELLIGENCE WORKSPACE",
+    "Uma IA local para explorar ideias, desenvolver projetos e transformar planos em ação.": "A local AI to explore ideas, build projects and turn plans into action.",
+    "projetos e transformar planos em ação.": "projects and turn plans into action.",
+    "Explorar capacidades": "Explore capabilities",
+    "Conheça o ecossistema MYRA": "Discover the MYRA ecosystem",
+    "Criar um projeto": "Create a project",
+    "Da ideia ao primeiro protótipo": "From idea to first prototype",
+    "Desenvolver código": "Build code",
+    "Escreva, analise e teste comigo": "Write, review and test with me",
+    "Buscar conversa...": "Search chats...", "Conversas": "Chats",
+    "CONVERSAS": "CHATS", "ECOSSISTEMA": "ECOSYSTEM", "HOJE": "TODAY", "PRINCIPAL": "MAIN", "SISTEMA E CONEXÕES": "SYSTEM & CONNECTIONS",
+    "O que vamos construir hoje?": "What shall we build today?",
+    "Enter para enviar": "Enter to send",
+    "Shift + Enter para nova linha": "Shift + Enter for a new line",
+    "Aguardando backend": "Waiting for backend",
+    "Backend local indisponível": "Local backend unavailable",
+    "Ambiente privado": "Private workspace",
+    "Processamento local": "Local processing",
+    "Atividades": "Activity", "Projetos": "Projects",
+    "Pré-visualização": "Preview", "Multiagentes": "Multi-agents", "Automação": "Automation", "MULTIAGENTES": "MULTI-AGENTS",
+    "Música": "Music", "Ferramentas": "Tools", "Integrações": "Integrations",
+    "Credenciais": "Credentials", "Biblioteca de plugins": "Plugin library",
+    "Servidores e Docker": "Servers & Docker", "Autonomia": "Autonomy",
+    "Modelos": "Models", "Primeiros passos": "Getting started",
+    "Nova conversa": "New chat", "Ocultar widget": "Hide widget",
+    "Mostrar widget": "Show widget", "Abrir plataforma": "Open platform",
+    "Salvar modelo": "Save model", "Modelo local": "Local model",
+    "O que vamos construir hoje?": "What shall we build today?",
+    "Enviar mensagem": "Send message", "Interromper tarefa atual": "Stop current task",
+    "Nenhuma atividade em andamento": "No activity in progress",
+    "Configurações": "Settings", "Buscar música ou artista": "Search music or artist",
+    "Peça algo à Myra…": "Ask Myra something…",
     "Execução agora": "Running now", "Funções rápidas": "Quick actions",
     "Abrir funções rápidas": "Open quick actions", "Ligando…": "Connecting…",
     "Sua resposta": "Your reply", "Responder": "Reply",
@@ -339,6 +372,9 @@
     }
   };
 
+  if (window.addEventListener) window.addEventListener("storage", function (e) {
+    if (e.key === KEY) apply();
+  });
   document.addEventListener("DOMContentLoaded", function () {
     apply();
     var btn = document.getElementById("btn-language");
@@ -349,7 +385,7 @@
         if (scheduled) return;
         scheduled = true;
         setTimeout(function () { scheduled = false; if (document.body) translateNode(document.body); }, 30);
-      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+      }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
     }
   });
 })();

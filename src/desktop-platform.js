@@ -7,12 +7,14 @@
   const API = "http://127.0.0.1:8000";
   const invoke = () => window.__TAURI__?.core?.invoke;
   let tokenPromise = null;
-  function localToken() {
+  function localToken(force) {
+    if (force) tokenPromise = null;
     if (!tokenPromise) {
       const inv = invoke();
-      tokenPromise = inv
+      tokenPromise = (inv
         ? inv("get_local_token").catch(() => "")
-        : Promise.resolve(localStorage.getItem("myra-local-token") || "");
+        : Promise.resolve(localStorage.getItem("myra-local-token") || ""))
+        .then(t => { if (!t) tokenPromise = null; return t; });
     }
     return tokenPromise;
   }
@@ -30,7 +32,33 @@
         init = { ...init, headers };
       }
     }
-    return nativeFetch(input, init);
+    let response;
+    try { response = await nativeFetch(input, init); }
+    catch (err) {
+      if (!url.startsWith(API)) throw err;
+      const el = document.getElementById("service-subtitle");
+      if (el) el.textContent = "Reconectando ao backend local…";
+      const inv = invoke();
+      if (inv) { try { await inv("ensure_backend"); } catch (_) {} }
+      await new Promise(r => setTimeout(r, 1200));
+      const method = (init.method || "GET").toUpperCase();
+      if (method !== "GET") throw err; // nunca duplicar ação
+      const token = await localToken(true);
+      const headers = new Headers(init.headers || {});
+      if (token) headers.set("Authorization", "Bearer " + token);
+      response = await nativeFetch(input, { ...init, headers });
+    }
+    if (url.startsWith(API) && response.status === 401) {
+      // Token pode ter sido criado/rotacionado depois da abertura:
+      // relê do arquivo nativo e repete UMA vez (sem loop).
+      const token = await localToken(true);
+      if (token) {
+        const headers = new Headers(init.headers || {});
+        headers.set("Authorization", "Bearer " + token);
+        response = await nativeFetch(input, { ...init, headers });
+      }
+    }
+    return response;
   };
   window.myraPlatformFetch = (path, init) => window.fetch(API + path, init);
   const $ = id => document.getElementById(id);
@@ -50,6 +78,10 @@
   };
   function applyLang(lang) {
     localStorage.setItem("myra-lang", lang);
+    if (window.MyraI18n) window.MyraI18n.setLanguage(lang, false);
+    fetch(API + "/settings", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({language: lang})}).catch(() => {});
     document.documentElement.lang = lang === "en" ? "en" : "pt-BR";
     document.querySelectorAll(".nav-item").forEach(btn => {
       const pt = btn.dataset.labelPt || btn.textContent.trim();
@@ -233,7 +265,7 @@
         const html = await pr.text();
         const frame = $("preview-frame") || $("full-preview-frame");
         if (frame) frame.srcdoc = html;
-        document.querySelector('[data-view="preview"]')?.click();
+        document.querySelector('[data-view="code"]')?.click();
       });
     } catch (_) { /* backend offline: painel some, sem fingir */ }
   }
@@ -241,6 +273,10 @@
   /* ---------------- ligação com as telas -------------------------- */
   document.addEventListener("DOMContentLoaded", () => {
     applyLang(localStorage.getItem("myra-lang") || "pt-BR");
+    window.addEventListener("storage", e => {
+      if (e.key === "myra-lang" && e.newValue)
+        applyLang(e.newValue === "en" ? "en" : "pt-BR");
+    });
     $("lang-toggle")?.addEventListener("click", () =>
       applyLang(document.documentElement.lang === "en" ? "pt-BR" : "en"));
 
@@ -261,6 +297,20 @@
     $("multiagent-refresh")?.addEventListener("click", maRefresh);
 
     $("music-search-button")?.addEventListener("click", musicSearch);
+    $("integration-search")?.addEventListener("input", e => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll(".integration-card").forEach(card =>
+        card.style.display = card.textContent.toLowerCase().includes(q) ? "" : "none");
+    });
+    document.querySelectorAll("[data-music-source]").forEach(tab =>
+      tab.addEventListener("click", async () => {
+        document.querySelectorAll("[data-music-source]").forEach(t =>
+          t.setAttribute("aria-selected", String(t === tab)));
+        const sel = $("music-source");
+        if (sel) { sel.value = tab.dataset.musicSource;
+          sel.dispatchEvent(new Event("change")); }
+        if ($("music-query")?.value.trim()) musicSearch();
+      }));
     $("music-query")?.addEventListener("keydown", e => {
       if (e.key === "Enter") musicSearch();
     });
@@ -274,10 +324,10 @@
 
     // Polling só quando a tela está visível (sem animação falsa).
     setInterval(() => {
-      if ($("view-multiagent")?.classList.contains("active")) maRefresh();
+      if ($("view-autonomy")?.classList.contains("active")) maRefresh();
       if ($("view-chat")?.classList.contains("active")) codePanelRefresh();
     }, 4000);
-    document.querySelector('[data-view="multiagent"]')
+    document.querySelector('[data-view="autonomy"]')
       ?.addEventListener("click", maRefresh);
     document.querySelector('[data-view="music"]')
       ?.addEventListener("click", musicInit);

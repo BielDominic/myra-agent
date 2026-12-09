@@ -48,6 +48,7 @@ GET /plugins/catalog
 GET /plugins/install-jobs/{job_id}
 GET /plugins/{name}/health
 GET /proactive/status
+GET /reliability/status
 GET /remira/status
 GET /remote/v1/status
 GET /remote_access/status
@@ -218,6 +219,7 @@ POST /read_file
 POST /read_notes
 POST /read_page
 POST /read_page_structured
+POST /reliability/plain-error
 POST /remira/stream
 POST /remira/turn
 POST /remote/v1/cancel

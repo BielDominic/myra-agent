@@ -160,7 +160,10 @@ async def chat_attachment(filename: str, request: Request):
 
 # ------------------------------------------------------------- modelos
 def _ollama_models():
-    result = _connectors.ollama_models()
+    try:
+        result = _connectors.ollama_models()
+    except Exception:
+        return []  # Ollama desligado: estado honesto, nunca HTTP 500
     models = []
     if isinstance(result, dict):
         raw = result.get("models") or result.get("result") or []
@@ -182,7 +185,12 @@ def _ollama_models():
 @router.get("/models/local")
 def models_local():
     settings = _user_data.load_settings()
-    return {"status": "ok", "models": _ollama_models(),
+    models = _ollama_models()
+    return {"status": "ok", "models": models,
+            "ollama_available": bool(models),
+            "message": "" if models else
+            "Nenhum modelo local localizado. Abra o Ollama ou "
+            "instale um modelo em Primeiros passos e atualize.",
             "selected": settings.get("chat_model") or ""}
 
 

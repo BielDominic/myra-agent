@@ -1460,6 +1460,7 @@ async function toggleRemira() {
     }
     remira.active = true;
     remira.history = [];
+    remiraSetState("listening", "Ouvindo… fale agora.");
     // Um toque: pede microfone (permissão do sistema) e já entra na chamada.
     try {
         if (navigator.mediaDevices?.getUserMedia) {
@@ -1468,7 +1469,7 @@ async function toggleRemira() {
         }
     } catch (_) {
         remira.active = false;
-        remiraSetState("error", "Microfone não autorizado. Permita o microfone para a Myra no Windows e toque em Remira de novo.");
+        remiraSetState("error", "Microfone não autorizado. Permita o microfone para a Myra no sistema e toque no telefone de novo.");
         return;
     }
     await remiraSpeak(window.MyraI18n ? window.MyraI18n.greeting() : "Oi. Estou ouvindo.");

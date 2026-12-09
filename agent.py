@@ -1,4 +1,5 @@
 import asyncio
+from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
@@ -44,8 +45,24 @@ for _stream in (sys.stdout, sys.stderr):
     except Exception:
         pass
 
-app = FastAPI()
 telegram_bot = criar_bot_do_ambiente()
+
+
+@asynccontextmanager
+async def _lifespan(_app):
+    # Bot do próprio usuário: com token local, escuta (pareamento/allowlist
+    # decidem quem pode usar; terceiros são ignorados).
+    if telegram_bot.token:
+        resultado = telegram_bot.start()
+        print("[TELEGRAM] bot habilitado por configuracao de ambiente" if resultado.get("status") == "ok"
+              else "[TELEGRAM] configuracao encontrada, mas o bot nao iniciou")
+    try:
+        yield
+    finally:
+        telegram_bot.stop()
+
+
+app = FastAPI(lifespan=_lifespan)
 app.include_router(browser_bridge.router)
 
 # Autenticação local obrigatória por padrão. Bridge e remote/v1 mantêm os
@@ -3751,21 +3768,6 @@ def telegram_setup_revoke():
     return telegram_setup.revogar()
 
 
-@app.on_event("startup")
-def _telegram_startup():
-    # Bot do próprio usuário: com token local, escuta (pareamento/allowlist
-    # decidem quem pode usar; terceiros são ignorados).
-    if telegram_bot.token:
-        resultado = telegram_bot.start()
-        print("[TELEGRAM] bot habilitado por configuracao de ambiente" if resultado.get("status") == "ok"
-              else "[TELEGRAM] configuracao encontrada, mas o bot nao iniciou")
-
-
-@app.on_event("shutdown")
-def _telegram_shutdown():
-    telegram_bot.stop()
-
-
 # ============================================================
 # FASE 24.5 - Rota OpenAI-compatible (integracao com Open WebUI)
 # ============================================================
@@ -4488,114 +4490,24 @@ _routes_plugins.configure(_hub, caminho_no_workspace)
 app.include_router(_routes_plugins.router)
 
 
-# ============================================================
-# FASE 0 — identidade, primeira execução, boas-vindas, dados, atualização
-# ============================================================
-
-@app.get("/identity")
-def identity_info(lang: str = "pt-BR"):
-    lang = _identity.normalize_lang(lang)
-    return {"status": "ok", "name": _identity.NAME, "version": _identity.VERSION,
-            "language": lang, "introduction": _identity.introduction(lang),
-            "capabilities": [{"id": c["id"],
-                              "name": c["en" if lang == "en" else "pt"][0],
-                              "description": c["en" if lang == "en" else "pt"][1],
-                              "requires": c.get("requires")}
-                             for c in _identity.CAPABILITY_REGISTRY],
-            "limits": _identity.limits_text(lang),
-            "privacy": _identity.privacy_text(lang)}
-
-
-@app.get("/welcome")
-def welcome(lang: str = "pt-BR"):
-    lang = _identity.normalize_lang(lang)
-    name = "WELCOME.en.md" if lang == "en" else "WELCOME.md"
-    path = Path(__file__).parent / "docs" / name
-    try:
-        content = path.read_text(encoding="utf-8")
-    except OSError:
-        content = _identity.welcome_markdown(lang)
-    return {"status": "ok", "language": lang, "version": _identity.VERSION,
-            "markdown": content}
-
-
-@app.post("/settings")
-def settings_save(payload: dict = None):
-    return {"status": "ok", "settings": _user_data.save_settings(payload or {})}
-
-
-@app.get("/welcome/popup")
-def welcome_popup(lang: str = "pt-BR"):
-    from tasks import terms as _terms
-    return _terms.welcome_popup(lang)
-
-
-@app.post("/welcome/popup/seen")
-def welcome_popup_seen():
-    from tasks import terms as _terms
-    return _terms.mark_welcome_seen()
-
-
-@app.get("/terms")
-def terms_text(lang: str = "pt-BR"):
-    from tasks import terms as _terms
-    return {"status": "ok", **_terms.terms(lang), **_terms.consent_status()}
-
-
-@app.post("/terms/accept")
-def terms_accept(payload: dict = None):
-    from tasks import terms as _terms
-    return _terms.accept_terms((payload or {}).get("version"))
-
-
-@app.get("/onboarding/status")
-def onboarding_status():
-    return {"status": "ok", **_user_data.onboarding_status(),
-            "introduction": _identity.introduction(
-                _user_data.onboarding_status().get("language", "pt-BR"))}
-
-
-@app.post("/onboarding/complete")
-def onboarding_complete(payload: dict = None):
-    return {"status": "ok", **_user_data.complete_onboarding(payload or {})}
-
-
-@app.post("/user_data/export")
-def user_data_export():
-    return {"status": "ok", **_user_data.export_user_data(),
-            "backup": _features.export_backup(
-                settings=_user_data.load_settings(),
-                memories=_structured_memory.search("", limit=200)
-                if hasattr(_structured_memory, "search") else [])}
-
-
-@app.post("/user_data/reset")
-def user_data_reset(payload: dict = None):
-    try:
-        return {"status": "ok",
-                **_user_data.reset_user_data((payload or {}).get("confirm"))}
-    except ValueError as exc:
-        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
-
-
-@app.get("/update/status")
-def update_status():
-    return {"status": "ok", **_updater.status()}
-
-
-@app.post("/update/check")
-def update_check():
-    return {"status": "ok", **_updater.check()}
-
-
-@app.post("/update/apply")
-def update_apply(payload: dict = None):
-    try:
-        return {"status": "ok",
-                **_updater.apply((payload or {}).get("confirm"))}
-    except ValueError as exc:
-        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
-
+# Identidade/boas-vindas/termos/onboarding/dados/update: router
+# extraído para tasks/routes_identity.py, incluído na mesma posição.
+from tasks import routes_identity as _routes_identity
+app.include_router(_routes_identity.router)
+identity_info = _routes_identity.identity_info
+welcome = _routes_identity.welcome
+settings_save = _routes_identity.settings_save
+welcome_popup = _routes_identity.welcome_popup
+welcome_popup_seen = _routes_identity.welcome_popup_seen
+terms_text = _routes_identity.terms_text
+terms_accept = _routes_identity.terms_accept
+onboarding_status = _routes_identity.onboarding_status
+onboarding_complete = _routes_identity.onboarding_complete
+user_data_export = _routes_identity.user_data_export
+user_data_reset = _routes_identity.user_data_reset
+update_status = _routes_identity.update_status
+update_check = _routes_identity.update_check
+update_apply = _routes_identity.update_apply
 
 
 from tasks.routes_phases import router as _phases_router

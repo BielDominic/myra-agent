@@ -48,3 +48,14 @@ class PrepareReleaseTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def test_installer_scripts_derive_version_and_empty_artifacts_fail(tmp_path):
+    import scripts.prepare_release as pr
+    assert pr.version_mismatches() == []
+    empty = tmp_path / "empty"; empty.mkdir()
+    try:
+        pr.prepare(tmp_path / "out", empty)
+        raise AssertionError("devia falhar com artefatos vazios")
+    except ValueError as exc:
+        assert "vazia" in str(exc)

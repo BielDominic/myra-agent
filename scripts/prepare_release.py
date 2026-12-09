@@ -27,6 +27,14 @@ def version_mismatches(root: Path = ROOT) -> list[str]:
         "src-tauri/Cargo.toml": r'(?m)^version\s*=\s*"([^"]+)"',
         "README.md": r"versão \*\*([0-9]+\.[0-9]+\.[0-9]+)\*\*",
     }
+    # Instaladores derivam a versão de tasks/version.py (fonte única);
+    # versão hardcoded neles é dessincronia.
+    for rel in ("scripts/build-macos-app.sh",
+                "scripts/build-windows-installer.ps1"):
+        path = root / rel
+        text = path.read_text(encoding="utf-8") if path.exists() else ""
+        if "tasks/version.py" not in text and "tasks\\version.py" not in text:
+            problems.append(f"{rel}: não deriva versão de tasks/version.py")
     problems = []
     for rel, pattern in checks.items():
         path = root / rel
@@ -66,13 +74,15 @@ def prepare(out_dir: Path, artifacts_dir: Path | None = None,
     problems = version_mismatches(root)
     if problems:
         raise ValueError("versões dessincronizadas: " + "; ".join(problems))
+    artifacts = artifact_manifest(artifacts_dir) if artifacts_dir else []
+    if artifacts_dir and not artifacts:
+        raise ValueError("pasta de artefatos vazia: nada para publicar")
     out_dir.mkdir(parents=True, exist_ok=True)
     notes = release_notes(root)
     (out_dir / "RELEASE-NOTES.md").write_text(notes, encoding="utf-8")
     manifest = {"name": "Myra", "version": VERSION,
                 "tag": f"v{VERSION}",
-                "artifacts": artifact_manifest(artifacts_dir)
-                if artifacts_dir else [],
+                "artifacts": artifacts,
                 "published": False,
                 "note": "Preparado localmente; publicar é passo manual/CI."}
     (out_dir / "manifest.json").write_text(

@@ -1,5 +1,47 @@
 # Changelog
 
+## Correções urgentes da plataforma (401, modelos, navegação, ligação)
+
+- **401 corrigido**: token local vazio/falho não fica mais cacheado;
+  em HTTP 401 a plataforma relê o token nativo e repete uma vez.
+  Caminho do token no macOS alinhado ao backend.
+- **Modelos**: Ollama desligado não derruba mais `/models/local`
+  (era HTTP 500); estado honesto vazio com orientação. Selecionar
+  modelo salva/aplica automaticamente — botão "Salvar modelo" removido.
+- **Navegação simplificada sem perder funções**: Code Studio +
+  Pré-visualização na mesma aba (preview lado a lado/expansível);
+  Multiagentes virou seção da aba Automação; logo M no topo e sidebar.
+- **Música simples**: busca única grande sem link, abas
+  Spotify/Deezer/YouTube claras, fonte predominante salva.
+- **Ligação com feedback imediato**: telefone mostra "Ouvindo… fale
+  agora" na hora (plataforma e widget), erro de microfone em
+  linguagem simples. Widget/mascote sem alteração visual.
+
+## Widget automático, interface premium, PT/EN e confiabilidade
+
+- **Ciclo plataforma/widget no Tauri**: abrir a plataforma mostra o
+  widget (autostart padrão ligado, `settings.json`/`MYRA_WIDGET`);
+  fechar a plataforma recolhe para o widget sem matar processo/backend;
+  botão ↗ no widget reabre a plataforma e restaura o widget conforme
+  autostart — estado oculto antigo não prende mais. Toggle do topo
+  continua valendo na sessão.
+- **PT/EN sincronizado**: botão visível no topo da plataforma e nas
+  configurações do widget, troca imediata nas duas janelas (storage +
+  backend `/settings`), hero/nav/cards/placeholder traduzidos.
+- **Polish premium preto/branco**: foco visível, contraste, sidebar
+  recolhível, topo limpo (modelo/telefone/idioma/widget), chat legível,
+  estados e microinterações discretas, reduced-motion, celular e TV.
+- **Confiabilidade**: roteamento reconhece widget/idioma/Code Studio/
+  Multiagentes/música/plugins/PDF/diagnóstico como ações reais (nunca
+  negar função existente); erro em linguagem simples com retry
+  (`/reliability/plain-error`), modo leve p/ PC fraco e checagem de
+  usuário novo sem segredos (`tasks/reliability.py`).
+- **Modularização/evals/release**: rotas identidade/update extraídas
+  (`tasks/routes_identity.py`, paridade), FastAPI lifespan moderno,
+  evals 20 tarefas com assert de passos/`nao_contem`/timeout/smoke,
+  updater sem downgrade (semver) e instaladores derivando a versão de
+  `tasks/version.py`; manifest sem artefatos falha.
+
 ## Plataforma MYRA Desktop integrada
 
 - Plataforma e widget no mesmo app Tauri (janelas desktop, widget

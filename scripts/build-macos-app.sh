@@ -10,6 +10,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 OUT="${1:-dist}"
+MYRA_VERSION="$(sed -n 's/^VERSION = "\([^"]*\)"/\1/p' tasks/version.py)"
 APP="$OUT/Myra.app"
 DRY="${MYRA_BUILD_DRY_RUN:-0}"
 run() { if [ "$DRY" = "1" ]; then printf '[dry-run] %s\n' "$*"; else "$@"; fi; }
@@ -23,14 +24,15 @@ if [ "$DRY" != "1" ]; then
     agent.py tasks src clients docs requirements requirements.txt \
     setup.sh start.sh scripts \
     "$APP/Contents/Resources/myra/"
-  cat > "$APP/Contents/Info.plist" <<'PLIST'
+  cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleName</key><string>Myra</string>
 <key>CFBundleDisplayName</key><string>Myra</string>
 <key>CFBundleIdentifier</key><string>local.myra.agent</string>
-<key>CFBundleVersion</key><string>1.0</string>
+<key>CFBundleVersion</key><string>$MYRA_VERSION</string>
+<key>CFBundleShortVersionString</key><string>$MYRA_VERSION</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleExecutable</key><string>myra-launcher</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>

@@ -24,7 +24,7 @@ from tasks.version import VERSION
 # Só chaves não-secretas podem ser persistidas pelo assistente/interface.
 ALLOWED_SETTINGS = {
     "language", "chat_model", "remira_model", "user_name", "city",
-    "permissions", "connectors_opt_in", "local_only", "widget_autostart",
+    "permissions", "connectors_opt_in", "local_only", "widget_autostart", "light_mode",
 }
 _SECRET = re.compile(r"token|password|senha|secret|api[_-]?key|credential", re.I)
 

@@ -76,3 +76,37 @@ class RunEvalsTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EvalsHardeningTests(unittest.TestCase):
+    def _opener(self, payload):
+        class Response(io.BytesIO):
+            def __enter__(self): return self
+            def __exit__(self, *exc): return False
+        return lambda req, timeout=None: Response(json.dumps(payload).encode())
+
+    def test_steps_over_max_fails(self):
+        task = {**TASK, "max_passos": 1}
+        report = run_evals.run_evals([task], opener=self._opener(
+            {"resultado_final": "hora", "plano": ["a", "b"]}),
+            headers_fn=lambda: {})
+        self.assertFalse(report["resultados"][0]["ok"])
+        self.assertIn("max_passos", report["resultados"][0]["detalhe"])
+
+    def test_nao_contem_fails_and_metadata_present(self):
+        task = {**TASK, "nao_contem": "não tenho", "categoria": "smoke"}
+        report = run_evals.run_evals([task], opener=self._opener(
+            {"resultado_final": "hora, não tenho essa função", "plano": []}),
+            headers_fn=lambda: {})
+        self.assertFalse(report["resultados"][0]["ok"])
+        self.assertEqual(report["resultados"][0]["categoria"], "smoke")
+        self.assertTrue(report["version"])
+
+    def test_rejects_bad_timeout(self):
+        with self.assertRaises(ValueError):
+            run_evals.validate_tasks([{**TASK, "timeout_s": 0}])
+
+    def test_dataset_has_smoke_subset(self):
+        tasks = run_evals.load_tasks()
+        self.assertGreaterEqual(
+            len([t for t in tasks if t.get("categoria") == "smoke"]), 3)

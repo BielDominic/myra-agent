@@ -86,7 +86,7 @@ class TestI18n(unittest.TestCase):
             self.assertIn(f'id="{element_id}"', html, element_id)
         self.assertIn('src="i18n.js"', html)
         self.assertIn('src="first-run.js"', html)
-        agent = (ROOT / "agent.py").read_text(encoding="utf-8")
+        agent = (ROOT / "agent.py").read_text(encoding="utf-8") + (ROOT / "tasks/routes_identity.py").read_text(encoding="utf-8")
         for route in ("/identity", "/welcome", "/onboarding/status", "/onboarding/complete",
                       "/settings", "/user_data/export", "/user_data/reset",
                       "/update/status", "/update/check", "/update/apply"):
