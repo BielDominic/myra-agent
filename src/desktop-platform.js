@@ -5,14 +5,12 @@
    (Multiagentes, Música, painel de código ao vivo, idioma). */
 (() => {
   const API = "http://127.0.0.1:8000";
-  const invoke = () => window.__TAURI__?.core?.invoke;
   let tokenPromise = null;
   function localToken(force) {
     if (force) tokenPromise = null;
     if (!tokenPromise) {
-      const inv = invoke();
-      tokenPromise = (inv
-        ? inv("get_local_token").catch(() => "")
+      tokenPromise = (window.__TAURI__?.core?.invoke
+        ? window.__TAURI__.core.invoke("get_local_token").catch(() => "")
         : Promise.resolve(localStorage.getItem("myra-local-token") || ""))
         .then(t => { if (!t) tokenPromise = null; return t; });
     }
@@ -38,8 +36,9 @@
       if (!url.startsWith(API)) throw err;
       const el = document.getElementById("service-subtitle");
       if (el) el.textContent = "Reconectando ao backend local…";
-      const inv = invoke();
-      if (inv) { try { await inv("ensure_backend"); } catch (_) {} }
+      if (window.__TAURI__?.core?.invoke) {
+        try { await window.__TAURI__.core.invoke("ensure_backend"); } catch (_) {}
+      }
       await new Promise(r => setTimeout(r, 1200));
       const method = (init.method || "GET").toUpperCase();
       if (method !== "GET") throw err; // nunca duplicar ação
