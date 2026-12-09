@@ -1346,3 +1346,6 @@ body[data-music-open="on"]:not([data-compact="on"]) .music-state{white-space:nor
   50%{box-shadow:0 0 0 5px var(--ui-strong)}}
 @media (prefers-reduced-motion: reduce){
   #btn-remira{transition:none;animation:none}}
+
+.orb-fallback-logo{width:100%;height:100%;border-radius:50%;display:block}
+myra-orb[data-ready] .orb-fallback-logo{display:none}

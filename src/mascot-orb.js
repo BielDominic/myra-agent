@@ -186,6 +186,7 @@ class MyraOrb extends HTMLElement {
         if (this._state === "success") this._play("idle");
       },
     });
+    this.dataset.ready="1";
     this._transparentStage();
     // Claro/escuro: inverte blob/olhos sem perder estado nem olhar.
     this._themeObserver = new MutationObserver(() => {

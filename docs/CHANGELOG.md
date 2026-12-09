@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.26.15 — Logo oficial, widget visível e conectar Spotify/Deezer
+
+- Logo oficial (M prateado sobre preto) na sidebar, topo, avatar e
+  boas-vindas; removida a marca genérica.
+- Widget abre junto com o Desktop mesmo com estado oculto antigo e é
+  trazido para dentro da tela; orb com fallback da logo oficial.
+- Cartões grandes Conectar Spotify/Deezer logo abaixo das abas de
+  Música, acima da busca, visíveis sem scroll.
+
 ## 0.26.14 — Inicialização, atalhos e ciclo de vida do Widget
 
 - Fechar o MYRA Desktop (X) fecha o widget junto e sai por completo,
