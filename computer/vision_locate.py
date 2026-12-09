@@ -17,7 +17,19 @@ import urllib.request
 from difflib import SequenceMatcher
 
 
-SCREENSHOTS_DIR = r"C:\computer-agent\screenshots"
+def _screenshots_dir() -> str:
+    configured = os.environ.get("MYRA_SCREENSHOTS_DIR", "").strip()
+    if configured:
+        return configured
+    try:
+        from tasks.user_data import data_dir
+        return str(data_dir() / "screenshots")
+    except Exception:
+        from pathlib import Path
+        return str(Path.home() / ".local" / "share" / "myra" / "screenshots")
+
+
+SCREENSHOTS_DIR = _screenshots_dir()
 LLM_EYES_URL = os.environ.get("LLM_EYES_URL", "http://127.0.0.1:8081/v1/chat/completions")
 LLM_EYES_MODEL = os.environ.get("LLM_EYES_MODEL", "Qwen3.5-0.8B")
 

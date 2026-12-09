@@ -1,13 +1,31 @@
 """
 Windows - lista janelas abertas via pygetwindow.
+
+Só Windows: importar pygetwindow/ctypes.windll no macOS/Linux derrubava
+o backend inteiro no arranque (era uma das razões de a Myra não instalar/
+arrancar no MacBook). Fora do Windows, as funções devolvem erro honesto.
 """
-import pygetwindow as gw
 import ctypes
+import sys
 from ctypes import wintypes
+
+IS_WINDOWS = sys.platform == "win32"
+
+if IS_WINDOWS:
+    import pygetwindow as gw
+    user32 = ctypes.windll.user32
+else:  # pragma: no cover - exercitado via mock nos testes
+    gw = None
+    user32 = None
+
+
+def _not_windows():
+    return {"status": "erro",
+            "result": "Listar/focar janelas por título é uma função do Windows; "
+                      "nesta plataforma ainda não há equivalente ligado."}
 
 
 # Constantes do Windows
-user32 = ctypes.windll.user32
 SW_RESTORE = 9
 SW_SHOW = 5
 SW_MINIMIZE = 6
@@ -16,6 +34,8 @@ SW_MINIMIZE = 6
 def get_windows() -> dict:
     """Retorna lista de janelas abertas (titulo)."""
     try:
+        if not IS_WINDOWS and gw is None and user32 is None:
+            return _not_windows()
         titulos = [w.title for w in gw.getAllWindows() if w.title.strip()]
         return {"status": "ok", "result": titulos}
     except Exception as e:
@@ -25,6 +45,8 @@ def get_windows() -> dict:
 def get_active_window() -> dict:
     """Retorna o titulo da janela ativa."""
     try:
+        if not IS_WINDOWS and gw is None and user32 is None:
+            return _not_windows()
         w = gw.getActiveWindow()
         return {"status": "ok", "result": w.title if w else "Nenhuma"}
     except Exception as e:
@@ -78,6 +100,8 @@ def _focus_by_title_ctypes(titulo: str) -> bool:
 def focus_window(titulo: str) -> dict:
     """Foca uma janela pelo titulo (parcial). Usa API nativa do Windows."""
     try:
+        if not IS_WINDOWS and gw is None and user32 is None:
+            return _not_windows()
         if _focus_by_title_ctypes(titulo):
             return {"status": "ok", "result": f"Janela focada: {titulo}"}
 
