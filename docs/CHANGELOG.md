@@ -2,6 +2,59 @@
 
 Este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Datas em ISO 8601. O histórico abaixo resume mudanças identificáveis nos commits recentes do repositório; não pretende substituir o histórico Git completo.
 
+## Player por busca, mascote que salva, botão telefone
+
+- **Player sem pedir link**: busca por nome/artista com resultados
+  clicáveis (capa/título/artista/duração), abas Spotify | Deezer |
+  YouTube com estado conectado honesto, fonte predominante
+  configurável nas configurações do widget e persistida, fallback
+  claro se desconectada; link só como opção avançada. YouTube toca
+  no embed oficial; Deezer preview oficial; Spotify OAuth do usuário.
+- **Mascote salva de verdade**: prévia sem gravar definitivo, Salvar
+  grava backend (`/widget/preferences`) + local, aplica já no widget
+  compacto/completo, relê ao reabrir, fechar sem salvar reverte,
+  feedback salvo/erro.
+- **Chamada só ícone telefone** no widget, sem texto "Hey Myra"
+  visível (aria-label/tooltip acessíveis), estados por classe/aria.
+- **Anti-fake**: auditoria widget/backend sem mock/TODO em produção;
+  88 botões com id, todos com handler; plataforma MYRA Desktop
+  pendente de integração (ver PLATAFORMA-MYRA-DESKTOP.md).
+
+## Widget: aparência sem quebrar, mascote natural e maior; plataforma
+
+- **Quebra ao alterar aparência corrigida** (1.344 combinações medidas
+  headless: formas × tamanhos × temas × cores × modos): ilha e janela
+  nativa redimensionam juntas e na hora (sem transição de tamanho nem
+  atraso de 320ms), cor do mascote/olhos ganha contraste mínimo contra
+  a ilha (nunca some), miniplayer não estoura o completo.
+- **Mascote natural e um pouco maior**: removido o seletor manual de
+  expressão padrão; a expressão segue sempre o estado real (ociosa,
+  ouvindo, pensando, executando, aguardando aprovação, pausada,
+  sucesso, erro, dormindo), com transições suaves e olhos no cursor.
+  Tamanho padrão 24→30px (teto 36px no compacto), sem overflow.
+- **Plataforma "MYRA Desktop"**: fonte ausente deste repositório —
+  não foi atualizada; estado honesto, contrato backend e diagnóstico
+  em `docs/PLATAFORMA-MYRA-DESKTOP.md`.
+
+## PDF binário, documentos ricos, pausar/cancelar e modularização
+
+- **PDF binário local** (`gerar_documento_pdf`, `POST /documents/generate`
+  com `formato=pdf`): PDF A4 paginado só com a biblioteca padrão, texto
+  pt-BR, tabelas e imagens locais (JPEG/PNG) confinadas ao workspace,
+  com preview HTML/Markdown na conversa. Documentos DOCX e preview
+  também ganham tabelas/imagens; PPTX recusa explicitamente
+  tabela/imagem em vez de ignorar em silêncio.
+- **Planejador pausar/cancelar reais**: `pause` guarda checkpoint e é
+  retomável sem repetir passo verificado; `cancel` é terminal e não
+  executa mais passos. Botões no painel Plataforma > Objetivos e mesmo
+  controle por chat/Hey Myra/Telegram (`planner_control`) e widget
+  (`POST /planner`). Configurações Widget/Plataforma separadas e
+  compacto/completo com fundo opaco sem regressão.
+- **Modularização**: rotas de e-mail extraídas de `agent.py`
+  (5099→4768 linhas) para `tasks/routes_email.py`, com paridade de
+  rotas/modelos e credenciais injetadas sem exposição.
+- **Evals**: 16 tarefas de referência (PDF local, pausar, cancelar).
+
 ## Documentos Office binários, painel do planejador e modularização
 
 - **PPTX/XLSX/DOCX reais** (`tasks/local_documents.py`, `POST /documents/generate`

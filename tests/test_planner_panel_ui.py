@@ -2,11 +2,12 @@
 """Contrato estático do painel ao vivo do planejador geral.
 
 Garante: painel em Plataforma > Objetivos ligado às ações reais de
-POST /planner (plan/execute/state/steer/interrupt), sem JSON cru do
-planejador, aprovação só com approval_id real, sem pausar/cancelar
-fingidos, polling só com painel visível, barra = percentual real
-(sem animação falsa) e nenhuma regressão do widget compacto/completo
-nem da separação Widget|Plataforma.
+POST /planner (plan/execute/state/steer/interrupt/pause/cancel), sem
+JSON cru do planejador, aprovação só com approval_id real,
+pausar/cancelar reais com estados disabled corretos (cancelada/
+concluída terminais), polling só com painel visível, barra =
+percentual real (sem animação falsa) e nenhuma regressão do widget
+compacto/completo nem da separação Widget|Plataforma.
 """
 import re
 import unittest
@@ -48,19 +49,24 @@ class TestPlannerPanelHtml(unittest.TestCase):
             "planner-badge", "planner-progress", "planner-bar",
             "planner-progress-text", "planner-meta", "planner-notice",
             "planner-steps", "planner-steers", "planner-steer",
-            "btn-planner-steer", "btn-planner-interrupt",
+            "btn-planner-steer", "btn-planner-pause", "btn-planner-cancel",
+            "btn-planner-interrupt",
             "btn-planner-refresh", "planner-updated", "planner-feedback",
         ):
             self.assertIn(f'id="{element_id}"', block, element_id)
         self.assertIn('role="progressbar"', block)
         self.assertIn('aria-live="polite"', block)
 
-    def test_no_fake_pause_or_cancel_button(self):
+    def test_real_pause_and_cancel_buttons_and_help(self):
         block = planner_html()
-        self.assertNotIn("btn-planner-pause", block)
-        self.assertNotIn("btn-planner-cancel", block)
-        # A limitação é dita ao usuário, não escondida.
-        self.assertIn("o planejador não tem cancelar", block)
+        self.assertIn('id="btn-planner-pause" disabled>Pausar<', block)
+        self.assertIn('id="btn-planner-cancel" disabled>Cancelar<', block)
+        # Ajuda atualizada: já não diz que não tem cancelar; explica
+        # ponto seguro, retomada e cancelamento terminal.
+        self.assertNotIn("não tem cancelar", block)
+        self.assertIn("pausar, interromper e cancelar", block)
+        self.assertIn("próximo ponto seguro", block)
+        self.assertIn("cancelar é terminal", block)
 
 
 class TestPlannerPanelJs(unittest.TestCase):
@@ -70,6 +76,11 @@ class TestPlannerPanelJs(unittest.TestCase):
             self.assertIn(f'plannerCall("{acao}"', js, acao)
             # A ação existe mesmo na rota do backend.
             self.assertIn(f'"{acao}"', ROUTES, acao)
+        # pause/cancel: botões ligados a POST /planner com origem;
+        # a rota /planner liga estas ações a seguir (fora deste âmbito).
+        for acao in ("pause", "cancel"):
+            self.assertIn(f'plannerCall("{acao}"', js, acao)
+        self.assertIn('origem: "widget"', js)
         self.assertIn('post("/planner"', js)
 
     def test_planner_result_is_not_raw_json(self):
@@ -84,10 +95,12 @@ class TestPlannerPanelJs(unittest.TestCase):
         js = planner_js()
         for field in ("objetivo", "status", "progresso", "percentual",
                       "passos", "evidencia", "criterios", "checkpoint",
-                      "orientacoes_aplicadas", "interrupcao", "aviso",
+                      "orientacoes_aplicadas", "interrupcao", "pausa",
+                      "cancelamento", "origem", "aviso",
                       "atualizado_em", "plan_id"):
             self.assertIn(field, js, field)
         for estado in ("sem_plano", "pendente", "em_execucao", "pausada",
+                       "cancelada", "cancelado",
                        "interrompida", "bloqueada", "concluida",
                        "aguardando_aprovacao", "verificado", "falhou"):
             self.assertIn(estado, js, estado)
@@ -102,11 +115,32 @@ class TestPlannerPanelJs(unittest.TestCase):
 
     def test_steer_and_interrupt_stay_free_during_execute(self):
         js = planner_js()
-        # Só plan/execute bloqueiam com plannerExecuting; steer/interrupt
-        # dependem apenas de existir plano não concluído.
-        self.assertIn('set("btn-planner-steer", !hasPlan || done);', js)
-        self.assertIn('set("btn-planner-interrupt", !hasPlan || done);', js)
+        # Só plan/execute bloqueiam com plannerExecuting; os controlos
+        # dependem apenas de existir plano não terminal.
+        self.assertIn('set("btn-planner-steer", !hasPlan || terminal);', js)
+        self.assertIn('set("btn-planner-interrupt", !hasPlan || terminal);', js)
         self.assertIn("plannerExecuting = true", js)
+
+    def test_pause_cancel_disabled_states(self):
+        js = planner_js()
+        # Cancelada/concluída (terminal) desativa executar, pausar,
+        # cancelar e orientar; pausada desativa só pausar outra vez.
+        self.assertIn(
+            'const terminal = status === "concluida" || '
+            'status === "cancelada";', js)
+        self.assertIn(
+            'set("btn-planner-execute", plannerBusy || '
+            'plannerExecuting || !hasPlan || terminal);', js)
+        self.assertIn(
+            'set("btn-planner-pause", !hasPlan || terminal || '
+            'status === "pausada");', js)
+        self.assertIn('set("btn-planner-cancel", !hasPlan || terminal);', js)
+        self.assertIn('set("btn-planner-steer", !hasPlan || terminal);', js)
+        # Pausar/cancelar livres durante execute (ponto seguro).
+        for line in js.splitlines():
+            if 'set("btn-planner-pause"' in line or \
+                    'set("btn-planner-cancel"' in line:
+                self.assertNotIn("plannerExecuting", line)
 
     def test_polling_only_when_visible_and_live(self):
         js = planner_js()
@@ -125,9 +159,15 @@ class TestPlannerPanelJs(unittest.TestCase):
         self.assertIn('plannerLang() === "en"', js)
         self.assertIn('"myra-language"', js)
         for text in ("Planejador geral ao vivo", "Planejar",
-                     "Executar / retomar", "Orientar", "Interromper",
-                     "Atualizar estado"):
+                     "Executar / retomar", "Orientar", "Pausar", "Cancelar",
+                     "Interromper", "Atualizar estado"):
             self.assertIn(f'"{text}"', I18N, text)
+        # Rótulos dinâmicos de pausa/cancelamento em pt/en via PL().
+        for text in ("Pausa pedida: para no próximo ponto seguro",
+                     "Pause requested: it stops at the next safe point",
+                     "Plano cancelado (terminal)",
+                     "Plan cancelled (terminal)"):
+            self.assertIn(text, js, text)
 
 
 class TestPlannerPanelCssAndWidgetContract(unittest.TestCase):

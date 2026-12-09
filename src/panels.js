@@ -155,11 +155,13 @@
     loaders.objetivos = () => loadObjetivos(null);
 
     // ---------- Planejador geral ao vivo ----------
-    // Fonte única: POST /planner (plan|execute|state|steer|interrupt).
+    // Fonte única: POST /planner
+    // (plan|execute|state|steer|interrupt|pause|cancel).
     // O painel só mostra o que o checkpoint do backend diz: sem
-    // animação de progresso inventada, sem pausar/cancelar fingidos
-    // (a API não tem; interromper é retomável) e aprovação só quando
-    // o passo traz approval_id real de /approvals/{id}/decide.
+    // animação de progresso inventada; pausar/cancelar são pedidos
+    // reais persistidos que param no próximo ponto seguro (pausada é
+    // retomável, cancelada é terminal) e aprovação só quando o passo
+    // traz approval_id real de /approvals/{id}/decide.
     const plannerLang = () => {
         try { return localStorage.getItem("myra-lang") || "pt-BR"; }
         catch (_) { return "pt-BR"; }
@@ -170,6 +172,7 @@
         pendente: ["Planejado, aguardando execução", "Planned, waiting to run"],
         em_execucao: ["Em execução", "Running"],
         pausada: ["Pausada (checkpoint salvo)", "Paused (checkpoint saved)"],
+        cancelada: ["Cancelada — terminal; planeje de novo", "Cancelled — terminal; plan again"],
         interrompida: ["Interrompida — retomável do checkpoint", "Interrupted — resumable from checkpoint"],
         bloqueada: ["Bloqueada", "Blocked"],
         concluida: ["Concluída com evidência", "Done with evidence"],
@@ -182,6 +185,7 @@
     const PLANNER_STEP = {
         pendente: ["○", "Pendente", "Pending"],
         verificado: ["✓", "Verificado", "Verified"],
+        cancelado: ["✕", "Cancelado", "Cancelled"],
         falhou: ["✕", "Falhou", "Failed"],
         verificacao_falhou: ["✕", "Verificação falhou", "Verification failed"],
         aguardando_aprovacao: ["!", "Aguardando aprovação", "Waiting for approval"],
@@ -189,7 +193,7 @@
         sem_permissao: ["✕", "Sem permissão", "No permission"],
     };
     let plannerState = null;      // último estado confirmado do backend
-    let plannerExecuting = false; // POST execute em curso (steer/interrupt livres)
+    let plannerExecuting = false; // POST execute em curso (steer/pause/cancel/interrupt livres)
     let plannerBusy = false;      // plan/refresh em curso
     let plannerPolling = false;
     let plannerPollTimer = null;
@@ -210,15 +214,20 @@
     function plannerSyncControls() {
         const status = plannerState ? plannerState.status : null;
         const hasPlan = Boolean(plannerState && status && status !== "sem_plano");
-        const done = status === "concluida";
+        // Concluída/cancelada são terminais para executar e controlar;
+        // só Planejar (plano novo) e Atualizar estado ficam livres.
+        const terminal = status === "concluida" || status === "cancelada";
         const set = (id, disabled) => { const b = $(id); if (b) b.disabled = disabled; };
         set("btn-planner-plan", plannerBusy || plannerExecuting);
-        set("btn-planner-execute", plannerBusy || plannerExecuting || !hasPlan || done);
+        set("btn-planner-execute", plannerBusy || plannerExecuting || !hasPlan || terminal);
         set("btn-planner-refresh", plannerBusy);
-        // Orientar/interromper continuam livres durante a execução:
-        // é assim que a API foi feita (ponto seguro entre passos).
-        set("btn-planner-steer", !hasPlan || done);
-        set("btn-planner-interrupt", !hasPlan || done);
+        // Orientar/pausar/cancelar/interromper continuam livres
+        // durante a execução: é assim que a API foi feita (pedido
+        // persistido, aplicado no ponto seguro entre passos).
+        set("btn-planner-steer", !hasPlan || terminal);
+        set("btn-planner-pause", !hasPlan || terminal || status === "pausada");
+        set("btn-planner-cancel", !hasPlan || terminal);
+        set("btn-planner-interrupt", !hasPlan || terminal);
     }
     function plannerEvidence(step) {
         const ev = step.evidencia;
@@ -298,6 +307,25 @@
                     (state.interrupcao.reconhecida
                         ? PL(" (reconhecida; retome com Executar / retomar)", " (acknowledged; resume with Run / resume)")
                         : ""));
+            }
+            if (state.status === "pausada" && state.pausa && state.pausa.motivo) {
+                notices.push(PL("Pausa: ", "Pause: ") + state.pausa.motivo +
+                    (state.pausa.origem
+                        ? PL(" (origem: ", " (origin: ") + state.pausa.origem + ")"
+                        : "") +
+                    PL("; retome com Executar / retomar, sem repetir o verificado.",
+                       "; resume with Run / resume, without repeating verified steps."));
+            }
+            if (state.status === "cancelada" && state.cancelamento &&
+                state.cancelamento.motivo) {
+                notices.push(PL("Cancelamento: ", "Cancellation: ") +
+                    state.cancelamento.motivo +
+                    (state.cancelamento.origem
+                        ? PL(" (origem: ", " (origin: ") +
+                          state.cancelamento.origem + ")"
+                        : "") +
+                    PL("; terminal — planeje um objetivo novo para continuar.",
+                       "; terminal — plan a new goal to continue."));
             }
             const notice = $("planner-notice");
             notice.textContent = notices.join("\n");
@@ -466,8 +494,8 @@
             }));
         $("btn-planner-execute")?.addEventListener("click", (e) => void run(
             "objetivos", e.currentTarget,
-            PL("Executando passos com checkpoints… pode orientar ou interromper sem parar.",
-               "Running steps with checkpoints… you can steer or interrupt without stopping."),
+            PL("Executando passos com checkpoints… pode orientar, pausar ou cancelar sem parar.",
+               "Running steps with checkpoints… you can steer, pause or cancel without stopping."),
             async () => {
                 plannerExecuting = true; plannerSyncControls();
                 plannerEnsurePolling();
@@ -484,7 +512,8 @@
                     ((r.progresso || {}).total || 0) +
                     PL(" passos verificados).", " steps verified).");
                 plannerFeedback(r.aviso || msg,
-                    r.status === "concluida" ? "success" : "");
+                    r.status === "concluida" ? "success"
+                        : r.status === "cancelada" ? "error" : "");
                 return msg;
             }));
         const steer = () => void run(
@@ -505,6 +534,47 @@
         $("btn-planner-steer")?.addEventListener("click", steer);
         $("planner-steer")?.addEventListener("keydown", (e) => {
             if (e.key === "Enter") { e.preventDefault(); steer(); }
+        });
+        $("btn-planner-pause")?.addEventListener("click", (e) => {
+            void run("objetivos", e.currentTarget,
+                PL("Pedindo pausa…", "Requesting pause…"), async () => {
+                    const result = await plannerCall("pause",
+                        { motivo: PL("pausa pedida no painel", "pause requested in the panel"),
+                          origem: "widget" });
+                    if (result && result.status) renderPlanner(result);
+                    else await refreshPlanner(true);
+                    const msg = plannerState && plannerState.status === "pausada"
+                        ? PL("Pausada, checkpoint salvo. Retome com Executar / retomar, sem repetir o verificado.",
+                             "Paused, checkpoint saved. Resume with Run / resume, without repeating verified steps.")
+                        : PL("Pausa pedida: para no próximo ponto seguro, com checkpoint salvo.",
+                             "Pause requested: it stops at the next safe point, checkpoint saved.");
+                    plannerFeedback(msg, "success");
+                    plannerEnsurePolling();
+                    return msg;
+                });
+        });
+        $("btn-planner-cancel")?.addEventListener("click", (e) => {
+            if (!confirm(PL(
+                "Cancelar este plano? Para no próximo ponto seguro, os passos não verificados ficam cancelados e é terminal — só um plano novo substitui.",
+                "Cancel this plan? It stops at the next safe point, unverified steps are cancelled and it is terminal — only a new plan replaces it."))) return;
+            void run("objetivos", e.currentTarget,
+                PL("Pedindo cancelamento…", "Requesting cancellation…"), async () => {
+                    const result = await plannerCall("cancel",
+                        { motivo: PL("cancelamento pedido no painel", "cancellation requested in the panel"),
+                          origem: "widget" });
+                    if (result && result.status) renderPlanner(result);
+                    else await refreshPlanner(true);
+                    const msg = plannerState && plannerState.status === "cancelada"
+                        ? PL("Plano cancelado (terminal). Planeje um objetivo novo para continuar.",
+                             "Plan cancelled (terminal). Plan a new goal to continue.")
+                        : PL("Cancelamento pedido: para no próximo ponto seguro e fica cancelada.",
+                             "Cancellation requested: it stops at the next safe point and stays cancelled.");
+                    plannerFeedback(msg,
+                        plannerState && plannerState.status === "cancelada"
+                            ? "error" : "success");
+                    plannerEnsurePolling();
+                    return msg;
+                });
         });
         $("btn-planner-interrupt")?.addEventListener("click", (e) => {
             if (!confirm(PL(

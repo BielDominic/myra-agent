@@ -387,7 +387,9 @@ def planner(payload: dict = None):
     """Planejador geral: objetivo livre -> passos verificáveis.
 
     Ações: plan (decompõe e persiste), execute/retomar, state,
-    steer (orientar sem parar), interrupt (reconhecida e retomável).
+    steer (orientar sem parar), interrupt (reconhecida e retomável),
+    pause/pausar (checkpoint, retomável) e cancel/cancelar (terminal).
+    Mesma rota para painel, chat, Hey Myra, Telegram e widget.
     Confinado a <workspace>/<pasta>; aprovações sensíveis pendem.
     """
     from tasks import general_planner as _planner
@@ -409,7 +411,16 @@ def planner(payload: dict = None):
                                  payload.get("origem") or "chat")
         elif acao in ("interrupt", "interromper"):
             result = plano.interrupt(
-                payload.get("motivo") or "interrupção pedida")
+                payload.get("motivo") or "interrupção pedida",
+                payload.get("origem") or "chat")
+        elif acao in ("pause", "pausar"):
+            result = plano.pause(
+                payload.get("motivo") or "pausa pedida",
+                payload.get("origem") or "chat")
+        elif acao in ("cancel", "cancelar"):
+            result = plano.cancel(
+                payload.get("motivo") or "cancelamento pedido",
+                payload.get("origem") or "chat")
         else:
             raise ValueError(f"ação inválida: {acao}")
         return {"status": "ok", "result": result}
@@ -419,7 +430,7 @@ def planner(payload: dict = None):
 
 @router.post("/documents/generate")
 def documents_generate(payload: dict = None):
-    """Documentos locais + preview; formato pptx/xlsx/docx gera binário OOXML."""
+    """Documentos locais + preview; pptx/xlsx/docx/pdf geram binário real."""
     from tasks import local_documents as _docs
     from tasks import user_data as _user_data
     payload = payload or {}
@@ -445,7 +456,13 @@ def documents_generate(payload: dict = None):
                 payload.get("colunas") or [], payload.get("linhas") or [],
                 sobrescrever=bool(payload.get("sobrescrever")))
         elif tipo in ("documento", "document"):
-            if formato == "docx":
+            if formato == "pdf":
+                result = _docs.gerar_documento_pdf(
+                    workspace, payload.get("nome") or "documento",
+                    payload.get("titulo") or "Documento",
+                    payload.get("secoes") or [],
+                    sobrescrever=bool(payload.get("sobrescrever")))
+            elif formato == "docx":
                 result = _docs.gerar_documento_docx(
                     workspace, payload.get("nome") or "documento",
                     payload.get("titulo") or "Documento",
@@ -489,22 +506,124 @@ def documents_preview(nome: str):
     return _HR(conteudo)
 
 
+# Mascote do widget: persistência real no backend (antes só existia no
+# localStorage do WebView e "Salvar" não gravava nada no servidor, por
+# isso olho/forma/tamanho se perdiam ao reabrir). Guardado em arquivo
+# próprio na pasta de dados do usuário; expressão NÃO é configurável
+# (segue o estado real) e qualquer campo fora da lista é recusado.
+MASCOT_DEFAULTS = {
+    "shape": "round", "colorMode": "identidade", "color": "#f5f5f4",
+    "eyeColor": "", "eyeShape": "capsule", "size": "normal",
+    "sounds": True,
+}
+_MASCOT_ENUMS = {
+    "shape": {"round", "soft", "compact", "drop", "wide", "tall", "large"},
+    "colorMode": {"identidade", "personalizada"},
+    "eyeShape": {"capsule", "oval"},
+    "size": {"pequeno", "normal", "grande"},
+}
+
+
+def _validar_mascote(payload, base=None):
+    """Mescla ``payload`` (parcial ou completo) sobre ``base``/padrões,
+    validando cada campo. Levanta ValueError sem gravar nada."""
+    import re as _re
+    if not isinstance(payload, dict):
+        raise ValueError("mascot deve ser um objeto")
+    desconhecidos = sorted(set(payload) - set(MASCOT_DEFAULTS))
+    if desconhecidos:
+        raise ValueError(
+            "campos de mascote inválidos: " + ", ".join(desconhecidos))
+    cfg = {**MASCOT_DEFAULTS, **(base or {})}
+    for campo, valor in payload.items():
+        if campo in _MASCOT_ENUMS:
+            if valor not in _MASCOT_ENUMS[campo]:
+                raise ValueError(f"{campo} inválido: {valor!r}")
+            cfg[campo] = valor
+        elif campo == "color":
+            if not isinstance(valor, str) or not _re.fullmatch(
+                    r"#[0-9a-fA-F]{6}", valor):
+                raise ValueError(f"color inválida: {valor!r}")
+            cfg[campo] = valor.lower()
+        elif campo == "eyeColor":
+            if valor == "":
+                cfg[campo] = ""
+            elif isinstance(valor, str) and _re.fullmatch(
+                    r"#[0-9a-fA-F]{6}", valor):
+                cfg[campo] = valor.lower()
+            else:
+                raise ValueError(f"eyeColor inválida: {valor!r}")
+        elif campo == "sounds":
+            if not isinstance(valor, bool):
+                raise ValueError(f"sounds deve ser booleano: {valor!r}")
+            cfg[campo] = valor
+    return cfg
+
+
+def _mascot_path():
+    from tasks import user_data as _user_data
+    return _user_data.data_dir() / "widget_mascot.json"
+
+
+def _load_mascot():
+    """Mascote salvo ou None (nunca salvo / arquivo inválido)."""
+    import json as _json
+    try:
+        raw = _json.loads(_mascot_path().read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+    if not isinstance(raw, dict) or not raw:
+        return None
+    try:
+        return _validar_mascote(raw)
+    except ValueError:
+        return None
+
+
+def _save_mascot(cfg):
+    import json as _json
+    path = _mascot_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(_json.dumps(cfg, ensure_ascii=False, indent=2),
+                   encoding="utf-8")
+    tmp.replace(path)
+    return cfg
+
+
 @router.get("/widget/preferences")
 def widget_preferences():
-    """Widget abre ao iniciar a Myra por padrão; configurável."""
+    """Widget abre ao iniciar a Myra por padrão; configurável.
+    ``mascot`` é None enquanto nunca foi salvo no backend (o frontend
+    mantém/migra o que tiver no localStorage)."""
     from tasks import user_data as _user_data
     settings = _user_data.load_settings()
     return {"status": "ok",
-            "widget_autostart": settings.get("widget_autostart", True)}
+            "widget_autostart": settings.get("widget_autostart", True),
+            "mascot": _load_mascot()}
 
 
 @router.post("/widget/preferences")
 def widget_preferences_save(payload: dict = None):
+    """Aceita ``widget_autostart`` e/ou ``mascot`` (parcial ou completo).
+    Mascote inválido é recusado inteiro, sem gravar parcial."""
     from tasks import user_data as _user_data
     payload = payload or {}
-    if "widget_autostart" not in payload:
-        return _erro(ValueError("widget_autostart é obrigatório"))
-    settings = _user_data.save_settings(
-        {"widget_autostart": bool(payload["widget_autostart"])})
+    if "widget_autostart" not in payload and "mascot" not in payload:
+        return _erro(ValueError(
+            "widget_autostart ou mascot é obrigatório"))
+    mascot = _load_mascot()
+    if "mascot" in payload:
+        try:
+            mascot = _validar_mascote(payload["mascot"], base=mascot)
+        except ValueError as exc:
+            return _erro(exc)
+    settings = _user_data.load_settings()
+    if "widget_autostart" in payload:
+        settings = _user_data.save_settings(
+            {"widget_autostart": bool(payload["widget_autostart"])})
+    if "mascot" in payload:
+        _save_mascot(mascot)
     return {"status": "ok",
-            "widget_autostart": settings.get("widget_autostart", True)}
+            "widget_autostart": settings.get("widget_autostart", True),
+            "mascot": mascot}

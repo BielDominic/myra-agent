@@ -4,7 +4,9 @@
 Cobre decomposição pt-BR/en + decider injetável, execução com
 checkpoint confinado e evidência por passo, steering em ponto seguro
 (adicionar/substituir/invalidar/nota não fingida), interrupção
-reconhecida e retomada sem repetir verificado, aprovação pendente/
+reconhecida e retomada sem repetir verificado, pausar/cancelar reais
+persistidos (durante execute via outra instância, fora de execução,
+cancelada terminal, origem registada), aprovação pendente/
 aprovada/rejeitada (semântica multiagent_executor), falha de
 verificação, escopo/rede/código arbitrário recusados e ferramenta
 ainda não registada (aguardando_executor).
@@ -379,6 +381,144 @@ class InterrupcaoTest(PlannerTestBase):
         self.assertIn("sem repetir", estado["aviso"])
         self.assertEqual(self.calls.count(("read_file", "a.txt")), 1)
         self.assertTrue(estado["interrupcao"]["reconhecida_na_retomada"])
+
+
+class PausaCancelamentoTest(PlannerTestBase):
+    def test_pausar_durante_execute_outra_instancia_e_retomar(self):
+        self.escrever("a.txt", "alfa")
+        planner = self.planner()
+        estado = planner.plan("ler o arquivo a.txt; depois listar arquivos")
+        pedidos = []
+
+        def apos_passo(evento):
+            if evento["passo"] == "passo-1":
+                # Outro processo/instância pede a pausa a meio.
+                outro = self.planner(plan_id=estado["plan_id"])
+                pedidos.append(outro.pause(origem="telegram"))
+
+        planner.hooks["apos_passo"] = apos_passo
+        estado = planner.execute()
+        # O pedido foi persistido sem fingir: ainda em_execucao na
+        # resposta, pausada só no ponto seguro do executor.
+        self.assertEqual(pedidos[0]["status"], "em_execucao")
+        self.assertEqual(pedidos[0]["pausa_solicitada"]["origem"],
+                         "telegram")
+        self.assertEqual(estado["status"], "pausada")
+        self.assertEqual(estado["progresso"]["verificados"], 1)
+        self.assertEqual(estado["pausa"]["origem"], "telegram")
+        self.assertTrue(estado["pausa"]["reconhecida"])
+        self.assertNotIn(("list_dir", "."), self.calls)
+        # Outra instância vê a pausa persistida e retoma sem repetir.
+        retomado = self.planner(plan_id=estado["plan_id"])
+        self.assertEqual(retomado.state()["status"], "pausada")
+        estado = retomado.execute()
+        self.assertEqual(estado["status"], "concluida")
+        self.assertIn("pausada", estado["aviso"])
+        self.assertIn("sem repetir", estado["aviso"])
+        self.assertEqual(self.calls.count(("read_file", "a.txt")), 1)
+
+    def test_pausar_sem_executar_marca_pausada_e_retoma(self):
+        self.escrever("a.txt", "alfa")
+        planner = self.planner()
+        planner.plan("ler o arquivo a.txt; depois listar arquivos")
+        estado = planner.pausar(origem="voz")  # alias pt-BR
+        self.assertEqual(estado["status"], "pausada")
+        self.assertEqual(estado["pausa"]["origem"], "voz")
+        self.assertEqual(self.calls, [])
+        # Idempotente enquanto pausada; execute retoma e conclui.
+        self.assertEqual(planner.pause(origem="chat")["status"], "pausada")
+        self.assertEqual(planner.execute()["status"], "concluida")
+        self.assertEqual(self.calls.count(("read_file", "a.txt")), 1)
+
+    def test_cancelar_durante_execute_terminal_e_plano_novo(self):
+        self.escrever("a.txt", "alfa")
+        planner = self.planner()
+        estado = planner.plan("ler o arquivo a.txt; depois listar arquivos")
+        plan_id = estado["plan_id"]
+        pedidos = []
+
+        def apos_passo(evento):
+            if evento["passo"] == "passo-1":
+                outro = self.planner(plan_id=plan_id)
+                pedidos.append(outro.cancel(origem="widget"))
+
+        planner.hooks["apos_passo"] = apos_passo
+        estado = planner.execute()
+        self.assertEqual(pedidos[0]["status"], "em_execucao")
+        self.assertEqual(
+            pedidos[0]["cancelamento_solicitado"]["origem"], "widget")
+        self.assertEqual(estado["status"], "cancelada")
+        self.assertTrue(estado["cancelada"])
+        self.assertEqual([p["estado"] for p in estado["passos"]],
+                         ["verificado", "cancelado"])
+        self.assertEqual(estado["cancelamento"]["origem"], "widget")
+        self.assertEqual(estado["cancelamento"]["passos_cancelados"],
+                         ["passo-2"])
+        self.assertNotIn(("list_dir", "."), self.calls)
+        # Execute posterior NÃO executa: resumo cancelada, sem chamadas.
+        chamadas = list(self.calls)
+        estado = self.planner(plan_id=plan_id).execute()
+        self.assertEqual(estado["status"], "cancelada")
+        self.assertIn("não executa", estado["aviso"])
+        self.assertEqual(self.calls, chamadas)
+        # Orientar/interromper não revivem o terminal.
+        with self.assertRaises(ErroPlanejador):
+            planner.steer("adicionar passo: listar arquivos")
+        # Plano novo substitui; o antigo continua cancelada.
+        novo = planner.plan("ler o arquivo a.txt")
+        self.assertNotEqual(novo["plan_id"], plan_id)
+        self.assertEqual(planner.execute()["status"], "concluida")
+        self.assertEqual(self.planner(plan_id=plan_id).state()["status"],
+                         "cancelada")
+
+    def test_cancelar_sem_executar_e_idempotente(self):
+        self.escrever("a.txt", "alfa")
+        planner = self.planner()
+        planner.plan("ler o arquivo a.txt; depois listar arquivos")
+        estado = planner.cancelar(origem="chat")  # alias pt-BR
+        self.assertEqual(estado["status"], "cancelada")
+        self.assertEqual([p["estado"] for p in estado["passos"]],
+                         ["cancelado", "cancelado"])
+        self.assertEqual(planner.cancel(origem="voz")["status"],
+                         "cancelada")
+        self.assertEqual(planner.execute()["status"], "cancelada")
+        self.assertEqual(self.calls, [])
+
+    def test_cancelar_aguardando_aprovacao_nunca_executa(self):
+        self.escrever("lixo.txt", "manter")
+        planner = self.planner()
+        planner.plan("apagar o arquivo lixo.txt")
+        estado = planner.execute()
+        self.assertEqual(estado["status"], "aguardando_aprovacao")
+        aid = estado["passos"][0]["approval_id"]
+        estado = planner.cancel(origem="chat")
+        self.assertEqual(estado["status"], "cancelada")
+        self.assertEqual(estado["passos"][0]["estado"], "cancelado")
+        self.assertIsNone(estado["passos"][0]["approval_id"])
+        # Mesmo aprovando depois, o terminal não executa.
+        self.approvals.decide(aid, True)
+        self.assertEqual(planner.execute()["status"], "cancelada")
+        self.assertTrue((self.ws / "lixo.txt").exists())
+        self.assertNotIn(("delete_file", "lixo.txt"), self.calls)
+
+    def test_pausar_cancelar_concluida_e_origem_invalida(self):
+        self.escrever("a.txt", "alfa")
+        planner = self.planner()
+        with self.assertRaises(ErroPlanejador):
+            planner.pause(origem="chat")
+        with self.assertRaises(ErroPlanejador):
+            planner.cancel(origem="chat")
+        planner.plan("ler o arquivo a.txt")
+        with self.assertRaises(ErroPlanejador):
+            planner.pause(origem="pombo-correio")
+        self.assertEqual(planner.execute()["status"], "concluida")
+        with self.assertRaises(ErroPlanejador) as ctx:
+            planner.cancel(origem="chat")
+        self.assertIn("concluído", str(ctx.exception))
+        with self.assertRaises(ErroPlanejador):
+            planner.pause(origem="chat")
+        # Os erros não mexeram no estado concluído.
+        self.assertEqual(planner.state()["status"], "concluida")
 
 
 class AprovacaoTest(PlannerTestBase):

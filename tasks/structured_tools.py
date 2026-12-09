@@ -291,8 +291,28 @@ def read_page_structured() -> dict:
         return {"status": "erro", "result": f"{type(e).__name__}: {e}"}
 
 
+def planner_control(acao: str = "state", objetivo: str = "",
+                    orientacao: str = "", origem: str = "chat") -> dict:
+    """Controla o planejador geral real via POST /planner.
+
+    acao: plan (exige objetivo), execute, pause, cancel, interrupt,
+    steer (exige orientacao) ou state. Pausar guarda checkpoint e é
+    retomável; cancelar é terminal e não executa mais passos.
+    """
+    payload = {"acao": acao, "origem": origem}
+    if objetivo:
+        payload["objetivo"] = objetivo
+    if orientacao:
+        payload["orientacao"] = orientacao
+    return _post("/planner", payload)
+
+
 def registrar_todas(registrar_ferramenta):
     """Registra todas as ferramentas estruturadas no simple_task."""
+    registrar_ferramenta(
+        "planner_control", planner_control,
+        "controla o planejador geral de tarefa complexa: acao='plan' com objetivo, 'execute'/'pause'/'cancel'/'interrupt'/'state', ou 'steer' com orientacao. Pausar é retomável; cancelar é terminal."
+    )
     registrar_ferramenta(
         "search_google_structured", search_google_structured,
         "busca no Google e devolve LISTA de links. OBG: passe query='termo de busca'"

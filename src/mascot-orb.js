@@ -24,39 +24,110 @@ export const MYRA_MASCOT_STATES = {
 export const MASCOT_SETTINGS_KEY = "myra-mascot-settings-v1";
 export const MASCOT_DEFAULTS = {
   shape: "round", colorMode: "identidade", color: "#f5f5f4",
-  eyeColor: "", eyeShape: "capsule", defaultExpression: "neutral",
-  size: "normal", sounds: true,
+  eyeColor: "", eyeShape: "capsule", size: "normal", sounds: true,
 };
+// Só campos conhecidos e válidos entram (expressão manual antiga,
+// ex. defaultExpression, é descartada: expressão segue o estado real).
+const MASCOT_ENUMS = {
+  shape: ["round", "soft", "compact", "drop", "wide", "tall", "large"],
+  colorMode: ["identidade", "personalizada"],
+  eyeShape: ["capsule", "oval"],
+  size: ["pequeno", "normal", "grande"],
+};
+export function sanitizeMascotSettings(input) {
+  const cfg = { ...MASCOT_DEFAULTS };
+  if (!input || typeof input !== "object") return cfg;
+  for (const [campo, validos] of Object.entries(MASCOT_ENUMS)) {
+    if (validos.includes(input[campo])) cfg[campo] = input[campo];
+  }
+  if (/^#[0-9a-f]{6}$/i.test(input.color || ""))
+    cfg.color = input.color.toLowerCase();
+  if (input.eyeColor === "" || /^#[0-9a-f]{6}$/i.test(input.eyeColor || ""))
+    cfg.eyeColor = (input.eyeColor || "").toLowerCase();
+  if (typeof input.sounds === "boolean") cfg.sounds = input.sounds;
+  return cfg;
+}
 export function readMascotSettings() {
   try {
-    return { ...MASCOT_DEFAULTS,
-      ...JSON.parse(localStorage.getItem(MASCOT_SETTINGS_KEY) || "{}") };
+    return sanitizeMascotSettings(
+      JSON.parse(localStorage.getItem(MASCOT_SETTINGS_KEY) || "{}"));
   } catch (_) { return { ...MASCOT_DEFAULTS }; }
 }
 
+
+// contraste:inicio — funcoes puras (testadas via node em
+// tests/test_widget_appearance.py). Cor personalizada igual/proxima
+// do fundo da ilha ou dos olhos fazia o mascote sumir ao alterar a
+// aparencia (ex.: padrao #f5f5f4 no tema claro, olhos #0a0a0a sobre
+// blob preto). Ajusta a cor mantendo o matiz ate contraste minimo.
+export function parseHexColor(value) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(String(value || "").trim());
+  if (!m) return null;
+  const n = parseInt(m[1], 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+export function colorLuminance(rgb) {
+  const [r, g, b] = rgb.map(v => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+export function contrastRatio(a, b) {
+  const la = colorLuminance(a), lb = colorLuminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+export function ensureContrast(color, background, minRatio = 2.2) {
+  const rgb = parseHexColor(color), bg = parseHexColor(background);
+  if (!rgb || !bg) return color;
+  if (contrastRatio(rgb, bg) >= minRatio) return color;
+  // Mistura em direcao ao extremo (preto/branco) que mais contrasta
+  // com o fundo, em passos, preservando o matiz o quanto der.
+  const alvo = contrastRatio([0, 0, 0], bg) >= contrastRatio([255, 255, 255], bg)
+    ? [0, 0, 0] : [255, 255, 255];
+  for (let passo = 1; passo <= 20; passo++) {
+    const t = passo / 20;
+    const mix = rgb.map((v, i) => Math.round(v + (alvo[i] - v) * t));
+    if (contrastRatio(mix, bg) >= minRatio || passo === 20)
+      return "#" + mix.map(v => v.toString(16).padStart(2, "0")).join("");
+  }
+  return color;
+}
+// contraste:fim
+
 function myraDefinition(theme, settings = readMascotSettings()) {
-  const light = theme === "light";
+  // Tema atual do body vence o cache: trocar tema e forma/cor no
+  // mesmo instante nao pode pintar o mascote com a identidade do
+  // tema anterior (branco sobre ilha clara = mascote invisivel).
+  const light = (document.body?.dataset.theme || theme) === "light";
   const identityColor = light ? "#111111" : "#f5f5f4";
   const identityEyes = light ? "#ffffff" : "#0a0a0a";
+  const islandBg = light ? "#fafafa" : "#070708";
+  const blobColor = ensureContrast(
+    settings.colorMode === "personalizada" ? settings.color : identityColor,
+    islandBg);
+  const eyeColor = ensureContrast(settings.eyeColor || identityEyes, blobColor);
   const definition = createDefinition({
     name: "MYRA",
     shape: settings.shape || "round",
     renderMode: "projected-3d",
     width: 360,
     height: 360,
-    color: settings.colorMode === "personalizada"
-      ? settings.color : identityColor,
-    eyeColor: settings.eyeColor || identityEyes,
+    color: blobColor,
+    eyeColor,
     eyeShape: settings.eyeShape || "capsule",
     stageColor: light ? "#fafafa" : "#070708",
   });
-  // Expressão padrão da ociosa (personalizável, prévia ao vivo).
-  const padrao = definition.expressions[settings.defaultExpression]
-    ? settings.defaultExpression : "neutral";
+  // Expressão sempre natural pelo estado real: sem seletor
+  // manual a travar. Ociosa cicla suave neutra/curiosa/olhar suave;
+  // ouvindo/pensando/executando/aprovação/pausada/sucesso/erro/
+  // dormindo vêm de MYRA_MASCOT_STATES. defaultExpression antigo
+  // guardado é ignorado de propósito.
   definition.animations.idle.steps = [
-    { expression: padrao, holdMs: 4400, transitionMs: 640, easing: "gentle" },
+    { expression: "neutral", holdMs: 4400, transitionMs: 640, easing: "gentle" },
     { expression: "curious", holdMs: 3200, transitionMs: 760, easing: "gentle" },
-    { expression: padrao, holdMs: 5100, transitionMs: 720, easing: "gentle" },
+    { expression: "soft-gaze", holdMs: 3800, transitionMs: 720, easing: "gentle" },
+    { expression: "neutral", holdMs: 5100, transitionMs: 720, easing: "gentle" },
   ];
   definition.face.eyeWidth = 34;
   definition.face.eyeHeight = 84;
@@ -102,8 +173,12 @@ class MyraOrb extends HTMLElement {
     if (this._mascot) return;
     this._theme = document.body?.dataset.theme || "dark";
     this._state = this.dataset.state || "idle";
+    // Configuração aplicada neste Orb (salva ou prévia em rascunho):
+    // tema/tamanho/sons usam sempre esta, nunca relêem o localStorage
+    // por cima de uma prévia ainda não salva.
+    this._settings = readMascotSettings();
     this._mascot = createMascot(this, {
-      definition: myraDefinition(this._theme),
+      definition: myraDefinition(this._theme, this._settings),
       animation: MYRA_MASCOT_STATES[this._state] || "idle",
       onComplete: () => {
         // Sucesso é um salto único; depois volta a ociosa (o cartão de
@@ -117,7 +192,7 @@ class MyraOrb extends HTMLElement {
       const theme = document.body?.dataset.theme || "dark";
       if (theme === this._theme) return;
       this._theme = theme;
-      this._mascot.setDefinition(myraDefinition(theme));
+      this._mascot.setDefinition(myraDefinition(theme, this._settings));
       this._transparentStage();
       this._play(MYRA_MASCOT_STATES[this._state] || "idle");
     });
@@ -134,8 +209,15 @@ class MyraOrb extends HTMLElement {
     });
     this._visibility.observe(this);
     this._applySize();
-    this._onSettings = () => {
-      this._mascot?.setDefinition(myraDefinition(this._theme));
+    this._onSettings = (event) => {
+      // Prévia/salvo vêm no detail (rascunho não está no localStorage);
+      // sem detail, relê o salvo. Vale p/ todos os Orbs: compacto,
+      // completo, executando, concluída, erro e prévia das config.
+      this._settings = event?.detail?.settings
+        ? sanitizeMascotSettings(event.detail.settings)
+        : readMascotSettings();
+      this._theme = document.body?.dataset.theme || this._theme;
+      this._mascot?.setDefinition(myraDefinition(this._theme, this._settings));
       this._transparentStage();
       this._applySize();
       this._play(MYRA_MASCOT_STATES[this._state] || "idle");
@@ -150,7 +232,7 @@ class MyraOrb extends HTMLElement {
       const y = rect.height ? ((event.clientY - rect.top) / rect.height) * 2 - 1 : 0;
       this._mascot?.setLookTarget({ x, y });
       try { this._mascot?.setExpression("beaming"); } catch (_) {}
-      if (readMascotSettings().sounds) window.playSound?.("pop");
+      if (this._settings?.sounds) window.playSound?.("pop");
       clearTimeout(this._clickTimeout);
       this._clickTimeout = setTimeout(() => {
         this._play(MYRA_MASCOT_STATES[this._state] || "idle");
@@ -170,7 +252,7 @@ class MyraOrb extends HTMLElement {
 
   _applySize() {
     const scale = { pequeno: 0.8, normal: 1, grande: 1.35 }[
-      readMascotSettings().size] || 1;
+      this._settings?.size] || 1;
     this.style.setProperty("--mascot-scale", String(scale));
     this.closest(".mascot")?.style.setProperty("--mascot-scale", String(scale));
   }
@@ -223,4 +305,4 @@ class MyraOrb extends HTMLElement {
 if (!customElements.get("myra-orb")) {
   customElements.define("myra-orb", MyraOrb);
 }
-window.MyraMascot = { states: MYRA_MASCOT_STATES, readSettings: readMascotSettings, defaults: MASCOT_DEFAULTS, settingsKey: MASCOT_SETTINGS_KEY };
+window.MyraMascot = { states: MYRA_MASCOT_STATES, readSettings: readMascotSettings, sanitizeSettings: sanitizeMascotSettings, defaults: MASCOT_DEFAULTS, settingsKey: MASCOT_SETTINGS_KEY, ensureContrast, contrastRatio };

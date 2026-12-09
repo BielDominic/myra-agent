@@ -110,6 +110,9 @@ _DOMAIN_RULES = (
     (r"\b(reuniao|transcricao)\b",
      r"\b(resume|resumir|notas|acoes|extrai|extrair|organiza|organizar)\b"),
     (r"\b(o que estou vendo|o que esta na tela|contexto da tela)\b", r".*"),
+    # planejador geral (chat/voz/telegram/widget: mesmo controle real)
+    (r"\b(planejador|planner|plano|plan|tarefa longa|tarefa complexa|long task)\b",
+     r"\b(pausa|pausar|pause|cancela|cancelar|cancel|retoma|retomar|continua|continuar|executa|executar|estado|status|orienta|orientar|interrompe|interromper|planeja|planejar|cria|criar)\b"),
 )
 
 _IMPERATIVE_STARTERS = re.compile(
@@ -187,6 +190,18 @@ def direct_intent(text):
     value = normalize(text)
     if not value or is_capability_query(value):
         return None
+
+    # Planejador geral: pausar/cancelar/retomar/estado (chat, Hey Myra
+    # e Telegram partilham este roteador; o widget usa POST /planner).
+    if _has(value, r"\b(planejador|planner|plano|plan|tarefa longa|tarefa complexa|long task)\b"):
+        for acao, padrao in (
+                ("pause", r"\b(pausa|pausar|pause)\b"),
+                ("cancel", r"\b(cancela|cancelar|cancel)\b"),
+                ("execute", r"\b(retoma|retomar|continua|continuar|executa|executar|resume)\b"),
+                ("interrupt", r"\b(interrompe|interromper|interrupt)\b"),
+                ("state", r"\b(estado|status|como esta|progresso)\b")):
+            if _has(value, padrao):
+                return ("planner_control", {"acao": acao})
 
     # Hora / data
     if _has(value, r"\b(que horas sao|que hora e|qual a hora|qual e a hora|hora atual|horario atual|"

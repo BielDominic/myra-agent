@@ -76,5 +76,23 @@
     "objetivo": "Como conecto meu próprio bot do Telegram com segurança?",
     "esperado_contem": "BotFather",
     "max_passos": 5
+  },
+  {
+    "id": "pdf-local",
+    "objetivo": "Crie um relatório em PDF local com uma tabela e verifique o arquivo",
+    "esperado_contem": "PDF",
+    "max_passos": 10
+  },
+  {
+    "id": "planejador-pausar",
+    "objetivo": "Pausa o planejador e guarda o checkpoint",
+    "esperado_contem": "pausada",
+    "max_passos": 3
+  },
+  {
+    "id": "planejador-cancelar",
+    "objetivo": "Cancela o plano do planejador",
+    "esperado_contem": "cancelada",
+    "max_passos": 3
   }
 ]

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Testes severos de ``tasks/structured_tools.py`` (FASE 24.2).
 
-Cobre as seis ferramentas registradas por ``registrar_todas`` e os helpers de
+Cobre as sete ferramentas registradas por ``registrar_todas`` e os helpers de
 parsing (``_post`` e ``_limpar_url_google``):
 
 * ``search_google_structured`` -- monta a URL do Google, faz ``requests.get``
@@ -1202,6 +1202,7 @@ class TestRotasDoNavegador(CasoFerramentas):
 class TestRegistrarTodas(CasoFerramentas):
 
     ESPERADAS = {
+        "planner_control",
         "search_google_structured",
         "web_search_structured",
         "youtube_search",
@@ -1215,12 +1216,12 @@ class TestRegistrarTodas(CasoFerramentas):
         st.registrar_todas(lambda nome, fn, desc: registos.append((nome, fn, desc)))
         return registos
 
-    def test_registra_as_seis_ferramentas_com_as_funcoes_reais(self):
+    def test_registra_as_sete_ferramentas_com_as_funcoes_reais(self):
         registos = self._registrar()
-        self.assertEqual(len(registos), 6)
+        self.assertEqual(len(registos), 7)
         nomes = [r[0] for r in registos]
         self.assertEqual(set(nomes), self.ESPERADAS)
-        self.assertEqual(len(set(nomes)), 6, "nomes duplicados")
+        self.assertEqual(len(set(nomes)), 7, "nomes duplicados")
         for nome, funcao, _desc in registos:
             self.assertIs(funcao, getattr(st, nome))
             self.assertTrue(callable(funcao))
@@ -1228,7 +1229,7 @@ class TestRegistrarTodas(CasoFerramentas):
     def test_descricoes_sao_unicas_e_uteis(self):
         registos = self._registrar()
         descricoes = [r[2] for r in registos]
-        self.assertEqual(len(set(descricoes)), 6)
+        self.assertEqual(len(set(descricoes)), 7)
         for _nome, _fn, desc in registos:
             self.assertIsInstance(desc, str)
             self.assertTrue(desc.strip())
@@ -1245,8 +1246,8 @@ class TestRegistrarTodas(CasoFerramentas):
             nomes.append(nome)
 
         st.registrar_todas(registrar)
-        self.assertEqual(len(nomes), 6)
-        self.assertEqual(len(set(nomes)), 6)
+        self.assertEqual(len(nomes), 7)
+        self.assertEqual(len(set(nomes)), 7)
         self.assertEqual(set(nomes), self.ESPERADAS)
 
     def test_erro_do_registrador_nao_e_engolido(self):
