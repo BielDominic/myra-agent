@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Callable
 
 REA_PACKAGE = os.getenv("MYRA_REA_PACKAGE", "rea-agents@6.5.0")
-WORKSPACE = Path(os.getenv("MYRA_WORKSPACE", r"C:\computer-agent\workspace"))
+from tasks.user_data import workspace_dir as _workspace_dir
+WORKSPACE = _workspace_dir()
 MAX_OUTPUT_CHARS = 12_000
 
 

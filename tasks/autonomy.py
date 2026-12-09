@@ -14,6 +14,8 @@ Duas responsabilidades, ambas deterministicas (nao chamam LLM):
 """
 from __future__ import annotations
 
+import re
+
 import json
 
 # Limites de recuperacao
@@ -184,6 +186,11 @@ def verificar(objetivo: str, historico: list, observacao: dict | None = None) ->
             # Caso contrario, o planner pode encerrar uma tarefa de navegador
             # apos executar get_current_time sem sequer tentar abrir o Chrome.
             confirma_objetivo = True
+            # Objetivo composto ("leia e responda", "pesquise e salve")
+            # nao termina no primeiro passo de leitura.
+            if re.search(r"\be\s+(depois\s+)?(responde|responda|salva|salve|apaga|apague|envia|envie|resume|resuma|cria|crie|manda|mande)\b",
+                         objetivo.casefold()):
+                confirma_objetivo = False
             if ferramenta == "get_current_time":
                 objetivo_lower = objetivo.casefold()
                 termos_tempo = (

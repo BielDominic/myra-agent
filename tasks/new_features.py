@@ -214,28 +214,47 @@ def undo_last(workspace: str | Path):
 
 # ------------------------------------------------------------- conhecimento
 def knowledge_search(query, workspace, limit=10):
-    """Busca local em .md/.txt/.py do workspace, com fonte e trecho."""
+    """Busca local nos documentos do workspace, com fonte e trecho.
+
+    Cobre texto/código e também PDF/DOCX/PPTX/XLSX/CSV (via
+    tasks.file_reader); a fonte inclui a página/slide/planilha quando
+    o formato tem essa noção. Arquivos grandes/ilegíveis são pulados.
+    """
+    from tasks import file_reader
+
     words = [_norm(w) for w in str(query).split() if len(w) > 2]
     if not words:
         return []
     root = Path(workspace)
+    if not root.is_dir():
+        return []
     results = []
-    for path in root.rglob("*"):
+    for path in sorted(root.rglob("*")):
         if len(results) >= int(limit):
             break
-        if not path.is_file() or path.suffix.lower() not in {".md", ".txt", ".py"}:
+        if not path.is_file() or path.suffix.lower() not in file_reader.SUPPORTED_EXTS:
             continue
-        if any(part in {".git", "__pycache__", "node_modules"} for part in path.parts):
+        if any(part in {".git", "__pycache__", "node_modules", "venv", ".venv"}
+               for part in path.parts):
             continue
         try:
-            text = path.read_text(encoding="utf-8", errors="ignore")[:200_000]
-        except OSError:
+            if path.stat().st_size > file_reader.MAX_BYTES:
+                continue
+            leitura = file_reader.read_file(path, limit_chars=200_000)
+        except Exception:
             continue
-        normalized = _norm(text)
-        if all(w in normalized for w in words):
-            idx = normalized.find(words[0])
-            snippet = text[max(0, idx - 120): idx + 240].replace("\n", " ").strip()
-            results.append({"fonte": str(path.relative_to(root)), "trecho": snippet})
+        for segmento in leitura.get("segmentos") or []:
+            normalized = _norm(segmento.get("texto", ""))
+            if all(w in normalized for w in words):
+                idx = normalized.find(words[0])
+                snippet = (segmento["texto"][max(0, idx - 120): idx + 240]
+                           .replace("\n", " ").strip())
+                results.append({
+                    "fonte": str(path.relative_to(root)),
+                    "segmento": segmento.get("fonte"),
+                    "trecho": snippet,
+                })
+                break
     return results
 
 

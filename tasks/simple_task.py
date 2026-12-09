@@ -11,6 +11,7 @@ from tasks.cancel_state import esta_cancelada, esta_pausada, resetar, resetar_pa
 from tasks import autonomy, task_store
 from tasks import structured_memory
 from tasks import intent_router
+from tasks import identity as _identity
 import re
 import time
 import unicodedata
@@ -308,6 +309,7 @@ def _decidir_proximo_passo(
     historico_str = _adicionar_observacao_ao_historico_str(historico)
 
     system = (
+        _identity.system_prompt(_identity.detect_language(objetivo), "planner") + " "
         "Voce e um agente autonomo que decide UM passo por vez. "
         "Olhe o objetivo e o historico, e escolha a MELHOR proxima acao. "
         "As ferramentas browser_* do registro MYRA operam no Playwright local isolado, nunca na sessão real do Chrome. "
@@ -568,7 +570,7 @@ def _resultado_falhou(resultado) -> str | None:
         return None
     status = str(resultado.get("status") or "").lower()
     if status in _STATUS_FALHA:
-        if "result" in resultado:
+        if resultado.get("result") is not None:
             return resultado["result"]
         return resultado.get("erro") or "erro desconhecido"
     if resultado.get("encontrado") is False:
@@ -745,6 +747,9 @@ def executar_task(
         persistir: desliga a persistencia (usado em testes/execucoes avulsas).
     """
     print(f"[TASK] iniciando (adaptativo): {objetivo}")
+    _ident = _identity.identity_answer(objetivo)
+    if _ident:
+        return _resposta("ok", objetivo, [], task_id, resultado_final=_ident)
 
     if not FERRAMENTAS_DISPONIVEIS:
         return _resposta("erro", objetivo, [], task_id, erro="Nenhuma ferramenta registrada.")
