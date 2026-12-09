@@ -5187,6 +5187,277 @@ def update_apply(payload: dict = None):
         return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
 
 
+
+# --- Fases seguintes: objetivos, aprendizado, multiagentes, proativo,
+# casa, contexto com permissão e suporte (módulos testados em tasks/) ---
+def _erro(exc):
+    code = 403 if isinstance(exc, PermissionError) else 422
+    return JSONResponse({"status": "erro", "result": str(exc)}, status_code=code)
+
+
+@app.get("/goals")
+def goals_list(estado: str = None):
+    from tasks import goals as _goals
+    return {"status": "ok", "goals": _goals.listar_objetivos(estado)}
+
+
+@app.post("/goals")
+def goals_create(payload: dict = None):
+    from tasks import goals as _goals
+    payload = payload or {}
+    try:
+        return {"status": "ok", "goal": _goals.criar_objetivo(
+            payload.get("titulo"), payload.get("descricao", ""),
+            payload.get("criterios_sucesso"), payload.get("prazo"))}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.post("/goals/{goal_id}/checkpoint")
+def goals_checkpoint(goal_id: int, payload: dict = None):
+    from tasks import goals as _goals
+    payload = payload or {}
+    try:
+        return {"status": "ok", "goal": _goals.registrar_checkpoint(
+            goal_id, payload.get("progresso"), payload.get("evidencia"),
+            payload.get("proximo_passo", ""))}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.post("/goals/{goal_id}/control")
+def goals_control(goal_id: int, payload: dict = None):
+    from tasks import goals as _goals
+    payload = payload or {}
+    acao = str(payload.get("acao", "")).strip().lower()
+    try:
+        if acao == "pausar":
+            goal = _goals.pausar_objetivo(goal_id)
+        elif acao == "retomar":
+            goal = _goals.retomar_objetivo(goal_id)
+        elif acao == "cancelar":
+            goal = _goals.cancelar_objetivo(goal_id, payload.get("motivo", ""))
+        elif acao == "concluir":
+            goal = _goals.concluir_objetivo(goal_id, payload.get("evidencia"))
+        elif acao == "bloquear":
+            goal = _goals.bloquear_objetivo(goal_id, payload.get("motivo", ""))
+        elif acao == "desbloquear":
+            goal = _goals.desbloquear_objetivo(goal_id)
+        else:
+            raise ValueError(f"ação inválida: {acao}")
+        return {"status": "ok", "goal": goal}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.get("/goals/{goal_id}/report")
+def goals_report(goal_id: int, lang: str = "pt-BR"):
+    from tasks import goals as _goals
+    try:
+        return {"status": "ok", **_goals.relatorio_progresso(goal_id, lang)}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.get("/learning/status")
+def learning_status():
+    from tasks import learning as _learning
+    return {"status": "ok", **_learning.estado_consentimento(),
+            "preferencias": _learning.listar_preferencias(),
+            "pendentes": _learning.listar_pendentes(),
+            "skills": _learning.listar_skills()}
+
+
+@app.post("/learning/consent")
+def learning_consent(payload: dict = None):
+    from tasks import learning as _learning
+    return {"status": "ok",
+            **_learning.definir_consentimento(bool((payload or {}).get("ativo")))}
+
+
+@app.post("/learning/learn")
+def learning_learn(payload: dict = None):
+    from tasks import learning as _learning
+    payload = payload or {}
+    try:
+        return {"status": "ok", "result": _learning.aprender(
+            payload.get("titulo"), payload.get("conteudo"),
+            payload.get("fonte", "conversa"), payload.get("confianca", 1.0))}
+    except (ValueError, PermissionError) as exc:
+        return _erro(exc)
+
+
+@app.post("/learning/pending/{pending_id}")
+def learning_pending(pending_id: int, payload: dict = None):
+    from tasks import learning as _learning
+    try:
+        if (payload or {}).get("confirmar"):
+            result = _learning.confirmar_pendente(pending_id)
+        else:
+            result = _learning.rejeitar_pendente(pending_id)
+        return {"status": "ok", "result": result}
+    except (ValueError, LookupError) as exc:
+        return _erro(exc)
+
+
+@app.post("/learning/forget")
+def learning_forget(payload: dict = None):
+    from tasks import learning as _learning
+    try:
+        return {"status": "ok",
+                "result": _learning.esquecer((payload or {}).get("memory_id"))}
+    except (ValueError, LookupError) as exc:
+        return _erro(exc)
+
+
+@app.post("/skills")
+def skills_create(payload: dict = None):
+    from tasks import learning as _learning
+    payload = payload or {}
+    try:
+        return {"status": "ok", "skill": _learning.criar_skill(
+            payload.get("nome"), payload.get("descricao", ""),
+            payload.get("passos"), payload.get("ferramentas", ()))}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.post("/skills/test")
+def skills_test(payload: dict = None):
+    from tasks import learning as _learning
+    try:
+        return {"status": "ok",
+                "result": _learning.testar_skill((payload or {}).get("nome"))}
+    except (ValueError, LookupError) as exc:
+        return _erro(exc)
+
+
+@app.get("/multiagent/plans")
+def multiagent_plans():
+    from tasks import multiagent as _multi
+    return {"status": "ok", "plans": _multi.list_plans()}
+
+
+@app.post("/multiagent/plans")
+def multiagent_create(payload: dict = None):
+    from tasks import multiagent as _multi
+    try:
+        return {"status": "ok",
+                "plan": _multi.create_plan((payload or {}).get("objetivo"))}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.post("/multiagent/plans/{plan_id}/control")
+def multiagent_control(plan_id: str, payload: dict = None):
+    from tasks import multiagent as _multi
+    try:
+        return {"status": "ok", "plan": _multi.control(
+            plan_id, (payload or {}).get("acao", ""))}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.get("/proactive/status")
+def proactive_status():
+    from tasks import proactive as _proactive
+    return {"status": "ok", **_proactive.status(),
+            "monitors": _proactive.list_monitors()}
+
+
+@app.post("/proactive/monitors")
+def proactive_add(payload: dict = None):
+    from tasks import proactive as _proactive
+    payload = payload or {}
+    try:
+        return {"status": "ok", "monitor": _proactive.add_monitor(
+            payload.get("tipo"), payload.get("alvo"),
+            payload.get("intervalo_segundos", 3600))}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.post("/proactive/pause")
+def proactive_pause(payload: dict = None):
+    from tasks import proactive as _proactive
+    return {"status": "ok",
+            **_proactive.set_paused(bool((payload or {}).get("pausado")))}
+
+
+@app.get("/home-assistant/status")
+def home_assistant_status():
+    from tasks import home_assistant as _ha
+    return {"status": "ok", **_ha.status()}
+
+
+@app.post("/home-assistant/configure")
+def home_assistant_configure(payload: dict = None):
+    from tasks import home_assistant as _ha
+    payload = payload or {}
+    try:
+        return {"status": "ok", **_ha.configure(
+            payload.get("base_url"), payload.get("token"))}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.get("/home-assistant/entities")
+def home_assistant_entities():
+    from tasks import home_assistant as _ha
+    try:
+        return {"status": "ok", "entities": _ha.list_entities()}
+    except (ValueError, OSError) as exc:
+        return _erro(exc)
+
+
+@app.post("/home-assistant/service")
+def home_assistant_service(payload: dict = None):
+    from tasks import home_assistant as _ha
+    payload = payload or {}
+    try:
+        return {"status": "ok", **_ha.call_service(
+            payload.get("dominio"), payload.get("servico"),
+            payload.get("entity_id"), bool(payload.get("confirmar")))}
+    except (ValueError, OSError) as exc:
+        return _erro(exc)
+
+
+@app.get("/context/status")
+def context_status():
+    from tasks import context_sources as _ctx
+    return {"status": "ok", **_ctx.status()}
+
+
+@app.post("/context/grant")
+def context_grant(payload: dict = None):
+    from tasks import context_sources as _ctx
+    payload = payload or {}
+    try:
+        if payload.get("revogar"):
+            return {"status": "ok", **_ctx.revoke(payload.get("fonte"))}
+        return {"status": "ok", **_ctx.grant(
+            payload.get("fonte"), payload.get("segundos", 3600))}
+    except ValueError as exc:
+        return _erro(exc)
+
+
+@app.post("/support/diagnostic")
+def support_diagnostic(payload: dict = None):
+    from tasks import support as _support
+    payload = payload or {}
+    report = _support.diagnostic_report(
+        payload.get("descricao", ""), payload.get("lang", "pt-BR"))
+    repo = os.environ.get("MYRA_UPDATE_REPO", "").strip()
+    if repo:
+        try:
+            report["issue_url"] = _support.issue_url(
+                repo, payload.get("titulo", "Problema na Myra"),
+                report["markdown"])
+        except ValueError:
+            pass
+    return report
+
+
 @app.get("/remira/status")
 @app.get("/hey-myra/status")
 def remira_status():

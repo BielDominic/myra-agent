@@ -248,6 +248,7 @@
                         <button type="button" class="panel-tab" role="tab" data-panel="memoria" aria-selected="false" aria-controls="panel-memoria">Memória</button>
                         <button type="button" class="panel-tab" role="tab" data-panel="saude" aria-selected="false" aria-controls="panel-saude">Saúde</button>
                         <button type="button" class="panel-tab" role="tab" data-panel="timeline" aria-selected="false" aria-controls="panel-timeline">Timeline</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="objetivos" aria-selected="false" aria-controls="panel-objetivos">Objetivos</button>
                     </nav>
                     <div class="set-panel panel-host">
 
@@ -256,6 +257,23 @@
                             <button type="button" class="set-btn panel-primary" id="btn-panel-resumo">Atualizar resumo do dia</button>
                             <div class="panel-status" id="status-resumo" role="status" aria-live="polite"></div>
                             <div class="panel-result" id="result-resumo" hidden></div>
+                        </div>
+
+                        
+                        <div class="fn-panel" role="tabpanel" id="panel-objetivos" aria-label="objetivos" hidden>
+                            <p class="panel-help">Objetivos de longo prazo com checkpoints e evidência, aprendizado só com o seu consentimento e diagnóstico de suporte sem segredos.</p>
+                            <div class="panel-row">
+                                <input id="goal-title" class="routine-input" maxlength="120" placeholder="Novo objetivo (ex.: montar loja local)">
+                                <button type="button" class="set-btn panel-primary" id="btn-goal-create">Criar objetivo</button>
+                            </div>
+                            <button type="button" class="set-btn" id="btn-goals-refresh">Atualizar objetivos</button>
+                            <div class="panel-status" id="status-objetivos" role="status" aria-live="polite"></div>
+                            <div id="goals-list" class="local-list"></div>
+                            <div class="panel-sub">Aprendizado</div>
+                            <label class="panel-check"><input type="checkbox" id="learning-consent"> Permitir que a Myra aprenda as minhas preferências (desligado por padrão)</label>
+                            <div class="panel-sub">Suporte</div>
+                            <button type="button" class="set-btn" id="btn-support-diagnostic">Gerar diagnóstico para rever (nada é enviado)</button>
+                            <div class="panel-result" id="result-objetivos" hidden></div>
                         </div>
 
                         <div class="fn-panel" role="tabpanel" id="panel-rotinas" aria-label="rotinas" hidden>

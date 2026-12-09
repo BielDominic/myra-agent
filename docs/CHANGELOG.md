@@ -4,6 +4,16 @@ Este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Objetivos, aprendizado, multiagentes, casa, contexto e suporte
+- **Objetivos de longo prazo** (`tasks/goals.py`, rotas `/goals*`, painel Objetivos no widget): objetivos persistentes multi-dia com critérios de sucesso, checkpoints com evidência e próximo passo, bloqueios, pausa/retomada/cancelamento, relatórios pt-BR/en e conclusão só com evidência.
+- **Aprendizado com consentimento** (`tasks/learning.py`, rotas `/learning*`, `/skills*`): desligado por padrão; aprender exige opt-in, conflitos ficam pendentes de confirmação, esquecer/explicar fonte; skills criadas/validadas/testadas em modo seco sem executar nada.
+- **Multiagentes locais** (`tasks/multiagent.py`, `/multiagent/plans*`): papéis pesquisa/código/desktop/revisão, dependências, timeline única, pausar/continuar/cancelar; sem executor registado, estado honesto `aguardando_executor`.
+- **Monitoramento proativo com limites** (`tasks/proactive.py`, `/proactive/*`): intervalo mínimo 60s, teto diário de notificações, pausa global, só avisa em mudança.
+- **Home Assistant** (`tasks/home_assistant.py`, `/home-assistant/*`): instância/token do próprio utilizador (local 0600, nunca devolvido), desconectado honesto, fechaduras/alarmes exigem confirmação.
+- **Contexto com permissão** (`tasks/context_sources.py`, `/context/*`): tela/reunião/documentos/microfone só com permissão ativa expirável (máx. 24h).
+- **Suporte GitHub** (`tasks/support.py`, `/support/diagnostic`, modelos de issue): diagnóstico local sem segredos para rever; nada enviado automaticamente.
+- Evals: corrigido erro de indentação pré-existente em `evals/run_evals.py`; novas tarefas de referência (objetivo longo, consentimento, multiagentes). Suíte: **1248 passed, 15 skipped, 60 xfailed, 0 failed**.
+
 ### Trilha completa única, README profissional e bibliotecas/licenças
 - Novo `docs/MYRA-COMPLETE-TRAIL.md`: roadmap único e canónico (objetivo, capacidades reais com estado funciona-testado/validar-na-máquina/planeado, arquitetura, segurança/permissões, interfaces, plugins/conectores, instalação/atualização sem licença Apple, suporte via GitHub sem custo, fases futuras e concluídos com evidência). `docs/ROADMAP.md` passa a ser só um ponteiro para a trilha (histórico no Git), sem duplicação divergente.
 - README reescrito em pt-BR: identidade preto/branco com a logo, instalação Windows/macOS/Linux, primeira execução, Hey Myra, plugins um-clique, Telegram do próprio utilizador, widget/mascote, segurança, termos/boas-vindas, versão/atualização com rollback e suporte via GitHub — sem promessas não validadas nem dados pessoais.

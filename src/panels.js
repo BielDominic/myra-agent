@@ -123,6 +123,56 @@
     }
     window.myraShowPanel = showPanel;
 
+
+    // ---------- Objetivos / aprendizado / suporte ----------
+    async function loadObjetivos(button) {
+        await run("objetivos", button, "Buscando objetivos…", async () => {
+            const data = await api("/goals");
+            const list = $("goals-list");
+            if (!data.goals || !data.goals.length) {
+                emptyNote(list, "Nenhum objetivo ainda. Crie o primeiro acima.");
+            } else {
+                list.replaceChildren(...data.goals.map((g) => {
+                    const row = el("div", "local-list-item");
+                    row.append(el("span", "", `${g.titulo || g.title || "Objetivo"} — ${g.estado || g.state || ""} (${Math.round(g.progresso_atual || 0)}%)`));
+                    return row;
+                }));
+            }
+            const learning = await api("/learning/status");
+            const box = $("learning-consent");
+            if (box) box.checked = Boolean(learning.ativo ?? learning.consentimento ?? learning.enabled);
+            return "Objetivos atualizados.";
+        });
+    }
+    loaders.objetivos = () => loadObjetivos(null);
+    function wireObjetivos() {
+        $("btn-goals-refresh")?.addEventListener("click", (e) => void loadObjetivos(e.currentTarget));
+        $("btn-goal-create")?.addEventListener("click", (e) => void run(
+            "objetivos", e.currentTarget, "Criando objetivo…", async () => {
+                const titulo = $("goal-title").value.trim();
+                if (!titulo) throw new Error("escreva o título do objetivo");
+                await post("/goals", { titulo });
+                $("goal-title").value = "";
+                await loadObjetivos(null);
+                return "Objetivo criado.";
+            }));
+        $("learning-consent")?.addEventListener("change", (e) => void run(
+            "objetivos", null, "Salvando consentimento…", async () => {
+                await post("/learning/consent", { ativo: e.currentTarget.checked });
+                return e.currentTarget.checked
+                    ? "Aprendizado ligado (só com o seu consentimento)."
+                    : "Aprendizado desligado.";
+            }));
+        $("btn-support-diagnostic")?.addEventListener("click", (e) => void run(
+            "objetivos", e.currentTarget, "Gerando diagnóstico…", async () => {
+                const data = await post("/support/diagnostic", {});
+                const box = $("result-objetivos");
+                box.textContent = data.markdown || "";
+                box.hidden = false;
+                return "Diagnóstico pronto para rever. Nada foi enviado.";
+            }));
+    }
+
     // ---------- Resumo do dia ----------
     async function loadResumo(button) {
         await run("resumo", button, "Buscando o resumo do dia…", async () => {
@@ -134,6 +184,7 @@
         });
     }
     loaders.resumo = () => loadResumo(null);
+    wireObjetivos();
 
     // ---------- Rotinas agendadas (backend) ----------
     function scheduleFromForm() {
