@@ -6,7 +6,7 @@ rapidocr-onnxruntime==1.2.3
 torch==2.14.1
 ultralytics==8.4.175
 PyAutoGUI==0.9.54
-PyGetWindow==0.0.9
+PyGetWindow==0.0.9; sys_platform == 'win32'
 mss==10.2.0
-keyboard==0.13.5
+keyboard==0.13.5; sys_platform == 'win32'
 pywebview==5.4

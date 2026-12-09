@@ -2,8 +2,11 @@ GET /
 GET /approvals
 GET /browser_bridge/next
 GET /connectors/status
+GET /files/formats
+GET /identity
 GET /notifications
 GET /ollama/models
+GET /onboarding/status
 GET /plugins
 GET /plugins/catalog
 GET /remira/status
@@ -17,7 +20,9 @@ GET /task_status
 GET /task_timeline/{task_id}
 GET /telegram/status
 GET /undo
+GET /update/status
 GET /v1/models
+GET /welcome
 POST /approvals
 POST /approvals/{approval_id}/decide
 POST /backup/export
@@ -66,6 +71,9 @@ POST /email_read
 POST /email_reply
 POST /email_search
 POST /email_send
+POST /files/ask
+POST /files/read
+POST /files/upload
 POST /get_current_time
 POST /get_current_url
 POST /get_weather
@@ -80,6 +88,7 @@ POST /models/status
 POST /move_file
 POST /notifications/read
 POST /ollama/pull
+POST /onboarding/complete
 POST /open_url
 POST /pc_click
 POST /pc_double_click
@@ -126,6 +135,7 @@ POST /search_google
 POST /search_in_files
 POST /search_in_page
 POST /see
+POST /settings
 POST /task_cancel
 POST /task_pause
 POST /task_resume
@@ -134,6 +144,10 @@ POST /telegram/start
 POST /telegram/stop
 POST /type_text
 POST /undo
+POST /update/apply
+POST /update/check
+POST /user_data/export
+POST /user_data/reset
 POST /v1/chat/completions
 POST /vision_click
 POST /vision_locate
