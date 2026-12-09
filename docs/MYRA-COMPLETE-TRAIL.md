@@ -12,7 +12,7 @@
 > Última atualização: 2026-12-09 · Versão da Myra: **0.2.0**
 > (`tasks/version.py` é a fonte única da versão) · Branch de trabalho:
 > `novas-funcoes` · Fase 0 mergeada na `main` via PR #9 (`cf785d5`);
-> continuação mergeada via PR #10 (`00ac9248`) e PR #11 (`d1b507e`).
+> continuação mergeada via PR #10 (`00ac9248`), PR #11 (`d1b507e`), PR #12 e PR #13.
 
 ## Legenda de estado
 
@@ -95,12 +95,13 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 | Servidor MCP local com escopos e confirmação | ✅ | `python -m tasks.mcp_server`; execução/PC exigem flags + confirmação |
 | Evals de referência | ✅ | `python evals/run_evals.py --dry-run` (6 tarefas; indentação corrigida) |
 | Objetivos persistentes multi-dia (checkpoints com evidência, bloqueios, relatórios, conclusão só com evidência) | ✅ testado | `tasks/goals.py`, rotas `/goals*`, painel Objetivos no widget |
-| Aprendizado com consentimento (off por padrão, conflito pendente, esquecer/explicar) + skills validadas/testadas em modo seco | ✅ testado | `tasks/learning.py`, rotas `/learning*` e `/skills*` |
-| Multiagentes locais (pesquisa/código/desktop/revisão, dependências, timeline única) | ✅ testado / 🧪 executor real | `tasks/multiagent.py`; sem executor, `aguardando_executor` honesto |
+| Aprendizado com consentimento (off por padrão, conflito pendente, esquecer/explicar) + skills validadas/testadas em modo seco + consolidação de duplicatas reversível | ✅ testado | `tasks/learning.py`, rotas `/learning*` (incl. `/learning/consolidate*`) e `/skills*`; conflitos nunca fundidos em silêncio |
+| Multiagentes locais (pesquisa/código/desktop/revisão, dependências, timeline única) | ✅ testado / 🧪 uso real | `tasks/multiagent.py` + `tasks/multiagent_executor.py`: executor real por papel ligado às ferramentas, escopos e aprovações; sem modelo/aprovação, `aguardando_*` honesto |
 | Monitoramento proativo com limites (intervalo mínimo, teto diário, pausa global) | ✅ testado | `tasks/proactive.py`, rotas `/proactive/*` |
 | Home Assistant (instância/token do utilizador, sensíveis com confirmação) | ✅ testado / 🧪 instância real | `tasks/home_assistant.py`, rotas `/home-assistant/*` |
 | Contexto tela/reunião/documentos/microfone só com permissão expirável | ✅ testado | `tasks/context_sources.py`, rotas `/context/*` |
 | Diagnóstico de suporte sem segredos + modelos de issue | ✅ testado | `tasks/support.py`, `/support/diagnostic`, `.github/ISSUE_TEMPLATE/` |
+| Tarefa complexa local verificada (loja celulares/tablets sem publicar) | ✅ testado / 🧪 horas reais | `tasks/long_task.py`, `/long-task/loja-local`: workspace confinado, checkpoints, steering, interrupção/retomada, conclusão só com verificação |
 
 ### 3.2 Navegador, web e YouTube
 
@@ -371,11 +372,11 @@ Ordem sujeita a repriorização; cada item só sai daqui com evidência.
 ### Aprendizado e memória ✅ parcial/📋
 - ✅ Preferências só com consentimento, conflito pendente, esquecer e
   explicar fontes; skills criadas/validadas/testadas em modo seco.
-- 📋 Consolidação automática de memória de longo prazo.
+- ✅ Consolidação automática de memória (só com consentimento, reversível, conflitos pendentes).
 
 ### Multiagentes ✅ parcial/📋
 - ✅ Orquestração determinística com papéis, dependências e timeline única.
-- 📋 Ligar executor real do planner por papel, com escopos/aprovações.
+- ✅ Executor real do planner por papel, com escopos/aprovações (validar uso real).
 
 ### Casa, telemóvel e mídia 📋
 - ✅ Home Assistant código testado (instância/token do utilizador); 🧪 validar instância real.
@@ -489,3 +490,8 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   limites, Home Assistant, contexto com permissão, suporte/diagnóstico
   sem segredos e modelos de issue; painel Objetivos no widget; evals
   corrigidos. Suíte **1248 passed, 0 failed** (15 skipped, 60 xfailed).
+- [x] Pós-PR #12/#13: executor multiagente real por papel, consolidação
+  de memória consentida/reversível, tarefa longa local verificada
+  (loja sem publicar), modularização `tasks/routes_phases.py` com
+  paridade, release preparada (`scripts/prepare_release.py`), canal de
+  atualização padrão `main`, evals com 10 tarefas.

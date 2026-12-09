@@ -16,9 +16,9 @@ PANELS_JS = (ROOT / "src" / "panels.js").read_text(encoding="utf-8")
 MAIN_JS = (ROOT / "src" / "main.js").read_text(encoding="utf-8")
 FEATURES_JS = (ROOT / "src" / "features.js").read_text(encoding="utf-8")
 CSS = (ROOT / "src" / "style.css").read_text(encoding="utf-8")
-AGENT = (ROOT / "agent.py").read_text(encoding="utf-8")
+AGENT = (ROOT / "agent.py").read_text(encoding="utf-8") + (ROOT / "tasks" / "routes_phases.py").read_text(encoding="utf-8")
 
-ROUTES = set(re.findall(r'@app\.(?:get|post|put|delete|patch)\("([^"]+)"\)', AGENT))
+ROUTES = set(re.findall(r'@(?:app|router)\.(?:get|post|put|delete|patch)\("([^"]+)"\)', AGENT))
 
 # função -> (painel, rotas que a interface precisa chamar)
 MATRIX = {
