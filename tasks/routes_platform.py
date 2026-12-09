@@ -721,6 +721,12 @@ def plugins_delete(name: str):
     return {"status": "ok", **_plugin_library.uninstall(name)}
 
 
+def _interval_seconds(schedule):
+    import re as _re
+    m = _re.search(r"every\s+(\d+)\s*([mh])", str(schedule or ""))
+    return int(m.group(1)) * (60 if m.group(2) == "m" else 3600) if m else 3600
+
+
 # ------------------------------------------------------------- cognitivo
 @router.get("/cognitive/status")
 def cognitive_status():
@@ -764,6 +770,8 @@ def cognitive_schedules():
     return {"status": "ok", "schedules": [
         {"id": r["id"], "name": r["title"], "prompt": r["objective"],
          "schedule": r["schedule"], "next_run": r["next_run"],
+         "interval_seconds": _interval_seconds(r["schedule"]),
+         "last_status": r.get("last_status"),
          "enabled": bool(r["enabled"])}
         for r in _features.list_routines()]}
 
@@ -774,8 +782,10 @@ def cognitive_schedules_create(payload: dict):
     prompt = str((payload or {}).get("prompt") or "").strip()
     if not name or not prompt:
         return _err("nome e prompt são obrigatórios")
-    minutes = int((payload or {}).get("interval_minutes") or 60)
-    schedule = (payload or {}).get("schedule") or f"every {minutes} minutes"
+    seconds = (payload or {}).get("interval_seconds")
+    minutes = int(seconds) // 60 if seconds else int(
+        (payload or {}).get("interval_minutes") or 60)
+    schedule = (payload or {}).get("schedule") or f"every {minutes}m"
     try:
         routine = _features.create_routine(name, prompt, schedule)
     except Exception as exc:
@@ -793,3 +803,51 @@ def cognitive_schedules_delete(schedule_id: str):
     except Exception as exc:
         return _err(exc)
     return {"status": "ok", "deleted": schedule_id}
+
+
+@router.post("/cognitive/schedules/{schedule_id}/toggle")
+def cognitive_schedules_toggle(schedule_id: str, payload: dict = None):
+    try:
+        routine = _features.set_routine_enabled(
+            int(schedule_id), bool((payload or {}).get("enabled", True)))
+    except Exception as exc:
+        return _err(exc)
+    if not routine:
+        return _err("agendamento não encontrado", 404)
+    return {"status": "ok", "schedule": routine}
+
+
+@router.get("/cognitive/schedules/{schedule_id}/runs")
+def cognitive_schedules_runs(schedule_id: str):
+    routine = _features.get_routine(int(schedule_id)) \
+        if hasattr(_features, "get_routine") else None
+    if not routine:
+        return _err("agendamento não encontrado", 404)
+    runs = []
+    if routine.get("last_run"):
+        runs.append({"started_at": routine["last_run"],
+                     "status": routine.get("last_status") or "concluído",
+                     "result": routine.get("last_result") or ""})
+    return {"status": "ok", "runs": runs}
+
+
+@router.post("/cognitive/memory/index-path")
+def cognitive_memory_index_path(payload: dict = None):
+    from pathlib import Path as _P
+    raw = str((payload or {}).get("path") or "").strip()
+    root = _P(raw).expanduser() if raw else _workspace()
+    if not root.exists():
+        return _err("caminho não encontrado", 404)
+    files = [root] if root.is_file() else [
+        p for p in root.rglob("*") if p.is_file()
+        and p.suffix.lower() in {".md", ".txt", ".py", ".json"}][:200]
+    indexed, errors = 0, []
+    for path in files:
+        try:
+            text = path.read_text(encoding="utf-8", errors="ignore")[:8000]
+            if text.strip():
+                _memory.remember("fact", path.name, text, source=str(path))
+                indexed += 1
+        except Exception as exc:
+            errors.append(f"{path.name}: {type(exc).__name__}")
+    return {"status": "ok", "indexed": indexed, "errors": errors}

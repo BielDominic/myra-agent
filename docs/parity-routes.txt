@@ -9,6 +9,7 @@ GET /code/panel
 GET /code/preview
 GET /cognitive/memory/index-path
 GET /cognitive/schedules
+GET /cognitive/schedules/{schedule_id}/runs
 GET /cognitive/status
 GET /cognitive/traces/summary
 GET /confirmation_status
@@ -107,8 +108,10 @@ POST /code_scaffold
 POST /code_snippet
 POST /code_sql
 POST /code_test
+POST /cognitive/memory/index-path
 POST /cognitive/memory/search
 POST /cognitive/schedules
+POST /cognitive/schedules/{schedule_id}/toggle
 POST /confirm_action
 POST /confirm_and_execute
 POST /connectors/osm

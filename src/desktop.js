@@ -904,7 +904,7 @@
       const authState=$("github-state")?.textContent||"NAO VERIFICADO";
       box.querySelector("#modal-github-auth").value=authState==="CONECTADO"?"GitHub CLI autenticado nesta maquina":"GitHub CLI sem autenticacao confirmada: "+authState;
       $("modal-confirm").textContent="Abrir repositorio";
-      $("modal-confirm").onclick=async()=>{try{await window.__TAURI__.core.invoke("open_external_url",{url:"https://github.com/BielDominic/myra-agent"});closeModal()}catch(e){alert("Não foi possível abrir o GitHub: "+e)}};
+      $("modal-confirm").onclick=async()=>{try{await window.__TAURI__.core.invoke("open_external_url",{url:"https://github.com"});closeModal()}catch(e){alert("Não foi possível abrir o GitHub: "+e)}};
     }else if(kind==="api"){
       const field=(labelText,placeholder,type="text")=>{const wrap=document.createElement("label");wrap.className="modal-field";const label=document.createElement("span");label.textContent=labelText;const input=document.createElement("input");input.type=type;input.placeholder=placeholder;wrap.append(label,input);box.append(wrap);return input};
       const name=field("Nome da integração","Ex.: API de clima");
@@ -932,8 +932,8 @@
     try{
       const r=await fetch(API+"/workspace/status",{cache:"no-store",signal:AbortSignal.timeout(5000)});
       if(!r.ok)throw new Error("Backend nao respondeu ao status do workspace");
-      const d=await r.json(),repo=d.repository||{},url=repo.url||"https://github.com/BielDominic/myra-agent";
-      $("github-repo-name").textContent=repo.nameWithOwner||"BielDominic/myra-agent";
+      const d=await r.json(),repo=d.repository||{},url=repo.url||"";
+      $("github-repo-name").textContent=repo.nameWithOwner||"Nenhum projeto selecionado";
       $("github-open").href=url;
       $("github-repo-meta").textContent=(d.github_authenticated?"GitHub autenticado":"GitHub CLI sem autenticacao")+" | branch "+(d.branch||"desconhecida")+" | "+(d.dirty?"alteracoes locais pendentes":"arvore limpa");
       state.textContent=d.github_authenticated?"CONECTADO":"SEM AUTENTICA\u00c7\u00c3O";state.className=d.github_authenticated?"live-label":"coming-state";
@@ -1159,8 +1159,8 @@
         fetch(API+"/cognitive/traces/summary?days=30",{cache:"no-store"}).then(r=>r.json()),
         fetch(API+"/cognitive/schedules",{cache:"no-store"}).then(r=>r.json())
       ]);
-      $("cognitive-memory-count").textContent=s.memory_documents??"—";
-      $("cognitive-tool-count").textContent=t.tool_calls??"0";
+      $("cognitive-memory-count").textContent=s.memory_count??"—";
+      $("cognitive-tool-count").textContent=t.total??"—";
       $("cognitive-success-rate").textContent=t.success_rate==null?"—":Math.round(t.success_rate*100)+"%";
       $("cognitive-schedule-count").textContent=(q.schedules||[]).length;
       $("cognitive-tool-metrics").replaceChildren();
@@ -1200,7 +1200,7 @@
     $("cognitive-search-button")?.addEventListener("click",async()=>{
       const query=$("cognitive-query").value.trim(),out=$("cognitive-search-results");out.textContent="Buscando...";
       if(!query){out.textContent="Digite algo para pesquisar.";return}
-      try{const r=await fetch(API+"/cognitive/memory/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,limit:8})});const d=await r.json();if(!r.ok)throw new Error(d.detail||"Busca falhou");out.replaceChildren();(d.results||[]).forEach(item=>{const row=document.createElement("div");row.className="cognitive-result-row";const b=document.createElement("b");b.textContent=item.title;const small=document.createElement("small");small.textContent=item.source+" · "+item.retrieval;const p=document.createElement("p");p.textContent=item.snippet;row.append(b,small,p);out.appendChild(row)});if(!d.results?.length)out.textContent="Nenhuma memória relevante encontrada."}catch(e){out.textContent=e.message}
+      try{const r=await fetch(API+"/cognitive/memory/search",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({query,limit:8})});const d=await r.json();if(!r.ok)throw new Error(d.detail||"Busca falhou");out.replaceChildren();(d.results||[]).forEach(item=>{const row=document.createElement("div");row.className="cognitive-result-row";const b=document.createElement("b");b.textContent=item.title;const small=document.createElement("small");small.textContent=(item.source||"memória");const p=document.createElement("p");p.textContent=(item.snippet||item.content||"");row.append(b,small,p);out.appendChild(row)});if(!d.results?.length)out.textContent="Nenhuma memória relevante encontrada."}catch(e){out.textContent=e.message}
     });
     $("cognitive-index-button")?.addEventListener("click",async()=>{
       const path=$("cognitive-index-path").value.trim(),status=$("cognitive-memory-status"),button=$("cognitive-index-button");
