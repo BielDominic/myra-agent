@@ -1,13 +1,15 @@
 # MYRA — Local AI Computer Agent
 
-[![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+<p align="center"><img src="docs/assets/myra-logo.png" alt="MYRA" width="128"></p>
+
+[![Python](https://img.shields.io/badge/Python-3.14-111111?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI-111111?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama-111111?style=flat-square&logo=ollama&logoColor=white)](https://ollama.com/)
-[![Chrome](https://img.shields.io/badge/Browser-Chrome%20MV3-4285F4?style=flat-square&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/)
-[![Docker](https://img.shields.io/badge/UI-Open%20WebUI-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docs.openwebui.com/)
-[![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
-[![Status](https://img.shields.io/badge/Status-Active%20development-orange?style=flat-square)]()
-[![Repository](https://img.shields.io/badge/Repository-Private-lightgrey?style=flat-square)]()
+[![Chrome](https://img.shields.io/badge/Browser-Chrome%20MV3-111111?style=flat-square&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/)
+[![Docker](https://img.shields.io/badge/UI-Open%20WebUI-111111?style=flat-square&logo=docker&logoColor=white)](https://docs.openwebui.com/)
+[![Platform](https://img.shields.io/badge/Platform-Windows-111111?style=flat-square&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
+[![Status](https://img.shields.io/badge/Status-Active%20development-111111?style=flat-square)]()
+[![Repository](https://img.shields.io/badge/Repository-Public-111111?style=flat-square)]()
 
 **MYRA is a local-first personal AI agent designed to do more than answer questions: it can use tools to interact with a browser and desktop, work with files, handle email, assist with code, and carry out multi-step tasks.**
 
@@ -141,12 +143,13 @@ The project documents YouTube transcript retrieval, summarisation, question answ
 | **computer/controller.py** | Mouse and keyboard automation |
 | **computer/screen.py** | Screenshot capture |
 | **computer/windows.py** | Window listing and focus operations |
-| **browser-extension/** | Chrome Manifest V3 extension and offscreen bridge |
+| **clients/browser-extension/** | Chrome Manifest V3 extension and offscreen bridge |
 | **tools/browseragent.py** | Open WebUI tool integration for browser/agent capabilities |
 | **tools/codeagent.py** | Coding assistant tools |
 | **tools/visuals_core.py** | Charts and visualisations |
 | **llm-eyes/** | Local vision service and model assets |
-| **widget-tauri/** | Desktop widget prototype, where present in the checkout |
+| **src/ + src-tauri/** | Official Tauri widget and overlay |
+| **widget/ + clients/widget-tauri/** | Legacy widgets kept until functional coverage is proven |
 | **workspace/** | Working area for supported file operations |
 
 ## Technology stack
@@ -177,7 +180,7 @@ The following are documented defaults. A service may be disabled or mapped to a 
 | Ollama | **11434** | Local LLM inference |
 | Open WebUI / local proxy | **8082 and/or configured container port** | Chat interface |
 
-Do not expose these services to a public network without reviewing authentication, firewall rules, and the security of each route.
+The backend requires a local bearer token by default, binds to `127.0.0.1:8000`, and restricts CORS to known local/Tauri origins. See [docs/SECURITY.md](docs/SECURITY.md) for the Docker/Open WebUI profile and scoped tokens. Do not expose these services to a public network.
 
 ## Requirements
 
@@ -198,6 +201,12 @@ Model performance depends on quantisation, context length, available VRAM, and c
 
 MYRA is under active development, and setup details can change. Follow the scripts and configuration files present in your current branch. The commands below are a starting point for the documented Windows layout.
 
+**macOS/Linux:** run `./setup.sh` then `./start.sh` — full guide in
+[docs/MACOS.md](docs/MACOS.md) (pt-BR) / [docs/MACOS.en.md](docs/MACOS.en.md),
+including Gatekeeper/quarantine and macOS permissions (microphone,
+accessibility, screen recording, automation). Diagnostics:
+`.venv/bin/python scripts/doctor.py`.
+
 ### 1. Obtain the project and prepare the environment
 
 If you have not already cloned the repository:
@@ -207,10 +216,10 @@ git clone https://github.com/BielDominic/myra-agent.git
 cd myra-agent
 ~~~
 
-For an existing local installation using **C:\computer-agent\venv**, activate the environment:
+Activate the virtual environment in your own clone:
 
 ~~~powershell
-cd C:\computer-agent
+cd myra-agent
 .\venv\Scripts\Activate.ps1
 ~~~
 
@@ -245,10 +254,10 @@ Use the scripts that exist in your checkout. The project documentation has inclu
 
 ~~~powershell
 # Main agent, if this script exists in your checkout
-.\iniciar_myra.ps1
+.\scripts\iniciar_myra.ps1
 
 # Optional vision service
-.\iniciar_visao.ps1
+.\scripts\iniciar_visao.ps1
 ~~~
 
 If you run services manually, start the FastAPI backend from the project environment:
@@ -450,13 +459,13 @@ myra-agent/
 │   ├── observer.py           # Post-action observation (tool result + local LLM)
 │   └── windows.py            # Window operations
 ├── tests/                    # unittest suite for the autonomous loop and task store
-├── browser-extension/        # Chrome MV3 extension
+├── clients/browser-extension/        # Chrome MV3 extension
 ├── tools/
 │   ├── browseragent.py       # Open WebUI integration
 │   ├── codeagent.py          # Coding tools
 │   └── visuals_core.py       # Visualisation tools
 ├── llm-eyes/                 # Vision service and model assets
-├── widget-tauri/             # Optional desktop widget, if present
+├── clients/widget-tauri/             # Optional desktop widget, if present
 ├── workspace/                # Working files for supported file tools
 ├── ROADMAP.md                # Planned work and project status
 └── README.md
@@ -568,3 +577,14 @@ MYRA builds on open-source and community tools, including:
 ---
 
 **MYRA — local models, computer-use tools, and an evolving path toward a more capable personal agent.**
+
+## Estrutura do repositório
+
+- `agent.py`, `tasks/`, `computer/` — backend e planner
+- `src/`, `src-tauri/` — widget atual (Tauri) e Remira
+- `clients/` — extensão do navegador, iOS, Open WebUI e widgets antigos
+- `tools/` — ferramentas para Open WebUI
+- `docs/` — arquitetura, roadmap, changelog, segurança e guias
+- `scripts/` — iniciar/parar/diagnóstico (`start.ps1` e `setup.ps1` ficam na raiz)
+- `tests/`, `evals/` — testes e tarefas de referência
+- `requirements.txt`, `requirements/` — dependências

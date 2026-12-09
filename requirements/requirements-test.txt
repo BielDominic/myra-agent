@@ -1,0 +1,2 @@
+-r requirements/requirements-core.txt
+httpx2

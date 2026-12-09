@@ -1,0 +1,5 @@
+[
+  {"id":"hora","objetivo":"Que horas são?","esperado_contem":"hora","max_passos":3},
+  {"id":"clima","objetivo":"Como está o tempo em Dublin?","esperado_contem":"Dublin","max_passos":5},
+  {"id":"arquivo","objetivo":"Liste os arquivos do workspace","esperado_contem":"workspace","max_passos":5}
+]

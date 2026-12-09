@@ -4,6 +4,16 @@
 
 const invoke = window.__TAURI__.core.invoke;
 
+let __myraLocalToken = "";
+async function myraAuthFetch(url, options = {}) {
+    if (!__myraLocalToken) __myraLocalToken = await invoke("get_local_token");
+    const headers = { ...(options.headers || {}), Authorization: "Bearer " + __myraLocalToken };
+    const response = await fetch(url, { ...options, headers });
+    if (response.status === 401) __myraLocalToken = "";
+    return response;
+}
+
+window.myraAuthFetch = myraAuthFetch;
 const IDLE_W = 220, IDLE_H = 44;
 const CARD_W = 440, CARD_H = 340;
 const SETTINGS_W = 380, SETTINGS_H = 550;
@@ -63,67 +73,23 @@ function switchView(state) {
     updateMascotState(state);
 }
 
-const SPEECHES = {
-    idle:    ["Oi! \u{1F44B}", "Pronto!", "To aqui!", "Manda ver!"],
-    running: ["Pensando...", "Ja vou!", "Executando...", "Um instante!"],
-    done:    ["Feito! \u2705", "Consegui!", "Prontinho!", "Ta na mao!"],
-    error:   ["Ops! \u{1F605}", "Deu ruim!", "Tenta de novo!", "Ixi..."]
-};
-
-function updateMascotState(state) {
-    const mascot = document.querySelector(".view-" + state + " .mascot");
-    if (!mascot) return;
-    const speech = mascot.querySelector('.speech');
-    if (!speech) return;
-
-    const msgs = SPEECHES[state] || [];
-    if (msgs.length > 0) {
-        const msg = msgs[Math.floor(Math.random() * msgs.length)];
-        speech.textContent = msg;
-        speech.classList.add('show');
-        clearTimeout(speech._timeout);
-        speech._timeout = setTimeout(() => speech.classList.remove('show'), 2500);
+function updateMascotState(state, fase) {
+    // Orb open-mascot: expressão ligada ao estado real da fonte única.
+    const porFase = {
+        recebida: "thinking", planejando: "thinking", executando: "working",
+        aguardando_aprovacao: "waiting", aguardando_resposta: "waiting",
+        pausada: "paused", concluida: "success", falhou: "error",
+        cancelada: "idle",
+    };
+    let orbState = porFase[fase] ||
+        (state === "running" ? "working" : state === "done" ? "success"
+            : state === "error" ? "error" : "idle");
+    if (orbState === "idle" &&
+        document.getElementById("mascot")?.classList.contains("sleeping")) {
+        orbState = "sleeping";
     }
-}
-
-function startBlinking() {
-    setInterval(() => {
-        document.querySelectorAll('.mascot').forEach(m => {
-            m.classList.add('blink');
-            setTimeout(() => m.classList.remove('blink'), 120);
-        });
-    }, 3000 + Math.random() * 4000);
-}
-
-function startEyeTracking() {
-    document.addEventListener('mousemove', (e) => {
-        const mascots = document.querySelectorAll('.mascot:not(.done):not(.error)');
-        mascots.forEach(mascot => {
-            const rect = mascot.getBoundingClientRect();
-            const cx = rect.left + rect.width / 2;
-            const cy = rect.top + rect.height / 2;
-            const dx = e.clientX - cx;
-            const dy = e.clientY - cy;
-            const dist = Math.sqrt(dx * dx + dy * dy);
-            const maxOffset = 3;
-            const factor = Math.min(dist / 100, 1);
-            const ox = (dx / (dist || 1)) * maxOffset * factor;
-            const oy = (dy / (dist || 1)) * maxOffset * factor;
-            // Olhos: movimento total + leve inclinacao
-            const tilt = (ox / 3) * 10;
-            mascot.querySelectorAll('.eye').forEach(eye => {
-                eye.style.transform = "translate(" + ox + "px, " + oy + "px) rotate(" + tilt + "deg)";
-            });
-            // Boca: so mexe se ela ta visivel (balao aberto) - evita artefato do WebView2
-            const mouth = mascot.querySelector('.mouth');
-            const speechOpen = mascot.querySelector('.speech.show');
-            if (mouth && speechOpen) {
-                const mx = ox * 0.5;
-                const my = oy * 0.5;
-                mouth.style.transform = "translateX(-50%) translate(" + mx + "px, " + my + "px)";
-            }
-        });
-    });
+    document.querySelectorAll("myra-orb:not(.avatar-settings-preview)")
+        .forEach(orb => { orb.dataset.state = orbState; });
 }
 
 function setupMascotClick() {
@@ -135,93 +101,242 @@ function setupMascotClick() {
     });
 }
 
+async function controlarAtiva(acao) {
+    const status = window.__ultimoStatus || {};
+    if (!status.task_id || typeof window.myraControlarTarefa !== "function") return;
+    const task = (status.tarefas || []).find(t => t.task_id === status.task_id) || status;
+    await window.myraControlarTarefa(task, acao, null);
+}
+
 async function closeWidget() {
-    resetting = true;
-    try { await invoke('cancel_task'); } catch (e) { console.error(e); }
-    switchView("idle");
-    lastState = "idle";
-    setTimeout(() => { resetting = false; }, 1200);
+    // Fechar o cartão só dispensa tarefa terminal; tarefa ativa continua
+    // no backend e o widget volta a mostrar o estado real ao reconciliar.
+    const status = window.__ultimoStatus || {};
+    if (status.terminal || status.state === "done" || status.state === "error") {
+        await controlarAtiva("dispensar");
+    } else {
+        switchView("idle");
+    }
 }
 
 async function resetWidget() {
-    resetting = true;
-    try { await invoke('cancel_task'); } catch (e) { console.error(e); }
-    switchView("idle");
-    lastState = "idle";
-    setTimeout(() => { resetting = false; }, 1200);
+    await closeWidget();
 }
 
 async function cancelTask() {
-    resetting = true;
-    try { await invoke('cancel_task'); } catch (e) { console.error(e); }
-    switchView("idle");
-    lastState = "idle";
-    setTimeout(() => { resetting = false; }, 1200);
+    // Cancelar pede ao backend (com confirmação) e aguarda ele confirmar;
+    // a interface não finge idle nem conclui por conta própria.
+    await controlarAtiva("cancelar");
 }
 
 async function pollStatus() {
-    if (resetting || pollInFlight) return;
-    pollInFlight = true;
+    // Reconciliação: a fonte única é o backend (execution.js/SSE).
+    if (typeof window.myraReconciliarExecucao === "function") {
+        await window.myraReconciliarExecucao();
+        return;
+    }
     try {
         const status = await invoke('get_task_status');
-        // Um reset/cancelamento pode acontecer enquanto a consulta nativa aguarda.
-        if (resetting || !status) return;
-        const state = status.state || "idle";
-        window.__ultimoStatus = status;
-        if (status.objetivo) window.__ultimoObjetivo = status.objetivo;
-        renderTaskProgress(status);
-        updatePauseResumeButton(status);
-
-        if (state !== lastState) {
-            console.log("[POLL] " + lastState + " -> " + state + " | passo=" + status.passo_atual + " num=" + status.passo_num);
-            lastState = state;
-
-            if (state === "running") {
-                const tool = document.getElementById("tool-name");
-                if (tool && status.passo_atual) tool.textContent = status.passo_atual;
-            }
-            if (state === "done") {
-                const result = document.getElementById("result-text");
-                if (result) result.textContent = status.resultado || "(sem resultado)";
-                saveTaskHistory(status, "done");
-                // Tempo de resposta
-                if (status.iniciado_em && status.terminado_em) {
-                    const dur = Math.round(status.terminado_em - status.iniciado_em);
-                    window.__ultimaDuracao = dur;
-                }
-                if (window.myraOnDone) window.myraOnDone();
-            }
-            if (state === "error") {
-                const err = document.getElementById("error-text");
-                if (err) err.textContent = status.erro || "(sem mensagem)";
-                saveTaskHistory(status, "error");
-                if (window.myraOnError) window.myraOnError();
-            }
-            switchView(state);
-        } else if (state === "running") {
-            const tool = document.getElementById("tool-name");
-            if (tool && status.passo_atual) tool.textContent = status.passo_atual;
-            const tempo = document.getElementById("meta-tempo");
-            if (tempo && status.iniciado_em) {
-                const s = Math.floor(Date.now() / 1000 - status.iniciado_em);
-                tempo.textContent = "\u23F1 " + s + "s";
-            }
-            const passos = document.getElementById("meta-passos");
-            if (passos && status.passo_num !== undefined) {
-                // Mostra o passo atual. Se o backend mandar "passo_total_conhecido", usa.
-                const atual = status.passo_num || 0;
-                passos.textContent = "\u2699 " + atual + (atual === 1 ? " passo" : " passos");
-            }
-            // Timer pequeno da pilula
-            const pillTimer = document.getElementById("pill-timer");
-            if (pillTimer && status.iniciado_em) {
-                const s = Math.floor(Date.now() / 1000 - status.iniciado_em);
-                pillTimer.textContent = s + "s";
-            }
-        }
-    } catch (e) { /* offline */ }
-    finally { pollInFlight = false; }
+        if (status) renderExecucao(status, null);
+    } catch (e) { /* offline: mantém último estado confirmado */ }
 }
+
+function renderExecucao(snapshot, destaque) {
+    const task = destaque || snapshot;
+    const fase = task.fase || null;
+    const state = !task.task_id || task.dispensada ? "idle"
+        : fase === "concluida" ? "done"
+        : fase === "falhou" ? "error"
+        : fase === "cancelada" ? "idle"
+        : "running";
+    renderTaskProgress(snapshot);
+    updatePauseResumeButton(snapshot);
+    updateMascotState(state, fase);
+    const notice = document.getElementById("mascot-notice");
+    if (notice) {
+        const kind = fase === "aguardando_aprovacao" || fase === "aguardando_resposta"
+            ? "pendente" : fase === "concluida" ? "concluida"
+            : fase === "falhou" ? "erro" : null;
+        notice.hidden = !kind || task.dispensada;
+        if (kind) {
+            notice.dataset.kind = kind;
+            notice.title = kind === "pendente" ? "Aprovação pendente — toque para resolver"
+                : kind === "concluida" ? "Tarefa concluída — toque para ver"
+                : "Algo falhou — toque para ver";
+            notice.setAttribute("aria-label", notice.title);
+        }
+    }
+    renderRecentActions(snapshot);
+    const tool = document.getElementById("tool-name");
+    if (tool) tool.textContent = task.ferramenta || task.passo_atual || "—";
+    const tempo = document.getElementById("meta-tempo");
+    if (tempo && task.iniciado_em) {
+        const fim = task.terminado_em || Date.now() / 1000;
+        tempo.textContent = "\u23F1 " + Math.max(0, Math.floor(fim - task.iniciado_em)) + "s";
+    }
+    const passos = document.getElementById("meta-passos");
+    if (passos) {
+        const atual = task.passo_num || 0;
+        passos.textContent = "\u2699 " + atual + (atual === 1 ? " passo" : " passos");
+    }
+    const pillTimer = document.getElementById("pill-timer");
+    if (pillTimer && task.iniciado_em) {
+        pillTimer.textContent = Math.max(0, Math.floor(Date.now() / 1000 - task.iniciado_em)) + "s";
+    }
+    if (state !== lastState) {
+        lastState = state;
+        if (state === "done") {
+            const result = document.getElementById("result-text");
+            if (result) result.textContent = task.resultado || "(sem resultado)";
+            saveTaskHistory(snapshot, "done");
+            if (window.myraOnDone) window.myraOnDone();
+        }
+        if (state === "error") {
+            const err = document.getElementById("error-text");
+            if (err) err.textContent = task.erro || "(sem mensagem)";
+            saveTaskHistory(snapshot, "error");
+            if (window.myraOnError) window.myraOnError();
+        }
+        switchView(state);
+    }
+}
+
+function renderRecentActions(snapshot) {
+    const box = document.getElementById("exec-recent");
+    if (!box) return;
+    const tarefas = (snapshot && snapshot.tarefas) || [];
+    box.replaceChildren();
+    tarefas.slice(0, 5).forEach((t) => {
+        const row = document.createElement("div");
+        row.textContent = (t.objetivo || t.task_id) + " — " +
+            (window.myraExecucao?.faseLabel ? window.myraExecucao.faseLabel(t) : t.fase || "");
+        box.append(row);
+    });
+    if (!tarefas.length) box.textContent = "Nenhuma ação ainda.";
+}
+
+function setupWidgetExtras() {
+    // Pedido rápido sem abrir o chat (origem widget, fonte única).
+    document.getElementById("quick-ask")?.addEventListener("submit", (e) => {
+        e.preventDefault();
+        const input = document.getElementById("quick-ask-input");
+        const objetivo = input.value.trim();
+        if (!objetivo) return;
+        input.value = "";
+        void runMyraObjective(objetivo);
+    });
+    // Aviso do mascote: um clique ver/resolver.
+    document.getElementById("mascot-notice")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (window.myraSetCompact) window.myraSetCompact(false);
+        const status = window.__ultimoStatus || {};
+        if (status.fase === "concluida") switchView("done");
+        else if (status.fase === "falhou") switchView("error");
+        else switchView("running");
+    });
+    document.getElementById("btn-undo-last")?.addEventListener("click", async (e) => {
+        e.stopPropagation();
+        try {
+            const r = await myraAuthFetch("http://127.0.0.1:8000/undo",
+                { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+            const data = await r.json();
+            const fb = document.getElementById("exec-feedback");
+            if (fb) fb.textContent = data.result || data.status || "Desfeito.";
+        } catch (err) { console.error("[UNDO]", err); }
+    });
+    // Arrastar/soltar arquivo, imagem ou texto sobre o mascote.
+    const mascot = document.getElementById("mascot");
+    const actions = document.getElementById("drop-actions");
+    if (!mascot || !actions) return;
+    const showActions = (items) => {
+        actions.replaceChildren();
+        items.forEach(([label, fn]) => {
+            const btn = document.createElement("button");
+            btn.type = "button"; btn.textContent = label;
+            btn.addEventListener("click", async () => {
+                actions.hidden = true;
+                await fn();
+            });
+            actions.append(btn);
+        });
+        const cancel = document.createElement("button");
+        cancel.type = "button"; cancel.textContent = "Cancelar";
+        cancel.addEventListener("click", () => { actions.hidden = true; });
+        actions.append(cancel);
+        actions.hidden = false;
+        if (window.myraSetCompact) window.myraSetCompact(false);
+    };
+    const postJson = async (path, payload) => {
+        const r = await myraAuthFetch("http://127.0.0.1:8000" + path, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+        });
+        return r.json();
+    };
+    const uploadFile = async (file) => {
+        const buffer = await file.arrayBuffer();
+        let binary = "";
+        const bytes = new Uint8Array(buffer);
+        for (let i = 0; i < bytes.length; i += 32768) {
+            binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 32768));
+        }
+        return postJson("/files/upload", {
+            filename: file.name, content_base64: btoa(binary), lang: "pt-BR",
+        });
+    };
+    mascot.addEventListener("dragover", (e) => {
+        e.preventDefault(); mascot.classList.add("drop-target");
+    });
+    mascot.addEventListener("dragleave", () =>
+        mascot.classList.remove("drop-target"));
+    mascot.addEventListener("drop", (e) => {
+        e.preventDefault(); mascot.classList.remove("drop-target");
+        const file = e.dataTransfer.files && e.dataTransfer.files[0];
+        const text = e.dataTransfer.getData("text/plain");
+        if (file) {
+            const isPdf = /\.pdf$/i.test(file.name);
+            showActions([
+                [isPdf ? "Ler PDF" : "Ler arquivo", async () => {
+                    const data = await uploadFile(file);
+                    void runMyraObjective("Resuma o arquivo " +
+                        (data.arquivo || file.name) + " que acabei de soltar no widget");
+                }],
+                ["Resumir", async () => {
+                    const data = await uploadFile(file);
+                    void runMyraObjective("Resuma em tópicos o arquivo " +
+                        (data.arquivo || file.name));
+                }],
+                ["Guardar na memória", async () => {
+                    await postJson("/memory/remember", {
+                        kind: "arquivo", title: file.name,
+                        content: "Arquivo solto no widget: " + file.name,
+                        source: "widget",
+                    });
+                }],
+            ]);
+        } else if (text && text.trim()) {
+            showActions([
+                ["Resumir texto", async () => {
+                    const data = await postJson("/clipboard/transform",
+                        { text: text.trim(), action: "resumir" });
+                    void runMyraObjective("Mostre este resumo: " +
+                        (data.resultado || text.trim().slice(0, 200)));
+                }],
+                ["Guardar na memória", async () => {
+                    await postJson("/memory/remember", {
+                        kind: "texto", title: text.trim().slice(0, 60),
+                        content: text.trim(), source: "widget",
+                    });
+                }],
+                ["Executar como tarefa", async () => {
+                    void runMyraObjective(text.trim());
+                }],
+            ]);
+        }
+    });
+}
+
+window.myraRenderExecucao = renderExecucao;
 
 
 // Recursos adicionais: progresso, pausa/retomada, historico e rotinas locais
@@ -250,14 +365,24 @@ function renderTaskProgress(status) {
     objective.hidden = !goal;
     const current = Math.max(0, Number(status.passo_num) || 0);
     const total = Math.max(0, Number(status.passo_total) || 0);
-    const isPaused = String(status.passo_atual || "").toUpperCase().includes("PAUSADO");
-    const value = total > 0 ? Math.min(95, Math.round(current / total * 100)) : (current > 0 ? 15 : 3);
-    fill.style.width = value + "%";
-    if (bar) bar.setAttribute("aria-valuenow", String(value));
+    const isPaused = status.fase === "pausada";
+    // Barra honesta: 100% só em conclusão real; sem total conhecido,
+    // indeterminada (atividade), nunca um percentual inventado.
+    const value = typeof status.progresso === "number" ? status.progresso : null;
+    if (bar) bar.dataset.indeterminate = value === null ? "true" : "false";
+    fill.style.width = (value === null ? 38 : value) + "%";
+    if (bar) {
+        if (value === null) bar.removeAttribute("aria-valuenow");
+        else bar.setAttribute("aria-valuenow", String(value));
+    }
+    const faseTexto = window.myraExecucao?.faseLabel
+        ? window.myraExecucao.faseLabel(status) : "";
     label.textContent = isPaused ? "Pausada — pronta para retomar" :
+        status.fase === "aguardando_aprovacao" ? "Aguardando sua aprovação" :
+        status.fase === "aguardando_resposta" ? "Aguardando sua resposta" :
         total > 0 ? ("Etapa " + Math.min(current || 1, total) + " de " + total) :
-        current > 0 ? (current + " etapa(s) concluída(s)") : "Planejando";
-    percent.textContent = value + "%";
+        faseTexto || "Planejando";
+    percent.textContent = value === null ? "" : value + "%";
     const history = Array.isArray(status.historico) ? status.historico : [];
     const recent = history.slice(-4);
     const signature = JSON.stringify(recent);
@@ -291,50 +416,25 @@ function renderTaskProgress(status) {
 function updatePauseResumeButton(status) {
     const btn = document.getElementById("btn-pause-resume");
     if (!btn) return;
-    const paused = String(status && status.passo_atual || "").toUpperCase().includes("PAUSADO");
+    const paused = status && status.fase === "pausada";
     const stateLabel = document.getElementById("task-state-label");
-    if (stateLabel && status && status.state === "running") stateLabel.textContent = paused ? "Pausada" : "Executando...";
-    btn.textContent = paused ? "Retomar" : "Pausar";
-    btn.title = paused ? "Retomar tarefa (Ctrl+Shift+P)" : "Pausar no próximo ponto seguro (Ctrl+Shift+P)";
-    btn.classList.toggle("is-paused", paused);
-    btn.disabled = !status || status.state !== "running" || !status.task_id;
+    if (stateLabel && status && status.state === "running") {
+        stateLabel.textContent = window.myraExecucao?.faseLabel
+            ? window.myraExecucao.faseLabel(status)
+            : (paused ? "Pausada" : "Executando...");
+    }
+    btn.textContent = paused ? "Continuar" : "Pausar";
+    btn.title = paused ? "Continuar tarefa (Ctrl+Shift+P)" : "Pausar no próximo ponto seguro (Ctrl+Shift+P)";
+    btn.classList.toggle("is-paused", !!paused);
+    const controles = (status && status.controles) || [];
+    btn.disabled = !controles.includes(paused ? "continuar" : "pausar");
+    btn.hidden = btn.disabled;  // só controles válidos aparecem
 }
 
 async function pauseResumeTask() {
     const status = window.__ultimoStatus || {};
-    if (status.state !== "running" || !status.task_id) return;
-    const paused = String(status.passo_atual || "").toUpperCase().includes("PAUSADO");
-    const btn = document.getElementById("btn-pause-resume");
-    if (btn) btn.disabled = true;
-    try {
-        let resumeId = status.task_id;
-        // Compatibilidade com o backend que ainda mantém o ID temporário no status.
-        if (paused && !String(resumeId || "").startsWith("task-")) {
-            const pendingResponse = await fetch("http://127.0.0.1:8000/task_pendentes?limite=20");
-            const pendingData = await pendingResponse.json();
-            const tasks = Array.isArray(pendingData.tasks) ? pendingData.tasks : [];
-            const objective = String(status.objetivo || window.__ultimoObjetivo || "").trim();
-            const match = tasks.find(task => String(task.objetivo || "").trim() === objective) || tasks[0];
-            if (match && match.task_id) resumeId = match.task_id;
-            else throw new Error("A tarefa pausada não apareceu na lista de retomada.");
-        }
-        const response = paused
-            ? await fetch("http://127.0.0.1:8000/task_resume", {
-                method: "POST", headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ task_id: resumeId })
-              })
-            : await fetch("http://127.0.0.1:8000/task_pause", { method: "POST" });
-        const data = await response.json();
-        if (!response.ok || data.status === "erro") throw new Error(data.result || ("HTTP " + response.status));
-        if (btn) btn.textContent = paused ? "Retomando..." : "Pausando...";
-    } catch (err) {
-        console.error("[TASK PAUSE/RESUME]", err);
-        if (btn) {
-            btn.disabled = false;
-            btn.textContent = "Tentar novamente";
-            btn.title = String(err.message || err);
-        }
-    }
+    if (!status.task_id) return;
+    await controlarAtiva(status.fase === "pausada" ? "continuar" : "pausar");
 }
 window.pauseResumeTask = pauseResumeTask;
 
@@ -357,18 +457,32 @@ function saveTaskHistory(status, outcome) {
     renderTaskHistory();
 }
 
-function renderTaskHistory() {
+async function renderTaskHistory() {
     const panel = document.getElementById("task-history");
     if (!panel) return;
-    const rows = safeLocalArray(MYRA_HISTORY_KEY);
+    let rows = [];
+    try {
+        const response = await myraAuthFetch("http://127.0.0.1:8000/tasks/history?limite=20");
+        const data = await response.json();
+        rows = (data.tarefas || []).map(t => ({
+            objective: t.objetivo, outcome: t.fase, origem: t.origem,
+            steps: t.passo_num || 0,
+            finishedAt: (t.terminado_em || t.atualizado_em || 0) * 1000,
+        }));
+    } catch (_) {
+        rows = safeLocalArray(MYRA_HISTORY_KEY);
+    }
     panel.replaceChildren();
     if (!rows.length) {
         const empty = document.createElement("p");
         empty.className = "local-list-empty";
-        empty.textContent = "Nenhuma execução concluída ainda.";
+        empty.textContent = "Nenhuma execução ainda.";
         panel.appendChild(empty);
         return;
     }
+    const rotulos = { concluida: "Concluída", falhou: "Falhou",
+        cancelada: "Cancelada", pausada: "Pausada", done: "Concluída",
+        error: "Erro" };
     rows.slice(0, 10).forEach(row => {
         const item = document.createElement("div");
         item.className = "history-item";
@@ -380,8 +494,9 @@ function renderTaskHistory() {
         title.title = row.objective || "";
         const meta = document.createElement("span");
         meta.className = "history-meta";
-        meta.textContent = (row.outcome === "done" ? "Concluída" : "Erro") + " · " +
-            (row.steps || 0) + " etapas \u00b7 " + (row.duration || 0) + "s \u00b7 " +
+        meta.textContent = (rotulos[row.outcome] || row.outcome || "") +
+            (row.origem ? " · " + row.origem : "") + " · " +
+            (row.steps || 0) + " etapas \u00b7 " +
             new Date(row.finishedAt || Date.now()).toLocaleString();
         main.append(title, meta);
         const rerun = document.createElement("button");
@@ -395,19 +510,17 @@ function renderTaskHistory() {
     });
 }
 
+window.runMyraObjective = runMyraObjective;
 async function runMyraObjective(objective) {
     const goal = String(objective || "").trim();
     if (!goal) return;
-    if (window.__ultimoStatus && window.__ultimoStatus.state === "running") {
-        alert("A MYRA j\u00e1 est\u00e1 executando uma tarefa. Aguarde ou cancele antes de iniciar outra.");
-        return;
-    }
+    // Várias tarefas podem existir; o backend registra e executa em fila.
     try {
         window.__ultimoObjetivo = goal;
         closeSettings();
-        const response = await fetch("http://127.0.0.1:8000/task_simple", {
+        const response = await myraAuthFetch("http://127.0.0.1:8000/task_simple", {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ objetivo: goal })
+            body: JSON.stringify({ objetivo: goal, origem: "widget" })
         });
         const data = await response.json();
         if (!response.ok || data.status === "erro") throw new Error(data.result || ("HTTP " + response.status));
@@ -417,6 +530,7 @@ async function runMyraObjective(objective) {
     }
 }
 
+window.renderRoutines = renderRoutines;
 function renderRoutines() {
     const panel = document.getElementById("routine-list");
     if (!panel) return;
@@ -473,27 +587,6 @@ function setupLocalTaskTools() {
         localStorage.removeItem(MYRA_HISTORY_KEY);
         renderTaskHistory();
     });
-    const saveBtn = document.getElementById("btn-save-routine");
-    saveBtn && saveBtn.addEventListener("click", () => {
-        const nameEl = document.getElementById("routine-name");
-        const objectiveEl = document.getElementById("routine-objective");
-        const name = String(nameEl && nameEl.value || "").trim();
-        const objective = String(objectiveEl && objectiveEl.value || "").trim();
-        if (!name || !objective) {
-            alert("Preencha o nome e a instrução da rotina.");
-            return;
-        }
-        const routines = safeLocalArray(MYRA_ROUTINES_KEY);
-        if (routines.length >= 20) {
-            alert("Limite de 20 rotinas. Remova uma rotina antiga para adicionar outra.");
-            return;
-        }
-        routines.push({ name: name.slice(0, 48), objective: objective.slice(0, 1200) });
-        localStorage.setItem(MYRA_ROUTINES_KEY, JSON.stringify(routines));
-        nameEl.value = "";
-        objectiveEl.value = "";
-        renderRoutines();
-    });
     renderTaskHistory();
     renderRoutines();
 }
@@ -533,11 +626,151 @@ if (opacityEl && islandEl) {
 window.addEventListener("DOMContentLoaded", () => {
     switchView("idle");
     lastState = "idle";
-    startBlinking();
     setupMascotClick();
+    setupAvatarSettings();
+    setupWidgetExtras();
     setupLocalTaskTools();
-    setInterval(pollStatus, 300);
+    document.getElementById("btn-minimize")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        // Minimizado: só mascote + engrenagem (modo compacto persistido).
+        if (window.myraSetCompact) window.myraSetCompact(true);
+        else { document.body.dataset.compact = "on";
+            localStorage.setItem("myra-compact", "on"); }
+        setWindowSize("idle");
+    });
+    document.getElementById("btn-quick")?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        document.getElementById("btn-open-settings")?.click();
+        if (window.myraShowPanel) window.myraShowPanel("resumo", false);
+    });
+    setInterval(pollStatus, 5000);
 });
+// Olhos do Orb seguem o cursor global, mesmo fora do widget:
+// o polling nativo (Windows/macOS) alimenta o olhar do mascote.
+let cursorPollBusy = false;
+async function pollGlobalCursor() {
+    if (cursorPollBusy || document.hidden) return;
+    cursorPollBusy = true;
+    try {
+        const point = await invoke("get_cursor_relative_to_window");
+        if (point?.ok) {
+            document.querySelectorAll(".view.active myra-orb")
+                .forEach(orb => orb._trackGlobalCursor?.(point.dx, point.dy));
+        }
+    } catch (error) { console.debug("[WIDGET CURSOR]", error); }
+    finally { cursorPollBusy = false; }
+}
+setInterval(pollGlobalCursor, 55);
+
+function setupAvatarSettings() {
+    // Personalização do mascote: prévia ao vivo + salvar (localStorage).
+    const key = "myra-mascot-settings-v1";
+    const defaults = { shape: "round", colorMode: "identidade",
+        color: "#f5f5f4", eyeColor: "", eyeShape: "capsule",
+        defaultExpression: "neutral", size: "normal", sounds: true };
+    const ids = { shape: "mascot-shape", colorMode: "mascot-color-mode",
+        color: "mascot-color", eyeColor: "mascot-eye-color",
+        eyeShape: "mascot-eye-shape",
+        defaultExpression: "mascot-default-expression", size: "mascot-size" };
+    const controls = Object.fromEntries(Object.entries(ids)
+        .map(([k, id]) => [k, document.getElementById(id)]));
+    const previewSelect = document.getElementById("mascot-preview-state");
+    const preview = document.querySelector(".avatar-settings-preview");
+    const soundsBtn = document.getElementById("mascot-sounds");
+    const status = (message) => {
+        const el = document.getElementById("mascot-save-status");
+        if (el) { el.textContent = message; el.hidden = !message; }
+    };
+    const read = () => {
+        try { return { ...defaults, ...JSON.parse(localStorage.getItem(key) || "{}") }; }
+        catch (_) { return { ...defaults }; }
+    };
+    let cfg = read();
+    const apply = (save) => {
+        // Prévia ao vivo: grava rascunho e avisa todos os Orbs.
+        localStorage.setItem(key, JSON.stringify(cfg));
+        window.dispatchEvent(new CustomEvent("myra-mascot-settings"));
+        if (soundsBtn) soundsBtn.textContent = cfg.sounds ? "Ativado" : "Desativado";
+        status(save ? "Mascote salvo." : "Prévia ao vivo — toque em Salvar mascote para manter.");
+    };
+    const syncControls = () => {
+        Object.entries(controls).forEach(([k, el]) => {
+            if (el) el.value = cfg[k] || defaults[k] || el.value;
+        });
+        if (soundsBtn) soundsBtn.textContent = cfg.sounds ? "Ativado" : "Desativado";
+    };
+    syncControls();
+    Object.entries(controls).forEach(([k, el]) => {
+        el?.addEventListener("input", () => { cfg[k] = el.value; apply(false); });
+        el?.addEventListener("change", () => { cfg[k] = el.value; apply(false); });
+    });
+    soundsBtn?.addEventListener("click", () => { cfg.sounds = !cfg.sounds; apply(false); });
+    previewSelect?.addEventListener("change", () => {
+        if (preview) preview.dataset.state = previewSelect.value;
+    });
+    document.getElementById("mascot-save")?.addEventListener("click", () => apply(true));
+    document.getElementById("mascot-reset")?.addEventListener("click", () => {
+        cfg = { ...defaults }; syncControls(); apply(false);
+        status("Padrão preto/branco restaurado na prévia. Toque em Salvar mascote.");
+    });
+    setupOrbQuickActions();
+}
+
+function setupOrbQuickActions() {
+    // Duplo clique / clique direito no Orb: ações rápidas reais (mesmos
+    // controles da fonte única), sem conflitar com arrastar/aprovar/pausar.
+    const menu = document.getElementById("orb-quick-menu");
+    if (!menu || menu.dataset.bound) return;
+    menu.dataset.bound = "1";
+    const fechar = () => { menu.hidden = true; menu.replaceChildren(); };
+    document.addEventListener("click", (e) => {
+        if (!menu.hidden && !menu.contains(e.target)) fechar();
+    });
+    window.addEventListener("myra-orb-quick-actions", (event) => {
+        if (event.detail?.via === "dblclick") {
+            if (document.body.dataset.compact === "on") {
+                // Duplo clique no minimizado expande o widget.
+                if (window.myraSetCompact) window.myraSetCompact(false);
+                else { document.body.dataset.compact = "off";
+                    localStorage.setItem("myra-compact", "off"); }
+                setWindowSize(lastState || "idle");
+                return;
+            }
+            document.getElementById("btn-open-settings")?.click();
+            if (window.myraShowPanel) window.myraShowPanel("resumo", false);
+            return;
+        }
+        const status = window.__ultimoStatus || {};
+        const task = (status.tarefas || [])
+            .find(t => t.task_id === status.task_id) || status;
+        const rotulos = { aprovar: "Aprovar", recusar: "Recusar",
+            pausar: "Pausar", continuar: "Continuar", parar: "Parar",
+            cancelar: "Cancelar", repetir: "Repetir" };
+        menu.replaceChildren();
+        (task.controles || []).filter(c => rotulos[c]).forEach((acao) => {
+            const btn = document.createElement("button");
+            btn.type = "button"; btn.setAttribute("role", "menuitem");
+            btn.textContent = rotulos[acao];
+            btn.addEventListener("click", async () => {
+                fechar();
+                if (typeof window.myraControlarTarefa === "function") {
+                    await window.myraControlarTarefa(task, acao, null);
+                }
+            });
+            menu.append(btn);
+        });
+        const rapidas = document.createElement("button");
+        rapidas.type = "button"; rapidas.setAttribute("role", "menuitem");
+        rapidas.textContent = "Funções rápidas";
+        rapidas.addEventListener("click", () => {
+            fechar();
+            document.getElementById("btn-open-settings")?.click();
+            if (window.myraShowPanel) window.myraShowPanel("resumo", false);
+        });
+        menu.append(rapidas);
+        menu.hidden = false;
+    });
+}
 
 // ============================================================
 // Acões dos botões do card "done"
@@ -633,10 +866,10 @@ async function repeatTask() {
     }
     try {
         // Volta pra idle e manda o mesmo objetivo pro backend
-        await fetch("http://127.0.0.1:8000/task_simple", {
+        await myraAuthFetch("http://127.0.0.1:8000/task_simple", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ objetivo: objetivo })
+            body: JSON.stringify({ objetivo: objetivo, origem: "widget" })
         }).catch(() => {});
     } catch (e) {
         console.error("[REPEAT] Erro:", e);
@@ -769,6 +1002,25 @@ function initWidgetDrag() {
         // Respeita a opcao "Travar posicao" mesmo com arraste via JS.
         if (localStorage.getItem("myra-travado") === "on") return;
         if (e.target.closest("button, input, textarea, select, label, [contenteditable], .no-drag, .result-text, .tool-name, .state-text, .meta, .quick-actions")) return;
+        if (e.target.closest("myra-orb")) {
+            // Tocar no Orb reage (boing); arrastar a partir dele só após
+            // mover de verdade — clique e arrastar não conflitam.
+            const startX = e.clientX, startY = e.clientY;
+            const onMove = (move) => {
+                if (Math.hypot(move.clientX - startX, move.clientY - startY) > 6) {
+                    cleanup();
+                    currentWindow.startDragging().catch((err) =>
+                        console.error("[DRAG] Falha ao mover a janela:", err));
+                }
+            };
+            const cleanup = () => {
+                document.removeEventListener("mousemove", onMove, true);
+                document.removeEventListener("mouseup", cleanup, true);
+            };
+            document.addEventListener("mousemove", onMove, true);
+            document.addEventListener("mouseup", cleanup, true);
+            return;
+        }
         e.preventDefault();
         currentWindow.startDragging().catch((err) => console.error("[DRAG] Falha ao mover a janela:", err));
     }, true);
@@ -824,3 +1076,202 @@ document.addEventListener("keydown", (e) => {
         }, 380);
     }
 });
+
+// ============================================================
+// Remira — chamada de voz em tempo real (um toque, contínua)
+// STT: Web Speech API do WebView; TTS: speechSynthesis pt-BR.
+// Backend: POST /remira/turn (autenticado). Sem STT/TTS, mostra
+// fallback claro e não remove nenhum fluxo existente.
+// ============================================================
+const remira = { active:false, state:"off", recognition:null, history:[], speaking:false };
+function remiraSetState(state, transcript) {
+    remira.state = state;
+    const labels = {off:"Desligada",listening:"Ouvindo…",thinking:"Pensando…",speaking:"Falando…",error:"Erro na Remira"};
+    for (const id of ["btn-remira","btn-remira-settings"]) {
+        const btn = document.getElementById(id);
+        if (btn) { btn.dataset.state = state; btn.textContent = id === "btn-remira" ? (state === "off" ? "Hey Myra" : labels[state]) : (state === "off" ? "Ligar" : "Encerrar"); }
+    }
+    if (state === "listening" || state === "thinking" || state === "speaking") {
+        document.querySelectorAll("myra-orb:not(.avatar-settings-preview)")
+            .forEach(orb => { orb.dataset.state = state === "speaking" ? "working" : state; });
+    } else if (state === "off") {
+        updateMascotState(lastState || "idle");
+    }
+    const stateEl = document.getElementById("remira-state");
+    if (stateEl) stateEl.textContent = labels[state] || state;
+    if (transcript) {
+        const el = document.getElementById("remira-transcript");
+        if (el) el.textContent = transcript;
+    }
+}
+function remiraSpeak(text) {
+    return new Promise((resolve) => {
+        if (!("speechSynthesis" in window)) { resolve(false); return; }
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "pt-BR";
+        const voices = window.speechSynthesis.getVoices().filter(v => /^pt[-_]BR/i.test(v.lang));
+        const voice = voices.find(v => /natural|neural|francisca|antonio|antônio/i.test(v.name)) || voices[0];
+        if (voice) utterance.voice = voice;
+        remira.speaking = true;
+        remiraSetState("speaking", text);
+        utterance.onend = utterance.onerror = () => { remira.speaking = false; resolve(true); };
+        window.speechSynthesis.speak(utterance);
+    });
+}
+async function remiraTurn(text) {
+    // Guard anti-duplo-turno: o timer de silêncio e o resultado final do
+    // reconhecimento podem disparar o mesmo texto; só um turno por fala.
+    const now = Date.now();
+    if (remira._lastTurnText === text && now - (remira._lastTurnAt || 0) < 3000) return;
+    if (remira.state === "thinking") return;
+    remira._lastTurnText = text; remira._lastTurnAt = now;
+    remiraSetState("thinking", "Você: " + text);
+    const priorHistory = remira.history.slice(-12);
+    remira.history.push({role:"user",content:text});
+    try {
+        // Streaming: tokens chegam e a Myra fala por frases completas,
+        // sem esperar a resposta inteira (fluxo de chamada).
+        const response = await myraAuthFetch("http://127.0.0.1:8000/remira/stream", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({text, history: priorHistory})
+        });
+        if (!response.ok || !response.body) throw new Error("HTTP " + response.status);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "", reply = "", pendingSpeech = "";
+        const speakQueue = [];
+        let speakingPromise = Promise.resolve(true);
+        const enqueueSentences = (flush) => {
+            const parts = pendingSpeech.split(/(?<=[.!?…])\s+/);
+            pendingSpeech = flush ? "" : parts.pop();
+            for (const sentence of parts) if (sentence.trim()) speakQueue.push(sentence.trim());
+            if (flush && pendingSpeech.trim()) speakQueue.push(pendingSpeech.trim());
+            speakingPromise = speakingPromise.then(async () => {
+                while (speakQueue.length && remira.active) await remiraSpeak(speakQueue.shift());
+                return true;
+            });
+        };
+        while (true) {
+            const {value, done} = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, {stream:true});
+            const events = buffer.split("\n\n"); buffer = events.pop() || "";
+            for (const eventText of events) {
+                const line = eventText.split("\n").find(l => l.startsWith("data:"));
+                if (!line) continue;
+                const dataText = line.slice(5).trim();
+                if (dataText === "[DONE]") continue;
+                const data = JSON.parse(dataText);
+                if (data.error) throw new Error(data.error);
+                if (data.token) { reply += data.token; pendingSpeech += data.token; remiraSetState("thinking", reply); enqueueSentences(false); }
+            }
+        }
+        enqueueSentences(true);
+        remira.history.push({role:"assistant",content:reply});
+        await speakingPromise;
+        if (!reply.trim()) throw new Error("O modelo não retornou resposta.");
+    } catch (err) {
+        remiraSetState("error", String(err.message || err));
+    }
+    if (remira.active) remiraListen();
+}
+function remiraListen() {
+    if (!remira.active || remira.speaking) return;
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+        remira.active = false;
+        remiraSetState("error", "Reconhecimento de voz indisponível neste WebView. Verifique a permissão do microfone no Windows ou use o chat por texto.");
+        return;
+    }
+    const recognition = new Recognition();
+    remira.recognition = recognition;
+    recognition.lang = "pt-BR";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    remiraSetState("listening");
+    recognition.onresult = (event) => {
+        let finalText = "", interim = "";
+        for (const result of event.results) {
+            if (result.isFinal) finalText += result[0].transcript;
+            else interim += result[0].transcript;
+        }
+        if (interim) {
+            // Transcrição parcial em tempo real + detecção de silêncio:
+            // 1,2s sem fala nova envia automaticamente, sem apertar botão.
+            remiraSetState("listening", interim);
+            clearTimeout(remira._silenceTimer);
+            const snapshot = interim.trim();
+            remira._silenceTimer = setTimeout(() => {
+                if (remira.active && remira.state === "listening" && snapshot) {
+                    try { recognition.stop(); } catch (_) {}
+                    void remiraTurn(snapshot);
+                }
+            }, 1200);
+        }
+        if (finalText.trim()) { clearTimeout(remira._silenceTimer); recognition.stop(); void remiraTurn(finalText.trim()); }
+    };
+    recognition.onerror = (event) => {
+        if (!remira.active) return;
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+            remira.active = false;
+            remiraSetState("error", "Microfone bloqueado. Permita o microfone para a Myra nas configurações de privacidade do Windows e toque em Remira de novo.");
+        } else if (event.error !== "aborted") {
+            remiraSetState("error", "Não consegui ouvir (" + event.error + "). Tentando de novo…");
+            setTimeout(remiraListen, 800);
+        }
+    };
+    recognition.onend = () => {
+        if (remira.active && remira.state === "listening") setTimeout(remiraListen, 250);
+    };
+    try { recognition.start(); } catch (_) { setTimeout(remiraListen, 800); }
+}
+async function toggleRemira() {
+    // Barge-in: durante a fala, um toque interrompe e volta a ouvir.
+    if (remira.active && remira.speaking) {
+        window.speechSynthesis?.cancel();
+        remira.speaking = false;
+        remiraListen();
+        return;
+    }
+    if (remira.active) {
+        remira.active = false;
+        try { remira.recognition?.stop(); } catch (_) {}
+        window.speechSynthesis?.cancel();
+        remira.speaking = false;
+        remiraSetState("off", "Chamada encerrada.");
+        return;
+    }
+    remira.active = true;
+    remira.history = [];
+    // Um toque: pede microfone (permissão do sistema) e já entra na chamada.
+    try {
+        if (navigator.mediaDevices?.getUserMedia) {
+            const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+            stream.getTracks().forEach(track => track.stop());
+        }
+    } catch (_) {
+        remira.active = false;
+        remiraSetState("error", "Microfone não autorizado. Permita o microfone para a Myra no Windows e toque em Remira de novo.");
+        return;
+    }
+    await remiraSpeak(window.MyraI18n ? window.MyraI18n.greeting() : "Oi. Estou ouvindo.");
+    if (remira.active) remiraListen();
+}
+window.toggleRemira = toggleRemira;
+window.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-remira")?.addEventListener("click", (e) => { e.stopPropagation(); void toggleRemira(); });
+    document.getElementById("btn-remira-settings")?.addEventListener("click", () => void toggleRemira());
+});
+
+// Resumo do dia: abre Configurações > Funções > Resumo (o botão saiu da
+// pílula idle, onde ficava cortado; a função continua a um toque da engrenagem).
+function showDailySummary() {
+    const island = document.getElementById("island");
+    if (island && !island.classList.contains("settings")) {
+        document.getElementById("btn-open-settings")?.click();
+    }
+    if (window.myraShowPanel) window.myraShowPanel("resumo", false);
+    document.getElementById("btn-panel-resumo")?.click();
+}
+window.showDailySummary = showDailySummary;

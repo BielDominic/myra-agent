@@ -15,14 +15,35 @@ from typing import Any
 
 import requests
 
+from tasks.local_auth import auth_headers
+from tasks import identity as _identity
+
 
 DEFAULT_AGENT_URL = "http://127.0.0.1:8000"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
 DEFAULT_CHAT_MODEL = "qwen2.5:3b-instruct-q5_K_M"
 DEFAULT_OLLAMA_TAGS_URL = "http://127.0.0.1:11434/api/tags"
-CHAT_MODEL_STATE_FILE = Path(__file__).with_name(".telegram_chat_model")
-CHAT_MEMORY_FILE = Path(__file__).with_name(".telegram_chat_memory.json")
-CHAT_FIRST_MESSAGE_FILE = Path(__file__).with_name(".telegram_chat_first_messages.json")
+from tasks.user_data import data_dir as _data_dir
+# Estado do usuário fora do repositório; arquivo legado ao lado do código só
+# é lido (migração) se o novo ainda não existir.
+_LEGACY_DIR = Path(__file__).parent
+CHAT_MODEL_STATE_FILE = _data_dir() / "telegram_chat_model"
+CHAT_MEMORY_FILE = _data_dir() / "telegram_chat_memory.json"
+CHAT_FIRST_MESSAGE_FILE = _data_dir() / "telegram_chat_first_messages.json"
+_LEGACY_FILES = {
+    "telegram_chat_model": _LEGACY_DIR / ".telegram_chat_model",
+    "telegram_chat_memory.json": _LEGACY_DIR / ".telegram_chat_memory.json",
+    "telegram_chat_first_messages.json": _LEGACY_DIR / ".telegram_chat_first_messages.json",
+}
+for _new, _old in ((CHAT_MODEL_STATE_FILE, _LEGACY_FILES["telegram_chat_model"]),
+                   (CHAT_MEMORY_FILE, _LEGACY_FILES["telegram_chat_memory.json"]),
+                   (CHAT_FIRST_MESSAGE_FILE, _LEGACY_FILES["telegram_chat_first_messages.json"])):
+    try:
+        if not _new.exists() and _old.exists():
+            _new.parent.mkdir(parents=True, exist_ok=True)
+            _new.write_bytes(_old.read_bytes())
+    except OSError:
+        pass
 MAX_MESSAGE_LENGTH = 3900
 MAX_CHAT_HISTORY_TURNS = 12
 MAX_TASK_LENGTH = 1200
@@ -137,17 +158,32 @@ class TelegramBot:
 
     @classmethod
     def from_env(cls) -> "TelegramBot":
-        allowed = {
-            item.strip()
-            for item in os.getenv("MYRA_TELEGRAM_ALLOWED_CHAT_IDS", "").split(",")
-            if item.strip()
-        }
+        # Token/allowlist do próprio usuário (arquivo local) ou env legado.
+        from tasks import telegram_setup
+        cfg = telegram_setup.config()
         return cls(
-            token=os.getenv("MYRA_TELEGRAM_BOT_TOKEN", ""),
-            allowed_chat_ids=allowed,
+            token=cfg["token"],
+            allowed_chat_ids=cfg["allowed_chat_ids"],
             agent_url=os.getenv("MYRA_API_URL", DEFAULT_AGENT_URL),
             api_base=os.getenv("MYRA_TELEGRAM_API_BASE", "https://api.telegram.org"),
         )
+
+    def configure(self, token, allowed_chat_ids) -> None:
+        """Troca token/allowlist em quente (assistente guiado/revogar)."""
+        self.stop()
+        self.token = str(token or "").strip()
+        self.allowed_chat_ids = {str(c) for c in (allowed_chat_ids or set())}
+
+    def test_connection(self, token=None) -> str:
+        """getMe real; devolve @username ou levanta."""
+        anterior = self.token
+        if token:
+            self.token = str(token).strip()
+        try:
+            payload = self._telegram("getMe")
+            return (payload.get("result") or {}).get("username")
+        finally:
+            self.token = anterior
 
     @property
     def configured(self) -> bool:
@@ -169,10 +205,10 @@ class TelegramBot:
         }
 
     def start(self) -> dict:
-        if not self.configured:
+        if not self.token:
             return {
                 "status": "erro",
-                "result": "Configure MYRA_TELEGRAM_BOT_TOKEN e MYRA_TELEGRAM_ALLOWED_CHAT_IDS antes de iniciar.",
+                "result": "Crie o seu bot no @BotFather e cole o token no assistente do Telegram (Conectores), depois pareie a sua conta com o código.",
             }
         if self.running:
             return {"status": "ok", "result": "Bot Telegram ja esta em execucao."}
@@ -217,6 +253,7 @@ class TelegramBot:
             method,
             f"{self.agent_url}{route}",
             json=payload,
+            headers=auth_headers(),
             timeout=timeout,
         )
         response.raise_for_status()
@@ -280,6 +317,7 @@ class TelegramBot:
         if requested not in available:
             return False, "Esse modelo não está instalado. Use /models para ver os nomes exatos."
         try:
+            CHAT_MODEL_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
             CHAT_MODEL_STATE_FILE.write_text(requested, encoding="utf-8")
         except OSError as exc:
             return False, f"Modelo encontrado, mas não consegui salvar a preferência ({type(exc).__name__})."
@@ -406,14 +444,7 @@ class TelegramBot:
             )
             answer = self._ollama_generate(
                 prompt,
-                system=(
-                    "Você é MYRA, uma assistente pessoal local. Responda de forma direta, natural e útil, "
-                    "no idioma do usuário, respeitando o estilo do modelo selecionado. Evite moralizar, dar sermões, "
-                    "recusar por padrão, ou repetir avisos genéricos e ressalvas desnecessárias. Trate temas controversos, "
-                    "sensíveis, políticos e adultos com neutralidade e sem censura artificial; responda ao pedido concreto "
-                    "sempre que possível. Se houver incerteza, diga isso objetivamente e sem exagerar. Não invente fatos "
-                    "nem afirme que executou ações no computador sem confirmação real."
-                ),
+                system=_identity.system_prompt(_identity.detect_language(clean_text), "telegram"),
                 timeout=90,
                 num_predict=MAX_CHAT_TOKENS,
                 model=self.chat_model,
@@ -428,26 +459,9 @@ class TelegramBot:
 
     @staticmethod
     def _is_explicit_computer_action(user_text: str) -> bool:
-        """Só encaminha ao computador pedidos formulados explicitamente como comandos."""
-        text = user_text.strip().lower()
-        # Perguntas informativas nunca devem abrir o navegador por decisão do classificador.
-        if text.endswith("?") or re.match(
-            r"^(como|o que|o que é|quem|qual|quais|por que|porque|quando|onde|"
-            r"how|what|who|which|why|when|where|can you explain|could you explain)\b",
-            text,
-        ):
-            return False
-        patterns = (
-            r"^(por favor,?\s*)?(abra|abrir|abre|acessa|acesse|acessar|entre no|entra no|"
-            r"vai para|vá para|visite|navegue para|clique|clica|clicar|digite|digita|"
-            r"pesquise no google|pesquisa no google|pesquisar no google|"
-            r"pesquise na web|pesquisa na web|pesquisar na web|"
-            r"procure no google|procura no google|procure na internet|"
-            r"busque na web|busca na web)\b",
-            r"^(please\s+)?(open|launch|visit|go to|navigate to|click|type into|"
-            r"search google for|search the web for|look this up online)\b",
-        )
-        return any(re.search(pattern, text) for pattern in patterns)
+        """Mesmo roteador pt-BR do chat/Remira (auditoria funcional)."""
+        from tasks.intent_router import is_explicit_action
+        return is_explicit_action(user_text)
 
     @staticmethod
     def _direct_open_target(user_text: str) -> str | None:
@@ -507,6 +521,12 @@ class TelegramBot:
         return city
 
     def _route_text_message(self, chat_id: str, user_text: str) -> None:
+        _ident = _identity.identity_answer(user_text)
+        if _ident:
+            self._remember_chat_turn(chat_id, "user", user_text)
+            self._remember_chat_turn(chat_id, "assistant", _ident)
+            self._send_message(chat_id, _ident)
+            return
         # Pedido comum de VPN é informativo e deve receber uma opção concreta, não uma recusa.
         lower_text = user_text.casefold()
         if (
@@ -632,9 +652,19 @@ class TelegramBot:
             return
         chat = message.get("chat") or {}
         chat_id = str(chat.get("id", ""))
-        if not chat_id or chat_id not in self.allowed_chat_ids:
-            return
         text = str(message.get("text") or "").strip()
+        if not chat_id:
+            return
+        if chat_id not in self.allowed_chat_ids:
+            # Padrão: ninguém além do dono pareado usa. Terceiros são
+            # ignorados; só o código de pareamento vigente abre a porta.
+            from tasks import telegram_setup
+            if text and telegram_setup.tentar_parear(chat_id, text):
+                self.allowed_chat_ids.add(chat_id)
+                self._send_message(
+                    chat_id,
+                    "Pareado! Esta conta é a dona desta Myra. Envie /help para ver o que posso fazer.")
+            return
         if not text:
             return
         if not text.startswith("/"):
@@ -655,9 +685,10 @@ class TelegramBot:
         argument = (match.group(2) or "").strip()
 
         if command in {"start", "help", "commands"}:
+            _intro = (_identity.introduction("pt-BR") + "\n\n") if command == "start" else ""
             self._send_message(
                 chat_id,
-                "MYRA local — lista de comandos:\n"
+                _intro + "MYRA local — lista de comandos:\n"
                 "/help ou /commands — mostrar esta lista\n"
                 "/newchat — limpar o histórico conversacional deste chat e começar do zero\n"
                 "Conversa livre — responder pelo modelo de chat do Telegram ou executar uma ação\n"
@@ -853,7 +884,7 @@ class TelegramBot:
         try:
             result = self._agent_request(
                 "POST", "/task_simple",
-                {"objetivo": objective},
+                {"objetivo": objective, "origem": "telegram"},
                 timeout=1800,
             )
             state = result.get("status", "concluida")

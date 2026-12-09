@@ -70,6 +70,13 @@ CHAVES_WIDGET = {
     "erro",
     "historico",
     "computer_activity",
+    # fonte única de execução (aditivo; legado acima preservado)
+    "seq", "tarefas", "ativas", "fase", "origem", "ferramenta",
+    "progresso", "controles", "pergunta", "overlay", "target_x",
+    "target_y", "target_label", "approval_id", "confirmacao",
+    "pode_desfazer", "dispensada", "cancelamento_solicitado",
+    "pausa_solicitada", "criado_em", "atualizado_em", "revisao",
+    "ultimo_seq", "terminal",
 }
 
 DIAS_SEMANA = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo")
@@ -217,7 +224,8 @@ class RotasBasicasTestCase(BaseRotas):
     def test_get_raiz_contrato_exato(self):
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json(), {"status": "online", "agent": "computer-agent"})
+        self.assertEqual(r.json(), {"status": "online", "agent": "myra",
+                                    "version": r.json()["version"]})
         self.assertIn("application/json", r.headers.get("content-type", ""))
 
     def test_get_raiz_aceita_query_hostil(self):

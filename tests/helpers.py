@@ -268,7 +268,7 @@ def importar_agent():
 def cliente_agent():
     """TestClient do backend, sem abrir portas reais."""
     from fastapi.testclient import TestClient  # noqa: PLC0415
-    return TestClient(importar_agent().app)
+    return TestClient(importar_agent().app, headers={"Authorization": "Bearer test-local-token-for-unittest-only"})
 
 
 # ============================================================

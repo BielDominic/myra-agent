@@ -26,6 +26,7 @@ import json
 import os
 import socket
 import sys
+import importlib.util
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -416,6 +417,8 @@ class VisionPuroTestCase(helpers.CasoBase):
     # -- _ocr ---------------------------------------------------------------
 
     def _ocr_com(self, resultado):
+        if importlib.util.find_spec("rapidocr_onnxruntime") is None:
+            self.skipTest("rapidocr-onnxruntime não instalado (dependência opcional)")
         ocr = FakeRapidOCR(resultado)
         with mock.patch("rapidocr_onnxruntime.RapidOCR", return_value=ocr):
             elementos = vl._ocr("C:/tmp/nao-existe.png")
@@ -465,6 +468,8 @@ class VisionPuroTestCase(helpers.CasoBase):
         self.assertIsInstance(elementos[0]["conf"], float)
 
     def test_ocr_erro_do_motor_propaga_para_o_chamador(self):
+        if importlib.util.find_spec("rapidocr_onnxruntime") is None:
+            self.skipTest("rapidocr-onnxruntime não instalado (dependência opcional)")
         with mock.patch("rapidocr_onnxruntime.RapidOCR", side_effect=RuntimeError("modelo ausente")):
             with self.assertRaises(RuntimeError):
                 vl._ocr("x.png")
@@ -1342,7 +1347,7 @@ class WindowsTestCase(helpers.CasoBase):
         enumwindows_executor(u, janelas)
         return [
             mock.patch.object(windows_mod, "user32", u),
-            mock.patch.object(windows_mod.ctypes, "WINFUNCTYPE", lambda *a, **k: (lambda f: f)),
+            mock.patch.object(windows_mod.ctypes, "WINFUNCTYPE", lambda *a, **k: (lambda f: f), create=True),
         ]
 
     def test_focus_por_ctypes_encontra_case_insensitive(self):
@@ -1522,7 +1527,7 @@ class RotasVisionTestCase(helpers.CasoBase):
     def setUpClass(cls):
         from fastapi.testclient import TestClient
 
-        cls.client = TestClient(agent_mod.app)
+        cls.client = TestClient(agent_mod.app, headers={"Authorization": "Bearer test-local-token-for-unittest-only"})
 
     def setUp(self):
         super().setUp()

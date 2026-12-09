@@ -118,14 +118,42 @@
     if (hideTargetTimer) clearTimeout(hideTargetTimer);
     hideTargetTimer = null;
   }
-  function connect() {
-    const stream = new EventSource(API + "/task_events");
-    stream.onmessage = (event) => {
-      try { setState(JSON.parse(event.data)); } catch (e) { console.warn("[MYRA overlay] evento invalido", e); }
-    };
-    stream.onerror = () => { state.dataset.state = "idle"; state.classList.remove("visible"); label.textContent = "Reconectando ao MYRA..."; lastState = "idle"; clearTarget(); void setOverlayVisible(false); };
+  async function connect() {
+    // EventSource não envia Authorization; fetch streaming preserva o SSE
+    // e permite autenticar sem colocar token na URL.
+    try {
+      const token = await window.__TAURI__.core.invoke("get_local_token");
+      const response = await fetch(API + "/task_events", {
+        headers: { Authorization: "Bearer " + token },
+        cache: "no-store",
+      });
+      if (!response.ok || !response.body) throw new Error("HTTP " + response.status);
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const events = buffer.split("\n\n");
+        buffer = events.pop() || "";
+        for (const eventText of events) {
+          for (const line of eventText.split("\n")) {
+            if (!line.startsWith("data:")) continue;
+            try { setState(JSON.parse(line.slice(5).trim())); }
+            catch (e) { console.warn("[MYRA overlay] evento invalido", e); }
+          }
+        }
+      }
+      throw new Error("stream encerrado");
+    } catch (e) {
+      state.dataset.state = "idle"; state.classList.remove("visible");
+      label.textContent = "Reconectando ao MYRA..."; lastState = "idle";
+      clearTarget(); void setOverlayVisible(false);
+      setTimeout(connect, 2000);
+    }
   }
-  connect();
+  void connect();
   window.addEventListener("resize", () => { trail.setAttribute("viewBox", "0 0 " + innerWidth + " " + innerHeight); });
   console.info("[MYRA overlay] SSE conectado");
 })();

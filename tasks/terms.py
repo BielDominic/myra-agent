@@ -1,0 +1,273 @@
+# -*- coding: utf-8 -*-
+"""Termos de uso e consentimento da Myra (linguagem simples, pt-BR/en).
+
+Texto cuidadoso e completo para uso local/pessoal. Não é aconselhamento
+jurídico nem promete proteção legal absoluta; antes de um lançamento
+público/comercial, recomenda-se revisão por advogado(a) na jurisdição
+de uso. O consentimento é registrado localmente com a versão aceita;
+se os termos mudarem (nova TERMS_VERSION), a Myra pede novo aceite.
+"""
+from __future__ import annotations
+
+import json
+import time
+
+from tasks.identity import CAPABILITY_REGISTRY, normalize_lang
+from tasks.user_data import data_dir
+from tasks.version import VERSION
+
+TERMS_VERSION = "1.0"
+
+_SECTIONS = [
+    ("1. O que é a Myra",
+     "A Myra é um assistente pessoal que roda no seu próprio computador "
+     "(local-first). Ela conversa, pesquisa, organiza arquivos e notas, "
+     "executa tarefas e, quando você ativar, usa conectores com as suas "
+     "próprias contas. Você é a pessoa responsável pelo computador, pelas "
+     "contas e pelo uso que faz dela.",
+     "1. What Myra is",
+     "Myra is a personal assistant that runs on your own computer "
+     "(local-first). She chats, searches, organizes files and notes, runs "
+     "tasks and, when you enable them, uses connectors with your own "
+     "accounts. You are responsible for your computer, your accounts and "
+     "how you use her."),
+    ("2. Uso local e seus dados",
+     "Por padrão, memória, histórico, configurações e arquivos ficam na "
+     "sua pasta de dados local. Nada é enviado para terceiros sem você "
+     "ativar um conector, modelo externo ou função que precise de rede. "
+     "Você pode exportar e apagar seus dados locais nas configurações. "
+     "Faça cópias de segurança do que for importante: apagar dados, "
+     "falhas de disco ou erros podem causar perda.",
+     "2. Local use and your data",
+     "By default, memory, history, settings and files stay in your local "
+     "data folder. Nothing is sent to third parties unless you enable a "
+     "connector, an external model or a feature that needs the network. "
+     "You can export and erase your local data in settings. Back up what "
+     "matters: erasing data, disk failures or errors can cause loss."),
+    ("3. Privacidade",
+     "A Myra só deve acessar o que você permitir (arquivos, tela, "
+     "microfone, contas). Evite guardar senhas, documentos sensíveis ou "
+     "dados de outras pessoas sem necessidade e sem permissão delas. Se "
+     "você conectar serviços externos, valem também os termos e a "
+     "privacidade desses serviços. Nenhum sistema é 100% seguro: proteja "
+     "seu computador com senha, atualizações e antivírus.",
+     "3. Privacy",
+     "Myra should only access what you allow (files, screen, microphone, "
+     "accounts). Avoid storing passwords, sensitive documents or other "
+     "people's data without need and their permission. If you connect "
+     "external services, their terms and privacy policies also apply. No "
+     "system is 100% secure: protect your computer with a password, "
+     "updates and antivirus."),
+    ("4. Permissões do computador, microfone e tela",
+     "Algumas funções pedem permissões do sistema (acessibilidade, "
+     "gravação de tela, microfone, automação). Conceda só o que quiser "
+     "usar e revogue quando quiser nas configurações do sistema. "
+     "Capturas de tela e contexto de tela só devem ser usados quando "
+     "você pedir ou confirmar. A chamada de voz usa o microfone enquanto "
+     "estiver ativa; encerre para parar de ouvir.",
+     "4. Computer, microphone and screen permissions",
+     "Some features ask for system permissions (accessibility, screen "
+     "recording, microphone, automation). Grant only what you want to "
+     "use and revoke anytime in system settings. Screenshots and screen "
+     "context should only be used when you ask or confirm. The voice "
+     "call uses the microphone while active; end it to stop listening."),
+    ("5. Automação, aprovações e sua responsabilidade",
+     "A Myra pode executar ações reais: abrir programas e sites, criar, "
+     "mover ou apagar arquivos, enviar mensagens quando você mandar, e "
+     "outras tarefas. Ações sensíveis ou destrutivas pedem confirmação, "
+     "mas você deve ler antes de aprovar. Confira resultados importantes "
+     "(valores, destinatários, arquivos) antes de confiar neles. Você é "
+     "responsável pelas ações aprovadas e pelo uso em conformidade com a "
+     "lei e com os termos dos serviços que usar. Não use a Myra para "
+     "prejudicar outras pessoas, invadir contas, burlar regras de "
+     "serviços ou praticar atos ilegais.",
+     "5. Automation, approvals and your responsibility",
+     "Myra can perform real actions: open apps and sites, create, move or "
+     "delete files, send messages when you tell her to, and other tasks. "
+     "Sensitive or destructive actions ask for confirmation, but you "
+     "should read before approving. Check important results (amounts, "
+     "recipients, files) before relying on them. You are responsible for "
+     "approved actions and for using her lawfully and within the terms of "
+     "the services you use. Do not use Myra to harm others, break into "
+     "accounts, evade service rules or commit unlawful acts."),
+    ("6. Conectores e contas suas",
+     "Conectores (e-mail, Telegram, Instagram, casa inteligente etc.) "
+     "usam credenciais e contas suas. Nunca compartilhe tokens e senhas "
+     "com outras pessoas nem os coloque em repositórios públicos. Cada "
+     "usuário deve criar as próprias contas/bots e parear só os próprios "
+     "dispositivos. Você pode revogar tokens e desconectar conectores a "
+     "qualquer momento; revogue também no serviço de origem quando "
+     "quiser encerrar de vez.",
+     "6. Connectors and your accounts",
+     "Connectors (email, Telegram, Instagram, smart home, etc.) use your "
+     "credentials and accounts. Never share tokens and passwords with "
+     "others or put them in public repositories. Each user should create "
+     "their own accounts/bots and pair only their own devices. You can "
+     "revoke tokens and disconnect connectors anytime; also revoke at "
+     "the source service to fully end access."),
+    ("7. Plugins e licenças de terceiros",
+     "Plugins podem baixar pacotes, modelos e programas de terceiros "
+     "(por exemplo Ollama, Docker, ffmpeg) e cada um tem a própria "
+     "licença e riscos. A instalação de um clique tenta configurar e "
+     "testar, e desfaz quando falha, mas você deve instalar só o que "
+     "confiar e manter tudo atualizado. Componentes de código aberto "
+     "usados pela Myra mantêm as licenças originais (avisos incluídos no "
+     "projeto).",
+     "7. Plugins and third-party licenses",
+     "Plugins may download third-party packages, models and programs "
+     "(for example Ollama, Docker, ffmpeg), each with its own license "
+     "and risks. One-click install tries to set up and test, and rolls "
+     "back on failure, but you should only install what you trust and "
+     "keep everything updated. Open-source components used by Myra keep "
+     "their original licenses (notices included in the project)."),
+    ("8. Modelos locais e externos",
+     "Modelos locais rodam no seu computador e podem errar, inventar "
+     "informações ou responder de forma inadequada. Modelos e serviços "
+     "externos, se você ativar, recebem o conteúdo enviado a eles e "
+     "seguem as regras deles. Não tome decisões médicas, jurídicas, "
+     "financeiras ou de segurança só com base na Myra; procure "
+     "profissionais qualificados quando necessário.",
+     "8. Local and external models",
+     "Local models run on your computer and can make mistakes, invent "
+     "information or answer inappropriately. External models and "
+     "services, if you enable them, receive the content sent to them and "
+     "follow their own rules. Do not make medical, legal, financial or "
+     "safety decisions based only on Myra; seek qualified professionals "
+     "when needed."),
+    ("9. Limites, sem garantia",
+     "A Myra é fornecida \"como está\", sem garantia de que funcionará "
+     "sem erros, de que estará sempre disponível ou de que servirá para "
+     "um fim específico. Na medida permitida pela lei aplicável, quem "
+     "desenvolve/distribui a Myra não se responsabiliza por perdas "
+     "indiretas decorrentes do uso, sem prejuízo de direitos que a lei "
+     "não permita excluir. Este texto busca ser claro e cuidadoso, mas "
+     "não garante proteção legal absoluta para nenhuma das partes.",
+     "9. Limits, no warranty",
+     "Myra is provided \"as is\", without warranty that it will work "
+     "error-free, always be available, or fit a particular purpose. To "
+     "the extent permitted by applicable law, those who develop/distribute "
+     "Myra are not liable for indirect losses arising from use, without "
+     "prejudice to rights that cannot be excluded by law. This text aims "
+     "to be clear and careful, but does not guarantee absolute legal "
+     "protection for any party."),
+    ("10. Atualizações e rollback",
+     "Atualizações podem mudar funções, corrigir erros e alterar estes "
+     "termos (com nova versão e novo aceite quando mudarem). A "
+     "atualização tenta preservar seus dados e fazer rollback se falhar, "
+     "mas cópias de segurança continuam sendo sua responsabilidade.",
+     "10. Updates and rollback",
+     "Updates may change features, fix errors and change these terms "
+     "(with a new version and new acceptance when they change). Updating "
+     "tries to preserve your data and roll back on failure, but backups "
+     "remain your responsibility."),
+    ("11. Exportar, apagar e encerrar",
+     "Você pode exportar seus dados locais, apagar memória/histórico/"
+     "configurações e desinstalar a Myra quando quiser. Apagar dados "
+     "locais não apaga automaticamente dados já enviados a serviços "
+     "externos; apague também nesses serviços se quiser.",
+     "11. Export, erase and stop",
+     "You can export your local data, erase memory/history/settings and "
+     "uninstall Myra anytime. Erasing local data does not automatically "
+     "erase data already sent to external services; erase it there too "
+     "if you wish."),
+    ("12. Mudanças destes termos",
+     "Se estes termos mudarem de forma relevante, a versão muda e a "
+     "Myra pede novo aceite antes de continuar. Se você não concordar, "
+     "não aceite e pare de usar; exporte/apague seus dados se quiser. "
+     "Para lançamento público ou comercial, recomenda-se revisão "
+     "jurídica destes termos na jurisdição de uso.",
+     "12. Changes to these terms",
+     "If these terms change materially, the version changes and Myra "
+     "asks for new acceptance before continuing. If you do not agree, do "
+     "not accept and stop using it; export/erase your data if you wish. "
+     "For a public or commercial launch, legal review of these terms in "
+     "the jurisdiction of use is recommended."),
+]
+
+
+def terms(lang="pt-BR") -> dict:
+    en = normalize_lang(lang) == "en"
+    return {
+        "version": TERMS_VERSION,
+        "app_version": VERSION,
+        "titulo": "Terms of Use and Consent" if en else
+                  "Termos de Uso e Consentimento",
+        "secoes": [{"titulo": s[2] if en else s[0],
+                    "texto": s[3] if en else s[1]} for s in _SECTIONS],
+    }
+
+
+def _consent_path():
+    return data_dir() / "consent.json"
+
+
+def _read_state() -> dict:
+    try:
+        data = json.loads(_consent_path().read_text(encoding="utf-8"))
+        return data if isinstance(data, dict) else {}
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _write_state(state: dict) -> None:
+    path = _consent_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2),
+                   encoding="utf-8")
+    tmp.replace(path)
+
+
+def consent_status() -> dict:
+    state = _read_state()
+    return {
+        "terms_version": TERMS_VERSION,
+        "accepted_version": state.get("accepted_terms_version"),
+        "accepted_at": state.get("accepted_at"),
+        "needs_acceptance": state.get("accepted_terms_version") != TERMS_VERSION,
+        "seen_app_version": state.get("seen_app_version"),
+    }
+
+
+def accept_terms(version: str) -> dict:
+    if str(version) != TERMS_VERSION:
+        return {"status": "erro",
+                "erro_pt": "Versão dos termos desatualizada. Recarregue e leia a versão atual.",
+                "erro_en": "Outdated terms version. Reload and read the current version."}
+    state = _read_state()
+    state["accepted_terms_version"] = TERMS_VERSION
+    state["accepted_at"] = time.time()
+    state["seen_app_version"] = VERSION
+    _write_state(state)
+    return {"status": "ok", **consent_status()}
+
+
+def welcome_popup(lang="pt-BR") -> dict:
+    """Pop-up na primeira vez e a cada atualização (versão nova)."""
+    en = normalize_lang(lang) == "en"
+    state = _read_state()
+    primeira = not state.get("seen_app_version")
+    atualizou = bool(state.get("seen_app_version")) and \
+        state.get("seen_app_version") != VERSION
+    consent = consent_status()
+    mostrar = primeira or atualizou or consent["needs_acceptance"]
+    key = "en" if en else "pt"
+    return {
+        "status": "ok",
+        "mostrar": mostrar,
+        "primeira_vez": primeira,
+        "atualizou": atualizou,
+        "versao": VERSION,
+        "terms_version": TERMS_VERSION,
+        "needs_acceptance": consent["needs_acceptance"],
+        "titulo": ("Welcome to Myra " if en else "Boas-vindas à Myra ") + VERSION,
+        "novidades": [cap[key][0] for cap in CAPABILITY_REGISTRY],
+        "termos": terms(lang),
+    }
+
+
+def mark_welcome_seen() -> dict:
+    state = _read_state()
+    state["seen_app_version"] = VERSION
+    _write_state(state)
+    return {"status": "ok", **consent_status()}

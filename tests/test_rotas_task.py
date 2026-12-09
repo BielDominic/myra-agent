@@ -32,7 +32,8 @@ class RotasTaskTestCase(unittest.TestCase):
         from tasks import cancel_state
         cancel_state.resetar()
         cancel_state.resetar_pausa()
-        self.client = TestClient(agent_module.app)
+        agent_module._hub.limpar()
+        self.client = TestClient(agent_module.app, headers={"Authorization": "Bearer test-local-token-for-unittest-only"})
 
     def tearDown(self):
         from tasks import cancel_state

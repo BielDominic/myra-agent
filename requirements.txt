@@ -1,4 +1,7 @@
-# MYRA - dependencias Python (venv Windows, Python 3.14)
+# MYRA - dependencias Python (venv; Windows Python 3.14 verificado)
+# macOS/Linux: use ./setup.sh (instala core + documentos na .venv;
+# visao/audio sao opcionais). Nao instale este arquivo inteiro no Mac:
+# torch/ultralytics sao pesados e itens so-Windows levam marcador.
 #
 # Instalar:  venv\Scripts\python.exe -m pip install -r requirements.txt
 # Nota: as versoes abaixo sao as verificadas no ambiente atual.
@@ -30,9 +33,9 @@ ultralytics==8.4.175
 
 # --- Controlo de PC / janelas / captura ---
 PyAutoGUI==0.9.54
-PyGetWindow==0.0.9
+PyGetWindow==0.0.9; sys_platform == 'win32'
 mss==10.2.0
-keyboard==0.13.5
+keyboard==0.13.5; sys_platform == 'win32'
 
 # --- Interface (widget opcional) ---
 pywebview==5.4

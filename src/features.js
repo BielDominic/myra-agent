@@ -14,7 +14,6 @@ const state = {
     dnd:     localStorage.getItem('myra-dnd')     === 'on',
     onTop:   localStorage.getItem('myra-ontop')   !== 'off',
     gpuMonitor: localStorage.getItem('myra-gpu-monitor') !== 'off',
-    color:   localStorage.getItem('myra-color')   || '#6366f1',
 };
 
 // ---------- Tamanhos ----------
@@ -50,22 +49,12 @@ function applyTheme() {
     if (btn) btn.textContent = state.theme === 'light' ? 'Tema claro' : 'Tema escuro';
 }
 
-// ---------- Cor ----------
-function shadeHex(hex, pct) {
-    const n = parseInt(hex.replace('#',''), 16);
-    const r = Math.min(255, ((n >> 16) & 255) + pct);
-    const g = Math.min(255, ((n >> 8)  & 255) + pct);
-    const b = Math.min(255, (n & 255)        + pct);
-    return '#' + [r,g,b].map(v => v.toString(16).padStart(2,'0')).join('');
-}
-function applyColor() {
-    document.documentElement.style.setProperty('--myra-accent', state.color);
-    document.documentElement.style.setProperty('--myra-accent-2', shadeHex(state.color, 25));
-    const input = document.getElementById('mascot-color');
-    if (input) input.value = state.color;
-}
-
 // ---------- Compacto ----------
+window.myraSetCompact = function(on) {
+    state.compact = !!on;
+    localStorage.setItem('myra-compact', state.compact ? 'on' : 'off');
+    applyCompact();
+};
 function applyCompact() {
     document.body.dataset.compact = state.compact ? 'on' : 'off';
     const btn = document.getElementById('btn-compact');
@@ -121,7 +110,7 @@ function fireConfetti() {
     if (state.dnd) return;
     const layer = document.getElementById('confetti-layer');
     if (!layer) return;
-    const colors = [state.color, '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#06b6d4'];
+    const colors = ['#ffffff', '#d4d4d4', '#a3a3a3', '#737373', '#e5e5e5', '#525252'];
     for (let i = 0; i < 40; i++) {
         const p = document.createElement('div');
         p.className = 'confetti-piece';
@@ -164,7 +153,7 @@ const particles = {
                 vx: Math.cos(a) * sp,
                 vy: Math.sin(a) * sp,
                 life: 1.0,
-                color: state.color,
+                color: '#e5e5e5',
             });
         }
     },
@@ -210,29 +199,13 @@ async function pollGpu() {
     } catch (e) { /* silencio */ }
 }
 
-// ---------- Cursor tracking (olhos seguem mouse global) ----------
-let _eyeLerp = { ox: 0, oy: 0 };
-let _cursorTrackingInFlight = false;
-
+// ---------- Cursor tracking (olhos do Orb seguem o mouse global) ----------
 async function trackGlobalCursor() {
     try {
         const pos = await _invoke('get_cursor_relative_to_window');
         if (!pos || !pos.ok) return;
-
-        const maxOffset = 3.5;
-        const dist = Math.max(1, pos.dist || 1);
-        const factor = Math.min(dist / 200, 1);
-        const rawOx = (pos.dx / dist) * maxOffset * factor;
-        const rawOy = (pos.dy / dist) * maxOffset * factor;
-
-        _eyeLerp.ox = _eyeLerp.ox * 0.65 + rawOx * 0.35;
-        _eyeLerp.oy = _eyeLerp.oy * 0.65 + rawOy * 0.35;
-
-        document.querySelectorAll('.mascot:not(.done):not(.error):not(.sleeping)').forEach(m => {
-            m.querySelectorAll('.eye').forEach(eye => {
-                eye.style.transform = "translate(" + _eyeLerp.ox.toFixed(2) + "px, " + _eyeLerp.oy.toFixed(2) + "px)";
-            });
-        });
+        document.querySelectorAll('.view.active myra-orb')
+            .forEach(orb => orb._trackGlobalCursor?.(pos.dx, pos.dy));
     } catch (e) { /* silencio */ }
 }
 
@@ -299,10 +272,10 @@ function bindButtons() {
         closeSettings();
     });
 
-    // Botao fechar widget -> fecha app
+    // Fechar o widget fecha a janela; a tarefa continua no backend
+    // (cancelar é um controle próprio, com confirmação).
     document.getElementById('btn-close-widget')?.addEventListener('click', async (e) => {
         e.stopPropagation();
-        await _invoke('cancel_task').catch(() => {});
         window.__TAURI__.window.getCurrentWindow().close();
     });
 
@@ -352,12 +325,6 @@ function bindButtons() {
         applyDnd(); playSound('pop');
     });
 
-    // Cor do mascote
-    document.getElementById('mascot-color')?.addEventListener('input', (e) => {
-        state.color = e.target.value;
-        localStorage.setItem('myra-color', state.color);
-        applyColor();
-    });
 }
 
 // ---------- Opacidade ----------
@@ -392,7 +359,6 @@ window.__myraResize = function(mode) {
 // ---------- Init ----------
 window.addEventListener('DOMContentLoaded', () => {
     applyTheme();
-    applyColor();
     applyCompact();
     applyDnd();
     applyOnTop();

@@ -29,9 +29,10 @@ def test_overlay_visibility_requires_explicit_computer_activity():
 
 def test_computer_activity_is_limited_to_browser_and_desktop_tools():
     task_js = (ROOT / "tasks" / "simple_task.py").read_text(encoding="utf-8")
-    backend = (ROOT / "agent.py").read_text(encoding="utf-8")
+    backend = ((ROOT / "agent.py").read_text(encoding="utf-8")
+               + (ROOT / "tasks" / "execution.py").read_text(encoding="utf-8"))
     assert "def _is_computer_activity_tool(name: str)" in task_js
     assert '("browser_", "pc_", "vision_", "computer_", "mouse_", "keyboard_", "desktop_")' in task_js
     assert 'computer_activity=_is_computer_activity_tool(ferramenta)' in task_js
     assert '"computer_activity": False' in backend
-    assert 'kwargs.setdefault("computer_activity", False)' in backend
+    assert 'setdefault("computer_activity", False)' in backend

@@ -28,7 +28,33 @@ mod win32 {
     }
 }
 
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
+mod win32 {
+    // Cursor global no macOS via CoreGraphics (sem crate extra):
+    // CGEventCreate(NULL) + CGEventGetLocation devolve pontos lógicos
+    // com origem no canto superior esquerdo da tela principal.
+    #[derive(Default, Clone, Copy)]
+    pub struct POINT { pub x: i32, pub y: i32 }
+    #[repr(C)]
+    struct CGPoint { x: f64, y: f64 }
+    #[link(name = "ApplicationServices", kind = "framework")]
+    extern "C" {
+        fn CGEventCreate(source: *const std::ffi::c_void) -> *mut std::ffi::c_void;
+        fn CGEventGetLocation(event: *mut std::ffi::c_void) -> CGPoint;
+        fn CFRelease(cf: *mut std::ffi::c_void);
+    }
+    pub fn cursor_pos() -> POINT {
+        unsafe {
+            let event = CGEventCreate(std::ptr::null());
+            if event.is_null() { return POINT::default(); }
+            let loc = CGEventGetLocation(event);
+            CFRelease(event);
+            POINT { x: loc.x as i32, y: loc.y as i32 }
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "macos")))]
 mod win32 {
     #[derive(Default, Clone, Copy)]
     pub struct POINT { pub x: i32, pub y: i32 }
@@ -74,9 +100,10 @@ fn resize_window(window: tauri::Window, width: u32, height: u32) -> Result<(), S
 #[tauri::command]
 fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
     let (width, height) = match size.as_str() {
-        "idle" | "pill" => (200.0, 44.0),
-        "running" | "done" | "error" => (340.0, 260.0),
-        "compact" => (90.0, 44.0),
+        "idle" => (300.0, 92.0),
+        "pill" => (252.0, 44.0),
+        "running" | "done" | "error" => (340.0, 340.0),
+        "compact" => (84.0, 44.0),
         _ => return Err(format!("unknown widget size: {size}")),
     };
     window
@@ -126,8 +153,17 @@ fn get_cursor_relative_to_window(app: tauri::AppHandle) -> serde_json::Value {
         Ok(s) => s,
         Err(_) => return serde_json::json!({ "ok": false, "error": "tamanho indisponivel" }),
     };
-    let dx = cursor.x - (position.x + size.width as i32 / 2);
-    let dy = cursor.y - (position.y + size.height as i32 / 2);
+    #[cfg(target_os = "macos")]
+    let (cx, cy) = {
+        let scale = win.scale_factor().unwrap_or(1.0);
+        ((position.x as f64 / scale) as i32 + (size.width as f64 / scale / 2.0) as i32,
+         (position.y as f64 / scale) as i32 + (size.height as f64 / scale / 2.0) as i32)
+    };
+    #[cfg(not(target_os = "macos"))]
+    let (cx, cy) = (position.x + size.width as i32 / 2,
+                    position.y + size.height as i32 / 2);
+    let dx = cursor.x - cx;
+    let dy = cursor.y - cy;
     let dist = ((dx as f64 * dx as f64) + (dy as f64 * dy as f64)).sqrt();
     serde_json::json!({ "ok": true, "dx": dx, "dy": dy, "dist": dist, "win_w": size.width, "win_h": size.height })
 }
@@ -150,6 +186,38 @@ fn set_overlay_visible(app: tauri::AppHandle, visible: bool) -> Result<(), Strin
     Ok(())
 }
 
+
+// Token local criado pelo backend fora do repositório. O widget apenas lê o
+// mesmo arquivo (ou MYRA_LOCAL_TOKEN) para autenticar suas chamadas locais.
+fn local_token() -> Result<String, String> {
+    if let Ok(token) = std::env::var("MYRA_LOCAL_TOKEN") {
+        let token = token.trim().to_string();
+        if !token.is_empty() { return Ok(token); }
+    }
+    let path = if let Ok(configured) = std::env::var("MYRA_LOCAL_TOKEN_FILE") {
+        std::path::PathBuf::from(configured)
+    } else if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        std::path::PathBuf::from(local_app_data).join("Myra").join("local_token")
+    } else {
+        let home = std::env::var("HOME").map_err(|_| "HOME indisponivel".to_string())?;
+        std::path::PathBuf::from(home).join(".local").join("share").join("myra").join("local_token")
+    };
+    let token = std::fs::read_to_string(path)
+        .map_err(|_| "token local ainda nao criado; inicie o backend".to_string())?
+        .trim()
+        .to_string();
+    if token.len() < 32 { return Err("token local invalido".to_string()); }
+    Ok(token)
+}
+
+#[tauri::command]
+fn get_local_token() -> Result<String, String> { local_token() }
+
+fn powershell_auth_header() -> Result<String, String> {
+    let token = local_token()?.replace(''', "''");
+    Ok(format!("-Headers @{{ Authorization = 'Bearer {}' }}", token))
+}
+
 // ============================================================
 // IPC: task status
 // ============================================================
@@ -157,14 +225,15 @@ fn set_overlay_visible(app: tauri::AppHandle, visible: bool) -> Result<(), Strin
 #[tauri::command]
 async fn get_task_status() -> Result<serde_json::Value, String> {
     let url = "http://127.0.0.1:8000/task_status";
+    let auth = powershell_auth_header()?;
     let response = std::thread::spawn(move || {
         std::process::Command::new("powershell")
             .args([
                 "-NoProfile",
                 "-Command",
                 &format!(
-                    "(Invoke-WebRequest -Uri '{}' -UseBasicParsing -TimeoutSec 3).Content",
-                    url
+                    "(Invoke-WebRequest -Uri '{}' {} -UseBasicParsing -TimeoutSec 3).Content",
+                    url, auth
                 ),
             ])
             .output()
@@ -186,14 +255,15 @@ async fn get_task_status() -> Result<serde_json::Value, String> {
 #[tauri::command]
 async fn cancel_task() -> Result<serde_json::Value, String> {
     let url = "http://127.0.0.1:8000/task_cancel";
+    let auth = powershell_auth_header()?;
     let response = std::thread::spawn(move || {
         std::process::Command::new("powershell")
             .args([
                 "-NoProfile",
                 "-Command",
                 &format!(
-                    "(Invoke-WebRequest -Uri '{}' -Method POST -UseBasicParsing -TimeoutSec 3).Content",
-                    url
+                    "(Invoke-WebRequest -Uri '{}' -Method POST {} -UseBasicParsing -TimeoutSec 3).Content",
+                    url, auth
                 ),
             ])
             .output()
@@ -217,6 +287,11 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
         .setup(|app| {
+            // Orb/widget sempre acima dos outros apps enquanto a Myra
+            // estiver aberta, sem roubar foco (focus=false no conf).
+            if let Some(main) = app.get_webview_window("main") {
+                main.set_always_on_top(true)?;
+            }
             if let Some(overlay) = app.get_webview_window("overlay") {
                 // Native click-through: the transparent window never blocks real clicks.
                 overlay.set_ignore_cursor_events(true)?;
@@ -235,7 +310,8 @@ pub fn run() {
             get_cursor_relative_to_window,
             get_mouse_pos,
             set_ignore_cursor_events,
-            set_overlay_visible
+            set_overlay_visible,
+            get_local_token
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");
