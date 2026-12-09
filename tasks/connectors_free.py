@@ -200,3 +200,187 @@ def connectors_status():
             status[name]["setup_pt"] = pt
             status[name]["setup_en"] = en
     return status
+
+
+# ------------------------------------------------- plugins de um clique
+def youtube_transcript(url_ou_id, lang="pt"):
+    """Transcrição real de vídeo do YouTube (sem chave).
+
+    Usa youtube-transcript-api quando instalado; o instalador de plugins
+    baixa a dependência automaticamente.
+    """
+    texto = str(url_ou_id or "").strip()
+    m = re.search(r"(?:v=|youtu\.be/|shorts/|embed/)([A-Za-z0-9_-]{6,})", texto)
+    video_id = m.group(1) if m else texto
+    if not re.fullmatch(r"[A-Za-z0-9_-]{6,}", video_id):
+        raise ValueError("informe o link ou o código do vídeo do YouTube")
+    from youtube_transcript_api import YouTubeTranscriptApi
+    api = YouTubeTranscriptApi()
+    try:
+        fetched = api.fetch(video_id, languages=[lang, "pt-BR", "pt", "en"])
+    except Exception:
+        fetched = api.fetch(video_id)
+    trechos = []
+    for item in fetched:
+        trechos.append({
+            "inicio": getattr(item, "start", None),
+            "texto": getattr(item, "text", str(item)),
+        })
+    return {"video_id": video_id, "trechos": trechos,
+            "texto": " ".join(t["texto"] for t in trechos)}
+
+
+def media_process(caminho, acao="miniatura", largura=640):
+    """Foto/vídeo local: miniatura/redimensionar/converter (Pillow/ffmpeg)."""
+    origem = Path(str(caminho)).expanduser()
+    if not origem.is_file():
+        raise ValueError("arquivo não encontrado")
+    destino_dir = origem.parent / "myra-media"
+    destino_dir.mkdir(exist_ok=True)
+    if origem.suffix.lower() in {".mp4", ".mov", ".mkv", ".webm", ".avi"}:
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise RuntimeError("ffmpeg não instalado (o instalador do plugin cuida disso)")
+        if acao == "miniatura":
+            destino = destino_dir / (origem.stem + "-capa.jpg")
+            cmd = [ffmpeg, "-y", "-i", str(origem), "-frames:v", "1", str(destino)]
+        else:
+            destino = destino_dir / (origem.stem + "-convertido.mp4")
+            cmd = [ffmpeg, "-y", "-i", str(origem), "-vf",
+                   f"scale={int(largura)}:-2", str(destino)]
+        out = subprocess.run(cmd, capture_output=True, text=True, timeout=600)
+        if out.returncode != 0 or not destino.is_file():
+            raise RuntimeError("ffmpeg falhou: " + (out.stderr or "")[-300:])
+        return {"arquivo": str(destino), "acao": acao}
+    from PIL import Image
+    with Image.open(origem) as img:
+        img = img.convert("RGB")
+        if acao in ("miniatura", "redimensionar"):
+            img.thumbnail((int(largura), int(largura)))
+        destino = destino_dir / (origem.stem + f"-{acao}.jpg")
+        img.save(destino, "JPEG", quality=88)
+    return {"arquivo": str(destino), "acao": acao,
+            "largura": img.width, "altura": img.height}
+
+
+_PRECO_RE = re.compile(
+    r"(?:R\$|US\$|€|£|\$)\s*([0-9]{1,3}(?:[.,][0-9]{3})*(?:[.,][0-9]{2})|[0-9]+(?:[.,][0-9]{2})?)")
+
+
+def extrair_precos(html: str) -> list[float]:
+    precos = []
+    for bruto in _PRECO_RE.findall(html or ""):
+        valor = bruto.replace(".", "").replace(",", ".") \
+            if "," in bruto else bruto
+        try:
+            numero = float(valor)
+        except ValueError:
+            continue
+        if 0 < numero < 10_000_000:
+            precos.append(numero)
+    return sorted(set(precos))
+
+
+def _watch_file() -> Path:
+    base = os.environ.get("MYRA_DATA_DIR", "").strip()
+    root = Path(base).expanduser() if base else \
+        Path.home() / ".local" / "share" / "myra"
+    root.mkdir(parents=True, exist_ok=True)
+    return root / "monitores.json"
+
+
+def _watches() -> list:
+    try:
+        return json.loads(_watch_file().read_text(encoding="utf-8"))
+    except Exception:
+        return []
+
+
+def _save_watches(items):
+    _watch_file().write_text(json.dumps(items, ensure_ascii=False, indent=2),
+                             encoding="utf-8")
+
+
+def monitor_create(tipo, titulo, url, preco_alvo=None):
+    """Cria monitor de preço (geral ou voo) sobre uma página real.
+
+    Honesto: lê os preços publicados na página indicada (loja, buscador de
+    voos etc.). Sem página, não inventa preço.
+    """
+    if tipo not in ("preco", "voo"):
+        raise ValueError("tipo deve ser 'preco' ou 'voo'")
+    if not str(url).startswith(("http://", "https://")):
+        raise ValueError("informe o link da página do produto/voo")
+    items = _watches()
+    item = {"id": f"mon-{len(items) + 1}-{int(__import__('time').time())}",
+            "tipo": tipo, "titulo": str(titulo or url)[:120], "url": str(url),
+            "preco_alvo": float(preco_alvo) if preco_alvo else None,
+            "ultimo_preco": None, "historico": []}
+    items.append(item)
+    _save_watches(items)
+    return item
+
+
+def monitor_check(monitor_id=None):
+    """Verifica agora os monitores (ou um) e registra o menor preço real."""
+    import time as _time
+    items = _watches()
+    resultados = []
+    for item in items:
+        if monitor_id and item["id"] != monitor_id:
+            continue
+        req = urllib.request.Request(item["url"], headers=UA)
+        with urllib.request.urlopen(req, timeout=25) as response:
+            html = response.read(2_000_000).decode("utf-8", "replace")
+        precos = extrair_precos(html)
+        menor = precos[0] if precos else None
+        item["ultimo_preco"] = menor
+        item["historico"].append({"ts": _time.time(), "preco": menor})
+        item["historico"] = item["historico"][-100:]
+        resultados.append({**item, "precos_encontrados": len(precos),
+                           "atingiu_alvo": bool(
+                               menor is not None and item.get("preco_alvo")
+                               and menor <= item["preco_alvo"])})
+    _save_watches(items)
+    return resultados
+
+
+def monitor_list():
+    return _watches()
+
+
+def instagram_status():
+    """Estado real da autopostagem: exige conta/token do próprio usuário."""
+    token = os.environ.get("MYRA_INSTAGRAM_ACCESS_TOKEN", "").strip()
+    conta = os.environ.get("MYRA_INSTAGRAM_USER_ID", "").strip()
+    if not token or not conta:
+        return {"conectado": False,
+                "motivo": "falta ligar a sua conta do Instagram (token e ID da conta profissional)"}
+    data = _get_json("https://graph.facebook.com/v21.0/me?fields=id,username"
+                     f"&access_token={urllib.parse.quote(token)}")
+    return {"conectado": True, "usuario": data.get("username"),
+            "id": data.get("id")}
+
+
+def instagram_publish(image_url, legenda=""):
+    """Publica foto pela API oficial (Graph) com o token do usuário."""
+    token = os.environ.get("MYRA_INSTAGRAM_ACCESS_TOKEN", "").strip()
+    conta = os.environ.get("MYRA_INSTAGRAM_USER_ID", "").strip()
+    if not token or not conta:
+        raise RuntimeError(
+            "ligue primeiro a sua conta do Instagram no plugin "
+            "(conta profissional + token da Meta)")
+    if not str(image_url).startswith(("http://", "https://")):
+        raise ValueError("a API oficial exige o link público da imagem")
+    def _post(path, params):
+        body = urllib.parse.urlencode(params).encode()
+        req = urllib.request.Request(
+            "https://graph.facebook.com/v21.0/" + path, data=body,
+            headers=UA, method="POST")
+        with urllib.request.urlopen(req, timeout=60) as response:
+            return json.loads(response.read().decode("utf-8"))
+    container = _post(f"{conta}/media", {
+        "image_url": image_url, "caption": legenda, "access_token": token})
+    publicado = _post(f"{conta}/media_publish", {
+        "creation_id": container["id"], "access_token": token})
+    return {"publicado": True, "media_id": publicado.get("id")}

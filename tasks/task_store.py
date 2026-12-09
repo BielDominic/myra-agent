@@ -52,6 +52,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     resultado_final TEXT,
     erro            TEXT,
     run_id          TEXT,
+    origem          TEXT,
+    fase            TEXT,
     criado_em       REAL NOT NULL,
     atualizado_em   REAL NOT NULL,
     terminado_em    REAL
@@ -63,6 +65,7 @@ CREATE TABLE IF NOT EXISTS task_eventos (
     passo     INTEGER,
     tipo      TEXT NOT NULL,
     detalhe   TEXT,
+    dados     TEXT,
     criado_em REAL NOT NULL
 );
 
@@ -102,6 +105,15 @@ def _connect() -> sqlite3.Connection:
             with _lock:
                 if caminho not in _initialized_paths:
                     conn.executescript(_SCHEMA)
+                    # Migração aditiva (origem/fase/dados) para bancos antigos.
+                    for tabela, coluna, tipo in (
+                            ("tasks", "origem", "TEXT"), ("tasks", "fase", "TEXT"),
+                            ("task_eventos", "dados", "TEXT")):
+                        cols = {r[1] for r in conn.execute(
+                            f"PRAGMA table_info({tabela})")}
+                        if coluna not in cols:
+                            conn.execute(
+                                f"ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}")
                     conn.commit()
                     _initialized_paths.add(caminho)
     except Exception:
@@ -150,6 +162,8 @@ def _row_para_dict(row: sqlite3.Row, com_historico: bool = True) -> dict:
         "resultado_final": row["resultado_final"],
         "erro": row["erro"],
         "run_id": row["run_id"],
+        "origem": row["origem"] if "origem" in row.keys() else None,
+        "fase": row["fase"] if "fase" in row.keys() else None,
         "criado_em": row["criado_em"],
         "atualizado_em": row["atualizado_em"],
         "terminado_em": row["terminado_em"],
@@ -163,7 +177,7 @@ def _row_para_dict(row: sqlite3.Row, com_historico: bool = True) -> dict:
 # API principal
 # ------------------------------------------------------------
 
-def criar_task(objetivo: str, max_passos: int = 15, task_id: str | None = None) -> dict:
+def criar_task(objetivo: str, max_passos: int = 15, task_id: str | None = None, origem: str | None = None) -> dict:
     """Cria (ou recria) o registo de uma task e devolve o dict persistido."""
     if not objetivo or not str(objetivo).strip():
         raise ValueError("objetivo vazio")
@@ -175,17 +189,19 @@ def criar_task(objetivo: str, max_passos: int = 15, task_id: str | None = None) 
             conn.execute(
                 """
                 INSERT INTO tasks (task_id, objetivo, max_passos, passo_atual, estado,
-                                   historico, resultado_final, erro, run_id,
+                                   historico, resultado_final, erro, run_id, origem,
                                    criado_em, atualizado_em, terminado_em)
-                VALUES (?, ?, ?, 0, ?, '[]', NULL, NULL, ?, ?, ?, NULL)
+                VALUES (?, ?, ?, 0, ?, '[]', NULL, NULL, ?, ?, ?, ?, NULL)
                 ON CONFLICT(task_id) DO UPDATE SET
                     objetivo = excluded.objetivo,
                     max_passos = excluded.max_passos,
                     estado = excluded.estado,
                     run_id = excluded.run_id,
+                    origem = COALESCE(excluded.origem, tasks.origem),
                     atualizado_em = excluded.atualizado_em
                 """,
-                (tid, str(objetivo), int(max_passos), ESTADO_EM_EXECUCAO, RUN_ID, agora, agora),
+                (tid, str(objetivo), int(max_passos), ESTADO_EM_EXECUCAO, RUN_ID,
+                 origem, agora, agora),
             )
             conn.commit()
         finally:
@@ -202,6 +218,8 @@ def salvar_task(
     resultado_final: str | None = None,
     erro: str | None = None,
     terminado: bool = False,
+    origem: str | None = None,
+    fase: str | None = None,
 ) -> dict | None:
     """Atualiza os campos informados de uma task. Campos None sao ignorados.
 
@@ -229,6 +247,12 @@ def salvar_task(
     if erro is not None:
         campos.append("erro = ?")
         valores.append(str(erro))
+    if origem is not None:
+        campos.append("origem = ?")
+        valores.append(str(origem))
+    if fase is not None:
+        campos.append("fase = ?")
+        valores.append(str(fase))
     if terminado:
         campos.append("terminado_em = ?")
         valores.append(_agora())
@@ -252,7 +276,8 @@ def salvar_task(
 
 
 def registrar_evento(
-    task_id: str, tipo: str, detalhe: str = "", passo: int | None = None
+    task_id: str, tipo: str, detalhe: str = "", passo: int | None = None,
+    dados: dict | None = None
 ) -> None:
     """Grava um evento de auditoria da task (inicio, passo, recuperacao, erro...)."""
     if not task_id:
@@ -261,9 +286,10 @@ def registrar_evento(
         conn = _connect()
         try:
             conn.execute(
-                "INSERT INTO task_eventos (task_id, passo, tipo, detalhe, criado_em) "
-                "VALUES (?, ?, ?, ?, ?)",
-                (task_id, passo, str(tipo), str(detalhe)[:2000], _agora()),
+                "INSERT INTO task_eventos (task_id, passo, tipo, detalhe, dados, criado_em) "
+                "VALUES (?, ?, ?, ?, ?, ?)",
+                (task_id, passo, str(tipo), str(detalhe)[:2000],
+                 _dumps(dados) if dados is not None else None, _agora()),
             )
             conn.commit()
         finally:
@@ -275,13 +301,42 @@ def listar_eventos(task_id: str, limite: int = 100) -> list[dict]:
         conn = _connect()
         try:
             linhas = conn.execute(
-                "SELECT passo, tipo, detalhe, criado_em FROM task_eventos "
+                "SELECT id, passo, tipo, detalhe, dados, criado_em FROM task_eventos "
                 "WHERE task_id = ? ORDER BY id ASC LIMIT ?",
                 (task_id, int(limite)),
             ).fetchall()
         finally:
             conn.close()
-    return [dict(linha) for linha in linhas]
+    eventos = []
+    for linha in linhas:
+        item = dict(linha)
+        item["dados"] = _loads(item.get("dados"), None)
+        eventos.append(item)
+    return eventos
+
+
+def listar_eventos_desde(seq: int, limite: int = 200) -> list[dict]:
+    """Eventos de execução com seq maior que o dado (replay SSE).
+
+    O seq vive dentro de `dados` (JSON do hub); eventos antigos sem dados
+    são ignorados aqui, mas continuam na timeline da tarefa.
+    """
+    with _lock:
+        conn = _connect()
+        try:
+            linhas = conn.execute(
+                "SELECT id, task_id, passo, tipo, detalhe, dados, criado_em "
+                "FROM task_eventos WHERE dados IS NOT NULL ORDER BY id DESC LIMIT ?",
+                (max(int(limite) * 5, 500),),
+            ).fetchall()
+        finally:
+            conn.close()
+    eventos = []
+    for linha in reversed(linhas):
+        dados = _loads(linha["dados"], None)
+        if isinstance(dados, dict) and int(dados.get("seq") or 0) > int(seq):
+            eventos.append(dados)
+    return eventos[-int(limite):]
 
 
 def carregar_task(task_id: str) -> dict | None:

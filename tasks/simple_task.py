@@ -7,7 +7,8 @@ Cada iteracao: LLM decide 1 passo -> executa -> observa -> verifica -> repete.
 Integrado com o widget: notifica passo_atual, passo_num, historico.
 """
 import json
-from tasks.cancel_state import esta_cancelada, esta_pausada, resetar, resetar_pausa
+from tasks.cancel_state import (definir_tarefa_corrente, esta_cancelada,
+                               esta_pausada, resetar, resetar_pausa)
 from tasks import autonomy, task_store
 from tasks import structured_memory
 from tasks import intent_router
@@ -734,6 +735,7 @@ def executar_task(
     historico: list | None = None,
     passo_inicial: int = 1,
     persistir: bool = True,
+    origem: str = "sistema",
 ) -> dict:
     """Loop adaptativo completo: decide -> executa -> observa -> verifica ->
     recupera -> persiste.
@@ -779,7 +781,8 @@ def executar_task(
     # Cria (ou reaproveita) o registo persistido da task.
     if persistir and not task_id:
         try:
-            registo = task_store.criar_task(objetivo, max_passos=max_passos)
+            registo = task_store.criar_task(objetivo, max_passos=max_passos,
+                                            origem=origem)
             task_id = registo["task_id"]
             _evento(task_id, "inicio", f"objetivo: {objetivo[:300]}")
         except Exception as e:
@@ -790,13 +793,16 @@ def executar_task(
 
     # Publica o ID persistido no widget para que pausar/retomar use o registro certo.
     # O ID tempor?rio criado por /task_simple n?o ? o task_id do SQLite.
-    _widget_notify(task_id=task_id, passo_total=max_passos, state="running", computer_activity=False)
+    definir_tarefa_corrente(task_id)
+    _widget_notify(task_id=task_id, passo_total=max_passos, state="running",
+                   fase="planejando", origem=origem, objetivo=objetivo,
+                   computer_activity=False)
 
     for passo_num in range(passo_inicial, max_passos + 1):
         # Checa cancelamento antes de cada passo
         if esta_cancelada():
             print("[TASK] cancelada pelo usuario - abortando")
-            _widget_notify(state="idle")
+            _widget_notify(task_id=task_id, fase="cancelada", state="idle")
             _persistir(task_id, estado=task_store.ESTADO_CANCELADO, terminado=True)
             _evento(task_id, "cancelada", "cancelada pelo usuario", passo=passo_num)
             return _resposta("cancelado", objetivo, historico, task_id)
@@ -804,7 +810,7 @@ def executar_task(
         # FASE 26 - pausa: guarda o estado e devolve o controle sem perder contexto
         if esta_pausada():
             print("[TASK] pausada pelo usuario - estado persistido")
-            _widget_notify(passo_atual="PAUSADO", state="running")
+            _widget_notify(task_id=task_id, passo_atual="PAUSADO", fase="pausada", state="running")
             _persistir(task_id, estado=task_store.ESTADO_PAUSADO, passo_atual=len(historico))
             _evento(task_id, "pausada", "pausa solicitada pelo usuario", passo=passo_num)
             return _resposta(
@@ -817,14 +823,15 @@ def executar_task(
 
         # Notifica o widget: novo passo
         _widget_notify(
+            task_id=task_id, fase="planejando",
             passo_num=passo_num,
-            historico=[{"ferramenta": h["ferramenta"]} for h in historico],
+            historico=[{"ferramenta": h["ferramenta"], "ok": h.get("ok")} for h in historico],
             computer_activity=False,
         )
 
         if esta_cancelada():
             print("[TASK] cancelada antes de decidir")
-            _widget_notify(state="idle")
+            _widget_notify(task_id=task_id, fase="cancelada", state="idle")
             _persistir(task_id, estado=task_store.ESTADO_CANCELADO, terminado=True)
             _evento(task_id, "cancelada", "cancelada antes de decidir", passo=passo_num)
             return _resposta("cancelado", objetivo, historico, task_id)
@@ -926,14 +933,14 @@ def executar_task(
 
             if esta_cancelada():
                 print("[TASK] cancelada antes de executar ferramenta")
-                _widget_notify(state="idle")
+                _widget_notify(task_id=task_id, fase="cancelada", state="idle")
                 _persistir(task_id, estado=task_store.ESTADO_CANCELADO, terminado=True)
                 _evento(task_id, "cancelada", "cancelada antes de executar", passo=passo_num)
                 return _resposta("cancelado", objetivo, historico, task_id)
 
             if esta_pausada():
                 print("[TASK] pausada antes de executar ferramenta")
-                _widget_notify(passo_atual="PAUSADO", state="running")
+                _widget_notify(task_id=task_id, passo_atual="PAUSADO", fase="pausada", state="running")
                 _persistir(task_id, estado=task_store.ESTADO_PAUSADO, passo_atual=len(historico))
                 _evento(task_id, "pausada", "pausa antes de executar", passo=passo_num)
                 return _resposta("pausado", objetivo, historico, task_id, passo_atual=len(historico))
@@ -994,13 +1001,24 @@ def executar_task(
                 break
 
             # Notifica o widget: qual ferramenta ta rodando AGORA
-            _widget_notify(passo_atual=ferramenta, state="running", computer_activity=_is_computer_activity_tool(ferramenta))
+            _widget_notify(task_id=task_id, passo_atual=ferramenta, ferramenta=ferramenta,
+                           fase="executando", passo_num=passo_num, state="running",
+                           computer_activity=_is_computer_activity_tool(ferramenta))
 
             r = _executar_passo(ferramenta, args)
+            _res = r.get("resultado") if isinstance(r.get("resultado"), dict) else {}
+            if str(_res.get("status") or "").lower() == "aguardando":
+                _widget_notify(task_id=task_id, fase="aguardando_aprovacao",
+                               pergunta=str(_res.get("result") or "Aguardando sua aprovação"),
+                               state="question")
+            elif str(_res.get("status") or "").lower() in ("pergunta", "question"):
+                _widget_notify(task_id=task_id, fase="aguardando_resposta",
+                               pergunta=str(_res.get("pergunta") or _res.get("result") or ""),
+                               state="question")
 
             # FASE 26 - observar o resultado (se a ferramenta muda estado)
             observacao = _observar(objetivo, ferramenta, args, r["resultado"], r["erro"])
-            _widget_notify(computer_activity=False)
+            _widget_notify(task_id=task_id, computer_activity=False)
             if observacao:
                 print(f"[OBSERVER] sucesso={observacao.get('sucesso')} "
                       f"objetivo_atingido={observacao.get('objetivo_atingido')} "
@@ -1058,7 +1076,8 @@ def executar_task(
 
             # Notifica o widget: historico atualizado
             _widget_notify(
-                historico=[{"ferramenta": h["ferramenta"]} for h in historico],
+                task_id=task_id, fase="executando",
+                historico=[{"ferramenta": h["ferramenta"], "ok": h.get("ok")} for h in historico],
                 state="running",
             )
 
@@ -1098,6 +1117,8 @@ def executar_task(
             terminado=True,
         )
         _evento(task_id, "falhou", erro_encerramento)
+        _widget_notify(task_id=task_id, fase="falhou", state="error",
+                       erro=erro_encerramento)
         return _resposta(
             "falhou", objetivo, historico, task_id,
             resultado_final=None,
@@ -1115,6 +1136,8 @@ def executar_task(
         terminado=True,
     )
     _evento(task_id, "concluida", motivo_encerramento or "sintese final")
+    _widget_notify(task_id=task_id, fase="concluida", state="done",
+                   resultado=resultado_final)
 
     return _resposta(
         "ok", objetivo, historico, task_id,
@@ -1163,9 +1186,10 @@ def retomar_task(task_id: str, max_passos: int | None = None) -> dict:
     if estado == task_store.ESTADO_INTERROMPIDO:
         _evento(task_id, "retomada_apos_interrupcao", registo.get("erro") or "")
 
-    # Retomar significa voltar a rodar: limpa cancelamento e pausa.
-    resetar()
-    resetar_pausa()
+    # Retomar significa voltar a rodar: limpa cancelamento e pausa
+    # só desta tarefa (outras tarefas não são afetadas).
+    resetar(task_id)
+    resetar_pausa(task_id)
 
     historico = registo.get("historico") or []
     total = max_passos or registo.get("max_passos") or MAX_PASSOS_PADRAO

@@ -58,8 +58,8 @@ CAPABILITY_REGISTRY = (
      "en": ("Notifications and daily summary", "Local notifications and a daily summary (due routines, approvals, resumable tasks)."), "requires": None},
     {"id": "backup", "pt": ("Backup sem segredos", "Exportar/importar rotinas, notificações, plugins e memórias em JSON, sem segredos."),
      "en": ("Secret-free backup", "Export/import routines, notifications, plugins and memories as JSON, without secrets."), "requires": None},
-    {"id": "plugins", "pt": ("Biblioteca de plugins", "Catálogo gratuito com escopos, hash e licença; instalar, ativar, desativar, importar, rollback e desinstalar."),
-     "en": ("Plugin library", "Free catalog with scopes, hash and license; install, enable, disable, import, rollback and uninstall."), "requires": None},
+    {"id": "plugins", "pt": ("Biblioteca de plugins", "Um clique instala: a Myra baixa e configura dependências (Ollama, Docker, modelos, ffmpeg), testa e só marca pronto quando funciona; falha explica em linguagem simples e desfaz. Inclui YouTube, Instagram, vídeo/foto e monitores de preço/voo."),
+     "en": ("Plugin library", "One click installs: Myra downloads and sets up dependencies (Ollama, Docker, models, ffmpeg), tests, and only marks ready when it works; failures explain in plain language and roll back. Includes YouTube, Instagram, video/photo and price/flight monitors."), "requires": None},
     {"id": "connectors", "pt": ("Conectores gratuitos", "RSS, Wikipedia, OpenStreetMap, GitHub público e Ollama local sem chave; outros conectores pedem as credenciais do próprio usuário."),
      "en": ("Free connectors", "RSS, Wikipedia, OpenStreetMap, public GitHub and local Ollama with no key; other connectors ask for the user's own credentials."), "requires": None},
     {"id": "meeting-notes", "pt": ("Notas de reunião", "Transformar transcrição em resumo e ações, com opção de salvar na memória."),
@@ -68,8 +68,8 @@ CAPABILITY_REGISTRY = (
      "en": ("Smart clipboard", "Summarize, fix, translate or turn copied text into a task."), "requires": None},
     {"id": "screen-context", "pt": ("Contexto de tela sob demanda", "Descrever a tela só depois de confirmação explícita do usuário, a cada pedido."),
      "en": ("On-demand screen context", "Describe the screen only after the user's explicit confirmation, on every request."), "requires": "windows"},
-    {"id": "telegram", "pt": ("Bot do Telegram", "Controlar e conversar pelo Telegram com allowlist de chats do próprio usuário."),
-     "en": ("Telegram bot", "Control and chat via Telegram with the user's own chat allowlist."), "requires": "telegram"},
+    {"id": "telegram", "pt": ("Bot do Telegram", "Cada usuário cria o próprio bot no BotFather, cola o token localmente e pareia só a sua conta com um código; ninguém além do dono pareado usa."),
+     "en": ("Telegram bot", "Each user creates their own bot with BotFather, pastes the token locally and pairs only their account with a code; nobody but the paired owner can use it."), "requires": "telegram"},
     {"id": "remote-ios", "pt": ("API remota e app iOS", "API remota autenticada para o app iOS (status, tarefa, cancelar)."),
      "en": ("Remote API and iOS app", "Authenticated remote API for the iOS app (status, task, cancel)."), "requires": "remote-token"},
     {"id": "mcp", "pt": ("Ferramentas MCP locais", "Servidor MCP local sobre a API autenticada, com escopos e confirmação."),
@@ -334,11 +334,13 @@ def welcome_markdown(lang="pt-BR", changelog_excerpt="") -> str:
     lines = []
     if en:
         lines += [f"# Welcome to Myra {VERSION}", "",
+                  "![MYRA](assets/myra-logo.png)", "",
                   "<!-- Generated automatically from the capability registry "
                   "(tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->",
                   "", introduction("en"), "", "## What Myra can do", ""]
     else:
         lines += [f"# Boas-vindas à Myra {VERSION}", "",
+                  "![MYRA](assets/myra-logo.png)", "",
                   "<!-- Gerado automaticamente do registro de capacidades "
                   "(tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->",
                   "", introduction("pt-BR"), "", "## O que a Myra sabe fazer", ""]

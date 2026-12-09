@@ -158,17 +158,32 @@ class TelegramBot:
 
     @classmethod
     def from_env(cls) -> "TelegramBot":
-        allowed = {
-            item.strip()
-            for item in os.getenv("MYRA_TELEGRAM_ALLOWED_CHAT_IDS", "").split(",")
-            if item.strip()
-        }
+        # Token/allowlist do próprio usuário (arquivo local) ou env legado.
+        from tasks import telegram_setup
+        cfg = telegram_setup.config()
         return cls(
-            token=os.getenv("MYRA_TELEGRAM_BOT_TOKEN", ""),
-            allowed_chat_ids=allowed,
+            token=cfg["token"],
+            allowed_chat_ids=cfg["allowed_chat_ids"],
             agent_url=os.getenv("MYRA_API_URL", DEFAULT_AGENT_URL),
             api_base=os.getenv("MYRA_TELEGRAM_API_BASE", "https://api.telegram.org"),
         )
+
+    def configure(self, token, allowed_chat_ids) -> None:
+        """Troca token/allowlist em quente (assistente guiado/revogar)."""
+        self.stop()
+        self.token = str(token or "").strip()
+        self.allowed_chat_ids = {str(c) for c in (allowed_chat_ids or set())}
+
+    def test_connection(self, token=None) -> str:
+        """getMe real; devolve @username ou levanta."""
+        anterior = self.token
+        if token:
+            self.token = str(token).strip()
+        try:
+            payload = self._telegram("getMe")
+            return (payload.get("result") or {}).get("username")
+        finally:
+            self.token = anterior
 
     @property
     def configured(self) -> bool:
@@ -190,10 +205,10 @@ class TelegramBot:
         }
 
     def start(self) -> dict:
-        if not self.configured:
+        if not self.token:
             return {
                 "status": "erro",
-                "result": "Configure MYRA_TELEGRAM_BOT_TOKEN e MYRA_TELEGRAM_ALLOWED_CHAT_IDS antes de iniciar.",
+                "result": "Crie o seu bot no @BotFather e cole o token no assistente do Telegram (Conectores), depois pareie a sua conta com o código.",
             }
         if self.running:
             return {"status": "ok", "result": "Bot Telegram ja esta em execucao."}
@@ -637,9 +652,19 @@ class TelegramBot:
             return
         chat = message.get("chat") or {}
         chat_id = str(chat.get("id", ""))
-        if not chat_id or chat_id not in self.allowed_chat_ids:
-            return
         text = str(message.get("text") or "").strip()
+        if not chat_id:
+            return
+        if chat_id not in self.allowed_chat_ids:
+            # Padrão: ninguém além do dono pareado usa. Terceiros são
+            # ignorados; só o código de pareamento vigente abre a porta.
+            from tasks import telegram_setup
+            if text and telegram_setup.tentar_parear(chat_id, text):
+                self.allowed_chat_ids.add(chat_id)
+                self._send_message(
+                    chat_id,
+                    "Pareado! Esta conta é a dona desta Myra. Envie /help para ver o que posso fazer.")
+            return
         if not text:
             return
         if not text.startswith("/"):
@@ -859,7 +884,7 @@ class TelegramBot:
         try:
             result = self._agent_request(
                 "POST", "/task_simple",
-                {"objetivo": objective},
+                {"objetivo": objective, "origem": "telegram"},
                 timeout=1800,
             )
             state = result.get("status", "concluida")

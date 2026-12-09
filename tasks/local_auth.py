@@ -131,7 +131,12 @@ def required_scope(method: str, path: str) -> str:
         return "read"
     if path.startswith(_PC_PREFIXES):
         return "pc"
-    if path in _EXECUTE_POSTS:
+    if path in _EXECUTE_POSTS or path.startswith("/tasks/") or path.startswith("/telegram/setup/") or \
+            path.endswith("/install-oneclick") or path in (
+                "/monitors/check",
+                "/plugins/instagram-autopost/publicar",
+                "/plugins/video-foto/processar",
+                "/plugins/youtube-transcricao/transcrever"):
         return "execute"
     if path in _READ_POSTS:
         return "read"
