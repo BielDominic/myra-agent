@@ -3998,7 +3998,7 @@ def _myra_ollama_call(request):
         return json.loads(response.read().decode("utf-8"))
 
 
-async def _myra_route_message(data, messages, user_msg, model, origem="chat"):
+async def _myra_route_message_inner(data, messages, user_msg, model, origem="chat"):
     key = _myra_chat_key(data, messages)
     incoming = []
     for item in messages[-24:]:
@@ -4126,6 +4126,34 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat"):
         # Persiste somente o turno atual, sem duplicar o histórico que o cliente enviou.
         _myra_memory_turn(key, "user", user_msg)
         _myra_memory_turn(key, "assistant", answer)
+    return answer
+
+
+async def _myra_route_message(data, messages, user_msg, model, origem="chat"):
+    """Toda mensagem real entra no hub: widget reage pensando ->
+    concluída/falhou pela mesma fonte única (SSE), venha da plataforma,
+    Open WebUI, voz ou widget. Sem animação inventada."""
+    task = _hub.registrar(str(user_msg or "Mensagem")[:500], origem=origem)
+    task_id = task["task_id"]
+    _hub.atualizar(task_id, fase=_execution.PLANEJANDO, tipo="planejando")
+    try:
+        answer = await _myra_route_message_inner(
+            data, messages, user_msg, model, origem=origem)
+    except Exception as exc:
+        _hub.atualizar(task_id, fase=_execution.FALHOU, tipo="falhou",
+                       erro=str(exc)[:500])
+        raise
+    atual = _hub.obter(task_id) or {}
+    if atual.get("fase") in _execution.FASES_ATIVAS:
+        texto = str(answer or "")
+        falhou = texto.startswith(("Não consegui", "Falha ao",
+                                   "Tarefa falhou", "Tarefa erro"))
+        _hub.atualizar(
+            task_id,
+            fase=_execution.FALHOU if falhou else _execution.CONCLUIDA,
+            tipo="falhou" if falhou else "concluida",
+            resultado=None if falhou else texto[:500],
+            erro=texto[:500] if falhou else None)
     return answer
 
 

@@ -19,6 +19,7 @@ logger = logging.getLogger("myra.local_auth")
 
 ALL_SCOPES = frozenset({"read", "write", "execute", "pc"})
 _EXEMPT_PREFIXES = ("/browser_bridge/", "/remote/v1/")
+_EXEMPT_PATHS = frozenset({"/music/spotify/callback", "/music/deezer/callback"})
 _READ_POSTS = frozenset({
     "/get_current_url", "/read_page", "/read_page_structured", "/search_in_page",
     "/email_list", "/email_read", "/email_search", "/read_notes", "/list_dir",
@@ -152,6 +153,7 @@ def _is_exempt(method: str, path: str) -> bool:
         method.upper() == "OPTIONS"
         or (method.upper() == "GET" and path == "/")
         or path.startswith(_EXEMPT_PREFIXES)
+        or (method.upper() == "GET" and path in _EXEMPT_PATHS)
     )
 
 

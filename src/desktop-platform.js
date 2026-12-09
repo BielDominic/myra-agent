@@ -83,7 +83,9 @@
       body: JSON.stringify({language: lang})}).catch(() => {});
     document.documentElement.lang = lang === "en" ? "en" : "pt-BR";
     document.querySelectorAll(".nav-item").forEach(btn => {
-      const pt = btn.dataset.labelPt || btn.textContent.trim();
+      const clone = btn.cloneNode(true);
+      clone.querySelectorAll(".nav-count,.nav-icon").forEach(n => n.remove());
+      const pt = btn.dataset.labelPt || clone.textContent.trim();
       btn.dataset.labelPt = pt;
       const icon = btn.querySelector(".nav-icon");
       const count = btn.querySelector(".nav-count");
@@ -152,6 +154,7 @@
       const d = await r.json();
       const pref = d.fonte_predominante || d.result?.fonte_predominante;
       if (pref) { musicSource = pref; $("music-source").value = pref; }
+      musicConnectStatus();
       const s = await (await fetch(API + "/music/status")).json();
       const st = s.result || s;
       $("music-status").textContent =
@@ -162,6 +165,72 @@
       $("music-status").textContent = "Backend indisponível: " + e.message;
     }
   }
+
+  async function musicConnectStatus() {
+    try {
+      const st = await (await fetch(API + "/music/status")).json();
+      ["spotify","deezer"].forEach(svc => {
+        const on = !!(st[svc] && st[svc].conectado);
+        const label = on ? "Conectado" : "Não conectado";
+        const el = $(svc + "-state"); if (el) el.textContent = label;
+        const card = $(svc + "-card-state"); if (card) card.textContent = on ? "CONECTADO" : "DESCONECTADO";
+        document.querySelectorAll(`[data-music-connect="${svc}"]`).forEach(b =>
+          b.textContent = on ? ("Reconectar " + (svc === "spotify" ? "Spotify" : "Deezer"))
+                             : ("Conectar " + (svc === "spotify" ? "Spotify" : "Deezer")));
+      });
+      return st;
+    } catch (_) { return null; }
+  }
+  function musicConnectMsg(msg) {
+    const el = $("music-connect-status"); if (el) el.textContent = msg;
+    const ms = $("music-status"); if (ms && msg) ms.textContent = msg;
+  }
+  async function musicConnect(svc) {
+    const nome = svc === "spotify" ? "Spotify" : "Deezer";
+    musicConnectMsg("Abrindo a autorização do " + nome + "…");
+    try {
+      const redirect = "http://127.0.0.1:8000/music/" + svc + "/callback";
+      const d = await (await fetch(API + "/music/" + svc + "/auth?redirect_uri=" +
+        encodeURIComponent(redirect))).json();
+      if (d.status !== "ok" || !d.url) {
+        musicConnectMsg(d.result || ("Não consegui iniciar a conexão com o " + nome + "."));
+        const guide = document.querySelector(`.music-connect-card[data-service="${svc}"] details`);
+        if (guide) guide.open = true;
+        return;
+      }
+      if (window.__TAURI__?.core?.invoke)
+        await window.__TAURI__.core.invoke("open_external_url", {url: d.url});
+      else window.open(d.url, "_blank", "noopener,noreferrer");
+      musicConnectMsg("Autorize a sua conta no navegador que abriu. Ao voltar, toque em Testar.");
+    } catch (e) { musicConnectMsg("Falha ao conectar: " + e.message); }
+  }
+  document.addEventListener("click", async e => {
+    const c = e.target.closest("[data-music-connect]");
+    if (c) { musicConnect(c.dataset.musicConnect); return; }
+    const t = e.target.closest("[data-music-test]");
+    if (t) {
+      const d = await (await fetch(API + "/music/" + t.dataset.musicTest + "/test",
+        {method: "POST"})).json().catch(() => ({}));
+      musicConnectMsg(d.result || "Teste sem resposta."); musicConnectStatus(); return;
+    }
+    const dc = e.target.closest("[data-music-disconnect]");
+    if (dc) {
+      const d = await (await fetch(API + "/music/" + dc.dataset.musicDisconnect + "/disconnect",
+        {method: "POST"})).json().catch(() => ({}));
+      musicConnectMsg(d.result || "Desconectado."); musicConnectStatus(); return;
+    }
+    const cfg = e.target.closest("[data-music-config]");
+    if (cfg) {
+      const svc = cfg.dataset.musicConfig;
+      const body = svc === "spotify"
+        ? {client_id: $("spotify-client-id")?.value || ""}
+        : {app_id: $("deezer-app-id")?.value || "", secret: $("deezer-secret")?.value || ""};
+      const d = await (await fetch(API + "/music/" + svc + "/config",
+        {method: "POST", headers: {"Content-Type": "application/json"},
+         body: JSON.stringify(body)})).json().catch(() => ({}));
+      musicConnectMsg(d.result || "Guardado."); musicConnectStatus();
+    }
+  });
   async function musicSearch() {
     const q = $("music-query").value.trim();
     const host = $("music-results");
@@ -203,6 +272,77 @@
         esc(e.message) + "</p>";
     }
   }
+  let musicCmdSeq = 0, musicStateSeq = -1;
+  async function reportMusic(item, playing, fonte) {
+    try { await fetch(API + "/music/state", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({playing, fonte: fonte || item?.fonte || "",
+        titulo: item?.titulo || item?.title || "",
+        artista: item?.artista || item?.artist || "",
+        capa_url: item?.capa_url || "", uri: item?.uri || "",
+        video_id: item?.video_id || item?.id || "",
+        preview_url: item?.preview_url || "", origem: "plataforma"})});
+    } catch (_) {}
+  }
+  function renderNowPlaying(st) {
+    const host = $("music-now-playing"); if (!host || !st) return;
+    if (st.seq === musicStateSeq) return; musicStateSeq = st.seq;
+    if (!st.titulo && !st.fonte) { host.replaceChildren(); return; }
+    host.innerHTML = `<strong>${st.playing ? "▶ Tocando" : "⏸ Pausado"}: ` +
+      `${esc(st.titulo || "Música")}</strong> <span>${esc(st.artista || "")}` +
+      ` · ${esc(st.fonte || "")} · via ${esc(st.origem || "")}</span> `;
+    [["anterior","⏮"],["pause","⏸"],["play","▶"],["proxima","⏭"]]
+      .forEach(([acao, rotulo]) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "soft-button"; b.textContent = rotulo;
+        b.setAttribute("aria-label", acao);
+        b.addEventListener("click", () => musicCommand(acao, st));
+        host.append(b);
+      });
+  }
+  async function musicCommand(acao, st) {
+    // Dono é outra janela (widget): comando vai pelo backend e o dono
+    // confirma reportando o novo estado. Spotify é controlado direto.
+    if (st?.fonte === "spotify") {
+      await fetch(API + "/music/spotify/control", {method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({acao, titulo: st.titulo,
+          artista: st.artista, origem: st.origem || "plataforma"})})
+        .catch(() => {});
+      return musicSync();
+    }
+    if (st?.origem === "plataforma") return applyMusicCommand(acao);
+    await fetch(API + "/music/command", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({acao, destino: st?.origem || "widget",
+        origem: "plataforma"})}).catch(() => {});
+  }
+  async function applyMusicCommand(acao) {
+    const audio = $("music-player")?.querySelector("audio");
+    const frame = $("music-player")?.querySelector("iframe");
+    if (audio) { if (acao === "pause") audio.pause();
+      if (acao === "play") audio.play().catch(() => {}); }
+    if (frame?.contentWindow && (acao === "pause" || acao === "play")) {
+      frame.contentWindow.postMessage(JSON.stringify({event: "command",
+        func: acao === "pause" ? "pauseVideo" : "playVideo", args: []}), "*");
+    }
+    const st = (await (await fetch(API + "/music/state")).json())
+      .tocando_agora || {};
+    if (acao === "pause" || acao === "play")
+      await reportMusic(st, acao === "play", st.fonte);
+    musicStateSeq = -1; musicSync();
+  }
+  async function musicSync() {
+    try {
+      const d = await (await fetch(API + "/music/state?destino=plataforma" +
+        "&desde=" + musicCmdSeq)).json();
+      renderNowPlaying(d.tocando_agora);
+      for (const cmd of d.comandos || []) {
+        musicCmdSeq = Math.max(musicCmdSeq, cmd.seq);
+        await applyMusicCommand(cmd.acao);
+      }
+    } catch (_) { /* reconecta no próximo polling */ }
+  }
   async function musicPlay(item) {
     const player = $("music-player");
     const fonte = item.fonte || musicSource;
@@ -216,20 +356,26 @@
           'allow="autoplay; encrypted-media" allowfullscreen ' +
           'title="YouTube"></iframe>'
         : '<p class="muted-note">Não foi possível incorporar o vídeo.</p>';
+      if (embed) reportMusic(item, true, "youtube");
       return;
     }
-    if (item.preview_url) {
+    if (fonte !== "spotify" && item.preview_url) {
       player.innerHTML = `<audio controls autoplay src="${esc(item.preview_url)}"></audio>` +
-        '<p class="muted-note">Prévia oficial de 30s do Deezer.</p>';
+        '<p class="muted-note">Prévia oficial de 30s do Deezer (reprodução completa na sua conta Deezer).</p>';
+      const audio = player.querySelector("audio");
+      audio?.addEventListener("play", () => reportMusic(item, true, "deezer"));
+      audio?.addEventListener("pause", () => reportMusic(item, false, "deezer"));
+      audio?.addEventListener("ended", () => reportMusic(item, false, "deezer"));
+      reportMusic(item, true, "deezer");
       return;
     }
     if (fonte === "spotify") {
       const r = await fetch(API + "/music/spotify/control", {
         method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({acao: "play", uri: item.uri || item.id})});
+        body: JSON.stringify({acao: "play", uri: item.uri || item.id, titulo: item.titulo || item.title || "", artista: item.artista || item.artist || "", origem: "plataforma"})});
       const d = await r.json().catch(() => ({}));
       player.innerHTML = '<p class="muted-note">' +
-        esc(r.ok ? "Tocando no seu Spotify." :
+        esc(r.ok && d.status !== "erro" ? "Tocando no seu Spotify (precisa de Premium e aparelho ativo)." :
           (d.detail || d.result || "Spotify não conectado ou sem Premium.")) +
         "</p>";
       return;
@@ -325,6 +471,7 @@
     setInterval(() => {
       if ($("view-autonomy")?.classList.contains("active")) maRefresh();
       if ($("view-chat")?.classList.contains("active")) codePanelRefresh();
+      musicSync();
     }, 4000);
     document.querySelector('[data-view="autonomy"]')
       ?.addEventListener("click", maRefresh);

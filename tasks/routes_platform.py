@@ -85,14 +85,59 @@ def _workspace():
 
 
 # ---------------------------------------------------------------- chat
-_chat_activity = {"active": False, "updated_at": 0}
+_chat_activity = {"active": False, "updated_at": 0, "task_id": None}
 
 
 @router.post("/chat_activity")
 def chat_activity(payload: dict = None):
-    _chat_activity["active"] = bool((payload or {}).get("active"))
+    """Ponte plataforma -> hub (fonte única que o widget escuta via SSE).
+
+    Antes isto só gravava num dict isolado que ninguém lia: a plataforma
+    conversava e o widget não reagia. Agora active=true registra/atualiza
+    uma tarefa real no hub (pensando/executando) e active=false conclui
+    essa tarefa — sem duplicar quando /task_start já registrou a sua.
+    """
+    from tasks import execution as _execution
+    payload = payload or {}
+    active = bool(payload.get("active"))
+    hub = _deps.get("hub")
+    _chat_activity["active"] = active
     _chat_activity["updated_at"] = time.time()
-    return {"status": "ok", **_chat_activity}
+    snapshot = None
+    if hub is not None and active and payload.get("task_mode") is False:
+        # Chat comum: quem registra é _myra_route_message no backend,
+        # para não duplicar a mesma mensagem no hub/widget.
+        snapshot = hub.snapshot()
+    elif hub is not None and active:
+        objetivo = str(payload.get("objetivo") or payload.get("mensagem")
+                       or "Mensagem na plataforma").strip()[:500]
+        ativa = hub.ativa()
+        if ativa and ativa.get("fase") in _execution.FASES_ATIVAS:
+            # Já há tarefa real (ex.: /task_start): só reforça o estado.
+            _chat_activity["task_id"] = ativa["task_id"]
+            snapshot = hub.snapshot()
+        else:
+            task = hub.registrar(objetivo, origem="plataforma")
+            _chat_activity["task_id"] = task["task_id"]
+            hub.atualizar(task["task_id"], fase=_execution.PLANEJANDO,
+                          tipo="planejando", objetivo=objetivo)
+            snapshot = hub.snapshot()
+    elif hub is not None and not active:
+        task_id = _chat_activity.get("task_id")
+        task = hub.obter(task_id) if task_id else None
+        if task and task.get("fase") in _execution.FASES_ATIVAS:
+            erro = str(payload.get("erro") or "").strip()
+            if erro:
+                hub.atualizar(task_id, fase=_execution.FALHOU,
+                              tipo="falhou", erro=erro[:500])
+            else:
+                hub.atualizar(
+                    task_id, fase=_execution.CONCLUIDA, tipo="concluida",
+                    resultado=str(payload.get("resultado")
+                                  or "Resposta enviada na plataforma.")[:500])
+        _chat_activity["task_id"] = None
+        snapshot = hub.snapshot()
+    return {"status": "ok", **_chat_activity, "snapshot": snapshot}
 
 
 @router.post("/task_start")
