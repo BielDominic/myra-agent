@@ -1043,17 +1043,17 @@ class SemEfeitosReaisTestCase(_BaseComCaptura):
 # ============================================================
 
 class RegistroTestCase(_BaseComCaptura):
-    """``registrar_todas`` tem de expor as 27 ferramentas."""
+    """``registrar_todas`` expõe 82 ferramentas (27 originais + 45 da auditoria funcional)."""
 
     def _coletar(self):
         registros: dict[str, tuple] = {}
         st.registrar_todas(lambda nome, fn, desc: registros.__setitem__(nome, (fn, desc)))
         return registros
 
-    def test_registra_27_ferramentas(self):
+    def test_registra_82_ferramentas(self):
         registros = self._coletar()
-        self.assertEqual(len(registros), 27)
-        self.assertEqual(set(registros), {linha[0] for linha in TABELA})
+        self.assertEqual(len(registros), 82)
+        self.assertTrue({linha[0] for linha in TABELA}.issubset(registros))
 
     def test_mapeia_cada_nome_para_a_funcao_certa(self):
         registros = self._coletar()
@@ -1073,9 +1073,9 @@ class RegistroTestCase(_BaseComCaptura):
     def test_nomes_sao_unicos_e_ordenados_por_grupo(self):
         nomes = []
         st.registrar_todas(lambda nome, fn, desc: nomes.append(nome))
-        self.assertEqual(len(nomes), 27)
-        self.assertEqual(len(set(nomes)), 27)
-        self.assertEqual(nomes, [linha[0] for linha in TABELA])
+        self.assertEqual(len(nomes), 82)
+        self.assertEqual(len(set(nomes)), 82)
+        self.assertEqual(nomes[:len(TABELA)], [linha[0] for linha in TABELA])
 
     def test_todos_os_wrappers_publicos_estao_registrados(self):
         registros = self._coletar()
@@ -1096,11 +1096,11 @@ class RegistroTestCase(_BaseComCaptura):
         with self.assertRaises(TypeError):
             st.registrar_todas()
 
-    def test_registrar_duas_vezes_produz_os_mesmos_27(self):
+    def test_registrar_duas_vezes_produz_os_mesmos_82(self):
         primeiro = set(self._coletar())
         segundo = set(self._coletar())
         self.assertEqual(primeiro, segundo)
-        self.assertEqual(len(segundo), 27)
+        self.assertEqual(len(segundo), 82)
 
     def test_registrador_recebe_sempre_tres_argumentos_do_tipo_certo(self):
         vistos = []
