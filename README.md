@@ -90,8 +90,7 @@ internet quando usados.
 - **Aprendizado com consentimento** — desligado por padrão; só aprende
   preferências com o seu opt-in, com fonte, esquecer e explicar. Skills
   criadas são validadas e testadas em modo seco.
-- **Multiagentes e monitoramento** — papéis de pesquisa/código/desktop/
-  revisão com dependências e timeline única; monitores proativos com
+- **Multiagentes e monitoramento** — papéis de pesquisa/código/desktop/revisão com executor real ligado às ferramentas, escopos e aprovações; consolidação de memórias duplicadas só com consentimento e reversível; tarefa complexa local verificada (ex.: loja sem publicar) com checkpoints e retomada, dependências e timeline única; monitores proativos com
   limites e pausa global. **Home Assistant** com a sua instância/token.
 - **Plugins um-clique e conectores** — ver abaixo.
 - **Interface pt-BR/en** com troca rápida, identidade preto/branco e modos

@@ -163,6 +163,34 @@
                     ? "Aprendizado ligado (só com o seu consentimento)."
                     : "Aprendizado desligado.";
             }));
+        const consolidate = (dryRun) => (e) => void run(
+            "objetivos", e.currentTarget,
+            dryRun ? "Pré-visualizando consolidação…" : "Consolidando memórias…",
+            async () => {
+                const data = await post("/learning/consolidate", { dry_run: dryRun });
+                const r = data.result || {};
+                const box = $("result-objetivos");
+                box.textContent = JSON.stringify(r, null, 2);
+                box.hidden = false;
+                return r.mensagem || (dryRun
+                    ? "Prévia pronta. Nada foi alterado."
+                    : "Consolidação concluída. O relatório permite desfazer.");
+            });
+        $("btn-memory-consolidate-preview")?.addEventListener("click", consolidate(true));
+        $("btn-memory-consolidate")?.addEventListener("click", consolidate(false));
+        const longTask = (acao) => (e) => void run(
+            "objetivos", e.currentTarget,
+            acao === "estado" ? "Buscando estado da loja…" : "Montando a loja local com verificação…",
+            async () => {
+                const data = await post("/long-task/loja-local", { acao });
+                const box = $("result-objetivos");
+                box.textContent = JSON.stringify(data.result || {}, null, 2);
+                box.hidden = false;
+                const st = (data.result || {}).status || (data.result || {}).estado || "";
+                return st ? `Loja local: ${st}.` : "Loja local atualizada.";
+            });
+        $("btn-long-task-store")?.addEventListener("click", longTask("executar"));
+        $("btn-long-task-state")?.addEventListener("click", longTask("estado"));
         $("btn-support-diagnostic")?.addEventListener("click", (e) => void run(
             "objetivos", e.currentTarget, "Gerando diagnóstico…", async () => {
                 const data = await post("/support/diagnostic", {});

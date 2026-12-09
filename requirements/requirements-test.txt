@@ -1,4 +1,4 @@
--r requirements/requirements-core.txt
+-r requirements-core.txt
 pytest
 httpx2
 mss

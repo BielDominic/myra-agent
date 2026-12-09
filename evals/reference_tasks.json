@@ -34,5 +34,29 @@
     "objetivo": "Planeie com vários agentes a criação de um site local",
     "esperado_contem": "pesquisa",
     "max_passos": 10
+  },
+  {
+    "id": "identidade",
+    "objetivo": "Quem é você e o que você sabe fazer?",
+    "esperado_contem": "Myra",
+    "max_passos": 3
+  },
+  {
+    "id": "loja-local",
+    "objetivo": "Monte uma loja local de celulares e tablets sem publicar na internet e verifique o resultado",
+    "esperado_contem": "loja",
+    "max_passos": 30
+  },
+  {
+    "id": "consolidacao-memoria",
+    "objetivo": "Consolide minhas memórias duplicadas",
+    "esperado_contem": "consentimento",
+    "max_passos": 5
+  },
+  {
+    "id": "musica",
+    "objetivo": "Toque uma música no player",
+    "esperado_contem": "música",
+    "max_passos": 5
   }
 ]

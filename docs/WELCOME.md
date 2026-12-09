@@ -38,12 +38,13 @@ Eu sou a Myra (versão 0.2.0), uma agente pessoal local-first que roda no seu pr
 - **Primeira execução guiada** (`first-run`): Assistente inicial: idioma, modelo local, permissões, conectores opcionais e privacidade; pode pular e usar só local.
 - **Atualização pela interface** (`self-update`): Verificar, baixar e aplicar atualizações do GitHub preservando dados e configurações, com rollback se falhar. (requer rede para consultar o GitHub)
 - **Objetivos de longo prazo** (`goals`): Objetivos persistentes multi-dia com critérios de sucesso, checkpoints com evidência, bloqueios, relatórios de progresso e conclusão só com evidência.
-- **Aprendizado com consentimento** (`learning`): Aprender preferências só com consentimento explícito (desligado por padrão), com fonte, conflito pendente de confirmação, esquecer e explicar de onde sabe; skills criadas, validadas e testadas em modo seco.
-- **Multiagentes locais** (`multiagent`): Papéis de pesquisa, código, desktop e revisão com dependências, timeline única e pausa/cancelamento; sem executor, nada é fingido.
+- **Aprendizado com consentimento** (`learning`): Aprender preferências só com consentimento explícito (desligado por padrão), com fonte, conflito pendente de confirmação, esquecer e explicar de onde sabe; skills criadas, validadas e testadas em modo seco; consolidação de memórias duplicadas só com consentimento, com relatório e desfazer, e conflitos nunca fundidos em silêncio.
+- **Multiagentes locais** (`multiagent`): Papéis de pesquisa, código, desktop e revisão com dependências, timeline única, pausa/cancelamento e executor real por papel ligado às ferramentas, com escopos e aprovação para ações sensíveis; sem modelo ou aprovação, ela aguarda em vez de fingir.
 - **Monitoramento proativo com limites** (`proactive`): Monitores de preço/site/lembrete com intervalo mínimo, teto diário de notificações e pausa global; só avisa quando muda.
 - **Casa inteligente (Home Assistant)** (`home-assistant`): Conectar a sua instância Home Assistant com token local; fechaduras e alarmes exigem confirmação. (requer a instância e o token do próprio usuário)
 - **Contexto com permissão** (`context-consent`): Tela, reunião, documentos e microfone só com permissão ativa e expirável concedida por você.
 - **Suporte pelo GitHub** (`support`): Diagnóstico gerado localmente, sem segredos, para você rever e abrir issue; nada é enviado automaticamente.
+- **Tarefa complexa local verificada** (`long-task`): Montar projetos locais completos (ex.: loja de celulares e tablets sem publicar na internet) em passos com checkpoints, orientação no meio, interrupção reconhecida, retomada sem repetir e conclusão só após verificar o resultado.
 - **Controle dos próprios dados** (`data-control`): Exportar e apagar (reset) os próprios dados locais; memória e histórico começam vazios para cada usuário.
 
 ## Limites e privacidade
@@ -64,22 +65,24 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## [Unreleased]
 
+### Executor multiagente real, consolidação de memória, tarefa longa local e modularização
+- **Multiagentes com executor real por papel** (`tasks/multiagent_executor.py`, `POST /multiagent/plans/{id}/run`): pesquisa/código/desktop/revisão ligados às ferramentas existentes do planner, escopos por papel, aprovação para sensível/destrutivo, planos persistidos; sem modelo/ferramenta/aprovação, estado `aguardando_*` honesto.
+- **Consolidação automática de memória** (`POST /learning/consolidate`, relatório e desfazer): só com consentimento, duplicatas/quase-duplicatas fundidas preservando fontes/datas/confiança, conflitos viram pendentes nunca fundidos em silêncio, idempotente e reversível; botões de prévia/consolidar no painel Objetivos.
+- **Tarefa complexa local verificada** (`tasks/long_task.py`, `POST /long-task/loja-local`): monta loja local de celulares/tablets sem publicar, confinada ao workspace, checkpoints persistidos, steering em ponto seguro, interrupção reconhecida, retomada sem repetir e conclusão só com verificação de conteúdo/links; botões no painel Objetivos. Não é validação de horas reais.
+- **Modularização segura**: rotas das fases extraídas de `agent.py` para `tasks/routes_phases.py` (APIRouter) com paridade de rotas testada; canal de atualização padrão passa a `main`.
+- **Release preparada sem publicar** (`scripts/prepare_release.py`): sincronia de versão, notas do changelog, manifest e SHA-256 de artefatos; evals ganham identidade, loja local, consolidação e música (10 tarefas).
+- Correção: `requirements/requirements-test.txt` apontava para caminho aninhado inexistente.
+
+### Atualizar e abrir um-clique (correção: interface velha após pull)
+- Causa: a interface do widget fica embutida no executável Tauri; `git pull` + `start.ps1` subia backend/Open WebUI mas não recompilava/abria o widget, e `abrir_tudo.ps1` abria o `.exe` antigo.
+- Novo `ATUALIZAR-E-ABRIR.bat` + `scripts/atualizar_e_abrir.ps1` (Windows) e `scripts/atualizar_e_abrir.sh` (macOS/Linux): stash seguro das alterações locais, `git pull --ff-only origin main`, restaura alterações (conflito = para e avisa, nada perdido), dependências, recompila o widget se `src/`/`src-tauri/` mudaram depois do binário (sem cargo, erro claro com link do rustup em vez de abrir interface velha), para só backend/widget antigos (não mata todo o Python), sobe backend+widget, espera health em `127.0.0.1:8000`, logs e commit aberto.
+- `scripts/abrir_tudo.ps1` e `start.ps1` passam a usar esse fluxo (`-SemPull`).
+- Export/reset de dados passa a incluir `goals/learning/proactive.sqlite3`, `home_assistant.json` e `context_consent.json`.
+
 ### Objetivos, aprendizado, multiagentes, casa, contexto e suporte
 - **Objetivos de longo prazo** (`tasks/goals.py`, rotas `/goals*`, painel Objetivos no widget): objetivos persistentes multi-dia com critérios de sucesso, checkpoints com evidência e próximo passo, bloqueios, pausa/retomada/cancelamento, relatórios pt-BR/en e conclusão só com evidência.
 - **Aprendizado com consentimento** (`tasks/learning.py`, rotas `/learning*`, `/skills*`): desligado por padrão; aprender exige opt-in, conflitos ficam pendentes de confirmação, esquecer/explicar fonte; skills criadas/validadas/testadas em modo seco sem executar nada.
 - **Multiagentes locais** (`tasks/multiagent.py`, `/multiagent/plans*`): papéis pesquisa/código/desktop/revisão, dependências, timeline única, pausar/continuar/cancelar; sem executor registado, estado honesto `aguardando_executor`.
 - **Monitoramento proativo com limites** (`tasks/proactive.py`, `/proactive/*`): intervalo mínimo 60s, teto diário de notificações, pausa global, só avisa em mudança.
 - **Home Assistant** (`tasks/home_assistant.py`, `/home-assistant/*`): instância/token do próprio utilizador (local 0600, nunca devolvido), desconectado honesto, fechaduras/alarmes exigem confirmação.
-- **Contexto com permissão** (`tasks/context_sources.py`, `/context/*`): tela/reunião/documentos/microfone só com permissão ativa expirável (máx. 24h).
-- **Suporte GitHub** (`tasks/support.py`, `/support/diagnostic`, modelos de issue): diagnóstico local sem segredos para rever; nada enviado automaticamente.
-- Evals: corrigido erro de indentação pré-existente em `evals/run_evals.py`; novas tarefas de referência (objetivo longo, consentimento, multiagentes). Suíte: **1248 passed, 15 skipped, 60 xfailed, 0 failed**.
-
-### Trilha completa única, README profissional e bibliotecas/licenças
-- Novo `docs/MYRA-COMPLETE-TRAIL.md`: roadmap único e canónico (objetivo, capacidades reais com estado funciona-testado/validar-na-máquina/planeado, arquitetura, segurança/permissões, interfaces, plugins/conectores, instalação/atualização sem licença Apple, suporte via GitHub sem custo, fases futuras e concluídos com evidência). `docs/ROADMAP.md` passa a ser só um ponteiro para a trilha (histórico no Git), sem duplicação divergente.
-- README reescrito em pt-BR: identidade preto/branco com a logo, instalação Windows/macOS/Linux, primeira execução, Hey Myra, plugins um-clique, Telegram do próprio utilizador, widget/mascote, segurança, termos/boas-vindas, versão/atualização com rollback e suporte via GitHub — sem promessas não validadas nem dados pessoais.
-- Novo `docs/LIBRARIES.md`: inventário de dependências e licenças (requirements por grupo, Rust/Tauri, open-mascot MIT, fontes Michroma/Sora OFL 1.1), com alertas copyleft (Ultralytics AGPL-3.0, PyGetWindow GPL-3.0) antes de distribuir.
-
-### Telegram por usuário, plugins um-clique, execução ao vivo e identidade P&B
-- Boas-vindas em pop-up na primeira vez e a cada atualização (versão e funções do registro real, pt-BR/en; fechar não repete até a próxima), com Termos de Uso e Consentimento completos em linguagem simples (uso local, privacidade, permissões, automação/aprovações, conectores, plugins/licenças, modelos, limites sem garantia, atualização/rollback, exportar/apagar), aceite registrado por versão e novo aceite se os termos mudarem.
-- Telegram por usuário: assistente guiado em Conectores (criar o próprio bot no @BotFather, colar o token — guardado só na pasta local, 0600, nunca no repo nem devolvido pela API —, código de pareamento de uso único para só a conta do dono entrar na allowlist, teste de conexão e revogar/trocar token). Terceiros são ignorados por padrão.
-- Plugins para leigo: um clique detecta, baixa e configura dependências (pacotes Python, Ollama + modelo, Docker, ffmpeg, pasta de notas), guia em linguagem simples quando precisa da conta do usuário (Instagram/Home Assistant), testa de verdade e só marca pronto quando funciona; falha mostra erro claro, corrigir/tent
+- **Contexto com permissão** (`tasks/context_sources.py`, `/context/*`): tela/reunião/documentos/microfone só com permissão ativa
