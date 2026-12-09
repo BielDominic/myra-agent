@@ -9,6 +9,8 @@ Integrado com o widget: notifica passo_atual, passo_num, historico.
 import json
 from tasks.cancel_state import esta_cancelada, esta_pausada, resetar, resetar_pausa
 from tasks import autonomy, task_store
+from tasks import structured_memory
+from tasks import intent_router
 import re
 import time
 import unicodedata
@@ -258,7 +260,7 @@ def _decidir_proximo_passo(
 ) -> dict:
     # Em pedidos de navegação, priorize o navegador Playwright local isolado.
     # Mantemos as ferramentas de pesquisa disponíveis para outros tipos de objetivo.
-    objetivo_lower = objetivo.lower()
+    objetivo_lower = intent_router.normalize(objetivo)
     termos_navegacao = ("abre", "abra", "abrir", "navega", "visita", "acesse", "acessa", "vai para", "entre no site", "entre em", "no navegador", "chrome", "pesquise")
     eh_navegacao = any(t in objetivo_lower for t in termos_navegacao)
     ferramentas_ocultas_navegacao = {
@@ -282,6 +284,14 @@ def _decidir_proximo_passo(
         "browser_get_tabs", "browser_type_text", "browser_wait",
         "web_search_structured", "search_google_structured", "search_google",
     }
+    # Conflito de domínios: nunca esconder o navegador se há navegação
+    # explícita, nem esconder YouTube se o pedido é sobre YouTube.
+    if eh_navegacao:
+        eh_arquivo = False
+    if "youtube" in objetivo_lower:
+        ferramentas_ocultas_navegacao = ferramentas_ocultas_navegacao - {
+            "youtube_search", "youtube_summarize", "youtube_ask",
+            "youtube_transcript", "youtube_channel_latest"}
     nomes_prompt = sorted(
         nome for nome in FERRAMENTAS_DISPONIVEIS
         if not (eh_navegacao and nome in ferramentas_ocultas_navegacao)
@@ -312,8 +322,16 @@ def _decidir_proximo_passo(
         lista = "\n".join(f"- {assinatura}" for assinatura in acoes_bloqueadas)
         bloco_recuperacao += f"\nACOES BLOQUEADAS (nao repita nenhuma):\n{lista}\n"
 
+    try:
+        _memorias = structured_memory.context_for(objetivo, limit=3)
+    except Exception:
+        _memorias = []
+    bloco_memoria = ""
+    if _memorias:
+        bloco_memoria = "\nMEMÓRIA ESTRUTURADA RELEVANTE:\n" + "\n".join(
+            f"- [{m['kind']}] {m['title']}: {m['content']} (fonte: {m['source']})" for m in _memorias) + "\n"
     prompt = f"""OBJETIVO: {objetivo}
-
+{bloco_memoria}
 HISTORICO DE PASSOS JA EXECUTADOS:
 {historico_str}
 {bloco_recuperacao}
@@ -442,6 +460,22 @@ Para finalizar:
             "motivo": "pedido explicito pela hora atual; consultar a ferramenta de horario real",
         }
 
+    # Fallback determinístico generalizado: intenção clara (e-mail, clima,
+    # notas, arquivos, tela, YouTube...) não pode morrer porque o modelo 3B
+    # finalizou sem chamar ferramenta, inventou ferramenta ou errou o JSON.
+    if not historico:
+        intencao = intent_router.direct_intent(objetivo)
+        if intencao and intencao[0] in FERRAMENTAS_DISPONIVEIS:
+            decisao_valida = (
+                isinstance(data, dict) and data.get("acao") == "chamar"
+                and data.get("ferramenta") in FERRAMENTAS_DISPONIVEIS
+            )
+            if not decisao_valida:
+                print(f"[TASK] fallback de intencao: {objetivo!r} -> {intencao[0]}")
+                return {"acao": "chamar", "ferramenta": intencao[0],
+                        "args": intencao[1],
+                        "motivo": "intencao clara detectada; consultar a ferramenta real"}
+
     if not data or "acao" not in data:
         print(f"[TASK] LLM nao retornou JSON valido. Texto cru: {texto[:200]}")
         return {"acao": "finalizar", "motivo": "erro ao decidir proximo passo"}
@@ -496,24 +530,113 @@ def _observar(objetivo: str, ferramenta: str, args: dict, resultado, erro) -> di
     return None
 
 
+# Ferramentas seguras para repetir automaticamente (leitura/idempotentes).
+# Ações que mudam estado (enviar e-mail, apagar, clicar, digitar...) NUNCA
+# são repetidas: se a resposta se perdeu, repetir duplicaria a ação.
+_FERRAMENTAS_NAO_REPETIVEIS = {
+    "email_send", "email_reply", "email_delete", "email_delete_by_search",
+    "email_mark_read", "email_mark_unread", "email_move", "write_file",
+    "delete_file", "move_file", "create_dir", "save_note", "memory_remember",
+    "pc_click", "pc_double_click", "pc_right_click", "pc_type_text",
+    "pc_press_key", "pc_hotkey", "pc_move_mouse", "pc_scroll",
+    "pc_focus_window", "pc_remove_chat", "pc_remove_chats_by_search",
+    "pc_remove_all_chats", "pc_rename_chat", "browser_click_text",
+    "browser_type_text", "browser_navigate_active_tab", "browser_new_tab",
+    "browser_close_tab", "browser_scroll", "vision_click", "vision_type",
+    "click_by_description", "code_run", "run_python", "code_run_file",
+    "youtube_save", "telegram_start", "telegram_stop",
+}
+_FERRAMENTAS_REPETIVEIS = {
+    "get_current_time", "get_weather", "email_list", "email_read",
+    "email_search", "list_dir", "read_file", "read_notes", "search_in_files",
+    "pc_screenshot", "pc_get_windows", "pc_get_active_window", "pc_get_chats",
+    "browser_get_tabs", "browser_read_active_tab", "browser_read_page",
+    "read_page", "read_page_structured", "get_current_url",
+    "search_google", "search_google_structured", "web_search",
+    "web_search_structured", "youtube_search", "youtube_channel_latest",
+    "youtube_transcript", "youtube_list", "youtube_read",
+    "memory_search", "telegram_status", "rea_status", "vision_locate",
+    "see", "browser_wait", "responder",
+}
+
+_STATUS_FALHA = {"erro", "bloqueado", "aviso", "aguardando"}
+
+
+def _resultado_falhou(resultado) -> str | None:
+    """Mensagem de falha ou None. Status não-ok não é sucesso."""
+    if not isinstance(resultado, dict):
+        return None
+    status = str(resultado.get("status") or "").lower()
+    if status in _STATUS_FALHA:
+        if "result" in resultado:
+            return resultado["result"]
+        return resultado.get("erro") or "erro desconhecido"
+    if resultado.get("encontrado") is False:
+        return str(resultado.get("result") or "elemento não encontrado")
+    return None
+
+
+_SINONIMOS_ARGS = {
+    "query": ("termo", "busca", "search", "q"),
+    "termo": ("query", "busca", "search", "q"),
+    "texto": ("text", "conteudo", "content"),
+    "text": ("texto", "conteudo", "content"),
+    "caminho": ("path", "arquivo", "file", "nome"),
+    "descricao": ("description", "elemento", "alvo", "text", "texto"),
+    "url": ("link", "endereco", "site"),
+    "cidade": ("city", "local"),
+    "codigo": ("code", "script"),
+    "para": ("destinatario", "to", "email"),
+    "assunto": ("subject", "titulo"),
+    "corpo": ("body", "mensagem", "conteudo", "texto"),
+}
+
+
+def _sanitizar_args(fn, args: dict) -> dict:
+    """Remove/renomeia kwargs que o LLM inventou (TypeError evitável)."""
+    import inspect
+    if not isinstance(args, dict):
+        return {}
+    try:
+        params = inspect.signature(fn).parameters
+    except (TypeError, ValueError):
+        return dict(args)
+    if any(p.kind == inspect.Parameter.VAR_KEYWORD for p in params.values()):
+        return dict(args)
+    limpos = {k: v for k, v in args.items() if k in params}
+    for nome in params:
+        if nome in limpos:
+            continue
+        for sinonimo in _SINONIMOS_ARGS.get(nome, ()):
+            if sinonimo in args:
+                limpos[nome] = args[sinonimo]
+                break
+    return limpos
+
 def _executar_passo(ferramenta: str, args: dict, tentativas: int = 2) -> dict:
     if ferramenta not in FERRAMENTAS_DISPONIVEIS:
         return {"ok": False, "resultado": None, "erro": f"ferramenta desconhecida: {ferramenta}"}
 
     fn = FERRAMENTAS_DISPONIVEIS[ferramenta]
+    args = _sanitizar_args(fn, args)
+    if tentativas is None or int(tentativas) <= 0:
+        return {"ok": False, "resultado": None, "erro": None}
+    if ferramenta in _FERRAMENTAS_NAO_REPETIVEIS:
+        tentativas = 1
     ultimo_erro = None
+    ultimo_resultado = None
 
     for tentativa in range(1, tentativas + 1):
         try:
             print(f"[TASK] executando {ferramenta}({list(args.keys())}) tentativa {tentativa}")
             resultado = fn(**args)
-
-            if isinstance(resultado, dict) and resultado.get("status") == "erro":
-                ultimo_erro = resultado.get("result", "erro desconhecido")
-                print(f"[TASK] {ferramenta} retornou erro: {str(ultimo_erro)[:120]}")
+            ultimo_resultado = resultado
+            falha = _resultado_falhou(resultado)
+            if falha is not None:
+                ultimo_erro = falha
+                print(f"[TASK] {ferramenta} retornou falha: {str(ultimo_erro)[:120]}")
                 time.sleep(1)
                 continue
-
             return {"ok": True, "resultado": resultado, "erro": None}
 
         except Exception as e:

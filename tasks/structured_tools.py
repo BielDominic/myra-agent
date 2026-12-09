@@ -7,13 +7,15 @@ import urllib.parse
 import re as _re
 import requests
 
+from tasks.local_auth import auth_headers
+
 AGENT_URL = "http://127.0.0.1:8000"
 
 
 def _post(rota: str, payload: dict, timeout: int = 60) -> dict:
     """Chama uma rota do agent.py."""
     try:
-        r = requests.post(f"{AGENT_URL}{rota}", json=payload, timeout=timeout)
+        r = requests.post(f"{AGENT_URL}{rota}", json=payload, headers=auth_headers(), timeout=timeout)
         return r.json()
     except Exception as e:
         return {"status": "erro", "result": f"{type(e).__name__}: {e}"}

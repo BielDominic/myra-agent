@@ -50,7 +50,7 @@ def test_openai_endpoint_forwards_identity_headers_to_memory_key(monkeypatch):
         return "ok"
 
     monkeypatch.setattr(agent, "_myra_route_message", fake_route)
-    with TestClient(agent.app) as client:
+    with TestClient(agent.app, headers={"Authorization": "Bearer test-local-token-for-unittest-only"}) as client:
         response = client.post(
             "/v1/chat/completions",
             headers={

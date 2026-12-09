@@ -180,8 +180,9 @@ class CicloAutonomoTestCase(unittest.TestCase):
 
         self.assertEqual(resultado["status"], "falhou")
         self.assertIn("bloqueada", resultado["erro"])
-        # 2 tentativas internas na 1a execucao; a 2a e 3a vez sao recusadas.
-        self.assertEqual(execucoes["n"], 2)
+        # Clique não é repetido automaticamente (auditoria funcional:
+        # retry duplicaria a ação); a 2a e 3a vez são recusadas.
+        self.assertEqual(execucoes["n"], 1)
         erros = [h["erro"] for h in resultado["historico"]]
         self.assertIn("acao bloqueada apos falhas repetidas (recuperacao)", erros)
 

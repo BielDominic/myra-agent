@@ -15,6 +15,8 @@ from typing import Any
 
 import requests
 
+from tasks.local_auth import auth_headers
+
 
 DEFAULT_AGENT_URL = "http://127.0.0.1:8000"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
@@ -217,6 +219,7 @@ class TelegramBot:
             method,
             f"{self.agent_url}{route}",
             json=payload,
+            headers=auth_headers(),
             timeout=timeout,
         )
         response.raise_for_status()
@@ -428,26 +431,9 @@ class TelegramBot:
 
     @staticmethod
     def _is_explicit_computer_action(user_text: str) -> bool:
-        """Só encaminha ao computador pedidos formulados explicitamente como comandos."""
-        text = user_text.strip().lower()
-        # Perguntas informativas nunca devem abrir o navegador por decisão do classificador.
-        if text.endswith("?") or re.match(
-            r"^(como|o que|o que é|quem|qual|quais|por que|porque|quando|onde|"
-            r"how|what|who|which|why|when|where|can you explain|could you explain)\b",
-            text,
-        ):
-            return False
-        patterns = (
-            r"^(por favor,?\s*)?(abra|abrir|abre|acessa|acesse|acessar|entre no|entra no|"
-            r"vai para|vá para|visite|navegue para|clique|clica|clicar|digite|digita|"
-            r"pesquise no google|pesquisa no google|pesquisar no google|"
-            r"pesquise na web|pesquisa na web|pesquisar na web|"
-            r"procure no google|procura no google|procure na internet|"
-            r"busque na web|busca na web)\b",
-            r"^(please\s+)?(open|launch|visit|go to|navigate to|click|type into|"
-            r"search google for|search the web for|look this up online)\b",
-        )
-        return any(re.search(pattern, text) for pattern in patterns)
+        """Mesmo roteador pt-BR do chat/Remira (auditoria funcional)."""
+        from tasks.intent_router import is_explicit_action
+        return is_explicit_action(user_text)
 
     @staticmethod
     def _direct_open_target(user_text: str) -> str | None:
