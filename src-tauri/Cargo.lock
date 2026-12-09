@@ -1847,7 +1847,7 @@ dependencies = [
 
 [[package]]
 name = "myra-widget"
-version = "0.2.0"
+version = "0.26.13"
 dependencies = [
  "log",
  "serde",
