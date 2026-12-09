@@ -31,10 +31,27 @@ fn widget_autostart_enabled() -> bool {
 }
 
 fn apply_widget_visibility(app: &tauri::AppHandle) -> bool {
-    let visible = widget_autostart_enabled() && !WIDGET_USER_HIDDEN.load(Ordering::SeqCst);
+    // Obrigatorio: abrir o Desktop abre o widget junto. Estado oculto de
+    // sessao anterior/config antiga nao pode prender o orb invisivel;
+    // so o toggle explicito NESTA sessao esconde.
+    let _ = widget_autostart_enabled();
+    let visible = !WIDGET_USER_HIDDEN.load(Ordering::SeqCst)
+        && !DESKTOP_MINIMIZED.load(Ordering::SeqCst)
+        && !SHUTTING_DOWN.load(Ordering::SeqCst);
     if let Some(win) = app.get_webview_window("main") {
-        if visible { let _ = win.show(); let _ = win.set_always_on_top(true); }
-        else { let _ = win.hide(); }
+        if visible {
+            // Garante dentro da tela (posicao antiga pode estar fora).
+            if let Ok(Some(monitor)) = win.current_monitor() {
+                let m = monitor.size(); let pos = win.outer_position().unwrap_or_default();
+                let size = win.outer_size().unwrap_or_default();
+                if pos.x < 0 || pos.y < 0 || pos.x + 40 > m.width as i32 || pos.y + 40 > m.height as i32 {
+                    let x = (m.width as i32 - size.width as i32 - 24).max(0);
+                    let y = (m.height as i32 - size.height as i32 - 64).max(0);
+                    let _ = win.set_position(tauri::PhysicalPosition::new(x, y));
+                }
+            }
+            let _ = win.show(); let _ = win.set_always_on_top(true);
+        } else { let _ = win.hide(); }
     }
     visible
 }

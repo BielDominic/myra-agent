@@ -63,7 +63,28 @@ def test_versao_unica():
     import json, re
     v = re.search(r'VERSION = "([^"]+)"', (ROOT / "tasks/version.py").read_text()).group(1)
     conf = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text())
-    assert conf["version"] == v == "0.26.14"
+    assert conf["version"] == v == "0.26.15"
     assert conf["identifier"] == "com.myra.widget"  # mesmo app, sem duplicar
     labels = [w["label"] for w in conf["app"]["windows"]]
     assert labels[:2] == ["desktop", "main"]
+
+
+def test_logo_oficial_sem_generico():
+    html = (ROOT / "src/desktop.html").read_text(encoding="utf-8")
+    assert html.count("assets/myra-logo.svg") >= 4  # sidebar, topo, avatar, boas-vindas
+    assert '<div class="avatar">M</div>' not in html
+    assert (ROOT / "src/assets/myra-logo.svg").exists()
+    assert (ROOT / "src/assets/myra-logo.png").exists()  # fallback
+
+
+def test_widget_abre_junto_e_dentro_da_tela():
+    assert "current_monitor" in LIB and "set_position" in LIB
+    assert "DESKTOP_MINIMIZED" in LIB
+    idx = (ROOT / "src/index.html").read_text(encoding="utf-8")
+    assert "orb-fallback-logo" in idx  # orb nunca some sem deixar logo
+
+
+def test_musica_conectar_visivel_acima_da_busca():
+    html = (ROOT / "src/desktop.html").read_text(encoding="utf-8")
+    assert html.index('id="music-connect"') < html.index("music-toolbar")
+    assert "Conectar Spotify" in html and "Conectar Deezer" in html
