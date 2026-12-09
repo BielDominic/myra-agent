@@ -248,14 +248,14 @@
       const r = await fetch(API + "/code/panel");
       if (!r.ok) { host.hidden = true; return; }
       const d = await r.json();
-      const panel = d.panel || d.result || d;
+      const panel = d.painel || d.panel || d.result || d;
       const steps = panel.passos || panel.steps || [];
       if (!steps.length && !panel.preview) { host.hidden = true; return; }
       host.hidden = false;
       host.innerHTML = "<strong>Código ao vivo</strong>" +
         steps.slice(-8).map(s =>
           `<div class="ma-step"><span>${esc(s.ferramenta || s.titulo || s.title || "")} ${esc(s.resumo || "")}</span>` +
-          `<span class="plugin-state">${s.ok === false ? "erro" : "ok"}</span></div>`).join("") +
+          `<span class="plugin-state">${s.ok === false ? "erro" : s.ok === true ? "ok" : "em curso"}</span></div>`).join("") +
         (panel.preview
           ? '<button type="button" class="soft-button" id="code-live-preview">Ver preview</button>'
           : "");
