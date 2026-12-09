@@ -96,8 +96,14 @@ class RegistroPlannerTests(unittest.TestCase):
 
 class ExecucaoSeguraTests(unittest.TestCase):
     def _registrar(self, nome, fn):
+        original = simple_task.FERRAMENTAS_DISPONIVEIS.get(nome)
         simple_task.FERRAMENTAS_DISPONIVEIS[nome] = fn
-        self.addCleanup(simple_task.FERRAMENTAS_DISPONIVEIS.pop, nome, None)
+        def restaurar():
+            if original is None:
+                simple_task.FERRAMENTAS_DISPONIVEIS.pop(nome, None)
+            else:
+                simple_task.FERRAMENTAS_DISPONIVEIS[nome] = original
+        self.addCleanup(restaurar)
 
     def test_acao_destrutiva_nao_repete_em_erro(self):
         chamadas = []

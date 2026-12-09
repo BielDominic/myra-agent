@@ -1,0 +1,285 @@
+# -*- coding: utf-8 -*-
+"""Atualização da Myra pela interface, sem fingir.
+
+Canais reais, nesta ordem (MYRA_UPDATE_CHANNEL=auto|release|branch):
+1. release: última release do GitHub (API pública, sem chave). Aplica o
+   zipball/asset .zip com verificação de integridade (digest SHA-256 da
+   API quando presente), backup do código atual, troca preservando dados
+   do usuário (que vivem fora do repo) e rollback se algo falhar.
+2. branch: quando não há release publicada, compara o commit local com o
+   HEAD da branch configurada e aplica com `git pull --ff-only`, com
+   rollback para o commit anterior se falhar. (Publicar workflows via
+   app do GitHub retorna 403 neste projeto, então o canal não depende de
+   GitHub Actions nem de release automatizada.)
+
+Sem rede, sem repo válido ou sem canal: estado honesto + caminho de
+configuração (MYRA_UPDATE_REPO / MYRA_UPDATE_BRANCH / MYRA_UPDATE_CHANNEL).
+Nunca apaga .env, venv, .git, workspace, notas ou a pasta de dados.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import shutil
+import subprocess
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from tasks.user_data import data_dir
+from tasks.version import DEFAULT_UPDATE_BRANCH, DEFAULT_UPDATE_REPO, VERSION
+
+ROOT = Path(__file__).resolve().parent.parent
+_PRESERVE = {".git", ".env", "venv", ".venv", "workspace", "notes.txt",
+             "chrome_profile", "chromium_profile", "screenshots", "__pycache__"}
+_UA = {"User-Agent": "MyraAgent-Updater/1.0", "Accept": "application/vnd.github+json"}
+
+
+def _repo() -> str:
+    return os.environ.get("MYRA_UPDATE_REPO", "").strip() or DEFAULT_UPDATE_REPO
+
+
+def _branch() -> str:
+    return os.environ.get("MYRA_UPDATE_BRANCH", "").strip() or DEFAULT_UPDATE_BRANCH
+
+
+def _channel() -> str:
+    value = os.environ.get("MYRA_UPDATE_CHANNEL", "auto").strip().lower()
+    return value if value in {"auto", "release", "branch"} else "auto"
+
+
+def _state_path() -> Path:
+    return data_dir() / "update_state.json"
+
+
+def _save_state(state: dict) -> dict:
+    state = {**state, "version": VERSION, "updated_at": time.time()}
+    try:
+        _state_path().parent.mkdir(parents=True, exist_ok=True)
+        _state_path().write_text(json.dumps(state, ensure_ascii=False, indent=2),
+                                 encoding="utf-8")
+    except OSError:
+        pass
+    return state
+
+
+def status() -> dict:
+    state = {}
+    try:
+        state = json.loads(_state_path().read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        state = {}
+    return {
+        "current_version": VERSION,
+        "repo": _repo(), "branch": _branch(), "channel": _channel(),
+        "state": state.get("state", "idle"),
+        "progress": state.get("progress"),
+        "message": state.get("message", ""),
+        "latest": state.get("latest"),
+        "restart_required": bool(state.get("restart_required")),
+        "config_hint": ("Configure MYRA_UPDATE_REPO (dono/repo), MYRA_UPDATE_BRANCH e "
+                        "MYRA_UPDATE_CHANNEL=auto|release|branch no ambiente."),
+    }
+
+
+def _get_json(url, timeout=20):
+    req = urllib.request.Request(url, headers=_UA)
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        return json.loads(response.read().decode("utf-8"))
+
+
+def _local_commit(root: Path):
+    try:
+        out = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                             capture_output=True, text=True, timeout=15)
+        return out.stdout.strip() or None
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+
+
+def check(fetch_json=None, root: Path | None = None) -> dict:
+    """Consulta o GitHub; retorna disponibilidade real ou estado honesto."""
+    fetch = fetch_json or _get_json
+    root = root or ROOT
+    repo, branch, channel = _repo(), _branch(), _channel()
+    base = {"current_version": VERSION, "repo": repo, "branch": branch,
+            "channel": channel, "update_available": False, "latest": None,
+            "notes": "", "state": "up_to_date", "message": ""}
+    if "/" not in repo:
+        return _save_state({**base, "state": "not_configured",
+                            "message": "MYRA_UPDATE_REPO inválido; use o formato dono/repo."})
+    errors = []
+    if channel in {"auto", "release"}:
+        try:
+            rel = fetch(f"https://api.github.com/repos/{repo}/releases/latest")
+            tag = str(rel.get("tag_name") or "").lstrip("v")
+            if tag:
+                available = tag != VERSION
+                return _save_state({**base, "state": "update_available" if available else "up_to_date",
+                                    "update_available": available,
+                                    "latest": {"kind": "release", "version": tag,
+                                               "name": rel.get("name") or tag,
+                                               "url": rel.get("html_url"),
+                                               "zipball_url": rel.get("zipball_url"),
+                                               "assets": [{"name": a.get("name"),
+                                                           "url": a.get("browser_download_url"),
+                                                           "digest": a.get("digest")}
+                                                          for a in rel.get("assets") or []]},
+                                    "notes": str(rel.get("body") or "")[:4000],
+                                    "message": f"Release {tag} encontrada." if available
+                                               else "Você já está na release mais recente."})
+        except Exception as exc:  # 404 = nenhuma release publicada ainda
+            errors.append(f"release: {type(exc).__name__}")
+            if channel == "release":
+                return _save_state({**base, "state": "no_release",
+                                    "message": ("Nenhuma release válida encontrada no GitHub. "
+                                                "Publique uma release ou use "
+                                                "MYRA_UPDATE_CHANNEL=branch.")})
+    if channel in {"auto", "branch"}:
+        try:
+            info = fetch(f"https://api.github.com/repos/{repo}/branches/{branch}")
+            remote_sha = str((info.get("commit") or {}).get("sha") or "")
+            local_sha = _local_commit(root)
+            message = str(((info.get("commit") or {}).get("commit") or {}).get("message") or "")
+            if not remote_sha:
+                raise ValueError("branch sem commit")
+            available = bool(local_sha and remote_sha != local_sha)
+            return _save_state({**base, "state": "update_available" if available else "up_to_date",
+                                "update_available": available,
+                                "latest": {"kind": "branch", "branch": branch,
+                                           "sha": remote_sha, "local_sha": local_sha},
+                                "notes": message[:1000],
+                                "message": (f"Novos commits na branch {branch}." if available
+                                            else "Você já está no commit mais recente da branch."
+                                            if local_sha else
+                                            "Instalação sem .git: não dá para comparar/aplicar "
+                                            "pela branch; use uma release ou clone o repositório.")})
+        except Exception as exc:
+            errors.append(f"branch: {type(exc).__name__}")
+    return _save_state({**base, "state": "unavailable",
+                        "message": ("Não consegui consultar o GitHub (" + "; ".join(errors) +
+                                    "). Verifique a rede e MYRA_UPDATE_REPO/MYRA_UPDATE_BRANCH.")})
+
+
+def _download(url, dest: Path, timeout=300):
+    req = urllib.request.Request(url, headers=_UA)
+    digest = hashlib.sha256()
+    with urllib.request.urlopen(req, timeout=timeout) as response, open(dest, "wb") as fh:
+        while True:
+            chunk = response.read(1024 * 256)
+            if not chunk:
+                break
+            digest.update(chunk)
+            fh.write(chunk)
+    return digest.hexdigest()
+
+
+def _backup_code(root: Path) -> Path:
+    backup = data_dir() / "update-backup" / time.strftime("%Y%m%d-%H%M%S")
+    backup.mkdir(parents=True, exist_ok=True)
+    for item in root.iterdir():
+        if item.name in _PRESERVE:
+            continue
+        target = backup / item.name
+        if item.is_dir():
+            shutil.copytree(item, target, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+        else:
+            shutil.copy2(item, target)
+    return backup
+
+
+def _restore_code(root: Path, backup: Path) -> None:
+    for item in list(root.iterdir()):
+        if item.name in _PRESERVE:
+            continue
+        shutil.rmtree(item) if item.is_dir() else item.unlink()
+    for item in backup.iterdir():
+        target = root / item.name
+        shutil.copytree(item, target) if item.is_dir() else shutil.copy2(item, target)
+
+
+def _apply_zip(zip_path: Path, root: Path) -> None:
+    staging = data_dir() / "update-staging"
+    if staging.exists():
+        shutil.rmtree(staging)
+    staging.mkdir(parents=True)
+    with zipfile.ZipFile(zip_path) as zf:
+        for member in zf.namelist():  # anti zip-slip
+            target = (staging / member).resolve()
+            if not str(target).startswith(str(staging.resolve())):
+                raise ValueError("zip com caminho fora do destino")
+        zf.extractall(staging)
+    entries = [p for p in staging.iterdir()]
+    source = entries[0] if len(entries) == 1 and entries[0].is_dir() else staging
+    if not (source / "agent.py").exists():
+        raise ValueError("pacote de atualização sem agent.py; nada foi aplicado")
+    for item in source.iterdir():
+        if item.name in _PRESERVE:
+            continue
+        target = root / item.name
+        if target.is_dir():
+            shutil.rmtree(target)
+        elif target.exists():
+            target.unlink()
+        shutil.copytree(item, target) if item.is_dir() else shutil.copy2(item, target)
+    shutil.rmtree(staging, ignore_errors=True)
+
+
+def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = None,
+          runner=None) -> dict:
+    if confirm is not True:
+        raise ValueError("atualização exige confirm=true")
+    root = root or ROOT
+    info = check(fetch_json=fetch_json, root=root)
+    if not info.get("update_available"):
+        return info
+    latest = info["latest"]
+    _save_state({**info, "state": "applying", "progress": 10,
+                 "message": "Baixando e aplicando a atualização…"})
+    try:
+        if latest["kind"] == "branch":
+            run = runner or (lambda cmd: subprocess.run(
+                cmd, capture_output=True, text=True, timeout=600))
+            before = _local_commit(root)
+            fetched = run(["git", "-C", str(root), "fetch", "origin", latest["branch"]])
+            if getattr(fetched, "returncode", 1) != 0:
+                raise RuntimeError("git fetch falhou: " + str(getattr(fetched, "stderr", ""))[:300])
+            _save_state({**info, "state": "applying", "progress": 60,
+                         "message": "Aplicando commits (fast-forward)…"})
+            pulled = run(["git", "-C", str(root), "merge", "--ff-only",
+                          f"origin/{latest['branch']}"])
+            if getattr(pulled, "returncode", 1) != 0:
+                if before:
+                    run(["git", "-C", str(root), "reset", "--hard", before])
+                raise RuntimeError("merge fast-forward falhou; rollback feito. " +
+                                   str(getattr(pulled, "stderr", ""))[:300])
+        else:
+            assets = [a for a in latest.get("assets") or []
+                      if str(a.get("name") or "").endswith(".zip") and a.get("url")]
+            url = assets[0]["url"] if assets else latest.get("zipball_url")
+            if not url:
+                raise RuntimeError("release sem pacote .zip para baixar")
+            dest = data_dir() / "update-download.zip"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            sha = (download or _download)(url, dest)
+            expected = str((assets[0].get("digest") if assets else "") or "")
+            if expected.startswith("sha256:") and expected[7:] != sha:
+                raise RuntimeError("integridade falhou: SHA-256 não confere; nada aplicado")
+            _save_state({**info, "state": "applying", "progress": 60,
+                         "message": "Pacote verificado; fazendo backup e aplicando…"})
+            backup = _backup_code(root)
+            try:
+                _apply_zip(dest, root)
+            except Exception:
+                _restore_code(root, backup)
+                raise
+    except Exception as exc:
+        return _save_state({**info, "state": "error", "progress": None,
+                            "message": f"Atualização falhou e foi revertida: {exc}"})
+    return _save_state({**info, "state": "applied", "progress": 100,
+                        "update_available": False, "restart_required": True,
+                        "message": ("Atualização aplicada preservando dados e configurações. "
+                                    "Reinicie a Myra (feche e abra o backend/widget) para "
+                                    "usar a nova versão.")})

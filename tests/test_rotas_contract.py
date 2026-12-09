@@ -217,7 +217,8 @@ class RotasBasicasTestCase(BaseRotas):
     def test_get_raiz_contrato_exato(self):
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.json(), {"status": "online", "agent": "computer-agent"})
+        self.assertEqual(r.json(), {"status": "online", "agent": "myra",
+                                    "version": r.json()["version"]})
         self.assertIn("application/json", r.headers.get("content-type", ""))
 
     def test_get_raiz_aceita_query_hostil(self):

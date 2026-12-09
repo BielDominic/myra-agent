@@ -16,15 +16,34 @@ from typing import Any
 import requests
 
 from tasks.local_auth import auth_headers
+from tasks import identity as _identity
 
 
 DEFAULT_AGENT_URL = "http://127.0.0.1:8000"
 DEFAULT_OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
 DEFAULT_CHAT_MODEL = "qwen2.5:3b-instruct-q5_K_M"
 DEFAULT_OLLAMA_TAGS_URL = "http://127.0.0.1:11434/api/tags"
-CHAT_MODEL_STATE_FILE = Path(__file__).with_name(".telegram_chat_model")
-CHAT_MEMORY_FILE = Path(__file__).with_name(".telegram_chat_memory.json")
-CHAT_FIRST_MESSAGE_FILE = Path(__file__).with_name(".telegram_chat_first_messages.json")
+from tasks.user_data import data_dir as _data_dir
+# Estado do usuário fora do repositório; arquivo legado ao lado do código só
+# é lido (migração) se o novo ainda não existir.
+_LEGACY_DIR = Path(__file__).parent
+CHAT_MODEL_STATE_FILE = _data_dir() / "telegram_chat_model"
+CHAT_MEMORY_FILE = _data_dir() / "telegram_chat_memory.json"
+CHAT_FIRST_MESSAGE_FILE = _data_dir() / "telegram_chat_first_messages.json"
+_LEGACY_FILES = {
+    "telegram_chat_model": _LEGACY_DIR / ".telegram_chat_model",
+    "telegram_chat_memory.json": _LEGACY_DIR / ".telegram_chat_memory.json",
+    "telegram_chat_first_messages.json": _LEGACY_DIR / ".telegram_chat_first_messages.json",
+}
+for _new, _old in ((CHAT_MODEL_STATE_FILE, _LEGACY_FILES["telegram_chat_model"]),
+                   (CHAT_MEMORY_FILE, _LEGACY_FILES["telegram_chat_memory.json"]),
+                   (CHAT_FIRST_MESSAGE_FILE, _LEGACY_FILES["telegram_chat_first_messages.json"])):
+    try:
+        if not _new.exists() and _old.exists():
+            _new.parent.mkdir(parents=True, exist_ok=True)
+            _new.write_bytes(_old.read_bytes())
+    except OSError:
+        pass
 MAX_MESSAGE_LENGTH = 3900
 MAX_CHAT_HISTORY_TURNS = 12
 MAX_TASK_LENGTH = 1200
@@ -283,6 +302,7 @@ class TelegramBot:
         if requested not in available:
             return False, "Esse modelo não está instalado. Use /models para ver os nomes exatos."
         try:
+            CHAT_MODEL_STATE_FILE.parent.mkdir(parents=True, exist_ok=True)
             CHAT_MODEL_STATE_FILE.write_text(requested, encoding="utf-8")
         except OSError as exc:
             return False, f"Modelo encontrado, mas não consegui salvar a preferência ({type(exc).__name__})."
@@ -409,14 +429,7 @@ class TelegramBot:
             )
             answer = self._ollama_generate(
                 prompt,
-                system=(
-                    "Você é MYRA, uma assistente pessoal local. Responda de forma direta, natural e útil, "
-                    "no idioma do usuário, respeitando o estilo do modelo selecionado. Evite moralizar, dar sermões, "
-                    "recusar por padrão, ou repetir avisos genéricos e ressalvas desnecessárias. Trate temas controversos, "
-                    "sensíveis, políticos e adultos com neutralidade e sem censura artificial; responda ao pedido concreto "
-                    "sempre que possível. Se houver incerteza, diga isso objetivamente e sem exagerar. Não invente fatos "
-                    "nem afirme que executou ações no computador sem confirmação real."
-                ),
+                system=_identity.system_prompt(_identity.detect_language(clean_text), "telegram"),
                 timeout=90,
                 num_predict=MAX_CHAT_TOKENS,
                 model=self.chat_model,
@@ -493,6 +506,12 @@ class TelegramBot:
         return city
 
     def _route_text_message(self, chat_id: str, user_text: str) -> None:
+        _ident = _identity.identity_answer(user_text)
+        if _ident:
+            self._remember_chat_turn(chat_id, "user", user_text)
+            self._remember_chat_turn(chat_id, "assistant", _ident)
+            self._send_message(chat_id, _ident)
+            return
         # Pedido comum de VPN é informativo e deve receber uma opção concreta, não uma recusa.
         lower_text = user_text.casefold()
         if (
@@ -641,9 +660,10 @@ class TelegramBot:
         argument = (match.group(2) or "").strip()
 
         if command in {"start", "help", "commands"}:
+            _intro = (_identity.introduction("pt-BR") + "\n\n") if command == "start" else ""
             self._send_message(
                 chat_id,
-                "MYRA local — lista de comandos:\n"
+                _intro + "MYRA local — lista de comandos:\n"
                 "/help ou /commands — mostrar esta lista\n"
                 "/newchat — limpar o histórico conversacional deste chat e começar do zero\n"
                 "Conversa livre — responder pelo modelo de chat do Telegram ou executar uma ação\n"
