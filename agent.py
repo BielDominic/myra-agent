@@ -30,6 +30,10 @@ from tasks.telegram_bot import criar_bot_do_ambiente
 from tasks.remote_api_auth import validar_token_remoto
 from tasks.local_auth import LocalAuthMiddleware, auth_headers, auth_mode
 from tasks import intent_router as _intent_router
+from tasks import identity as _identity
+from tasks import user_data as _user_data
+from tasks import updater as _updater
+from tasks import file_reader as _file_reader
 from email.message import EmailMessage
 from email.header import decode_header
 import email as email_lib
@@ -81,9 +85,14 @@ context = None
 page = None
 playwright = None
 
-PERFIL_DIR = r"C:\computer-agent\chrome_profile"
-NOTES_FILE = r"C:\computer-agent\notes.txt"
-WORKSPACE_DIR = r"C:\computer-agent\workspace"
+# Clean-install: caminhos do próprio usuário (MYRA_DATA_DIR/%LOCALAPPDATA%\MYRA
+# ou ~/.local/share/myra). Instalação legada existente continua sendo usada
+# via _user_data.workspace_dir(); usuário novo não herda caminho de ninguém.
+_DATA_DIR = _user_data.data_dir()
+WORKSPACE_DIR = str(_user_data.workspace_dir())
+_LEGACY_BASE = Path(WORKSPACE_DIR).parent if WORKSPACE_DIR.endswith("workspace") else _DATA_DIR
+PERFIL_DIR = os.environ.get("MYRA_CHROME_PROFILE", str(_LEGACY_BASE / "chrome_profile"))
+NOTES_FILE = os.environ.get("MYRA_NOTES_FILE", str(_LEGACY_BASE / "notes.txt"))
 
 
 def caminho_no_workspace(caminho: str, base: str | None = None) -> str:
@@ -102,7 +111,7 @@ def caminho_no_workspace(caminho: str, base: str | None = None) -> str:
     return str(destino)
 
 
-SCREENSHOTS_DIR = r"C:\computer-agent\screenshots"
+SCREENSHOTS_DIR = os.environ.get("MYRA_SCREENSHOTS_DIR", str(_LEGACY_BASE / "screenshots"))
 LLM_EYES_URL = "http://127.0.0.1:8081/v1/chat/completions"
 
 OPENWEBUI_URL = "http://127.0.0.1:8080"
@@ -111,7 +120,8 @@ OPENWEBUI_API_KEY = os.environ.get("OPENWEBUI_API_KEY", "")
 GMAIL_USER = os.environ.get("GMAIL_USER", "")
 GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "")
 
-CIDADE_PADRAO = "Tarmonbarry, Ireland"
+# Sem cidade pessoal no código: MYRA_CITY ou a cidade salva na primeira execução.
+CIDADE_PADRAO = os.environ.get("MYRA_CITY", "")
 
 pending_confirmation = None
 CONFIRMATION_TIMEOUT = 300
@@ -281,6 +291,8 @@ class ListDir(BaseModel):
 
 class ReadFile(BaseModel):
     caminho: str
+    offset: int = 0
+    limit_chars: int = 20000
 
 
 class WriteFile(BaseModel):
@@ -632,8 +644,8 @@ def _decodificar(valor):
 
 
 def _detectar_cidade_por_ip() -> str:
-    """Retorna a cidade configurada manualmente."""
-    return CIDADE_PADRAO
+    """Cidade do próprio usuário: MYRA_CITY ou a salva na primeira execução."""
+    return CIDADE_PADRAO or str(_user_data.load_settings().get("city") or "")
 
 
 def _fix_encoding(texto: str) -> str:
@@ -651,7 +663,7 @@ def _fix_encoding(texto: str) -> str:
 
 @app.get("/")
 def home():
-    return {"status": "online", "agent": "computer-agent"}
+    return {"status": "online", "agent": "myra", "version": _identity.VERSION}
 
 
 @app.post("/open_url")
@@ -1889,6 +1901,8 @@ def get_weather(data: GetWeather):
     cidade = data.cidade.strip() if data.cidade else ""
     if not cidade:
         cidade = _detectar_cidade_por_ip()
+    if not cidade:
+        return {"status": "erro", "result": "Qual cidade? Informe a cidade ou salve a sua na primeira execução (MYRA_CITY). / Which city? Tell me the city or save yours in the first-run assistant (MYRA_CITY)."}
     print(f"[GET_WEATHER] cidade={cidade}")
     try:
         # Prioriza o país explicitado para evitar resolver "Roscommon" em outro país.
@@ -2050,10 +2064,14 @@ def read_file(data: ReadFile):
         if not os.path.isfile(caminho_completo):
             return {"status": "erro", "result": f"Nao e um arquivo: {data.caminho}"}
 
-        with open(caminho_completo, "r", encoding="utf-8-sig") as f:
-            conteudo = f.read()
-
-        return {"status": "ok", "result": conteudo[:4000]}
+        # Leitura real multi-formato (PDF/DOCX/XLSX/PPTX/CSV/texto/código/
+        # imagem OCR-visão/áudio), com segmentos citáveis e paginação.
+        # "result" mantém compatibilidade com planner/clientes antigos.
+        leitura = _file_reader.read_file(
+            caminho_completo, offset=data.offset, limit_chars=data.limit_chars)
+        return {**leitura, "result": leitura["texto"]}
+    except _file_reader.FileReadError as e:
+        return {"status": "erro", "result": str(e)}
     except Exception as e:
         print(f"[READ_FILE] ERRO: {e}")
         return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
@@ -4086,9 +4104,14 @@ async def _myra_route_message(data, messages, user_msg, model):
             answer = str(result.get("result") or result.get("hora") or "A ferramenta de horário não retornou um resultado.")
         except Exception as exc:
             answer = f"Não consegui consultar o horário atual ({type(exc).__name__})."
+    elif _identity.identity_answer(user_msg):
+        # Identidade canônica determinística (pt-BR/en), sem depender do modelo.
+        answer = _identity.identity_answer(user_msg)
     elif _intent_router.is_capability_query(user_msg):
         # Nunca negar função existente: responde com o catálogo real.
-        answer = _intent_router.CAPABILITIES
+        _lang = _identity.detect_language(user_msg)
+        answer = (_intent_router.CAPABILITIES_EN if _lang == "en"
+                  else _intent_router.CAPABILITIES)
     elif _myra_explicit_action(user_msg):
         try:
             current = await asyncio.to_thread(_myra_http_json, "/task_status")
@@ -4121,16 +4144,7 @@ async def _myra_route_message(data, messages, user_msg, model):
             answer = f"Falha ao executar a ação ({type(exc).__name__}: {str(exc)[:300]})."
             _widget_set(state="error", terminado_em=time.time(), erro=answer)
     else:
-        system = (
-            "Você é MYRA, assistente pessoal local. Responda no idioma do usuário, de forma direta e natural. "
-            "Use o histórico recente para entender referências como 'isso', 'continue' e perguntas de acompanhamento. "
-            "Não afirme que executou ações sem confirmação real. Não invente fatos. "
-            "Você TEM ferramentas reais: e-mail, arquivos/notas, navegador e pesquisa web, "
-            "controle de PC e visão da tela, código, YouTube, clima/hora, memória, Telegram "
-            "e tarefas autônomas. Nunca diga que não tem uma dessas funções; se o pedido "
-            "exigir uma delas, responda que vai executar pela tarefa e peça o dado que falta, "
-            "se faltar algum."
-        )
+        system = _identity.system_prompt(_identity.detect_language(user_msg), "chat")
         prompt_messages = [{"role": "system", "content": system}] + history[-24:]
         payload = {
             "model": _MYRA_CHAT_MODEL,
@@ -4284,6 +4298,107 @@ def undo_execute():
 def knowledge_search(payload: dict):
     return {"status": "ok", "results": _features.knowledge_search(
         payload.get("query") or "", WORKSPACE_DIR, payload.get("limit") or 10)}
+
+
+# ---------------------------------------------------------- leitura de arquivos
+def _files_llm(prompt: str) -> str:
+    """Síntese opcional com o modelo local; vazio se Ollama indisponível."""
+    base = os.environ.get("MYRA_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+    payload = {"model": _MYRA_CHAT_MODEL, "prompt": prompt, "stream": False,
+               "options": {"temperature": 0.2, "num_ctx": 8192}}
+    req = urllib.request.Request(
+        base + "/api/generate", data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"}, method="POST")
+    with urllib.request.urlopen(req, timeout=90) as resp:
+        return (json.loads(resp.read().decode("utf-8")).get("response") or "").strip()
+
+
+def _files_read_payload(caminho: str, payload: dict):
+    try:
+        completo = caminho_no_workspace(caminho)
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": f"Acesso negado: {exc}"},
+                            status_code=403)
+    try:
+        leitura = _file_reader.read_file(
+            completo, offset=int(payload.get("offset") or 0),
+            limit_chars=int(payload.get("limit_chars") or 20000))
+    except _file_reader.FileReadError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
+    except (TypeError, ValueError):
+        return JSONResponse({"status": "erro", "result": "offset/limit_chars devem ser números"},
+                            status_code=422)
+    leitura["caminho"] = caminho
+    return leitura
+
+
+@app.get("/files/formats")
+def files_formats():
+    return {"status": "ok", **_file_reader.supported_formats()}
+
+
+@app.post("/files/read")
+def files_read(payload: dict):
+    return _files_read_payload(str(payload.get("caminho") or ""), payload)
+
+
+@app.post("/files/upload")
+def files_upload(payload: dict):
+    """Anexar/arrastar-soltar: salva no workspace (uploads/) e lê na hora.
+
+    O conteúdo vem em base64 no JSON (sem dependência de multipart).
+    Nome é sanitizado, tamanho limitado e nada sai do workspace.
+    """
+    import base64 as _b64
+    nome = Path(str(payload.get("filename") or "")).name.strip()
+    if not nome:
+        return JSONResponse({"status": "erro", "result": "filename é obrigatório"},
+                            status_code=422)
+    try:
+        raw = _b64.b64decode(str(payload.get("content_base64") or ""), validate=True)
+    except Exception:
+        return JSONResponse({"status": "erro", "result": "content_base64 inválido"},
+                            status_code=422)
+    if len(raw) > _file_reader.MAX_BYTES:
+        return JSONResponse(
+            {"status": "erro",
+             "result": f"Arquivo grande demais: {len(raw)} bytes "
+                       f"(limite {_file_reader.MAX_BYTES})."}, status_code=413)
+    destino_dir = Path(WORKSPACE_DIR) / "uploads"
+    destino_dir.mkdir(parents=True, exist_ok=True)
+    destino = destino_dir / nome
+    contador = 1
+    while destino.exists():
+        destino = destino_dir / f"{Path(nome).stem}-{contador}{Path(nome).suffix}"
+        contador += 1
+    destino.write_bytes(raw)
+    leitura = _files_read_payload(f"uploads/{destino.name}", payload)
+    if isinstance(leitura, dict):
+        pergunta = str(payload.get("question") or "").strip()
+        if pergunta:
+            leitura["resposta"] = _file_reader.ask(
+                leitura.get("segmentos") or [], pergunta,
+                llm=_files_llm if payload.get("use_llm") else None,
+                lang=str(payload.get("lang") or "pt-BR"))
+    return leitura
+
+
+@app.post("/files/ask")
+def files_ask(payload: dict):
+    pergunta = str(payload.get("question") or "").strip()
+    if not pergunta:
+        return JSONResponse({"status": "erro", "result": "question é obrigatória"},
+                            status_code=422)
+    leitura = _files_read_payload(str(payload.get("caminho") or ""),
+                                  {"limit_chars": 200000})
+    if not isinstance(leitura, dict):
+        return leitura
+    resposta = _file_reader.ask(
+        leitura.get("segmentos") or [], pergunta,
+        llm=_files_llm if payload.get("use_llm", True) else None,
+        lang=str(payload.get("lang") or "pt-BR"))
+    return {"status": "ok", "arquivo": leitura["arquivo"],
+            "caminho": leitura["caminho"], **resposta}
 
 
 @app.get("/notifications")
@@ -4487,6 +4602,91 @@ def ollama_pull(payload: dict):
                             status_code=502)
 
 
+# ============================================================
+# FASE 0 — identidade, primeira execução, boas-vindas, dados, atualização
+# ============================================================
+
+@app.get("/identity")
+def identity_info(lang: str = "pt-BR"):
+    lang = _identity.normalize_lang(lang)
+    return {"status": "ok", "name": _identity.NAME, "version": _identity.VERSION,
+            "language": lang, "introduction": _identity.introduction(lang),
+            "capabilities": [{"id": c["id"],
+                              "name": c["en" if lang == "en" else "pt"][0],
+                              "description": c["en" if lang == "en" else "pt"][1],
+                              "requires": c.get("requires")}
+                             for c in _identity.CAPABILITY_REGISTRY],
+            "limits": _identity.limits_text(lang),
+            "privacy": _identity.privacy_text(lang)}
+
+
+@app.get("/welcome")
+def welcome(lang: str = "pt-BR"):
+    lang = _identity.normalize_lang(lang)
+    name = "WELCOME.en.md" if lang == "en" else "WELCOME.md"
+    path = Path(__file__).parent / "docs" / name
+    try:
+        content = path.read_text(encoding="utf-8")
+    except OSError:
+        content = _identity.welcome_markdown(lang)
+    return {"status": "ok", "language": lang, "version": _identity.VERSION,
+            "markdown": content}
+
+
+@app.post("/settings")
+def settings_save(payload: dict = None):
+    return {"status": "ok", "settings": _user_data.save_settings(payload or {})}
+
+
+@app.get("/onboarding/status")
+def onboarding_status():
+    return {"status": "ok", **_user_data.onboarding_status(),
+            "introduction": _identity.introduction(
+                _user_data.onboarding_status().get("language", "pt-BR"))}
+
+
+@app.post("/onboarding/complete")
+def onboarding_complete(payload: dict = None):
+    return {"status": "ok", **_user_data.complete_onboarding(payload or {})}
+
+
+@app.post("/user_data/export")
+def user_data_export():
+    return {"status": "ok", **_user_data.export_user_data(),
+            "backup": _features.export_backup(
+                settings=_user_data.load_settings(),
+                memories=_structured_memory.search("", limit=200)
+                if hasattr(_structured_memory, "search") else [])}
+
+
+@app.post("/user_data/reset")
+def user_data_reset(payload: dict = None):
+    try:
+        return {"status": "ok",
+                **_user_data.reset_user_data((payload or {}).get("confirm"))}
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
+
+
+@app.get("/update/status")
+def update_status():
+    return {"status": "ok", **_updater.status()}
+
+
+@app.post("/update/check")
+def update_check():
+    return {"status": "ok", **_updater.check()}
+
+
+@app.post("/update/apply")
+def update_apply(payload: dict = None):
+    try:
+        return {"status": "ok",
+                **_updater.apply((payload or {}).get("confirm"))}
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
+
+
 @app.get("/remira/status")
 def remira_status():
     return {
@@ -4506,6 +4706,9 @@ async def _remira_tool_reply(text, history):
     funções que a Myra tem (e-mail, tela, clima, arquivos...).
     Retorna None para conversa comum (segue o fluxo de voz normal).
     """
+    _ident = _identity.identity_answer(text)
+    if _ident:
+        return _ident
     if not (_myra_explicit_action(text) or _myra_control_intent(text)):
         return None
     messages = [
@@ -4528,7 +4731,7 @@ async def remira_turn(payload: dict):
     tool_reply = await _remira_tool_reply(text, history)
     if tool_reply:
         return {"status": "ok", "reply": tool_reply, "model": "myra-tools"}
-    messages = [{"role": "system", "content": "Você é a Myra em uma chamada de voz em tempo real. Responda em português do Brasil, de forma curta, natural e falável. Não use markdown. Você tem ferramentas reais (e-mail, arquivos, navegador, PC/visão, código, YouTube, clima/hora, memória, Telegram); nunca diga que não tem uma dessas funções."}]
+    messages = [{"role": "system", "content": _identity.system_prompt(_identity.detect_language(text), "remira")}]
     for item in history[-12:]:
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
             messages.append({"role": item["role"], "content": str(item["content"])[:2000]})
@@ -4574,7 +4777,7 @@ async def remira_stream(payload: dict):
             yield "data: " + json.dumps({"token": tool_reply}, ensure_ascii=False) + "\n\n"
             yield "data: [DONE]\n\n"
         return _SR(_gen_tool(), media_type="text/event-stream")
-    messages = [{"role": "system", "content": "Você é a Myra em uma chamada de voz em tempo real. Responda em português do Brasil, curto, natural e falável, sem markdown. Você tem ferramentas reais (e-mail, arquivos, navegador, PC/visão, código, YouTube, clima/hora, memória, Telegram); nunca diga que não tem uma dessas funções."}]
+    messages = [{"role": "system", "content": _identity.system_prompt(_identity.detect_language(text), "remira")}]
     for item in history[-12:]:
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
             messages.append({"role": item["role"], "content": str(item["content"])[:2000]})

@@ -199,6 +199,12 @@ Model performance depends on quantisation, context length, available VRAM, and c
 
 MYRA is under active development, and setup details can change. Follow the scripts and configuration files present in your current branch. The commands below are a starting point for the documented Windows layout.
 
+**macOS/Linux:** run `./setup.sh` then `./start.sh` — full guide in
+[docs/MACOS.md](docs/MACOS.md) (pt-BR) / [docs/MACOS.en.md](docs/MACOS.en.md),
+including Gatekeeper/quarantine and macOS permissions (microphone,
+accessibility, screen recording, automation). Diagnostics:
+`.venv/bin/python scripts/doctor.py`.
+
 ### 1. Obtain the project and prepare the environment
 
 If you have not already cloned the repository:
@@ -208,10 +214,10 @@ git clone https://github.com/BielDominic/myra-agent.git
 cd myra-agent
 ~~~
 
-For an existing local installation using **C:\computer-agent\venv**, activate the environment:
+Activate the virtual environment in your own clone:
 
 ~~~powershell
-cd C:\computer-agent
+cd myra-agent
 .\venv\Scripts\Activate.ps1
 ~~~
 
