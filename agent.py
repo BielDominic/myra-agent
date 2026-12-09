@@ -6,8 +6,6 @@ from playwright.sync_api import sync_playwright
 import os
 import sys
 from pathlib import Path
-import imaplib
-import smtplib
 import subprocess
 import tempfile
 import datetime
@@ -36,9 +34,6 @@ from tasks import identity as _identity
 from tasks import user_data as _user_data
 from tasks import updater as _updater
 from tasks import file_reader as _file_reader
-from email.message import EmailMessage
-from email.header import decode_header
-import email as email_lib
 
 # A consola do Windows costuma usar cp1252: um print com emoji (ex.: um nome de
 # ficheiro vindo do planner/utilizador) levantava UnicodeEncodeError e derrubava
@@ -263,54 +258,19 @@ class Confirmation(BaseModel):
     task_id: str | None = None
 
 
-class EmailList(BaseModel):
-    quantidade: int = 5
-    pasta: str = "INBOX"
-
-
-class EmailRead(BaseModel):
-    indice: int = 0
-    pasta: str = "INBOX"
-
-
-class EmailSend(BaseModel):
-    para: str
-    assunto: str
-    corpo: str
-
-
-class EmailMark(BaseModel):
-    indice: int = 0
-    pasta: str = "INBOX"
-
-
-class EmailMove(BaseModel):
-    indice: int = 0
-    pasta_origem: str = "INBOX"
-    pasta_destino: str = "[Gmail]/Trash"
-
-
-class EmailDelete(BaseModel):
-    indice: int = 0
-    pasta: str = "INBOX"
-
-
-class EmailSearch(BaseModel):
-    termo: str
-    pasta: str = "INBOX"
-    quantidade: int = 10
-
-
-class EmailDeleteBySearch(BaseModel):
-    termo: str
-    pasta: str = "INBOX"
-    limite: int = 50
-
-
-class EmailReply(BaseModel):
-    indice: int = 0
-    pasta: str = "INBOX"
-    corpo: str
+# Modelos Email* vivem em tasks/routes_email.py (só usados pelas rotas
+# de e-mail e por confirm_and_execute); aliases mantêm agent.Email*.
+from tasks.routes_email import (  # noqa: E402,F401
+    EmailDelete,
+    EmailDeleteBySearch,
+    EmailList,
+    EmailMark,
+    EmailMove,
+    EmailRead,
+    EmailReply,
+    EmailSearch,
+    EmailSend,
+)
 
 
 class SaveNote(BaseModel):
@@ -669,20 +629,9 @@ def _detectar_captcha():
         return False
 
 
-def _decodificar(valor):
-    if not valor:
-        return "(vazio)"
-    try:
-        partes = decode_header(valor)
-        resultado = ""
-        for texto, encoding in partes:
-            if isinstance(texto, bytes):
-                resultado += texto.decode(encoding or "utf-8", errors="ignore")
-            else:
-                resultado += texto
-        return resultado
-    except Exception:
-        return valor
+# _decodificar (só usado pelas rotas de e-mail) vive em
+# tasks/routes_email.py; alias mantém agent._decodificar.
+from tasks.routes_email import _decodificar  # noqa: E402,F401
 
 
 def _detectar_cidade_por_ip() -> str:
@@ -1815,278 +1764,25 @@ def confirm_and_execute():
         return {"status": "erro", "result": f"Erro ao executar {acao}: {type(e).__name__}: {e}"}
 
 
-def _conectar_imap():
-    if not GMAIL_USER or not GMAIL_APP_PASSWORD:
-        raise Exception("GMAIL_USER ou GMAIL_APP_PASSWORD nao configurados")
-    mail = imaplib.IMAP4_SSL("imap.gmail.com", 993)
-    mail.login(GMAIL_USER, GMAIL_APP_PASSWORD)
-    return mail
+# E-mail (Gmail IMAP/SMTP): bloco extraído para tasks/routes_email.py,
+# incluído nesta mesma posição para manter a ordem de registo das rotas.
+# Credenciais injetadas como getters: leem GMAIL_USER/GMAIL_APP_PASSWORD
+# atuais deste módulo a cada chamada (monkeypatch em agent.GMAIL_* vale).
+from tasks import routes_email as _routes_email
 
-
-def _get_trash_folder(mail):
-    try:
-        status, pastas = mail.list()
-        if status != "OK":
-            return "[Gmail]/Trash"
-
-        for pasta in pastas:
-            nome = pasta.decode("utf-8", errors="ignore")
-            if "\\Trash" in nome:
-                partes = nome.split('"')
-                if len(partes) >= 2:
-                    return partes[-2]
-        return "[Gmail]/Trash"
-    except Exception:
-        return "[Gmail]/Trash"
-
-
-@app.post("/email_list")
-def email_list(data: EmailList):
-    print(f"[EMAIL_LIST] pasta={data.pasta} quantidade={data.quantidade}")
-    try:
-        mail = _conectar_imap()
-        mail.select(data.pasta)
-        status, mensagens = mail.search(None, "ALL")
-        ids = mensagens[0].split()
-        ids_recentes = ids[-data.quantidade:][::-1]
-
-        resultado = []
-        for i, eid in enumerate(ids_recentes):
-            status, dados = mail.fetch(eid, "(RFC822)")
-            msg = email_lib.message_from_bytes(dados[0][1])
-            assunto = _decodificar(msg.get("Subject", "(sem assunto)"))
-            de = _decodificar(msg.get("From", "(sem remetente)"))
-            data_email = msg.get("Date", "(sem data)")
-            resultado.append(f"[{i}] De: {de} | Assunto: {assunto} | Data: {data_email}")
-
-        mail.logout()
-        return {"status": "ok", "result": "\n".join(resultado)}
-    except Exception as e:
-        print(f"[EMAIL_LIST] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
-
-
-@app.post("/email_read")
-def email_read(data: EmailRead):
-    print(f"[EMAIL_READ] indice={data.indice} pasta={data.pasta}")
-    try:
-        mail = _conectar_imap()
-        mail.select(data.pasta)
-        status, mensagens = mail.search(None, "ALL")
-        ids = mensagens[0].split()
-        ids_recentes = ids[::-1]
-
-        if data.indice >= len(ids_recentes):
-            return {"status": "erro", "result": f"Indice {data.indice} fora do range (tem {len(ids_recentes)} emails)"}
-
-        eid = ids_recentes[data.indice]
-        status, dados = mail.fetch(eid, "(RFC822)")
-        msg = email_lib.message_from_bytes(dados[0][1])
-
-        assunto = _decodificar(msg.get("Subject", "(sem assunto)"))
-        de = _decodificar(msg.get("From", "(sem remetente)"))
-
-        corpo = ""
-        if msg.is_multipart():
-            for parte in msg.walk():
-                if parte.get_content_type() == "text/plain":
-                    corpo = parte.get_payload(decode=True).decode("utf-8", errors="ignore")
-                    break
-        else:
-            corpo = msg.get_payload(decode=True).decode("utf-8", errors="ignore")
-
-        mail.logout()
-        return {"status": "ok", "result": f"De: {de}\nAssunto: {assunto}\n\n{corpo[:3000]}"}
-    except Exception as e:
-        print(f"[EMAIL_READ] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
-
-
-@app.post("/email_send")
-def email_send(data: EmailSend):
-    print(f"[EMAIL_SEND] para={data.para!r} assunto={data.assunto!r}")
-    try:
-        msg = EmailMessage()
-        msg["From"] = GMAIL_USER
-        msg["To"] = data.para
-        msg["Subject"] = data.assunto
-        msg.set_content(data.corpo)
-
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
-            smtp.login(GMAIL_USER, GMAIL_APP_PASSWORD)
-            smtp.send_message(msg)
-
-        return {"status": "ok", "result": f"Email enviado para {data.para}"}
-    except Exception as e:
-        print(f"[EMAIL_SEND] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
-
-
-@app.post("/email_mark_read")
-def email_mark_read(data: EmailMark):
-    print(f"[EMAIL_MARK_READ] indice={data.indice}")
-    try:
-        mail = _conectar_imap()
-        mail.select(data.pasta)
-        status, mensagens = mail.search(None, "ALL")
-        ids = mensagens[0].split()
-        ids_recentes = ids[::-1]
-
-        if data.indice >= len(ids_recentes):
-            return {"status": "erro", "result": f"Indice {data.indice} fora do range"}
-
-        eid = ids_recentes[data.indice]
-        mail.store(eid, "+FLAGS", "\\Seen")
-        mail.logout()
-        return {"status": "ok", "result": f"Email {data.indice} marcado como lido"}
-    except Exception as e:
-        print(f"[EMAIL_MARK_READ] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
-
-
-@app.post("/email_mark_unread")
-def email_mark_unread(data: EmailMark):
-    print(f"[EMAIL_MARK_UNREAD] indice={data.indice}")
-    try:
-        mail = _conectar_imap()
-        mail.select(data.pasta)
-        status, mensagens = mail.search(None, "ALL")
-        ids = mensagens[0].split()
-        ids_recentes = ids[::-1]
-
-        if data.indice >= len(ids_recentes):
-            return {"status": "erro", "result": f"Indice {data.indice} fora do range"}
-
-        eid = ids_recentes[data.indice]
-        mail.store(eid, "-FLAGS", "\\Seen")
-        mail.logout()
-        return {"status": "ok", "result": f"Email {data.indice} marcado como NAO lido"}
-    except Exception as e:
-        print(f"[EMAIL_MARK_UNREAD] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
-
-
-@app.post("/email_move")
-def email_move(data: EmailMove):
-    print(f"[EMAIL_MOVE] indice={data.indice}")
-    try:
-        mail = _conectar_imap()
-        mail.select(data.pasta_origem)
-        status, mensagens = mail.search(None, "ALL")
-        ids = mensagens[0].split()
-        ids_recentes = ids[::-1]
-
-        if data.indice >= len(ids_recentes):
-            return {"status": "erro", "result": f"Indice {data.indice} fora do range"}
-
-        eid = ids_recentes[data.indice]
-        mail.copy(eid, data.pasta_destino)
-        mail.store(eid, "+FLAGS", "\\Deleted")
-        mail.expunge()
-        mail.logout()
-        return {"status": "ok", "result": f"Email {data.indice} movido para {data.pasta_destino}"}
-    except Exception as e:
-        print(f"[EMAIL_MOVE] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
-
-
-@app.post("/email_delete")
-def email_delete(data: EmailDelete):
-    print(f"[EMAIL_DELETE] indice={data.indice}")
-    try:
-        mail = _conectar_imap()
-        trash = _get_trash_folder(mail)
-        mail.select(data.pasta)
-        status, mensagens = mail.search(None, "ALL")
-        ids = mensagens[0].split()
-        ids_recentes = ids[::-1]
-
-        if data.indice >= len(ids_recentes):
-            return {"status": "erro", "result": f"Indice {data.indice} fora do range"}
-
-        eid = ids_recentes[data.indice]
-        mail.copy(eid, trash)
-        mail.store(eid, "+FLAGS", "\\Deleted")
-        mail.expunge()
-        mail.logout()
-        return {"status": "ok", "result": f"Email {data.indice} movido para a Lixeira"}
-    except Exception as e:
-        print(f"[EMAIL_DELETE] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
-
-
-@app.post("/email_search")
-def email_search(data: EmailSearch):
-    print(f"[EMAIL_SEARCH] termo={data.termo!r}")
-    try:
-        mail = _conectar_imap()
-        mail.select(data.pasta)
-        status, mensagens = mail.search(None, f'(OR SUBJECT "{data.termo}" BODY "{data.termo}")')
-        if status != "OK" or not mensagens[0]:
-            mail.logout()
-            return {"status": "ok", "result": f"Nenhum email encontrado com {data.termo!r}"}
-
-        ids = mensagens[0].split()
-        ids_recentes = ids[-data.quantidade:][::-1]
-
-        resultado = []
-        for i, eid in enumerate(ids_recentes):
-            status, dados = mail.fetch(eid, "(RFC822)")
-            msg = email_lib.message_from_bytes(dados[0][1])
-            assunto = _decodificar(msg.get("Subject", "(sem assunto)"))
-            de = _decodificar(msg.get("From", "(sem remetente)"))
-            data_email = msg.get("Date", "(sem data)")
-            resultado.append(f"[{i}] De: {de} | Assunto: {assunto} | Data: {data_email}")
-
-        mail.logout()
-        if not resultado:
-            return {"status": "ok", "result": f"Nenhum email encontrado com {data.termo!r}"}
-        return {"status": "ok", "result": "\n".join(resultado)}
-    except Exception as e:
-        print(f"[EMAIL_SEARCH] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
-
-
-@app.post("/email_reply")
-def email_reply(data: EmailReply):
-    print(f"[EMAIL_REPLY] indice={data.indice}")
-    try:
-        mail = _conectar_imap()
-        mail.select(data.pasta)
-        status, mensagens = mail.search(None, "ALL")
-        ids = mensagens[0].split()
-        ids_recentes = ids[::-1]
-
-        if data.indice >= len(ids_recentes):
-            return {"status": "erro", "result": f"Indice {data.indice} fora do range"}
-
-        eid = ids_recentes[data.indice]
-        status, dados = mail.fetch(eid, "(RFC822)")
-        msg_original = email_lib.message_from_bytes(dados[0][1])
-
-        assunto_original = _decodificar(msg_original.get("Subject", ""))
-        de_original = msg_original.get("From", "")
-        message_id_original = msg_original.get("Message-ID", "")
-
-        mail.logout()
-
-        msg = EmailMessage()
-        msg["From"] = GMAIL_USER
-        msg["To"] = de_original
-        msg["Subject"] = f"Re: {assunto_original}"
-        if message_id_original:
-            msg["In-Reply-To"] = message_id_original
-            msg["References"] = message_id_original
-        msg.set_content(data.corpo)
-
-        with smtplib.SMTP_SSL("smtp.gmail.com", 465) as smtp:
-            smtp.login(GMAIL_USER, GMAIL_APP_PASSWORD)
-            smtp.send_message(msg)
-
-        return {"status": "ok", "result": f"Resposta enviada para {de_original}"}
-    except Exception as e:
-        print(f"[EMAIL_REPLY] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
+_routes_email.configure(lambda: GMAIL_USER, lambda: GMAIL_APP_PASSWORD)
+app.include_router(_routes_email.router)
+_conectar_imap = _routes_email._conectar_imap
+_get_trash_folder = _routes_email._get_trash_folder
+email_list = _routes_email.email_list
+email_read = _routes_email.email_read
+email_send = _routes_email.email_send
+email_mark_read = _routes_email.email_mark_read
+email_mark_unread = _routes_email.email_mark_unread
+email_move = _routes_email.email_move
+email_delete = _routes_email.email_delete
+email_search = _routes_email.email_search
+email_reply = _routes_email.email_reply
 
 
 @app.post("/get_current_time")
@@ -2570,37 +2266,10 @@ def search_in_files(data: SearchInFiles):
         return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
 
 
-@app.post("/email_delete_by_search")
-def email_delete_by_search(data: EmailDeleteBySearch):
-    print(f"[EMAIL_DELETE_BY_SEARCH] termo={data.termo!r}")
-    try:
-        mail = _conectar_imap()
-        mail.select(data.pasta)
-        status, mensagens = mail.search(None, f'(OR SUBJECT "{data.termo}" BODY "{data.termo}")')
-
-        if status != "OK" or not mensagens[0]:
-            mail.logout()
-            return {"status": "ok", "result": f"Nenhum email encontrado com {data.termo!r}"}
-
-        ids = mensagens[0].split()
-        ids_recentes = ids[-data.limite:][::-1]
-        trash = _get_trash_folder(mail)
-
-        apagados = 0
-        for eid in ids_recentes:
-            try:
-                mail.copy(eid, trash)
-                mail.store(eid, "+FLAGS", "\\Deleted")
-                apagados += 1
-            except Exception:
-                pass
-
-        mail.expunge()
-        mail.logout()
-        return {"status": "ok", "result": f"{apagados} email(s) com {data.termo!r} movidos para a Lixeira"}
-    except Exception as e:
-        print(f"[EMAIL_DELETE_BY_SEARCH] ERRO: {e}")
-        return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
+# /email_delete_by_search: router tardio de tasks/routes_email.py,
+# incluído nesta posição original para manter a ordem de registo.
+app.include_router(_routes_email.router_delete_by_search)
+email_delete_by_search = _routes_email.email_delete_by_search
 
 
 from computer.controller import (

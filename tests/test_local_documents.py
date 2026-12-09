@@ -234,7 +234,7 @@ def test_listar_e_capacidades(ws):
     assert all(len(i["sha256"]) == 64 and i["bytes"] > 0 for i in itens)
 
     cap = docs.capacidades()
-    assert cap["rede"] is False and cap["nao_gera"] == ["PDF binário"]
+    assert cap["rede"] is False and "PDF binário" not in cap["nao_gera"]
     assert set(cap["binarios"]) == {"apresentacao", "planilha", "documento"}
     assert set(cap["formatos"]) == {"apresentacao", "planilha", "documento"}
 

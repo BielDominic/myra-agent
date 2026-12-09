@@ -25,26 +25,78 @@ let resetting = false;
 let pollInFlight = false;
 
 window.addEventListener("myra-music-playing", () => setWindowSize(lastState || "idle"));
+// Resize imediato e sincronizado com a ilha: antes havia um atraso de
+// 320ms e a ilha mudava de tamanho dentro da janela antiga, cortando/
+// espremendo o conteudo ao alterar aparencia (compacto, abrir config.
+// do compacto, expandir). Sem atraso e sem transicao de tamanho no
+// CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
+// para o tamanho que a janela ja tem sao ignorados (sem flicker).
+const WIDGET_WINDOW_SIZES = {
+    idle: [320, 144], compact: [84, 44], "compact-playing": [152, 44],
+    pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
+    // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
+    music: [320, 480],
+};
+let __ultimoResizePedido = "";
+async function pedirResizeJanela(size) {
+    const alvo = WIDGET_WINDOW_SIZES[size];
+    if (!alvo) return;
+    if (window.innerWidth === alvo[0] && window.innerHeight === alvo[1]) return;
+    if (__ultimoResizePedido === size) return;
+    __ultimoResizePedido = size;
+    try {
+        if (size === "settings" || size === "music")
+            await invoke('resize_window', { width: alvo[0], height: alvo[1] });
+        else await invoke('set_widget_size', { size });
+    } catch (e) { console.error("[RESIZE]", e); }
+    finally {
+        setTimeout(() => {
+            if (__ultimoResizePedido === size) __ultimoResizePedido = "";
+        }, 400);
+    }
+}
+function tamanhoJanelaAtual() {
+    const island = document.getElementById("island");
+    const compact = document.body.dataset.compact === "on";
+    if (island?.classList.contains("settings")) return "settings";
+    if (island?.classList.contains("running"))
+        return document.body.dataset.runningMode === "pill" ? "pill" : "running";
+    if (island?.classList.contains("done") || island?.classList.contains("error"))
+        return "running";
+    if (compact)
+        return document.body.dataset.musicPlaying === "on" ? "compact-playing" : "compact";
+    return document.body.dataset.musicOpen === "on" ? "music" : "idle";
+}
+function sincronizarJanelaComIlha() { pedirResizeJanela(tamanhoJanelaAtual()); }
 async function setWindowSize(state) {
     const compact = document.body.dataset.compact === "on";
     let size;
-    if (state === "idle") size = compact ? (document.body.dataset.musicPlaying === "on" ? "compact-playing" : "compact") : "idle";
-    else if (state === "settings") {
-        // Keep the existing larger settings window.
-        const w = SETTINGS_W, h = SETTINGS_H;
-        setTimeout(async () => {
-            try { await invoke('resize_window', { width: w, height: h }); }
-            catch (e) { console.error("[RESIZE]", e); }
-        }, 320);
-        return;
-    } else if (state === "running" && document.body.dataset.runningMode === "pill") size = "pill";
+    if (state === "idle") size = tamanhoJanelaAtual();
+    else if (state === "settings") size = "settings";
+    else if (state === "running" && document.body.dataset.runningMode === "pill") size = "pill";
     else size = "running";
-
-    setTimeout(async () => {
-        try { await invoke('set_widget_size', { size }); }
-        catch (e) { console.error("[RESIZE]", e); }
-    }, 320);
+    await pedirResizeJanela(size);
 }
+// Qualquer mudanca de aparencia/modo re-sincroniza a janela na hora,
+// mesmo quando quem muda e outro modulo (features.js alterna compacto/
+// tema e abre configuracoes com resize atrasado proprio; o pedido
+// atrasado depois e p/ o mesmo tamanho e vira no-op nativo).
+window.addEventListener("myra-mascot-settings", sincronizarJanelaComIlha);
+(function observarIlhaEJanela() {
+    const ligar = () => {
+        const island = document.getElementById("island");
+        if (!island || island.dataset.resizeSync) return;
+        island.dataset.resizeSync = "1";
+        new MutationObserver(sincronizarJanelaComIlha)
+            .observe(island, { attributes: true, attributeFilter: ["class"] });
+        new MutationObserver(sincronizarJanelaComIlha)
+            .observe(document.body, { attributes: true,
+                attributeFilter: ["data-compact", "data-music-playing",
+                                  "data-music-open", "data-running-mode"] });
+    };
+    if (document.getElementById("island")) ligar();
+    else window.addEventListener("DOMContentLoaded", ligar);
+})();
 
 function switchView(state) {
     const island = document.getElementById("island");
@@ -664,56 +716,191 @@ async function pollGlobalCursor() {
 setInterval(pollGlobalCursor, 55);
 
 function setupAvatarSettings() {
-    // Personalização do mascote: prévia ao vivo + salvar (localStorage).
+    // Personalização do mascote com persistência real:
+    // - prévia ao vivo é só rascunho em memória (NÃO grava localStorage
+    //   nem backend); todos os Orbs (compacto/completo/prévia) refletem
+    //   via detail do evento;
+    // - Salvar grava localStorage + backend POST /widget/preferences e
+    //   aplica na hora; se o backend falhar, mantém o local e avisa;
+    // - ao abrir/reiniciar relê o backend (GET) e sincroniza controles;
+    // - cancelar/fechar sem salvar reverte a prévia p/ o salvo.
+    // (Antes a prévia gravava direto no localStorage e Salvar só mudava
+    // o texto de status; o backend nem conhecia o mascote.)
     const key = "myra-mascot-settings-v1";
     const defaults = { shape: "round", colorMode: "identidade",
         color: "#f5f5f4", eyeColor: "", eyeShape: "capsule",
-        defaultExpression: "neutral", size: "normal", sounds: true };
+        size: "normal", sounds: true };
+    const sanitize = (input) => window.MyraMascot?.sanitizeSettings
+        ? window.MyraMascot.sanitizeSettings(input)
+        : { ...defaults, ...(input || {}) };
     const ids = { shape: "mascot-shape", colorMode: "mascot-color-mode",
         color: "mascot-color", eyeColor: "mascot-eye-color",
-        eyeShape: "mascot-eye-shape",
-        defaultExpression: "mascot-default-expression", size: "mascot-size" };
+        eyeShape: "mascot-eye-shape", size: "mascot-size" };
     const controls = Object.fromEntries(Object.entries(ids)
         .map(([k, id]) => [k, document.getElementById(id)]));
     const previewSelect = document.getElementById("mascot-preview-state");
     const preview = document.querySelector(".avatar-settings-preview");
     const soundsBtn = document.getElementById("mascot-sounds");
+    const saveBtn = document.getElementById("mascot-save");
     const status = (message) => {
         const el = document.getElementById("mascot-save-status");
         if (el) { el.textContent = message; el.hidden = !message; }
     };
-    const read = () => {
-        try { return { ...defaults, ...JSON.parse(localStorage.getItem(key) || "{}") }; }
-        catch (_) { return { ...defaults }; }
+    let hadLocal = false;
+    const readSaved = () => {
+        try {
+            const raw = localStorage.getItem(key);
+            hadLocal = raw !== null;
+            const cfg = JSON.parse(raw || "{}");
+            delete cfg.defaultExpression; // expressão segue o estado real
+            return sanitize(cfg);
+        } catch (_) { return { ...defaults }; }
     };
-    let cfg = read();
-    const apply = (save) => {
-        // Prévia ao vivo: grava rascunho e avisa todos os Orbs.
-        localStorage.setItem(key, JSON.stringify(cfg));
-        window.dispatchEvent(new CustomEvent("myra-mascot-settings"));
-        if (soundsBtn) soundsBtn.textContent = cfg.sounds ? "Ativado" : "Desativado";
-        status(save ? "Mascote salvo." : "Prévia ao vivo — toque em Salvar mascote para manter.");
+    let saved = readSaved();
+    let draft = { ...saved };
+    let saving = false;
+    const isDirty = () => JSON.stringify(draft) !== JSON.stringify(saved);
+    const applyToOrbs = (cfg, isPreview) => {
+        window.dispatchEvent(new CustomEvent("myra-mascot-settings",
+            { detail: { settings: { ...cfg }, preview: Boolean(isPreview) } }));
     };
     const syncControls = () => {
         Object.entries(controls).forEach(([k, el]) => {
-            if (el) el.value = cfg[k] || defaults[k] || el.value;
+            if (!el) return;
+            // input[type=color] não aceita "" (eyeColor automático).
+            el.value = draft[k] || (k === "eyeColor" ? "#0a0a0a" : defaults[k]);
         });
-        if (soundsBtn) soundsBtn.textContent = cfg.sounds ? "Ativado" : "Desativado";
+        if (soundsBtn) {
+            soundsBtn.textContent = draft.sounds ? "Ativado" : "Desativado";
+            soundsBtn.setAttribute("aria-pressed", String(draft.sounds));
+        }
+    };
+    const showPreview = () => {
+        applyToOrbs(draft, true);
+        if (soundsBtn) {
+            soundsBtn.textContent = draft.sounds ? "Ativado" : "Desativado";
+            soundsBtn.setAttribute("aria-pressed", String(draft.sounds));
+        }
+        status(isDirty()
+            ? "Prévia ao vivo — toque em Salvar mascote para manter."
+            : "");
+    };
+    const revert = (avisar) => {
+        if (!isDirty()) return false;
+        draft = { ...saved };
+        syncControls();
+        applyToOrbs(saved, false);
+        if (avisar) status("Alterações descartadas — mascote voltou ao salvo.");
+        return true;
+    };
+    const persistLocal = (cfg) => {
+        try { localStorage.setItem(key, JSON.stringify(cfg)); }
+        catch (_) { /* WebView sem storage: backend continua valendo */ }
+    };
+    const postBackend = async (cfg) => {
+        const response = await myraAuthFetch(
+            "http://127.0.0.1:8000/widget/preferences", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ mascot: cfg }) });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        return response.json();
+    };
+    const save = async () => {
+        if (saving) return;
+        saving = true;
+        // Local primeiro: mesmo se o backend estiver desligado, o que
+        // O que foi salvo fica neste aparelho e aplicado em todos os Orbs.
+        saved = { ...draft };
+        persistLocal(saved);
+        applyToOrbs(saved, false);
+        if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = "Salvando…"; }
+        status("Salvando mascote…");
+        try {
+            const data = await postBackend(saved);
+            if (data?.mascot) {
+                saved = sanitize(data.mascot);
+                draft = { ...saved };
+                persistLocal(saved);
+                syncControls();
+                applyToOrbs(saved, false);
+            }
+            status("Mascote salvo.");
+        } catch (error) {
+            console.warn("[MASCOT SAVE]", error);
+            status("Mascote salvo neste aparelho, mas o backend não " +
+                "respondeu — ao reabrir com o backend ligado, salve de novo.");
+        } finally {
+            saving = false;
+            if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = "Salvar mascote"; }
+        }
+    };
+    const loadFromBackend = async () => {
+        // Relê ao abrir/reiniciar: backend é a fonte durável entre
+        // WebViews; rascunho não salvo nunca é atropelado.
+        try {
+            const response = await myraAuthFetch(
+                "http://127.0.0.1:8000/widget/preferences");
+            if (!response.ok) throw new Error("HTTP " + response.status);
+            const data = await response.json();
+            if (data?.mascot) {
+                if (isDirty()) return;
+                saved = sanitize(data.mascot);
+                draft = { ...saved };
+                persistLocal(saved);
+                syncControls();
+                applyToOrbs(saved, false);
+            } else if (hadLocal) {
+                // Migração: escolha antiga só no localStorage sobe p/ o
+                // backend uma vez, sem mudar nada na tela.
+                postBackend(saved).catch(() => {});
+            }
+        } catch (error) {
+            console.debug("[MASCOT LOAD] backend indisponível, vale o local", error);
+        }
     };
     syncControls();
+    applyToOrbs(saved, false);
     Object.entries(controls).forEach(([k, el]) => {
-        el?.addEventListener("input", () => { cfg[k] = el.value; apply(false); });
-        el?.addEventListener("change", () => { cfg[k] = el.value; apply(false); });
+        const onEdit = () => { draft[k] = el.value; showPreview(); };
+        el?.addEventListener("input", onEdit);
+        el?.addEventListener("change", onEdit);
     });
-    soundsBtn?.addEventListener("click", () => { cfg.sounds = !cfg.sounds; apply(false); });
+    soundsBtn?.addEventListener("click", () => {
+        draft.sounds = !draft.sounds; showPreview();
+    });
     previewSelect?.addEventListener("change", () => {
+        // Só prévia de expressão nas configurações; nunca é salva.
         if (preview) preview.dataset.state = previewSelect.value;
     });
-    document.getElementById("mascot-save")?.addEventListener("click", () => apply(true));
-    document.getElementById("mascot-reset")?.addEventListener("click", () => {
-        cfg = { ...defaults }; syncControls(); apply(false);
-        status("Padrão preto/branco restaurado na prévia. Toque em Salvar mascote.");
+    saveBtn?.addEventListener("click", () => { void save(); });
+    document.getElementById("mascot-cancel")?.addEventListener("click", () => {
+        if (!revert(true)) status("Nada para descartar — mascote já está como salvo.");
     });
+    document.getElementById("mascot-reset")?.addEventListener("click", () => {
+        draft = { ...defaults }; syncControls(); showPreview();
+        status("Padrão preto/branco na prévia. Toque em Salvar mascote para manter.");
+    });
+    // Fechar configurações (voltar/Esc/ocultar) sem salvar reverte a
+    // prévia; abrir relê o backend e sincroniza os controles.
+    const island = document.getElementById("island");
+    if (island) {
+        let wasSettings = island.classList.contains("settings");
+        new MutationObserver(() => {
+            const isSettings = island.classList.contains("settings");
+            if (isSettings === wasSettings) return;
+            wasSettings = isSettings;
+            if (isSettings) { void loadFromBackend(); }
+            else revert(false);
+        }).observe(island, { attributes: true, attributeFilter: ["class"] });
+    }
+    document.getElementById("btn-close-widget")?.addEventListener("click",
+        () => revert(false));
+    window.myraMascotSettings = {
+        getSaved: () => ({ ...saved }), getDraft: () => ({ ...draft }),
+        isDirty, save, revert: () => revert(true), reload: loadFromBackend,
+    };
+    void loadFromBackend();
     setupOrbQuickActions();
 }
 
@@ -1087,10 +1274,38 @@ document.addEventListener("keydown", (e) => {
 const remira = { active:false, state:"off", recognition:null, history:[], speaking:false };
 function remiraSetState(state, transcript) {
     remira.state = state;
-    const labels = {off:"Desligada",listening:"Ouvindo…",thinking:"Pensando…",speaking:"Falando…",error:"Erro na Remira"};
-    for (const id of ["btn-remira","btn-remira-settings"]) {
-        const btn = document.getElementById(id);
-        if (btn) { btn.dataset.state = state; btn.textContent = id === "btn-remira" ? (state === "off" ? "Hey Myra" : labels[state]) : (state === "off" ? "Ligar" : "Encerrar"); }
+    const labels = {off:"Desligada",listening:"Ouvindo…",thinking:"Pensando…",speaking:"Falando…",error:"Erro na chamada Hey Myra"};
+    // Widget: só ícone de telefone (sem texto visível); estado vai em
+    // data-state/classe + aria-label/tooltip. Configurações mantêm o
+    // texto Ligar/Encerrar.
+    const callBtn = document.getElementById("btn-remira");
+    if (callBtn) {
+        const aria = {
+            off: "Iniciar chamada Hey Myra",
+            listening: "Hey Myra ouvindo — toque para encerrar a chamada",
+            thinking: "Hey Myra pensando — toque para encerrar a chamada",
+            speaking: "Hey Myra falando — toque para interromper",
+            error: "Erro na chamada Hey Myra — toque para tentar de novo",
+        }[state] || "Chamada Hey Myra";
+        callBtn.dataset.state = state;
+        callBtn.classList.toggle("is-calling",
+            state === "listening" || state === "thinking" || state === "speaking");
+        // i18n.js guarda o aria/title "original" e o reaplica a cada
+        // mutação do DOM; sem atualizar esse registro, o estado da
+        // chamada voltaria sempre p/ "Iniciar chamada Hey Myra".
+        if (callBtn.__myraI18nAttrs) {
+            callBtn.__myraI18nAttrs["aria-label"] = aria;
+            callBtn.__myraI18nAttrs.title = aria;
+        }
+        callBtn.setAttribute("aria-label", aria);
+        callBtn.setAttribute("aria-pressed",
+            String(state !== "off" && state !== "error"));
+        callBtn.title = aria;
+    }
+    const settingsBtn = document.getElementById("btn-remira-settings");
+    if (settingsBtn) {
+        settingsBtn.dataset.state = state;
+        settingsBtn.textContent = state === "off" ? "Ligar" : "Encerrar";
     }
     if (state === "listening" || state === "thinking" || state === "speaking") {
         document.querySelectorAll("myra-orb:not(.avatar-settings-preview)")

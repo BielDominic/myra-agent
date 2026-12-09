@@ -38,6 +38,18 @@ sem inventar ferramentas nem fingir sucesso:
   para no próximo ponto seguro com o checkpoint salvo; a retomada avisa
   explicitamente, confirma a evidência/fingerprint dos passos
   verificados e continua sem repetir nenhum passo verificado.
+- **Pausar/cancelar reais**: ``pause``/``cancel`` (aliases
+  ``pausar``/``cancelar``) persistem o pedido em ficheiro próprio
+  (``pausa.json``/``cancelamento.json``, com ``origem`` em
+  chat/voz/widget/telegram), por isso funcionam de outro
+  processo/instância durante o ``execute``: o executor para no
+  próximo ponto seguro entre passos, sem o pedido ser sobrescrito
+  pelos checkpoints dele. Pausar plano que não está a executar marca
+  logo ``pausada``; a retomada continua sem repetir passo verificado.
+  Cancelar é terminal: status ``cancelada``, passos não verificados
+  ficam ``cancelado``, ``execute`` posterior devolve o resumo
+  ``cancelada`` sem executar nada e só um ``plan`` novo substitui.
+  Cancelar (ou pausar) plano ``concluida`` levanta ``ErroPlanejador``.
 - **Aprovações**: ferramenta sensível/destrutiva segue exatamente a
   semântica de ``multiagent_executor`` (caixa de aprovações, vínculo
   ferramenta+args por hash, retoma só a ação aprovada; rejeitada não
@@ -54,7 +66,13 @@ API para rotas futuras (aliases pt-BR entre parênteses)::
     estado = planner.execute()          # ou execute(limite_passos=1)
     estado = planner.state()
     planner.steer({"adicionar_passo": {...}})   # (orientar)
-    planner.interrupt("pausa pedida")           # (interromper)
+    planner.interrupt("interrupção pedida")     # (interromper)
+    planner.pause(origem="widget")              # (pausar) -> resumo
+    planner.cancel(origem="chat")               # (cancelar) -> resumo
+    # pause/cancel aceitam (motivo="...", origem="chat|voz|widget|"
+    # "telegram") e devolvem o resumo do plano; durante execute de
+    # outra instância o resumo traz pausa_solicitada/
+    # cancelamento_solicitado e o status só muda no ponto seguro.
     # retomar noutro processo/instância:
     GeneralPlanner(workspace, plan_id=estado["plan_id"]).execute()
 
@@ -90,14 +108,24 @@ __all__ = [
     "GeneralPlanner", "PlanoInvalido", "ErroPlanejador",
     "CheckpointCorrompido", "decompor_objetivo", "validar_passos",
     "FERRAMENTAS_REDE", "FERRAMENTAS_CODIGO_ARBITRARIO",
-    "TIPOS_VERIFICACAO",
+    "TIPOS_VERIFICACAO", "ORIGENS_CONTROLE",
 ]
 
 ESTADO_DIR = ".myra-general-planner"
 CHECKPOINT = "checkpoint.json"
 ORIENTACOES_DIR = "orientacoes"
 INTERRUPCAO = "interrupcao.json"
+PAUSA = "pausa.json"
+CANCELAMENTO = "cancelamento.json"
 PONTEIRO = "ultimo.json"
+
+# Origem registada nos pedidos de pausar/cancelar (quem pediu).
+ORIGENS_CONTROLE = frozenset({"chat", "voz", "widget", "telegram"})
+_ALIASES_ORIGEM = {
+    "painel": "widget", "plataforma": "widget", "ui": "widget",
+    "utilizador": "chat", "usuario": "chat", "user": "chat",
+    "voice": "voz", "audio": "voz", "áudio": "voz",
+}
 
 # Execução de código arbitrário nunca entra num plano geral.
 FERRAMENTAS_CODIGO_ARBITRARIO = frozenset({
@@ -743,6 +771,7 @@ class GeneralPlanner:
             "idioma": estado["idioma"], "fonte": estado["fonte"],
             "status": estado["status"],
             "concluida": estado["status"] == "concluida",
+            "cancelada": estado["status"] == "cancelada",
             "workspace": str(self.raiz),
             "checkpoint": str(self._dir_plano() / CHECKPOINT),
             "progresso": {
@@ -753,6 +782,8 @@ class GeneralPlanner:
             "orientacoes_aplicadas": list(
                 estado["orientacoes_aplicadas"]),
             "interrupcao": estado.get("interrupcao"),
+            "pausa": estado.get("pausa"),
+            "cancelamento": estado.get("cancelamento"),
             "aviso": aviso if aviso is not None else estado.get("aviso"),
             "evidencia": [
                 {"passo": p["id"], "ferramenta": p["ferramenta"],
@@ -766,11 +797,13 @@ class GeneralPlanner:
         """Estado persistido do plano atual (ou ``sem_plano``)."""
         if self._carregar() is None:
             return {"plan_id": None, "status": "sem_plano",
-                    "concluida": False, "workspace": str(self.raiz),
+                    "concluida": False, "cancelada": False,
+                    "workspace": str(self.raiz),
                     "passos": [], "progresso": {"verificados": 0,
                                                 "total": 0,
                                                 "percentual": 0},
                     "orientacoes_aplicadas": [], "interrupcao": None,
+                    "pausa": None, "cancelamento": None,
                     "aviso": None, "evidencia": []}
         return self._resumo()
 
@@ -798,7 +831,8 @@ class GeneralPlanner:
             "fonte": decomposicao["fonte"], "status": "pendente",
             "passos": decomposicao["passos"],
             "orientacoes_consumidas": [], "orientacoes_aplicadas": [],
-            "interrupcao": None, "historico": [], "aviso": None,
+            "interrupcao": None, "pausa": None, "cancelamento": None,
+            "historico": [], "aviso": None,
             "avisos": avisos, "criado_em": agora, "atualizado_em": agora,
         }
         self._registar("plano_criado",
@@ -819,6 +853,10 @@ class GeneralPlanner:
         """Persiste orientação p/ aplicar no próximo ponto seguro."""
         if self._carregar() is None:
             raise ErroPlanejador("sem plano: chame plan() antes de steer()")
+        if self._estado["status"] == "cancelada":
+            raise ErroPlanejador(
+                "plano cancelado é terminal: orientação não o revive; "
+                "crie um plano novo com plan()")
         item = {"id": uuid.uuid4().hex, "ts": time.time(),
                 "origem": str(origem or "chat"),
                 "orientacao": orientacao if isinstance(orientacao, dict)
@@ -1017,6 +1055,10 @@ class GeneralPlanner:
         if self._carregar() is None:
             raise ErroPlanejador(
                 "sem plano: chame plan() antes de interrupt()")
+        if self._estado["status"] == "cancelada":
+            raise ErroPlanejador(
+                "plano cancelado é terminal: nada para interromper; "
+                "crie um plano novo com plan()")
         item = {"id": uuid.uuid4().hex, "motivo": str(motivo)[:500],
                 "origem": str(origem or "utilizador"), "ts": time.time()}
         self._escrever_atomico(
@@ -1041,6 +1083,201 @@ class GeneralPlanner:
                 and registada.get("reconhecida"):
             return None
         return item
+
+    # ------------------------------------------------------- pausar/cancelar
+    @staticmethod
+    def _normalizar_origem(origem) -> str:
+        texto = str(origem or "chat").strip().casefold()
+        texto = _ALIASES_ORIGEM.get(texto, texto)
+        if texto not in ORIGENS_CONTROLE:
+            raise ErroPlanejador(
+                f"origem desconhecida {origem!r} (válidas: "
+                f"{', '.join(sorted(ORIGENS_CONTROLE))})")
+        return texto
+
+    def _pedido_controle(self, ficheiro, motivo, origem, padrao) -> dict:
+        item = {"id": uuid.uuid4().hex,
+                "motivo": str(motivo or padrao)[:500],
+                "origem": self._normalizar_origem(origem),
+                "ts": time.time()}
+        # Ficheiro próprio (como a interrupção): um executor noutro
+        # processo lê-o no ponto seguro sem o pedido ser sobrescrito
+        # pelos checkpoints que ele próprio grava.
+        self._escrever_atomico(
+            self._dir_plano() / ficheiro,
+            json.dumps(item, ensure_ascii=False, sort_keys=True))
+        return item
+
+    def _retirar_pedido(self, ficheiro, item) -> None:
+        caminho = self._dir_plano() / ficheiro
+        try:
+            atual = json.loads(caminho.read_text(encoding="utf-8"))
+            if atual.get("id") == item.get("id"):
+                caminho.unlink()
+        except (OSError, ValueError):
+            pass
+
+    def _pedido_pendente(self, ficheiro, chave, rotulo) -> dict | None:
+        caminho = self._dir_plano() / ficheiro
+        if not caminho.is_file():
+            return None
+        try:
+            item = json.loads(caminho.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            item = {"id": "ilegivel",
+                    "motivo": f"pedido de {rotulo} ilegível",
+                    "origem": "chat", "ts": time.time()}
+        registado = self._estado.get(chave) or {}
+        if item.get("id") == registado.get("id") \
+                and registado.get("reconhecida"):
+            return None
+        return item
+
+    def _pausa_pendente(self) -> dict | None:
+        return self._pedido_pendente(PAUSA, "pausa", "pausa")
+
+    def _cancelamento_pendente(self) -> dict | None:
+        return self._pedido_pendente(
+            CANCELAMENTO, "cancelamento", "cancelamento")
+
+    def _verificados(self) -> list[str]:
+        return [p["id"] for p in self._estado["passos"]
+                if p["estado"] == "verificado"]
+
+    def _aplicar_pausa(self, pedido) -> dict:
+        """Aplica a pausa já num ponto seguro e persiste ``pausada``."""
+        feitos = self._verificados()
+        self._estado["pausa"] = {
+            **pedido, "reconhecida": True,
+            "reconhecida_na_retomada": False,
+            "aplicada_em": time.time(), "passos_verificados": feitos}
+        self._estado["status"] = "pausada"
+        aviso = (f"Pausada ({pedido.get('motivo')}; origem: "
+                 f"{pedido.get('origem')}). Checkpoint salvo após: "
+                 f"{', '.join(feitos) or 'nenhum passo'}. Retome com "
+                 "execute(): continua sem repetir o que está verificado.")
+        self._estado["aviso"] = aviso
+        self._registar("pausada", aviso)
+        self._salvar()
+        return self._resumo(aviso)
+
+    def _aplicar_cancelamento(self, pedido) -> dict:
+        """Aplica o cancelamento terminal num ponto seguro."""
+        cancelados = []
+        for passo in self._estado["passos"]:
+            if passo["estado"] == "verificado":
+                continue
+            passo["estado"] = "cancelado"
+            passo["pending_action"] = None
+            passo["approval_id"] = None
+            passo["erro"] = (f"cancelado ({pedido.get('origem')}): "
+                             f"{pedido.get('motivo')}")[:500]
+            cancelados.append(passo["id"])
+        feitos = self._verificados()
+        self._estado["cancelamento"] = {
+            **pedido, "reconhecida": True,
+            "aplicada_em": time.time(), "passos_verificados": feitos,
+            "passos_cancelados": cancelados}
+        self._estado["status"] = "cancelada"
+        aviso = (f"Cancelada ({pedido.get('motivo')}; origem: "
+                 f"{pedido.get('origem')}). Passos verificados ficam: "
+                 f"{', '.join(feitos) or 'nenhum'}; cancelados: "
+                 f"{', '.join(cancelados) or 'nenhum'}. É terminal: "
+                 "execute() não executa mais nada; crie um plano novo "
+                 "com plan().")
+        self._estado["aviso"] = aviso
+        self._registar("cancelada", aviso)
+        self._salvar()
+        return self._resumo(aviso)
+
+    def pause(self, motivo="pausa pedida", origem="chat") -> dict:
+        """Pausa real e persistida; devolve o resumo do plano.
+
+        A executar (``em_execucao``, possivelmente noutro processo):
+        grava o pedido e o executor para no próximo ponto seguro com
+        status ``pausada`` — o resumo devolvido ainda diz
+        ``em_execucao`` e traz ``pausa_solicitada``. Sem execução a
+        decorrer, marca logo ``pausada``. Retomável com ``execute()``
+        sem repetir passo verificado. ``concluida``/``cancelada``
+        levantam ``ErroPlanejador``; já ``pausada`` é idempotente."""
+        origem = self._normalizar_origem(origem)
+        if self._carregar() is None:
+            raise ErroPlanejador("sem plano: chame plan() antes de pause()")
+        status = self._estado["status"]
+        if status == "concluida":
+            raise ErroPlanejador(
+                "plano já concluído não pode ser pausado")
+        if status == "cancelada":
+            raise ErroPlanejador(
+                "plano cancelado é terminal e não pode ser pausado; "
+                "crie um plano novo com plan()")
+        pausa = self._estado.get("pausa") or {}
+        if status == "pausada" and pausa.get("reconhecida") \
+                and not pausa.get("reconhecida_na_retomada"):
+            return self._resumo()
+        pedido = self._pedido_controle(PAUSA, motivo, origem,
+                                       "pausa pedida")
+        self._carregar()  # reler: outro processo pode ter avançado
+        status = self._estado["status"]
+        if status in ("concluida", "cancelada"):
+            self._retirar_pedido(PAUSA, pedido)
+            raise ErroPlanejador(
+                f"plano {status} não pode ser pausado")
+        if status == "em_execucao":
+            aviso = (f"Pausa pedida ({pedido['motivo']}; origem: "
+                     f"{origem}): o executor para no próximo ponto "
+                     "seguro e o status passa a pausada.")
+            resumo = self._resumo(aviso)
+            resumo["pausa"] = {**pedido, "reconhecida": False}
+            resumo["pausa_solicitada"] = dict(pedido)
+            return resumo
+        return self._aplicar_pausa(pedido)
+
+    pausar = pause
+
+    def cancel(self, motivo="cancelamento pedido",
+               origem="chat") -> dict:
+        """Cancela de forma real, persistida e terminal.
+
+        A executar: grava o pedido e o executor para no próximo ponto
+        seguro (resumo ainda ``em_execucao``, com
+        ``cancelamento_solicitado``). Sem execução a decorrer, aplica
+        logo: status ``cancelada`` e passos não verificados ficam
+        ``cancelado``. ``execute()`` posterior devolve o resumo
+        ``cancelada`` sem executar nada; só ``plan()`` novo substitui.
+        Cancelar ``concluida`` levanta ``ErroPlanejador``; já
+        ``cancelada`` é idempotente."""
+        origem = self._normalizar_origem(origem)
+        if self._carregar() is None:
+            raise ErroPlanejador(
+                "sem plano: chame plan() antes de cancel()")
+        status = self._estado["status"]
+        if status == "concluida":
+            raise ErroPlanejador(
+                "plano já concluído não pode ser cancelado")
+        if status == "cancelada":
+            return self._resumo()
+        pedido = self._pedido_controle(CANCELAMENTO, motivo, origem,
+                                       "cancelamento pedido")
+        self._carregar()  # reler: outro processo pode ter avançado
+        status = self._estado["status"]
+        if status == "concluida":
+            self._retirar_pedido(CANCELAMENTO, pedido)
+            raise ErroPlanejador(
+                "plano já concluído não pode ser cancelado")
+        if status == "cancelada":
+            return self._resumo()
+        if status == "em_execucao":
+            aviso = (f"Cancelamento pedido ({pedido['motivo']}; "
+                     f"origem: {origem}): o executor para no próximo "
+                     "ponto seguro e o plano fica cancelada (terminal).")
+            resumo = self._resumo(aviso)
+            resumo["cancelamento"] = {**pedido, "reconhecida": False}
+            resumo["cancelamento_solicitado"] = dict(pedido)
+            return resumo
+        return self._aplicar_cancelamento(pedido)
+
+    cancelar = cancel
 
     # ---------------------------------------------------------- verificação
     def _verificar_criterio(self, criterio, resultado: str) -> dict:
@@ -1242,9 +1479,28 @@ class GeneralPlanner:
         ``limite_passos`` executa no máximo N passos nesta chamada e
         devolve ``pausada``. Retomar um plano ``falhou``/
         ``verificacao_falhou`` tenta de novo o passo falhado (útil após
-        steering); passo verificado nunca é repetido."""
+        steering); passo verificado nunca é repetido. Plano
+        ``cancelada`` é terminal: devolve o resumo sem executar nada.
+        Pedido de cancelar/pausar ainda pendente (ex.: executor morreu
+        antes do ponto seguro) é aplicado antes de qualquer passo."""
         if self._carregar() is None:
             raise ErroPlanejador("sem plano: chame plan() antes de execute()")
+        if self._estado["status"] == "cancelada":
+            cancelamento = self._estado.get("cancelamento") or {}
+            return self._resumo(
+                "Plano cancelado"
+                + (f" ({cancelamento.get('motivo')}; origem: "
+                   f"{cancelamento.get('origem')})"
+                   if cancelamento else "")
+                + ": execute() não executa nada. Crie um plano novo "
+                  "com plan().")
+        if self._estado["status"] != "concluida":
+            pedido = self._cancelamento_pendente()
+            if pedido is not None:
+                return self._aplicar_cancelamento(pedido)
+            pedido = self._pausa_pendente()
+            if pedido is not None:
+                return self._aplicar_pausa(pedido)
         aviso = None
         anterior = self._estado.get("interrupcao") or {}
         if self._estado["status"] == "interrompida" and anterior \
@@ -1259,6 +1515,18 @@ class GeneralPlanner:
                      "sem repetir os passos já verificados: "
                      f"{', '.join(feitos) or 'nenhum'}.")
             self._registar("retomada_apos_interrupcao", aviso)
+        pausa = self._estado.get("pausa") or {}
+        if aviso is None and self._estado["status"] == "pausada" \
+                and pausa.get("reconhecida") \
+                and not pausa.get("reconhecida_na_retomada"):
+            pausa["reconhecida_na_retomada"] = True
+            pausa["retomada_em"] = time.time()
+            feitos = self._verificados()
+            aviso = (f"Estava pausada ({pausa.get('motivo')}; origem: "
+                     f"{pausa.get('origem')}). Retomo do checkpoint, "
+                     "sem repetir os passos já verificados: "
+                     f"{', '.join(feitos) or 'nenhum'}.")
+            self._registar("retomada_apos_pausa", aviso)
         # Evidência que já não bate (disco/fingerprint) não é saltada.
         for passo in list(self._estado["passos"]):
             if passo["estado"] == "verificado" \
@@ -1278,7 +1546,15 @@ class GeneralPlanner:
         executados = 0
         try:
             while True:
-                # Ponto seguro: steering, depois interrupção.
+                # Ponto seguro: cancelar (terminal) e pausar vencem
+                # steering/interrupção; depois steering, depois
+                # interrupção (ordem histórica preservada).
+                pedido = self._cancelamento_pendente()
+                if pedido is not None:
+                    return self._aplicar_cancelamento(pedido)
+                pedido = self._pausa_pendente()
+                if pedido is not None:
+                    return self._aplicar_pausa(pedido)
                 self._aplicar_steering()
                 pendente = self._interrupcao_pendente()
                 if pendente is not None:

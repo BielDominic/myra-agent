@@ -165,6 +165,7 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 | Capacidade | Estado | Notas |
 |---|---|---|
 | Chat (Open WebUI/Docker ou interface própria) com identidade P&B | 🧪 | Proxy local; ver arquitetura §5 |
+| Plataforma "MYRA Desktop" (sidebar Chat/Atividades/Projetos/Code Studio) | ⛔ fonte ausente | **Não existe neste repo** (grep 2026-12-09: 0 ocorrências); mudanças recentes foram backend + widget, a plataforma não foi atualizada. Contrato de integração e diagnóstico "Biblioteca indisponível": [PLATAFORMA-MYRA-DESKTOP.md](PLATAFORMA-MYRA-DESKTOP.md). Pendente subir a fonte (branch própria, sem segredos/dados) |
 | Widget Tauri (`src/` + `src-tauri/`), always-on-top sem roubar foco | 🧪 | Modos minimizado (mascote + engrenagens) e expandido |
 | **Mascote/Orb novo**: motor vetorial **open-mascot-studio (MIT)** vendorizado em `src/vendor/open-mascot` com licença; 15 expressões/11 movimentos mapeados a estados reais (ociosa, ouvindo, pensando, executando, aguardando aprovação, pausada, sucesso, erro, dormindo); olhos seguem o cursor global (Windows/macOS); personalização com prévia ao vivo; clique/duplo clique/clique direito com ações rápidas | ✅ testado / 🧪 validar na máquina | Commit `4df6805`; Orb WebGL antigo fica no repo sem carregar, para reversão |
 | Pílula do widget com transparência total ao redor (sem retângulo visível) | 🧪 | Visual aprovado; garantir transparência real no Windows/macOS |
@@ -473,6 +474,9 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
    observação com screenshot no ciclo autónomo.
 8. iOS em aparelho; responsividade em telemóvel/TV.
 9. Revisão final do texto dos Termos antes de distribuição pública.
+10. Plataforma "MYRA Desktop": subir a fonte (branch própria, sem
+    segredos/dados) para integrar identidade P&B, configurações separadas
+    e rotas reais — ver [PLATAFORMA-MYRA-DESKTOP.md](PLATAFORMA-MYRA-DESKTOP.md).
 
 ## 14. Como retomar (outro programador ou modelo de IA)
 
@@ -503,3 +507,16 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   Telegram/iOS hardening, modularização `tasks/routes_media.py` com
   paridade, evals 13 tarefas. Suíte **1341 passed, 0 failed**
   (15 skipped, 60 xfailed).
+
+- [x] Pós-PR #17: PDF binário local A4 (só stdlib) com tabelas e
+  imagens locais confinadas, DOCX/preview com tabelas/imagens, PPTX
+  recusando tabela/imagem explicitamente; planejador geral com
+  pausar retomável e cancelar terminal reais (painel, chat, Hey Myra,
+  Telegram e widget pela mesma rota/ferramenta); modularização das
+  rotas de e-mail (`agent.py` 5099→4768, paridade de rotas); evals
+  16 tarefas. Validação em máquina real continua pendente (§13).
+- [x] Widget aparência: resize ilha+janela sincronizado, contraste
+  mínimo mascote/olhos, 1.344 combinações medidas; mascote sem
+  seletor manual de expressão (estado real natural) e maior
+  (24→30px, teto compacto 36px). Plataforma MYRA Desktop: fonte
+  ausente, contrato em PLATAFORMA-MYRA-DESKTOP.md.

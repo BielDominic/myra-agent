@@ -39,7 +39,7 @@
             <div class="mascot idle" id="mascot" title="Arraste um arquivo, imagem ou texto para cá"><myra-orb data-state="idle" data-variant="open-mascot"></myra-orb><button id="mascot-notice" type="button" hidden aria-label="Ver aviso"></button></div>
             <span class="label" data-tauri-drag-region>MYRA</span>
             <span class="status-dot"></span>
-            <button id="btn-remira" title="Hey Myra — chamada de voz com a Myra" aria-label="Iniciar chamada Hey Myra">Hey Myra</button>
+            <button id="btn-remira" type="button" data-state="off" aria-pressed="false" title="Hey Myra — chamada de voz com a Myra" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
             <button id="btn-quick" title="Funções rápidas" aria-label="Abrir funções rápidas">&#10022;</button>
             <button id="btn-minimize" title="Minimizar (só mascote e engrenagem)" aria-label="Minimizar widget">&#8722;</button>
             <button id="btn-open-settings" title="Configurações e funções" aria-label="Abrir configurações e funções">&#9881;&#65038;</button>
@@ -51,15 +51,32 @@
             </form>
             <div id="drop-actions" class="drop-actions" hidden></div>
             <section id="music-miniplayer" class="music-miniplayer" aria-label="Player de música">
-                <div class="music-row">
-                    <input type="text" placeholder="Link do YouTube ou busca…" aria-label="Música">
-                    <button type="button" data-music="youtube" aria-label="Tocar no YouTube incorporado">&#9654;</button>
+                <form class="music-row" id="music-search-form">
+                    <input type="text" id="music-search-input" placeholder="Buscar música ou artista…" aria-label="Buscar música ou artista" autocomplete="off">
+                    <button type="submit" data-music="buscar" aria-label="Buscar música">&#128269;</button>
                     <button type="button" data-music="anterior" aria-label="Anterior">&#9198;</button>
-                    <button type="button" data-music="pause" aria-label="Pausar Spotify">&#10073;&#10073;</button>
+                    <button type="button" data-music="pause" aria-label="Pausar">&#10073;&#10073;</button>
                     <button type="button" data-music="proxima" aria-label="Próxima">&#9197;</button>
-                    <input type="range" min="0" max="100" value="50" aria-label="Volume">
+                </form>
+                <div class="music-extra">
+                    <div class="music-tabs" role="tablist" aria-label="Fonte da música">
+                        <button type="button" role="tab" class="music-tab" data-fonte="spotify" aria-selected="false">Spotify <span class="music-tab-state">…</span></button>
+                        <button type="button" role="tab" class="music-tab" data-fonte="deezer" aria-selected="false">Deezer <span class="music-tab-state">…</span></button>
+                        <button type="button" role="tab" class="music-tab" data-fonte="youtube" aria-selected="true">YouTube <span class="music-tab-state">…</span></button>
+                        <button type="button" data-music="fechar" aria-label="Recolher player">&#10005;</button>
+                    </div>
+                    <ul class="music-results" id="music-results" aria-label="Resultados da busca"></ul>
+                    <iframe title="YouTube" hidden allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                    <audio id="music-audio" hidden></audio>
+                    <details class="music-advanced">
+                        <summary>Link do YouTube (opcional)</summary>
+                        <div class="music-row">
+                            <input type="text" id="music-link-input" placeholder="Cole um link do YouTube…" aria-label="Link do YouTube (opcional)" autocomplete="off">
+                            <button type="button" data-music="youtube-link" aria-label="Tocar link do YouTube">&#9654;</button>
+                            <input type="range" min="0" max="100" value="50" aria-label="Volume">
+                        </div>
+                    </details>
                 </div>
-                <iframe title="YouTube" hidden allow="autoplay; encrypted-media" allowfullscreen></iframe>
                 <p class="music-state" role="status">Música: verificando serviços…</p>
             </section>
         </div>
@@ -109,10 +126,9 @@
                         <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Cor do mascote</span><span class="set-description">Usada no modo personalizado</span></span><input type="color" id="mascot-color" value="#f5f5f4"></label>
                         <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Cor dos olhos</span><span class="set-description">Contraste dos olhos</span></span><input type="color" id="mascot-eye-color" value="#0a0a0a"></label>
                         <label class="set-control-row"><span class="set-copy"><span class="set-name">Olhos</span><span class="set-description">Formato dos olhos</span></span><select id="mascot-eye-shape"><option value="capsule">Cápsula</option><option value="oval">Oval</option></select></label>
-                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Expressão padrão</span><span class="set-description">Quando está ociosa</span></span><select id="mascot-default-expression"><option value="neutral">Neutra</option><option value="curious">Curiosa</option><option value="focused">Focada</option><option value="soft-gaze">Olhar suave</option><option value="beaming">Radiante</option><option value="sleepy">Sonolenta</option></select></label>
                         <label class="set-control-row"><span class="set-copy"><span class="set-name">Tamanho</span><span class="set-description">Tamanho no widget</span></span><select id="mascot-size"><option value="pequeno">Pequeno</option><option value="normal">Normal</option><option value="grande">Grande</option></select></label>
                         <div class="set-control-row"><span class="set-copy"><span class="set-name">Sons do mascote</span><span class="set-description">Som ao tocar no Orb</span></span><button class="set-btn set-btn-small" id="mascot-sounds" type="button">Ativado</button></div>
-                        <div class="widget-setting-actions"><button class="set-btn routine-save" id="mascot-reset" type="button">Restaurar padrão</button><button class="set-btn routine-save" id="mascot-save" type="button">Salvar mascote</button></div>
+                        <div class="widget-setting-actions"><button class="set-btn routine-save" id="mascot-reset" type="button">Restaurar padrão</button><button class="set-btn routine-save" id="mascot-cancel" type="button">Cancelar</button><button class="set-btn routine-save" id="mascot-save" type="button">Salvar mascote</button></div>
                         <div class="panel-status" id="mascot-save-status" role="status" aria-live="polite" hidden></div>
                         <div class="set-control-row"><span class="set-copy"><span class="set-name">Motor do mascote</span><span class="set-description">open-mascot-studio (MIT) — preto/branco da logo, claro e escuro.</span></span></div>
                     </div>
@@ -143,6 +159,13 @@
                             <div class="set-copy"><span class="set-name">Monitor de GPU</span><span class="set-description">Mostrar consumo de VRAM na tela</span></div>
                             <button class="set-btn set-btn-small" id="btn-gpu-monitor">Ativado</button>
                         </div>
+                    </div>
+                </section>
+                <section class="set-section" data-scope="widget">
+                    <div class="set-title">M&uacute;sica</div>
+                    <div class="set-panel">
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Fonte predominante</span><span class="set-description">Spotify, Deezer ou YouTube: é onde a busca do miniplayer procura primeiro. Se estiver desconectada, cai para o YouTube com aviso. YouTube funciona sem conta.</span></span><select id="music-fonte-predominante" aria-label="Fonte predominante de música"><option value="spotify">Spotify</option><option value="deezer">Deezer</option><option value="youtube" selected>YouTube</option></select></label>
+                        <div class="panel-status" id="music-fonte-status" role="status" aria-live="polite"></div>
                     </div>
                 </section>
                 <section class="set-section" data-scope="widget">
@@ -297,7 +320,7 @@
                                 <button type="button" class="set-btn" id="btn-long-task-state">Ver estado da loja local</button>
                             </div>
                             <div class="panel-sub">Planejador geral ao vivo</div>
-                            <p class="panel-help">Descreva um objetivo livre: a Myra decompõe em passos verificáveis, executa com checkpoints e só conclui com evidência. Este painel mostra o estado real guardado no checkpoint — orientar e interromper funcionam durante a execução; interromper guarda o checkpoint para retomar (o planejador não tem cancelar). Passo sensível só avança com a sua aprovação.</p>
+                            <p class="panel-help">Descreva um objetivo livre: a Myra decompõe em passos verificáveis, executa com checkpoints e só conclui com evidência. Este painel mostra o estado real guardado no checkpoint — orientar, pausar, interromper e cancelar funcionam durante a execução e param no próximo ponto seguro entre passos. Pausar/interromper guardam o checkpoint para retomar sem repetir o verificado; cancelar é terminal (passos não verificados ficam cancelados e só um plano novo substitui). Passo sensível só avança com a sua aprovação.</p>
                             <div class="panel-row">
                                 <input id="planner-objective" class="routine-input" maxlength="500" placeholder="Objetivo (ex.: criar relatório local e verificar)" aria-label="Objetivo do planejador">
                                 <button type="button" class="set-btn panel-primary" id="btn-planner-plan">Planejar</button>
@@ -322,6 +345,8 @@
                                 <div class="panel-row planner-steer-row">
                                     <input id="planner-steer" class="routine-input" maxlength="2000" placeholder="Orientação sem parar (ex.: incluir também a verificação final)" aria-label="Orientação para o planejador">
                                     <button type="button" class="set-btn" id="btn-planner-steer" disabled>Orientar</button>
+                                    <button type="button" class="set-btn" id="btn-planner-pause" disabled>Pausar</button>
+                                    <button type="button" class="set-btn" id="btn-planner-cancel" disabled>Cancelar</button>
                                     <button type="button" class="set-btn" id="btn-planner-interrupt" disabled>Interromper</button>
                                     <button type="button" class="set-btn" id="btn-planner-refresh">Atualizar estado</button>
                                 </div>

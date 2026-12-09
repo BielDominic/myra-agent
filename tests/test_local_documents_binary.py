@@ -340,7 +340,7 @@ def test_listar_e_capacidades_incluem_binarios(ws):
     }
     cap = docs.capacidades()
     assert set(cap["binarios"]) == {"apresentacao", "planilha", "documento"}
-    assert cap["nao_gera"] == ["PDF binário"]
+    assert "PDF binário" not in cap["nao_gera"]
     assert cap["rede"] is False
 
 

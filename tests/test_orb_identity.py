@@ -60,7 +60,7 @@ class TestOrbRestaurado(unittest.TestCase):
                        "waiting", "paused", "success", "error", "sleeping"):
             self.assertIn(estado, ORB_JS)
         for controle in ("mascot-shape", "mascot-color-mode",
-                         "mascot-eye-color", "mascot-default-expression",
+                         "mascot-eye-color",
                          "mascot-size", "mascot-sounds", "mascot-save"):
             self.assertIn(controle, HTML)
         self.assertIn("myra-mascot-settings", ORB_JS + MAIN)

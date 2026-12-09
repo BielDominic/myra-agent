@@ -60,6 +60,33 @@ def music_deezer_auth(redirect_uri: str):
     return _music.deezer_auth_url(redirect_uri)
 
 
+@router.get("/music/search")
+def music_search(q: str = "", fonte: str = "auto", limit: int = 10):
+    """Busca por nome/artista (sem pedir link): spotify|deezer|youtube|auto.
+
+    ``auto`` usa a fonte predominante das configurações do widget e,
+    se ela estiver desconectada, cai para o YouTube com aviso.
+    """
+    from tasks import music as _music
+    return _music.buscar(q, fonte, limit)
+
+
+@router.get("/music/preferences")
+def music_preferences():
+    from tasks import music as _music
+    return _music.preferencias()
+
+
+@router.post("/music/preferences")
+async def music_preferences_save(request: Request):
+    from tasks import music as _music
+    payload = await request.json()
+    fonte = (payload.get("music_fonte_predominante")
+             or payload.get("fonte_predominante")
+             or payload.get("fonte") or "")
+    return _music.definir_preferencias(fonte)
+
+
 @router.get("/music/spotify/search")
 def music_spotify_search(q: str, limit: int = 10):
     from tasks import music as _music

@@ -45,8 +45,8 @@ Eu sou a Myra (versão 0.2.0), uma agente pessoal local-first que roda no seu pr
 - **Contexto com permissão** (`context-consent`): Tela, reunião, documentos e microfone só com permissão ativa e expirável concedida por você.
 - **Suporte pelo GitHub** (`support`): Diagnóstico gerado localmente, sem segredos, para você rever e abrir issue; nada é enviado automaticamente.
 - **Tarefa complexa local verificada** (`long-task`): Montar projetos locais completos (ex.: loja de celulares e tablets sem publicar na internet) em passos com checkpoints, orientação no meio, interrupção reconhecida, retomada sem repetir e conclusão só após verificar o resultado.
-- **Planejador geral de tarefas complexas** (`general-planner`): Decompõe um objetivo livre em passos verificáveis com ferramentas reais, checkpoints, orientação no meio, interrupção reconhecida, retomada sem repetir e aprovação para ações sensíveis; conclui só com evidência de cada passo.
-- **Documentos locais com preview** (`local-documents`): Cria apresentações PPTX, planilhas XLSX e documentos DOCX reais localmente (OOXML só com a biblioteca padrão, sem dependência nova), além de HTML/CSV/Markdown, com preview direto na conversa.
+- **Planejador geral de tarefas complexas** (`general-planner`): Decompõe um objetivo livre em passos verificáveis com ferramentas reais, checkpoints, orientação no meio, pausar (retomável), cancelar (terminal), interrupção reconhecida, retomada sem repetir e aprovação para ações sensíveis; controlável pelo painel, chat, voz e Telegram; conclui só com evidência de cada passo.
+- **Documentos locais com preview** (`local-documents`): Cria apresentações PPTX, planilhas XLSX, documentos DOCX e PDF binário reais localmente (só biblioteca padrão, sem dependência nova), com tabelas e imagens locais confinadas ao workspace, além de HTML/CSV/Markdown, com preview direto na conversa.
 - **Controle dos próprios dados** (`data-control`): Exportar e apagar (reset) os próprios dados locais; memória e histórico começam vazios para cada usuário.
 
 ## Limites e privacidade

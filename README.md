@@ -85,7 +85,7 @@ internet quando usados.
   fontes, rotinas/lembretes recorrentes, notificações, resumo do dia,
   notas de reunião, área de transferência inteligente, backup sem
   segredos.
-- **Planejador geral e documentos locais** — objetivo livre decomposto em passos verificáveis com checkpoints/steering/retomada e evidência; apresentações PPTX, planilhas XLSX e documentos DOCX reais locais (OOXML só com stdlib), além de HTML/CSV/Markdown, com preview na conversa; painel do planejador ao vivo com passos/evidência/orientação.
+- **Planejador geral e documentos locais** — objetivo livre decomposto em passos verificáveis com checkpoints/steering/retomada e evidência; apresentações PPTX, planilhas XLSX, documentos DOCX e PDF binário reais locais (só stdlib), com tabelas/imagens locais, além de HTML/CSV/Markdown, com preview na conversa; painel do planejador ao vivo com passos/evidência/orientação/pausar/cancelar, também por chat, voz e Telegram.
 - **Objetivos de longo prazo** — objetivos persistentes multi-dia com
   checkpoints com evidência, bloqueios e relatórios (painel Objetivos).
 - **Aprendizado com consentimento** — desligado por padrão; só aprende
@@ -109,6 +109,11 @@ Pré-requisitos: Python, Git e [Ollama](https://ollama.com/) com um modelo
 local (ex.: `ollama pull qwen2.5:7b`) para conversa/voz/tarefas. Chrome é
 necessário apenas para a extensão do navegador; Docker apenas para a
 interface Open WebUI opcional.
+
+> **Nota:** a plataforma "MYRA Desktop" (sidebar Chat/Atividades/Projetos/
+> Code Studio) **não faz parte deste repositório** — aqui vivem o backend
+> e o widget Tauri (`src/`). Estado honesto, contrato de integração e
+> diagnóstico: [docs/PLATAFORMA-MYRA-DESKTOP.md](docs/PLATAFORMA-MYRA-DESKTOP.md).
 
 ```bash
 git clone https://github.com/BielDominic/myra-agent.git
