@@ -555,3 +555,7 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   backend) e botão verificar atualização (estados PT/EN claro/escuro,
   aplicar com confirmação/progresso/rollback, sem duplicar app).
   Validação visual Windows pendente.
+
+- [x] 0.26.17 pílula vazia/cortada: ilha opaca ancorada, view ativa
+  absoluta, tema desconhecido/opacidade/zoom/resize corrigidos,
+  compacto mascote+engrenagem visíveis. Validação Windows pendente.

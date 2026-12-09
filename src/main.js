@@ -52,7 +52,14 @@ async function pedirResizeJanela(size) {
     finally {
         setTimeout(() => {
             if (__ultimoResizePedido === size) __ultimoResizePedido = "";
-        }, 400);
+            // Autocorreção: se a janela não ficou do tamanho da ilha
+            // (corrida/falha nativa), pede de novo em vez de deixar a
+            // pílula vazia/cortada numa janela divergente.
+            if ((window.innerWidth !== alvo[0] || window.innerHeight !== alvo[1])
+                && tamanhoJanelaAtual() === size) {
+                pedirResizeJanela(size);
+            }
+        }, 450);
     }
 }
 function tamanhoJanelaAtual() {
@@ -82,6 +89,10 @@ async function setWindowSize(state) {
 // tema e abre configuracoes com resize atrasado proprio; o pedido
 // atrasado depois e p/ o mesmo tamanho e vira no-op nativo).
 window.addEventListener("myra-mascot-settings", sincronizarJanelaComIlha);
+window.addEventListener("focus", sincronizarJanelaComIlha);
+document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) sincronizarJanelaComIlha();
+});
 (function observarIlhaEJanela() {
     const ligar = () => {
         const island = document.getElementById("island");
@@ -666,12 +677,12 @@ const opacityEl = document.getElementById('opacity');
 const islandEl = document.getElementById('island');
 
 if (opacityEl && islandEl) {
-    const saved = localStorage.getItem('myra-opacity') || '100';
+    const saved = String(Math.max(85, Math.min(100, Number(localStorage.getItem('myra-opacity')) || 100)));
     opacityEl.value = saved;
     islandEl.style.opacity = saved / 100;
     opacityEl.addEventListener('input', () => {
         const val = opacityEl.value;
-        islandEl.style.opacity = val / 100;
+        islandEl.style.opacity = Math.max(85, Math.min(100, Number(val) || 100)) / 100;
         localStorage.setItem('myra-opacity', val);
     });
 }
