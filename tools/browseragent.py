@@ -1,14 +1,18 @@
+import os
+
 import requests
 from pydantic import BaseModel, Field
 
 
 class Tools:
     def __init__(self):
-        self.base_url = "http://host.docker.internal:8000"
+        self.base_url = os.environ.get("MYRA_AGENT_URL", "http://host.docker.internal:8000")
 
     def _post(self, rota: str, payload: dict) -> dict:
         try:
-            r = requests.post(f"{self.base_url}{rota}", json=payload, timeout=300)
+            token = os.environ.get("MYRA_LOCAL_TOKEN", "")
+            headers = {"Authorization": f"Bearer {token}"} if token else {}
+            r = requests.post(f"{self.base_url}{rota}", json=payload, headers=headers, timeout=300)
             r.raise_for_status()
             return r.json()
         except requests.exceptions.ConnectionError:
