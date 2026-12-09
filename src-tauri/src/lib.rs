@@ -1,5 +1,9 @@
 use tauri::Manager;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
+static BACKEND_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
+static DESKTOP_MINIMIZED: AtomicBool = AtomicBool::new(false);
+static SHUTTING_DOWN: AtomicBool = AtomicBool::new(false);
 
 static WIDGET_USER_HIDDEN: AtomicBool = AtomicBool::new(false);
 
@@ -35,6 +39,47 @@ fn apply_widget_visibility(app: &tauri::AppHandle) -> bool {
     visible
 }
 
+fn hide_console(cmd: &mut std::process::Command) {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
+    }
+    let _ = cmd;
+}
+fn backend_healthy() -> bool {
+    use std::io::{Read, Write};
+    let addr: std::net::SocketAddr = "127.0.0.1:8000".parse().unwrap();
+    if let Ok(mut stream) = std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(400)) {
+        let _ = stream.set_read_timeout(Some(std::time::Duration::from_millis(600)));
+        let _ = stream.write_all(b"GET /identity HTTP/1.0\r\nHost: localhost\r\n\r\n");
+        let mut buf=[0u8;64]; return stream.read(&mut buf).unwrap_or(0)>0;
+    }
+    false
+}
+fn project_root() -> std::path::PathBuf {
+    let mut starts=vec![std::env::current_dir().unwrap_or_default()];
+    if let Ok(exe)=std::env::current_exe() { if let Some(d)=exe.parent(){starts.push(d.to_path_buf());} }
+    for start in starts { let mut cur=Some(start.as_path());
+        while let Some(d)=cur { if d.join("agent.py").exists(){return d.to_path_buf();}
+            // instalado: exe em Programs/MYRA, projeto ao lado
+            if d.join("app/agent.py").exists(){return d.join("app");}
+            cur=d.parent(); } }
+    std::env::current_dir().unwrap_or_default()
+}
+fn stop_managed_backend() {
+    if let Ok(mut slot)=BACKEND_CHILD.lock() {
+        if let Some(mut child)=slot.take() { let _=child.kill(); let _=child.wait(); }
+    }
+}
+fn shutdown_app(app:&tauri::AppHandle){
+    if SHUTTING_DOWN.swap(true,Ordering::SeqCst){return;}
+    for label in ["main","overlay","desktop"] {
+        if let Some(w)=app.get_webview_window(label){let _=w.hide();}
+    }
+    stop_managed_backend(); // só o backend que NÓS iniciamos
+    app.exit(0);
+}
 
 // ============================================================
 // Win32: GetCursorPos (posicao global do mouse na tela)
@@ -152,9 +197,10 @@ fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
 // ============================================================
 #[tauri::command]
 async fn get_gpu_info() -> serde_json::Value {
-    let output = std::process::Command::new("nvidia-smi")
-        .args(["--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits"])
-        .output();
+    let mut gpu_cmd = std::process::Command::new("nvidia-smi");
+    gpu_cmd.args(["--query-gpu=memory.used,memory.total", "--format=csv,noheader,nounits"]);
+    hide_console(&mut gpu_cmd);
+    let output = gpu_cmd.output();
     let output = match output {
         Ok(o) if o.status.success() => o,
         _ => return serde_json::json!({ "ok": false, "error": "nvidia-smi indisponivel" }),
@@ -184,23 +230,32 @@ fn set_widget_visible(app: tauri::AppHandle, visible: bool) -> Result<bool, Stri
 }
 #[tauri::command]
 fn ensure_backend() -> Result<bool, String> {
-    // Supervisor: backend caído -> sobe de novo localmente.
-    use std::io::{Read, Write};
-    if let Ok(mut stream) = std::net::TcpStream::connect("127.0.0.1:8000") {
-        let _ = stream.write_all(b"GET /identity HTTP/1.0\r\nHost: localhost\r\n\r\n");
-        let mut buf = [0u8; 64];
-        if stream.read(&mut buf).unwrap_or(0) > 0 { return Ok(true); }
+    if backend_healthy() { return Ok(true); } // já existe: não duplicar
+    let mut slot = BACKEND_CHILD.lock().map_err(|e| e.to_string())?;
+    if let Some(child) = slot.as_mut() {
+        if child.try_wait().map_err(|e| e.to_string())?.is_none() {
+            drop(slot);
+            for _ in 0..20 { if backend_healthy(){return Ok(true);} std::thread::sleep(std::time::Duration::from_millis(250)); }
+            return Ok(false);
+        }
+        *slot = None;
     }
-    let cwd = std::env::current_dir().unwrap_or_default();
-    let python = if cfg!(windows) { cwd.join(".venv/Scripts/python.exe") }
-        else { cwd.join(".venv/bin/python") };
-    let exe = if python.exists() { python } else {
-        std::path::PathBuf::from(if cfg!(windows) { "python" } else { "python3" }) };
-    std::process::Command::new(exe)
-        .args(["-m", "uvicorn", "agent:app", "--host", "127.0.0.1", "--port", "8000"])
-        .current_dir(&cwd)
-        .spawn().map_err(|e| e.to_string())?;
-    Ok(true)
+    let root = project_root();
+    let venv_py = if cfg!(windows) { root.join(".venv/Scripts/pythonw.exe") } else { root.join(".venv/bin/python") };
+    let venv_py2 = if cfg!(windows) { root.join(".venv/Scripts/python.exe") } else { venv_py.clone() };
+    let exe = if venv_py.exists() { venv_py } else if venv_py2.exists() { venv_py2 }
+        else { std::path::PathBuf::from(if cfg!(windows) { "pythonw" } else { "python3" }) };
+    let mut cmd = std::process::Command::new(exe);
+    cmd.args(["-m", "uvicorn", "agent:app", "--host", "127.0.0.1", "--port", "8000"])
+        .current_dir(&root)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    hide_console(&mut cmd);
+    *slot = Some(cmd.spawn().map_err(|e| e.to_string())?);
+    drop(slot);
+    for _ in 0..40 { if backend_healthy(){return Ok(true);} std::thread::sleep(std::time::Duration::from_millis(250)); }
+    Ok(false)
 }
 #[tauri::command]
 fn open_desktop(app: tauri::AppHandle) -> Result<bool, String> {
@@ -223,14 +278,15 @@ fn open_external_url(url: String) -> Result<bool, String> {
         return Err("URL externa inválida".to_string());
     }
     #[cfg(target_os = "windows")]
-    let mut cmd = { let mut c = std::process::Command::new("cmd");
-        c.args(["/C", "start", "", &url]); c };
+    let mut cmd = { let mut c = std::process::Command::new("rundll32");
+        c.args(["url.dll,FileProtocolHandler", &url]); c };
     #[cfg(target_os = "macos")]
     let mut cmd = { let mut c = std::process::Command::new("open");
         c.arg(&url); c };
     #[cfg(not(any(target_os = "windows", target_os = "macos")))]
     let mut cmd = { let mut c = std::process::Command::new("xdg-open");
         c.arg(&url); c };
+    hide_console(&mut cmd);
     cmd.spawn().map_err(|e| e.to_string())?;
     Ok(true)
 }
@@ -318,9 +374,25 @@ fn local_token() -> Result<String, String> {
 #[tauri::command]
 fn get_local_token() -> Result<String, String> { local_token() }
 
-fn powershell_auth_header() -> Result<String, String> {
-    let token = local_token()?.replace('\'', "''");
-    Ok(format!("-Headers @{{ Authorization = 'Bearer {}' }}", token))
+fn backend_http(method:&str,path:&str)->Result<serde_json::Value,String>{
+    use std::io::{Read,Write};
+    let token=local_token()?;
+    let addr:std::net::SocketAddr="127.0.0.1:8000".parse().unwrap();
+    let mut stream=std::net::TcpStream::connect_timeout(&addr,std::time::Duration::from_secs(3))
+        .map_err(|_|"agent offline".to_string())?;
+    let _=stream.set_read_timeout(Some(std::time::Duration::from_secs(5)));
+    let req=format!("{} {} HTTP/1.0
+Host: localhost
+Authorization: Bearer {}
+Content-Length: 0
+
+",method,path,token);
+    stream.write_all(req.as_bytes()).map_err(|e|e.to_string())?;
+    let mut raw=String::new(); stream.read_to_string(&mut raw).map_err(|e|e.to_string())?;
+    let body=raw.split("
+
+").nth(1).ok_or("resposta invalida")?;
+    serde_json::from_str(body).map_err(|e|e.to_string())
 }
 
 // ============================================================
@@ -328,60 +400,14 @@ fn powershell_auth_header() -> Result<String, String> {
 // ============================================================
 
 #[tauri::command]
-async fn get_task_status() -> Result<serde_json::Value, String> {
-    let url = "http://127.0.0.1:8000/task_status";
-    let auth = powershell_auth_header()?;
-    let response = std::thread::spawn(move || {
-        std::process::Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                &format!(
-                    "(Invoke-WebRequest -Uri '{}' {} -UseBasicParsing -TimeoutSec 3).Content",
-                    url, auth
-                ),
-            ])
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-    })
-    .join()
-    .map_err(|_| "thread panic".to_string())?
-    .ok_or_else(|| "agent offline".to_string())?;
-
-    serde_json::from_str(&response).map_err(|e| e.to_string())
-}
+async fn get_task_status() -> Result<serde_json::Value, String> { backend_http("GET","/task_status") }
 
 // ============================================================
 // IPC: cancel task
 // ============================================================
 
 #[tauri::command]
-async fn cancel_task() -> Result<serde_json::Value, String> {
-    let url = "http://127.0.0.1:8000/task_cancel";
-    let auth = powershell_auth_header()?;
-    let response = std::thread::spawn(move || {
-        std::process::Command::new("powershell")
-            .args([
-                "-NoProfile",
-                "-Command",
-                &format!(
-                    "(Invoke-WebRequest -Uri '{}' -Method POST {} -UseBasicParsing -TimeoutSec 3).Content",
-                    url, auth
-                ),
-            ])
-            .output()
-            .ok()
-            .filter(|o| o.status.success())
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-    })
-    .join()
-    .map_err(|_| "thread panic".to_string())?
-    .ok_or_else(|| "agent offline".to_string())?;
-
-    serde_json::from_str(&response).map_err(|e| e.to_string())
-}
+async fn cancel_task() -> Result<serde_json::Value, String> { backend_http("POST","/task_cancel") }
 
 // ============================================================
 // RUN
@@ -389,6 +415,16 @@ async fn cancel_task() -> Result<serde_json::Value, String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Já há uma instância? Pede-lhe para mostrar Desktop+widget e sai,
+    // sem abrir segundo processo/janela/widget.
+    {
+        use std::io::Write;
+        let addr: std::net::SocketAddr = "127.0.0.1:47831".parse().unwrap();
+        if let Ok(mut st) = std::net::TcpStream::connect_timeout(&addr, std::time::Duration::from_millis(300)) {
+            let _ = st.write_all(b"show\n");
+            return;
+        }
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
         .setup(|app| {
@@ -397,6 +433,25 @@ pub fn run() {
             // Abrir a plataforma => widget aparece (autostart padrão ligado).
             WIDGET_USER_HIDDEN.store(false, Ordering::SeqCst);
             apply_widget_visibility(app.handle());
+            // Backend automático em segundo plano, sem terminal e sem duplicar.
+            std::thread::spawn(|| { let _ = ensure_backend(); });
+            // Instância única: segunda abertura só traz esta janela à frente.
+            let handle = app.handle().clone();
+            std::thread::spawn(move || {
+                use std::io::Read;
+                if let Ok(listener) = std::net::TcpListener::bind("127.0.0.1:47831") {
+                    for stream in listener.incoming() {
+                        if let Ok(mut st) = stream {
+                            let mut b=[0u8;16]; let _=st.read(&mut b);
+                            DESKTOP_MINIMIZED.store(false, Ordering::SeqCst);
+                            if let Some(d)=handle.get_webview_window("desktop"){
+                                let _=d.unminimize(); let _=d.show(); let _=d.set_focus();
+                            }
+                            apply_widget_visibility(&handle);
+                        }
+                    }
+                }
+            });
             if let Some(desktop) = app.get_webview_window("desktop") {
                 let _ = desktop.show();
             }
@@ -409,23 +464,33 @@ pub fn run() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
-                match window.label() {
-                    // Fechar a plataforma recolhe para o widget (processo e
-                    // backend seguem vivos); reabrir pelo botão do widget
-                    // ou relançar restaura plataforma + widget.
-                    "desktop" => {
-                        api.prevent_close();
-                        let _ = window.hide();
-                        apply_widget_visibility(window.app_handle());
+            match event {
+                tauri::WindowEvent::CloseRequested { api, .. } => {
+                    match window.label() {
+                        // Fechar a interface (X) fecha o widget junto e sai
+                        // por completo: sem widget órfão nem processo invisível.
+                        "desktop" => { api.prevent_close(); shutdown_app(window.app_handle()); }
+                        "main" => {
+                            api.prevent_close();
+                            WIDGET_USER_HIDDEN.store(true, Ordering::SeqCst);
+                            let _ = window.hide();
+                        }
+                        _ => {}
                     }
-                    "main" => {
-                        api.prevent_close();
-                        WIDGET_USER_HIDDEN.store(true, Ordering::SeqCst);
-                        let _ = window.hide();
-                    }
-                    _ => {}
                 }
+                tauri::WindowEvent::Resized(_) if window.label() == "desktop" => {
+                    // Minimizar recolhe o widget; restaurar traz de volta
+                    // conforme autostart/toggle do usuário.
+                    let minimized = window.is_minimized().unwrap_or(false);
+                    if minimized != DESKTOP_MINIMIZED.swap(minimized, Ordering::SeqCst) {
+                        if minimized {
+                            if let Some(w)=window.app_handle().get_webview_window("main"){let _=w.hide();}
+                        } else if !SHUTTING_DOWN.load(Ordering::SeqCst) {
+                            apply_widget_visibility(window.app_handle());
+                        }
+                    }
+                }
+                _ => {}
             }
         })
         .invoke_handler(tauri::generate_handler![

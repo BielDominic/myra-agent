@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.26.14 — Inicialização, atalhos e ciclo de vida do Widget
+
+- Fechar o MYRA Desktop (X) fecha o widget junto e sai por completo,
+  sem processo órfão; minimizar recolhe o widget, restaurar traz de volta.
+- Instância única: abrir repetidamente traz a janela existente à frente.
+- Backend automático em segundo plano sem terminal e sem duplicar;
+  encerrado ao sair só se foi esta instância que o iniciou.
+- Atalhos Desktop/Menu Iniciar directos ao executável GUI com ícone
+  oficial (nada de .bat/PowerShell); script
+  `scripts/reparar-atalhos-windows.ps1` corrige atalhos existentes,
+  incluindo barra de tarefas, sem duplicar instalação.
+- Roteiro dos 10 testes reais Windows em docs/WINDOWS-LIFECYCLE-TESTS.md.
+
 ## Mesmo aplicativo MYRA Desktop (sem duplicar programa)
 
 - A plataforma integrada evolui o MYRA Desktop já instalado
