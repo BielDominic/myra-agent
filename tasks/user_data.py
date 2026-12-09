@@ -34,6 +34,8 @@ _STATE_FILES = (
     "features.sqlite3", "structured_memory.sqlite3", "myra_tasks.sqlite3",
     "telegram_chat_memory.json", "telegram_chat_first_messages.json",
     "telegram_chat_model", "browser_bridge.sqlite3", "update_state.json",
+    "goals.sqlite3", "learning.sqlite3", "proactive.sqlite3",
+    "home_assistant.json", "context_consent.json",
 )
 
 

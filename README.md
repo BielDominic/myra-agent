@@ -124,6 +124,22 @@ cd myra-agent
 Scripts de arranque/paragem e diagnóstico ficam em `scripts/`. O ambiente
 Windows verificado usa Python 3.14 e `requirements.txt`.
 
+### Atualizar e abrir (um clique) — importante
+
+A interface do widget fica **embutida no executável** Tauri: só fazer
+`git pull` e abrir o `.exe` antigo mostra a interface **velha**. Use o
+fluxo que atualiza e recompila quando a interface muda:
+
+- **Windows:** duplo clique em **`ATUALIZAR-E-ABRIR.bat`** (na raiz).
+- **macOS/Linux:** `./scripts/atualizar_e_abrir.sh`
+
+Ele guarda as suas alterações locais (`git stash`), baixa a `main`
+(`git pull --ff-only`, sem forçar nada), restaura as alterações, instala
+dependências, **recompila o widget se `src/` mudou**, para backend/widget
+antigos, sobe os novos e espera o backend responder — mostrando o commit
+aberto para você conferir. Sem Rust/cargo, ele avisa com clareza em vez
+de abrir a interface velha fingindo que atualizou.
+
 ### macOS / Linux
 
 ```bash

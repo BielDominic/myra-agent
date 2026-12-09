@@ -4,6 +4,12 @@ Este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Atualizar e abrir um-clique (correção: interface velha após pull)
+- Causa: a interface do widget fica embutida no executável Tauri; `git pull` + `start.ps1` subia backend/Open WebUI mas não recompilava/abria o widget, e `abrir_tudo.ps1` abria o `.exe` antigo.
+- Novo `ATUALIZAR-E-ABRIR.bat` + `scripts/atualizar_e_abrir.ps1` (Windows) e `scripts/atualizar_e_abrir.sh` (macOS/Linux): stash seguro das alterações locais, `git pull --ff-only origin main`, restaura alterações (conflito = para e avisa, nada perdido), dependências, recompila o widget se `src/`/`src-tauri/` mudaram depois do binário (sem cargo, erro claro com link do rustup em vez de abrir interface velha), para só backend/widget antigos (não mata todo o Python), sobe backend+widget, espera health em `127.0.0.1:8000`, logs e commit aberto.
+- `scripts/abrir_tudo.ps1` e `start.ps1` passam a usar esse fluxo (`-SemPull`).
+- Export/reset de dados passa a incluir `goals/learning/proactive.sqlite3`, `home_assistant.json` e `context_consent.json`.
+
 ### Objetivos, aprendizado, multiagentes, casa, contexto e suporte
 - **Objetivos de longo prazo** (`tasks/goals.py`, rotas `/goals*`, painel Objetivos no widget): objetivos persistentes multi-dia com critérios de sucesso, checkpoints com evidência e próximo passo, bloqueios, pausa/retomada/cancelamento, relatórios pt-BR/en e conclusão só com evidência.
 - **Aprendizado com consentimento** (`tasks/learning.py`, rotas `/learning*`, `/skills*`): desligado por padrão; aprender exige opt-in, conflitos ficam pendentes de confirmação, esquecer/explicar fonte; skills criadas/validadas/testadas em modo seco sem executar nada.

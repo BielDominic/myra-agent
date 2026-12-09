@@ -1,0 +1,158 @@
+# Myra - atualizar e abrir a interface ATUALIZADA (Windows, um clique).
+#
+# Por que este script existe: a interface do widget fica EMBUTIDA no
+# executavel Tauri (src-tauri/target/debug/myra-widget.exe). So dar
+# "git pull" e abrir o .exe antigo mostra a interface VELHA. Este fluxo:
+#   1. guarda alteracoes locais (git stash) - nada se perde;
+#   2. baixa a main (git pull --ff-only) e restaura as alteracoes;
+#   3. instala/atualiza dependencias Python;
+#   4. RECOMPILA o widget se src/ ou src-tauri/ mudaram depois do .exe;
+#   5. para backend/widget antigos, sobe os novos e espera o backend
+#      responder, mostrando o commit aberto para conferir.
+#
+# Uso: duplo clique em ATUALIZAR-E-ABRIR.bat (raiz) ou:
+#   powershell -ExecutionPolicy Bypass -File scripts\atualizar_e_abrir.ps1
+# Opcoes: -SemPull (so abrir) -ForcarRebuild -SemWidget
+param(
+    [switch]$SemPull,
+    [switch]$ForcarRebuild,
+    [switch]$SemWidget
+)
+$ErrorActionPreference = "Stop"
+$root = Split-Path $PSScriptRoot -Parent
+Set-Location $root
+
+function Passo($texto) { Write-Host "`n==> $texto" -ForegroundColor Cyan }
+function Falha($texto) {
+    Write-Host "`nERRO: $texto" -ForegroundColor Red
+    Write-Host "Nada foi apagado. Corrija o ponto acima e rode de novo." -ForegroundColor Yellow
+    exit 1
+}
+
+# ---------- 1. Atualizar codigo sem perder alteracoes locais ----------
+$stashFeito = $false
+if (-not $SemPull) {
+    Passo "Atualizando o codigo (main) sem perder suas alteracoes locais"
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        Falha "git nao encontrado. Instale em https://git-scm.com e rode de novo."
+    }
+    $branchAntes = (git rev-parse --abbrev-ref HEAD).Trim()
+    $sujo = git status --porcelain
+    if ($sujo) {
+        $rotulo = "myra-auto-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+        git stash push --include-untracked -m $rotulo | Out-Null
+        if ($LASTEXITCODE -ne 0) { Falha "nao consegui guardar suas alteracoes (git stash). Nada foi alterado." }
+        $stashFeito = $true
+        Write-Host "  Suas alteracoes locais foram guardadas ($rotulo) e serao restauradas."
+    }
+    git fetch origin
+    if ($LASTEXITCODE -ne 0) { Falha "git fetch falhou (sem internet?). Suas alteracoes estao guardadas no stash." }
+    git checkout main
+    if ($LASTEXITCODE -ne 0) { Falha "nao consegui mudar para a branch main." }
+    git pull --ff-only origin main
+    if ($LASTEXITCODE -ne 0) {
+        Falha "git pull --ff-only falhou (historico divergiu). Nao forcei nada; suas alteracoes estao no stash (git stash list)."
+    }
+    if ($stashFeito) {
+        git stash pop
+        if ($LASTEXITCODE -ne 0) {
+            Falha "conflito ao restaurar suas alteracoes. Elas continuam guardadas: rode 'git stash list' e 'git stash pop' apos resolver. A Myra NAO foi aberta para nao misturar versoes."
+        }
+        Write-Host "  Suas alteracoes locais foram restauradas."
+    }
+    $commit = (git rev-parse --short HEAD).Trim()
+    Write-Host "  Codigo na main, commit $commit." -ForegroundColor Green
+}
+
+# ---------- 2. Dependencias Python ----------
+Passo "Conferindo dependencias Python"
+$python = $null
+foreach ($candidato in @("$root\venv\Scripts\python.exe", "$root\.venv\Scripts\python.exe")) {
+    if (Test-Path $candidato) { $python = $candidato; break }
+}
+if (-not $python) {
+    Falha "ambiente Python nao encontrado (venv/.venv). Rode .\setup.ps1 uma vez e tente de novo."
+}
+& $python -m pip install -q -r "$root\requirements\requirements-core.txt"
+if ($LASTEXITCODE -ne 0) { Falha "pip install falhou. Veja o erro acima (internet?)." }
+Write-Host "  Dependencias OK ($python)." -ForegroundColor Green
+
+# ---------- 3. Recompilar widget se a interface mudou ----------
+$widgetExe = "$root\src-tauri\target\debug\myra-widget.exe"
+if (-not $SemWidget) {
+    Passo "Conferindo se o widget precisa recompilar (interface embutida no .exe)"
+    $precisaRebuild = $ForcarRebuild -or (-not (Test-Path $widgetExe))
+    if (-not $precisaRebuild) {
+        $exeData = (Get-Item $widgetExe).LastWriteTime
+        $maisNovo = Get-ChildItem "$root\src", "$root\src-tauri\src", "$root\src-tauri\tauri.conf.json" -Recurse -File -ErrorAction SilentlyContinue |
+            Where-Object { $_.LastWriteTime -gt $exeData } | Select-Object -First 1
+        if ($maisNovo) {
+            Write-Host "  Interface mudou depois do .exe ($($maisNovo.Name)). Recompilando..."
+            $precisaRebuild = $true
+        } else {
+            Write-Host "  Widget ja esta atualizado (nenhum arquivo de interface mais novo que o .exe)."
+        }
+    }
+    if ($precisaRebuild) {
+        if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
+            Falha "cargo (Rust) nao encontrado e o widget precisa recompilar para mostrar a interface nova. Instale em https://rustup.rs e rode de novo. Sem isso, abrir o .exe antigo mostraria a interface VELHA."
+        }
+        Push-Location "$root\src-tauri"
+        try {
+            cargo build
+            if ($LASTEXITCODE -ne 0) { Falha "cargo build falhou. Veja o erro acima; o widget antigo NAO foi aberto." }
+        } finally { Pop-Location }
+        if (-not (Test-Path $widgetExe)) { Falha "build terminou mas $widgetExe nao existe." }
+        Write-Host "  Widget recompilado com a interface atual." -ForegroundColor Green
+    }
+}
+
+# ---------- 4. Parar antigos e subir backend + widget ----------
+Passo "Parando Myra antiga e subindo a nova"
+Get-Process myra-widget -ErrorAction SilentlyContinue | Stop-Process -Force
+$ocupante = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction SilentlyContinue
+if ($ocupante) {
+    foreach ($procId in ($ocupante.OwningProcess | Select-Object -Unique)) {
+        $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
+        if ($proc -and $proc.ProcessName -match "python") {
+            Stop-Process -Id $procId -Force
+            Write-Host "  Backend antigo parado (porta 8000)."
+        } elseif ($proc) {
+            Falha "a porta 8000 esta ocupada por '$($proc.ProcessName)', que nao e o backend da Myra. Feche esse programa e rode de novo."
+        }
+    }
+    Start-Sleep -Seconds 2
+}
+
+$logDir = Join-Path $env:LOCALAPPDATA "MYRA"
+New-Item -ItemType Directory -Force -Path $logDir | Out-Null
+$logBackend = Join-Path $logDir "backend.log"
+Start-Process $python -ArgumentList "agent.py" -WorkingDirectory $root `
+    -WindowStyle Hidden -RedirectStandardOutput $logBackend `
+    -RedirectStandardError (Join-Path $logDir "backend-erro.log")
+
+$backendOk = $false
+foreach ($tentativa in 1..30) {
+    Start-Sleep -Seconds 1
+    try {
+        $null = Invoke-RestMethod -Uri "http://127.0.0.1:8000/" -Method Get -TimeoutSec 2
+        $backendOk = $true; break
+    } catch { }
+}
+if (-not $backendOk) {
+    Falha "o backend nao respondeu em 30s. Veja o log em $logBackend e o erro em $(Join-Path $logDir 'backend-erro.log')."
+}
+Write-Host "  Backend respondendo em http://127.0.0.1:8000" -ForegroundColor Green
+
+if (-not $SemWidget) {
+    Start-Process $widgetExe
+    Start-Sleep -Seconds 2
+    if (-not (Get-Process myra-widget -ErrorAction SilentlyContinue)) {
+        Falha "o widget abriu e fechou. Rode $widgetExe pelo terminal para ver o erro."
+    }
+    Write-Host "  Widget aberto (interface recompilada/atual)." -ForegroundColor Green
+}
+
+$commitFinal = ""
+try { $commitFinal = (git rev-parse --short HEAD).Trim() } catch { }
+Write-Host "`nMYRA ATUALIZADA E ABERTA (commit $commitFinal). Se a interface parecer antiga, feche tudo e rode este script de novo." -ForegroundColor Green

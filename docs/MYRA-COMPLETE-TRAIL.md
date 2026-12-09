@@ -276,6 +276,14 @@ pública.
 ## 8. Instalação
 
 ### Windows
+**Atualizar e abrir (um clique):** duplo clique em
+`ATUALIZAR-E-ABRIR.bat` — guarda alterações locais (stash), baixa a
+`main` com `--ff-only`, restaura, instala dependências, **recompila o
+widget se a interface (`src/`) mudou** (a interface fica embutida no
+`.exe` Tauri; pull sozinho mostra a interface velha), para os antigos,
+sobe backend+widget e espera o health. macOS/Linux:
+`./scripts/atualizar_e_abrir.sh`. ✅ testado (salvaguardas) / 🧪 validar
+na máquina real.
 `.\setup.ps1` (opção `-Vision` para o grupo de visão) e scripts de arranque
 em `scripts/`; dependências completas em `requirements.txt` (Python 3.14
 verificado). Ollama + um modelo local para conversa/voz/tarefas.
