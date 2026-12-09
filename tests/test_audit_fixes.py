@@ -24,3 +24,13 @@ def test_cognitive_routes_exist_and_interval():
     assert c.post(f"/cognitive/schedules/{sid}/toggle",headers=h,json={"enabled":False}).status_code==200
     assert c.get(f"/cognitive/schedules/{sid}/runs",headers=h).status_code==200
     assert c.delete(f"/cognitive/schedules/{sid}",headers=h).status_code==200
+
+
+def test_tauri_invoke_never_extracted_from_context():
+    for name in ("desktop-platform.js", "desktop.js"):
+        js = (ROOT / "src" / name).read_text(encoding="utf-8")
+        assert "const invoke = () =>" not in js
+        assert "const invoke=window.__TAURI__" not in js
+        assert "const inv = invoke()" not in js
+    js = (ROOT / "src/desktop-platform.js").read_text(encoding="utf-8")
+    assert 'window.__TAURI__.core.invoke("get_local_token")' in js
