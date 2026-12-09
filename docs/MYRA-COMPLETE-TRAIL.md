@@ -527,3 +527,13 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   conversa, botão topo widget, telefone só ícone, anti-fake das telas,
   screenshots desktop/notebook/tablet/celular/TV claro/escuro.
   Validação Windows/Mac/contas pendente.
+
+- [x] Pós-PR #19: ciclo plataforma/widget no lifecycle Tauri (abrir
+  mostra widget por autostart padrão; fechar plataforma recolhe p/
+  widget; reabrir restaura, sem ficar preso oculto), PT/EN sincronizado
+  plataforma+widget, polish premium P&B/foco/responsivo, roteamento
+  anti-negação de funções da plataforma, erro simples+retry, modo leve,
+  checagem usuário novo, modularização routes_identity, evals 20
+  tarefas (passos/nao_contem/timeout/smoke), updater semver sem
+  downgrade e versão única nos instaladores. Validação Windows/Mac/
+  contas/horas reais continua pendente; stash intacto; monetização não.

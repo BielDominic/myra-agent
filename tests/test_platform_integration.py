@@ -104,7 +104,7 @@ class PlatformUiContractTests(unittest.TestCase):
             encoding="utf-8")
 
     def test_new_views_and_nav(self):
-        for view in ("multiagent", "music"):
+        for view in ("autonomy", "music", "code"):
             self.assertIn(f'data-view="{view}"', self.html)
             self.assertIn(f'id="view-{view}"', self.html)
 

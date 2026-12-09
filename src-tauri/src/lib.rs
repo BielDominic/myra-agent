@@ -1,4 +1,39 @@
 use tauri::Manager;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+static WIDGET_USER_HIDDEN: AtomicBool = AtomicBool::new(false);
+
+fn widget_autostart_enabled() -> bool {
+    match std::env::var("MYRA_WIDGET").unwrap_or_default().as_str() {
+        "1" | "true" | "on" => return true,
+        "0" | "false" | "off" => return false,
+        _ => {}
+    }
+    let mut candidates = Vec::new();
+    if let Ok(d) = std::env::var("MYRA_DATA_DIR") { candidates.push(std::path::PathBuf::from(d).join("settings.json")); }
+    if let Ok(d) = std::env::var("LOCALAPPDATA") { candidates.push(std::path::PathBuf::from(d).join("MYRA").join("settings.json")); }
+    if let Ok(h) = std::env::var("HOME") {
+        candidates.push(std::path::PathBuf::from(&h).join("Library/Application Support/MYRA/settings.json"));
+        candidates.push(std::path::PathBuf::from(h).join(".local/share/myra/settings.json"));
+    }
+    for path in candidates {
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            if let Ok(v) = serde_json::from_str::<serde_json::Value>(&text) {
+                if let Some(on) = v.get("widget_autostart").and_then(|x| x.as_bool()) { return on; }
+            }
+        }
+    }
+    true // padrão ligado
+}
+
+fn apply_widget_visibility(app: &tauri::AppHandle) -> bool {
+    let visible = widget_autostart_enabled() && !WIDGET_USER_HIDDEN.load(Ordering::SeqCst);
+    if let Some(win) = app.get_webview_window("main") {
+        if visible { let _ = win.show(); let _ = win.set_always_on_top(true); }
+        else { let _ = win.hide(); }
+    }
+    visible
+}
 
 
 // ============================================================
@@ -135,15 +170,46 @@ async fn get_gpu_info() -> serde_json::Value {
 }
 #[tauri::command]
 fn set_widget_visible(app: tauri::AppHandle, visible: bool) -> Result<bool, String> {
-    // Mostrar/ocultar sem fechar o backend (processo continua vivo).
-    let win = app.get_webview_window("main").ok_or_else(|| "janela main nao encontrada".to_string())?;
+    // Toggle explícito do topo/widget: vale nesta sessão. Reabrir a
+    // plataforma restaura conforme autostart (não fica preso oculto).
+    WIDGET_USER_HIDDEN.store(!visible, Ordering::SeqCst);
     if visible {
+        let win = app.get_webview_window("main").ok_or_else(|| "janela main nao encontrada".to_string())?;
         win.show().map_err(|e| e.to_string())?;
         win.set_always_on_top(true).map_err(|e| e.to_string())?;
+        Ok(true)
     } else {
-        win.hide().map_err(|e| e.to_string())?;
+        Ok(apply_widget_visibility(&app))
     }
-    Ok(visible)
+}
+#[tauri::command]
+fn ensure_backend() -> Result<bool, String> {
+    // Supervisor: backend caído -> sobe de novo localmente.
+    use std::io::{Read, Write};
+    if let Ok(mut stream) = std::net::TcpStream::connect("127.0.0.1:8000") {
+        let _ = stream.write_all(b"GET /identity HTTP/1.0\r\nHost: localhost\r\n\r\n");
+        let mut buf = [0u8; 64];
+        if stream.read(&mut buf).unwrap_or(0) > 0 { return Ok(true); }
+    }
+    let cwd = std::env::current_dir().unwrap_or_default();
+    let python = if cfg!(windows) { cwd.join(".venv/Scripts/python.exe") }
+        else { cwd.join(".venv/bin/python") };
+    let exe = if python.exists() { python } else {
+        std::path::PathBuf::from(if cfg!(windows) { "python" } else { "python3" }) };
+    std::process::Command::new(exe)
+        .args(["-m", "uvicorn", "agent:app", "--host", "127.0.0.1", "--port", "8000"])
+        .current_dir(&cwd)
+        .spawn().map_err(|e| e.to_string())?;
+    Ok(true)
+}
+#[tauri::command]
+fn open_desktop(app: tauri::AppHandle) -> Result<bool, String> {
+    WIDGET_USER_HIDDEN.store(false, Ordering::SeqCst);
+    if let Some(desktop) = app.get_webview_window("desktop") {
+        desktop.show().map_err(|e| e.to_string())?;
+        let _ = desktop.set_focus();
+    }
+    Ok(apply_widget_visibility(&app))
 }
 #[tauri::command]
 fn get_widget_visible(app: tauri::AppHandle) -> bool {
@@ -236,7 +302,10 @@ fn local_token() -> Result<String, String> {
         std::path::PathBuf::from(local_app_data).join("Myra").join("local_token")
     } else {
         let home = std::env::var("HOME").map_err(|_| "HOME indisponivel".to_string())?;
-        std::path::PathBuf::from(home).join(".local").join("share").join("myra").join("local_token")
+        let mac = std::path::PathBuf::from(&home).join("Library/Application Support/MYRA/local_token");
+        if mac.exists() { mac } else {
+            std::path::PathBuf::from(home).join(".local").join("share").join("myra").join("local_token")
+        }
     };
     let token = std::fs::read_to_string(path)
         .map_err(|_| "token local ainda nao criado; inicie o backend".to_string())?
@@ -325,8 +394,11 @@ pub fn run() {
         .setup(|app| {
             // Orb/widget sempre acima dos outros apps enquanto a Myra
             // estiver aberta, sem roubar foco (focus=false no conf).
-            if let Some(main) = app.get_webview_window("main") {
-                main.set_always_on_top(true)?;
+            // Abrir a plataforma => widget aparece (autostart padrão ligado).
+            WIDGET_USER_HIDDEN.store(false, Ordering::SeqCst);
+            apply_widget_visibility(app.handle());
+            if let Some(desktop) = app.get_webview_window("desktop") {
+                let _ = desktop.show();
             }
             if let Some(overlay) = app.get_webview_window("overlay") {
                 // Native click-through: the transparent window never blocks real clicks.
@@ -336,6 +408,26 @@ pub fn run() {
             }
             Ok(())
         })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                match window.label() {
+                    // Fechar a plataforma recolhe para o widget (processo e
+                    // backend seguem vivos); reabrir pelo botão do widget
+                    // ou relançar restaura plataforma + widget.
+                    "desktop" => {
+                        api.prevent_close();
+                        let _ = window.hide();
+                        apply_widget_visibility(window.app_handle());
+                    }
+                    "main" => {
+                        api.prevent_close();
+                        WIDGET_USER_HIDDEN.store(true, Ordering::SeqCst);
+                        let _ = window.hide();
+                    }
+                    _ => {}
+                }
+            }
+        })
         .invoke_handler(tauri::generate_handler![
             resize_window,
             set_widget_size,
@@ -344,6 +436,8 @@ pub fn run() {
             get_gpu_info,
             toggle_always_on_top,
             set_widget_visible,
+            open_desktop,
+            ensure_backend,
             open_external_url,
             get_widget_visible,
             get_cursor_relative_to_window,

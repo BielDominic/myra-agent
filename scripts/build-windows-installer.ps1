@@ -6,6 +6,7 @@
 $ErrorActionPreference = "Stop"
 Set-Location (Join-Path $PSScriptRoot "..")
 $Out = "dist"
+$MyraVersion = (Select-String -Path "tasks\version.py" -Pattern '^VERSION = "([^"]+)"').Matches[0].Groups[1].Value
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Stage = Join-Path $Out "Myra-windows"
 if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
@@ -36,7 +37,7 @@ if ($iscc) {
   @"
 [Setup]
 AppName=Myra
-AppVersion=1.0
+AppVersion=$MyraVersion
 DefaultDirName={localappdata}\Myra
 DisableProgramGroupPage=yes
 OutputDir=.

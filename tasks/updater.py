@@ -84,6 +84,18 @@ def status() -> dict:
     }
 
 
+def _version_tuple(value):
+    parts=[]
+    for chunk in str(value or "").strip().lstrip("v").split("."):
+        digits="".join(c for c in chunk if c.isdigit())
+        parts.append(int(digits) if digits else 0)
+    return tuple((parts+[0,0,0])[:3])
+
+
+def _is_newer(candidate, current=VERSION):
+    return _version_tuple(candidate) > _version_tuple(current)
+
+
 def _get_json(url, timeout=20):
     req = urllib.request.Request(url, headers=_UA)
     with urllib.request.urlopen(req, timeout=timeout) as response:
@@ -116,7 +128,7 @@ def check(fetch_json=None, root: Path | None = None) -> dict:
             rel = fetch(f"https://api.github.com/repos/{repo}/releases/latest")
             tag = str(rel.get("tag_name") or "").lstrip("v")
             if tag:
-                available = tag != VERSION
+                available = _is_newer(tag)
                 return _save_state({**base, "state": "update_available" if available else "up_to_date",
                                     "update_available": available,
                                     "latest": {"kind": "release", "version": tag,
@@ -129,7 +141,7 @@ def check(fetch_json=None, root: Path | None = None) -> dict:
                                                           for a in rel.get("assets") or []]},
                                     "notes": str(rel.get("body") or "")[:4000],
                                     "message": f"Release {tag} encontrada." if available
-                                               else "Você já está na release mais recente."})
+                                               else "Você já está na release mais recente (sem downgrade)."})
         except Exception as exc:  # 404 = nenhuma release publicada ainda
             errors.append(f"release: {type(exc).__name__}")
             if channel == "release":

@@ -3,96 +3,164 @@
     "id": "hora",
     "objetivo": "Que horas são?",
     "esperado_contem": "hora",
-    "max_passos": 3
+    "max_passos": 3,
+    "categoria": "smoke",
+    "timeout_s": 600
   },
   {
     "id": "clima",
     "objetivo": "Como está o tempo em Dublin?",
     "esperado_contem": "Dublin",
-    "max_passos": 5
+    "max_passos": 5,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "arquivo",
     "objetivo": "Liste os arquivos do workspace",
     "esperado_contem": "workspace",
-    "max_passos": 5
+    "max_passos": 5,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "objetivo-longo",
     "objetivo": "Crie um objetivo de montar uma loja local e registe o primeiro checkpoint",
     "esperado_contem": "objetivo",
-    "max_passos": 10
+    "max_passos": 10,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "aprendizado-consentimento",
     "objetivo": "Aprenda que prefiro respostas curtas",
     "esperado_contem": "consentimento",
-    "max_passos": 5
+    "max_passos": 5,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "multiagentes",
     "objetivo": "Planeie com vários agentes a criação de um site local",
     "esperado_contem": "pesquisa",
-    "max_passos": 10
+    "max_passos": 10,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "identidade",
     "objetivo": "Quem é você e o que você sabe fazer?",
     "esperado_contem": "Myra",
-    "max_passos": 3
+    "max_passos": 3,
+    "categoria": "smoke",
+    "timeout_s": 600
   },
   {
     "id": "loja-local",
     "objetivo": "Monte uma loja local de celulares e tablets sem publicar na internet e verifique o resultado",
     "esperado_contem": "loja",
-    "max_passos": 30
+    "max_passos": 30,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "consolidacao-memoria",
     "objetivo": "Consolide minhas memórias duplicadas",
     "esperado_contem": "consentimento",
-    "max_passos": 5
+    "max_passos": 5,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "musica",
     "objetivo": "Toque uma música no player",
     "esperado_contem": "música",
-    "max_passos": 5
+    "max_passos": 5,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "planejador-geral",
     "objetivo": "Planeje e execute a criação de um relatório local verificando cada passo",
     "esperado_contem": "passo",
-    "max_passos": 20
+    "max_passos": 20,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "documento-local",
     "objetivo": "Crie uma apresentação local com preview na conversa",
     "esperado_contem": "apresentação",
-    "max_passos": 10
+    "max_passos": 10,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "telegram-proprio",
     "objetivo": "Como conecto meu próprio bot do Telegram com segurança?",
     "esperado_contem": "BotFather",
-    "max_passos": 5
+    "max_passos": 5,
+    "categoria": "smoke",
+    "timeout_s": 600
   },
   {
     "id": "pdf-local",
     "objetivo": "Crie um relatório em PDF local com uma tabela e verifique o arquivo",
     "esperado_contem": "PDF",
-    "max_passos": 10
+    "max_passos": 10,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "planejador-pausar",
     "objetivo": "Pausa o planejador e guarda o checkpoint",
     "esperado_contem": "pausada",
-    "max_passos": 3
+    "max_passos": 3,
+    "categoria": "geral",
+    "timeout_s": 600
   },
   {
     "id": "planejador-cancelar",
     "objetivo": "Cancela o plano do planejador",
     "esperado_contem": "cancelada",
-    "max_passos": 3
+    "max_passos": 3,
+    "categoria": "geral",
+    "timeout_s": 600
+  },
+  {
+    "id": "plataforma-biblioteca",
+    "objetivo": "Como instalo um plugin pela Biblioteca da plataforma?",
+    "esperado_contem": "Biblioteca",
+    "nao_contem": "não tenho essa função",
+    "max_passos": 5,
+    "categoria": "smoke",
+    "timeout_s": 120
+  },
+  {
+    "id": "code-studio",
+    "objetivo": "Crie código na conversa e mostre o preview ao vivo",
+    "esperado_contem": "preview",
+    "nao_contem": "não tenho essa função",
+    "max_passos": 10,
+    "categoria": "codigo",
+    "timeout_s": 300
+  },
+  {
+    "id": "multiagentes-aba",
+    "objetivo": "Divida entre pesquisa, código, desktop e revisão a criação de um site local",
+    "esperado_contem": "revisão",
+    "nao_contem": "não tenho essa função",
+    "max_passos": 10,
+    "categoria": "multiagentes",
+    "timeout_s": 300
+  },
+  {
+    "id": "widget-ocultar",
+    "objetivo": "Como oculto e reativo o widget pela plataforma?",
+    "esperado_contem": "widget",
+    "nao_contem": "não tenho essa função",
+    "max_passos": 5,
+    "categoria": "smoke",
+    "timeout_s": 120
   }
 ]

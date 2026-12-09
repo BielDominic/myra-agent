@@ -16,6 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tasks.local_auth import auth_headers  # noqa: E402
+from tasks.version import VERSION  # noqa: E402
 
 TASKS_PATH = Path(__file__).parent / "reference_tasks.json"
 API_URL = "http://127.0.0.1:8000/task_simple"
@@ -40,6 +41,13 @@ def validate_tasks(tasks):
                 or max_passos <= 0:
             raise ValueError(
                 f"tarefa {task['id']}: max_passos deve ser inteiro positivo")
+        timeout = task.get("timeout_s", 600)
+        if not isinstance(timeout, (int, float)) \
+                or isinstance(timeout, bool) or timeout <= 0:
+            raise ValueError(f"tarefa {task['id']}: timeout_s deve ser positivo")
+        for opt in ("categoria", "nao_contem"):
+            if opt in task and not str(task.get(opt) or "").strip():
+                raise ValueError(f"tarefa {task['id']}: {opt} vazio")
     return tasks
 
 
@@ -53,13 +61,20 @@ def _run_one(task, opener, headers):
     req = urllib.request.Request(
         API_URL, data=body, method="POST",
         headers={"Content-Type": "application/json", **headers})
-    with opener(req, timeout=600) as response:
+    with opener(req, timeout=float(task.get("timeout_s", 600))) as response:
         data = json.loads(response.read().decode())
     if not isinstance(data, dict):
         raise ValueError(f"resposta inesperada da API: {type(data).__name__}")
     detail = str(data.get("resultado_final") or data.get("result") or "")
     steps = len(data.get("plano") or data.get("historico") or [])
     ok = task["esperado_contem"].lower() in detail.lower()
+    proibido = str(task.get("nao_contem") or "").lower()
+    if proibido and proibido in detail.lower():
+        ok = False
+        detail = f"contém texto proibido ({task['nao_contem']}): " + detail
+    if steps > task["max_passos"]:
+        ok = False
+        detail = f"passos {steps} > max_passos {task['max_passos']}: " + detail
     return ok, steps, detail
 
 
@@ -75,10 +90,11 @@ def run_evals(tasks, dry_run=False, opener=None, headers_fn=None):
                 ok, steps, detail = _run_one(task, opener, headers)
             except Exception as exc:  # uma falha não derruba a rodada
                 ok, detail = False, f"{type(exc).__name__}: {exc}"
-        results.append({"id": task["id"], "ok": ok,
+        results.append({"id": task["id"], "categoria": task.get("categoria", "geral"),
+                        "ok": ok,
                         "segundos": round(time.time() - start, 3),
                         "passos": steps, "detalhe": detail[:200]})
-    return {"dry_run": dry_run, "total": len(results),
+    return {"dry_run": dry_run, "version": VERSION, "total": len(results),
             "sucessos": sum(1 for r in results if r["ok"]),
             "resultados": results}
 
@@ -86,9 +102,16 @@ def run_evals(tasks, dry_run=False, opener=None, headers_fn=None):
 def main(argv=None):
     parser = argparse.ArgumentParser()
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--smoke", action="store_true",
+                        help="só tarefas categoria=smoke (sem efeitos colaterais)")
     args = parser.parse_args(argv)
     try:
         tasks = load_tasks()
+        if args.smoke:
+            tasks = [t for t in tasks if t.get("categoria") == "smoke"]
+            if not tasks:
+                print(json.dumps({"erro": "nenhuma tarefa smoke"}, ensure_ascii=False))
+                return 2
     except (OSError, ValueError) as exc:
         print(json.dumps({"erro": f"dataset de evals inválido: {exc}"},
                          ensure_ascii=False))

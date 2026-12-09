@@ -110,6 +110,17 @@ _DOMAIN_RULES = (
     (r"\b(reuniao|transcricao)\b",
      r"\b(resume|resumir|notas|acoes|extrai|extrair|organiza|organizar)\b"),
     (r"\b(o que estou vendo|o que esta na tela|contexto da tela)\b", r".*"),
+    # plataforma / widget / idioma / Code Studio / multiagentes / música
+    (r"\b(widget|plataforma|code studio|multiagentes|multi-agentes|biblioteca de plugins|plugins?)\b",
+     r"\b(abre|abra|abrir|oculta|oculte|ocultar|mostra|mostrar|ativa|ativar|desativa|desativar|instala|instale|instalar|cria|crie|criar|executa|executar|pausa|pausar|cancela|cancelar|como|onde)\b"),
+    (r"\b(idioma|linguagem|language|ingles|portugues)\b",
+     r"\b(troca|troque|trocar|muda|mudar|altera|alterar|switch|change|como)\b"),
+    (r"\b(musica|spotify|deezer|youtube music)\b",
+     r"\b(toca|toque|tocar|pausa|pausar|busca|buscar|procura|procurar|proxima|anterior|play)\b"),
+    (r"\b(pdf|apresentacao|planilha|documento)\b",
+     r"\b(gera|gere|gerar|cria|crie|criar|leia|ler|resume|resumir|exporta|exportar)\b"),
+    (r"\b(diagnostico|suporte|modo leve|pc fraco)\b",
+     r"\b(gera|gere|gerar|faz|faca|fazer|ativa|ative|ativar|abre|abrir|como)\b"),
     # planejador geral (chat/voz/telegram/widget: mesmo controle real)
     (r"\b(planejador|planner|plano|plan|tarefa longa|tarefa complexa|long task)\b",
      r"\b(pausa|pausar|pause|cancela|cancelar|cancel|retoma|retomar|continua|continuar|executa|executar|estado|status|orienta|orientar|interrompe|interromper|planeja|planejar|cria|criar)\b"),
