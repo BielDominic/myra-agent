@@ -1,6 +1,6 @@
 [package]
 name = "myra-widget"
-version = "0.26.13"
+version = "0.26.14"
 description = "MYRA widget"
 authors = ["BielDominic"]
 license = ""

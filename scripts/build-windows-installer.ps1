@@ -15,21 +15,14 @@ foreach ($item in @("agent.py","tasks","src","clients","docs","requirements",
                     "requirements.txt","setup.ps1","start.ps1","scripts")) {
   Copy-Item -Recurse -Force $item (Join-Path $Stage $item)
 }
-# Launcher de 1ª execução: bootstrap automático com progresso e erro claro.
-@'
-@echo off
-title Myra
-if not exist ".venv\Scripts\python.exe" (
-  echo Preparando a Myra pela primeira vez: baixando dependencias...
-  powershell -ExecutionPolicy Bypass -File setup.ps1
-  if errorlevel 1 (
-    echo Nao consegui preparar as dependencias. Veja a mensagem acima.
-    pause
-    exit /b 1
-  )
-)
-powershell -ExecutionPolicy Bypass -File start.ps1
-'@ | Set-Content -Encoding ASCII (Join-Path $Stage "Myra.bat")
+# Executavel GUI do MESMO MYRA Desktop (sem terminal, icone oficial).
+# Compile antes: cd src-tauri; cargo build --release
+$Exe = "src-tauri\target\release\myra-widget.exe"
+if (-not (Test-Path $Exe)) {
+  throw "Falta $Exe - compile primeiro: cd src-tauri; cargo build --release"
+}
+Copy-Item $Exe (Join-Path $Stage "myra-widget.exe")
+Copy-Item "src-tauri\icons\icon.ico" (Join-Path $Stage "icon.ico")
 
 $iscc = Get-Command iscc -ErrorAction SilentlyContinue
 if ($iscc) {
@@ -38,7 +31,9 @@ if ($iscc) {
 [Setup]
 AppName=Myra
 AppVersion=$MyraVersion
-DefaultDirName={localappdata}\Myra
+DefaultDirName={localappdata}\Programs\MYRA
+AppId=com.myra.widget
+UninstallDisplayIcon={app}\icon.ico
 DisableProgramGroupPage=yes
 OutputDir=.
 OutputBaseFilename=Myra-Setup
@@ -46,15 +41,17 @@ Compression=lzma
 [Files]
 Source: "Myra-windows\*"; DestDir: "{app}"; Flags: recursesubdirs
 [Icons]
-Name: "{userdesktop}\Myra"; Filename: "{app}\Myra.bat"
+Name: "{userdesktop}\MYRA Desktop"; Filename: "{app}\myra-widget.exe"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"
+Name: "{userprograms}\MYRA Desktop"; Filename: "{app}\myra-widget.exe"; WorkingDir: "{app}"; IconFilename: "{app}\icon.ico"
 [Run]
-Filename: "{app}\Myra.bat"; Description: "Abrir a Myra"; Flags: postinstall nowait
+Filename: "powershell.exe"; Parameters: "-WindowStyle Hidden -ExecutionPolicy Bypass -File ""{app}\setup.ps1"""; Flags: runhidden waituntilterminated; StatusMsg: "Preparando dependencias..."
+Filename: "{app}\myra-widget.exe"; Description: "Abrir o MYRA Desktop"; Flags: postinstall nowait
 "@ | Set-Content -Encoding ASCII $iss
   & $iscc.Source $iss
   Write-Host "Instalador: $Out\Myra-Setup.exe"
 } else {
   Compress-Archive -Force -Path $Stage -DestinationPath "$Out\Myra-windows.zip"
-  Write-Host "Inno Setup nao encontrado: gerado $Out\Myra-windows.zip (bootstrap no Myra.bat)."
+  Write-Host "Inno Setup nao encontrado: gerado $Out\Myra-windows.zip (executavel GUI myra-widget.exe incluido)."
 }
 Get-ChildItem $Out -File | ForEach-Object {
   $hash = (Get-FileHash $_.FullName -Algorithm SHA256).Hash

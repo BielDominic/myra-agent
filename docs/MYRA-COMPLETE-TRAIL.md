@@ -548,3 +548,5 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
 - ✅ Contraste modo claro AA (texto/ícones/placeholder/disabled/bordas) + teste automatizado.
 - ✅ **Conectar Spotify/Deezer** visível em Música e Integrações: OAuth da conta própria com passo a passo do app gratuito, callback local com state, testar/desconectar, refresh do token Spotify, estados honestos (Premium/aparelho ativo; Deezer preview 30s). 🧪 Validar com contas reais na máquina do Gabriel.
 - Suíte: 1529 passed + welcome regenerado (2 falhas corrigidas); screenshots em `screenshots/widget-live-sync/` e `screenshots/platform-polish/` (render local, backend mockado — não é validação Windows).
+
+- [x] 0.26.14 ciclo de vida Desktop/widget, instância única, backend gerenciado sem terminal, atalhos GUI com ícone oficial (validação visual Windows pendente: docs/WINDOWS-LIFECYCLE-TESTS.md)
