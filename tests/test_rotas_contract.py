@@ -70,6 +70,13 @@ CHAVES_WIDGET = {
     "erro",
     "historico",
     "computer_activity",
+    # fonte única de execução (aditivo; legado acima preservado)
+    "seq", "tarefas", "ativas", "fase", "origem", "ferramenta",
+    "progresso", "controles", "pergunta", "overlay", "target_x",
+    "target_y", "target_label", "approval_id", "confirmacao",
+    "pode_desfazer", "dispensada", "cancelamento_solicitado",
+    "pausa_solicitada", "criado_em", "atualizado_em", "revisao",
+    "ultimo_seq", "terminal",
 }
 
 DIAS_SEMANA = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo")

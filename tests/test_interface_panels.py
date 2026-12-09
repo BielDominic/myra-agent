@@ -33,7 +33,8 @@ MATRIX = {
     "reuniao": ("/meeting/notes",),
     "clipboard": ("/clipboard/transform",),
     "tela": ("/screen_context",),
-    "biblioteca": ("/plugins/catalog", "/plugins/install", "/plugins/import",
+    "biblioteca": ("/plugins/catalog", "/plugins/{name}/install-oneclick",
+                   "/plugins/install-jobs/{job_id}", "/plugins/import",
                    "/plugins/{name}/enabled", "/plugins/{name}/uninstall",
                    "/plugins/{name}/rollback"),
     "conectores": ("/connectors/status", "/connectors/rss",
@@ -148,14 +149,17 @@ class TestPanelMatrix(unittest.TestCase):
         self.assertNotIn("overlay", PANELS_JS.lower().replace(
             "não toca no orb, no olho que segue nem no overlay", ""))
         self.assertNotIn(".eye", CSS[CSS.index("Painéis de funções"):])
-        self.assertNotIn(".mascot", CSS[CSS.index("Painéis de funções"):])
+        # mascote novo (open-mascot) é do widget; painéis não o redesenham
+        self.assertNotIn("myra-orb", PANELS_JS)
 
     def test_identity_preserved(self):
-        # Mesmas cores da logo/mascote; aba ativa usa o gradiente existente.
-        self.assertIn("--myra-accent: #6366f1", CSS)
-        self.assertIn("--myra-accent-2: #8b5cf6", CSS)
-        self.assertIn("linear-gradient(135deg, var(--myra-accent)", CSS)
+        # Identidade premium P&B (logo M prateado); Orb WebGL restaurado.
+        self.assertIn("--ui-accent: #f5f5f4", CSS)
+        self.assertIn("--ui-accent: #0a0a0a", CSS)
+        self.assertIn("myra-logo.svg", HTML)
+        self.assertIn("<myra-orb", HTML)
         self.assertIn(">MYRA<", HTML)
+        self.assertNotIn("#6366f1", CSS)
 
     def test_accessibility_basics(self):
         self.assertIn("button:focus-visible", CSS)
@@ -175,13 +179,12 @@ class TestPanelMatrix(unittest.TestCase):
             return (l1 + 0.05) / (l2 + 0.05)
 
         # texto principal/secundário nos dois temas (WCAG AA p/ texto pequeno)
-        self.assertGreaterEqual(contrast("#e2e8f0", "#0f0f19"), 4.5)
-        self.assertGreaterEqual(contrast("#94a3b8", "#0f0f19"), 4.5)
-        self.assertGreaterEqual(contrast("#1e293b", "#f8fafc"), 4.5)
-        self.assertGreaterEqual(contrast("#64748b", "#f8fafc"), 4.5)
-        self.assertGreaterEqual(contrast("#b91c1c", "#f8fafc"), 4.5)  # erro tema claro
-        self.assertGreaterEqual(contrast("#ffffff", "#4f46e5"), 4.5)  # aba ativa
-        self.assertGreaterEqual(contrast("#ffffff", "#6d28d9"), 4.5)
+        self.assertGreaterEqual(contrast("#f5f5f4", "#070708"), 4.5)
+        self.assertGreaterEqual(contrast("#a3a3a3", "#070708"), 4.5)
+        self.assertGreaterEqual(contrast("#0a0a0a", "#fafafa"), 4.5)
+        self.assertGreaterEqual(contrast("#525252", "#fafafa"), 4.5)
+        self.assertGreaterEqual(contrast("#0a0a0a", "#ffffff"), 4.5)  # aba ativa (prata)
+        self.assertGreaterEqual(contrast("#ffffff", "#0a0a0a"), 4.5)
 
 
 if __name__ == "__main__":
