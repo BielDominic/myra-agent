@@ -432,7 +432,7 @@ class Tools:
 
     def pc_screenshot(self) -> str:
         """Tira um screenshot da TELA DO PC (nao do navegador) e salva em
-        C:\\computer-agent\\screenshots. Use quando o usuario pedir para
+        a pasta de screenshots dos dados do usuario. Use quando o usuario pedir para
         capturar o que esta vendo no computador."""
         r = self._post("/pc_screenshot", {"salvar": True})
         return r.get("result", "sem resultado")

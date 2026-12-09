@@ -21,7 +21,7 @@ $Headers = @{
     "Content-Type"  = "application/json"
 }
 
-$toolsDir = "C:\computer-agent\tools"
+$toolsDir = Split-Path $PSScriptRoot -Parent
 
 $tools = @(
     @{ Name = "BrowserAgent";   File = "browseragent.py";   Description = "Navegador, email, arquivos, automacao do PC" },
