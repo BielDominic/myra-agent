@@ -4,40 +4,6 @@
    Fontes locais (sem CDN): Michroma (marca/títulos, geométrica
    angular como a logo) + Sora (corpo legível), ambas OFL.
    ============================================================ */
-@font-face {
-    font-family: "Michroma";
-    src: url("assets/fonts/michroma-latin.woff2") format("woff2");
-    font-weight: 400; font-style: normal; font-display: swap;
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6,
-        U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
-        U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-    font-family: "Michroma";
-    src: url("assets/fonts/michroma-latin-ext.woff2") format("woff2");
-    font-weight: 400; font-style: normal; font-display: swap;
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
-        U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
-        U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-        U+A720-A7FF;
-}
-@font-face {
-    font-family: "Sora";
-    src: url("assets/fonts/sora-latin.woff2") format("woff2");
-    font-weight: 400 700; font-style: normal; font-display: swap;
-    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6,
-        U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC,
-        U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-@font-face {
-    font-family: "Sora";
-    src: url("assets/fonts/sora-latin-ext.woff2") format("woff2");
-    font-weight: 400 700; font-style: normal; font-display: swap;
-    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
-        U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
-        U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
-        U+A720-A7FF;
-}
 
 :root {
     --font-brand: "Michroma", "Segoe UI", system-ui, sans-serif;
@@ -1173,3 +1139,41 @@ body.minimized .music-miniplayer input[type=text],
 body.minimized .music-miniplayer iframe,
 body.minimized .music-miniplayer .music-state,
 body.minimized .music-miniplayer input[type=range]{display:none}
+
+/* ---------- Correção bug miniplayer/compacto (foto Gabriel) ----------
+   Completo: ilha opaca 320x148 comporta linha+pedido+miniplayer sem
+   overflow; transparência só fora da ilha. Compacto: só mascote +
+   engrenagem (84x44); tocando, 152x44 com pause/próxima dentro. */
+.island{overflow:hidden;background-color:var(--bg-island)}
+.island.idle{width:min(320px,100%);height:min(144px,100dvh)}
+.view-idle{justify-content:flex-start}
+.music-miniplayer{min-width:0}
+.music-miniplayer .music-row{flex-wrap:nowrap}
+.music-miniplayer input[type=text]{flex:1;min-width:0;border:1px solid var(--border-accent-soft);border-radius:999px;background:var(--ui-softer);color:var(--text-main);font:inherit;font-size:11px;padding:6px 10px;outline:none}
+.music-miniplayer button{width:26px;height:26px;min-width:26px;border-radius:50%;border:1px solid var(--border-accent-soft);background:var(--ui-softer);color:var(--text-main);cursor:pointer;padding:0}
+.music-miniplayer input[type=range]{width:52px;min-width:40px;accent-color:var(--ui-accent)}
+body[data-compact="on"] .island.idle{width:min(84px,100%);height:min(44px,100dvh)}
+body[data-compact="on"] .view-idle{flex-direction:row!important;align-items:center;justify-content:center;padding:0 8px;gap:8px}
+body[data-compact="on"] .idle-row{display:contents}
+body[data-compact="on"] .view-idle .label,
+body[data-compact="on"] .view-idle .status-dot,
+body[data-compact="on"] .view-idle #btn-remira,
+body[data-compact="on"] .view-idle #btn-quick,
+body[data-compact="on"] .view-idle #btn-minimize,
+body[data-compact="on"] .quick-ask,
+body[data-compact="on"] .drop-actions,
+body[data-compact="on"] .music-miniplayer{display:none!important}
+body[data-compact="on"][data-music-playing="on"] .island.idle{width:min(152px,100%)}
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer{display:block!important}
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer input,
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer iframe,
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer .music-state,
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer button[data-music="youtube"],
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer button[data-music="anterior"]{display:none!important}
+
+/* Configurações: widget x plataforma (Gabriel) */
+.settings-scope-nav{display:flex;gap:6px;padding:8px 14px 0}
+.settings-scope{flex:1;border:1px solid var(--border-accent-soft);background:var(--ui-softer);color:var(--text-main);border-radius:999px;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer}
+.settings-scope.active{background:var(--ui-accent);color:var(--bg-island);font-weight:700}
+.settings-content[data-settings-scope="widget"] .set-section[data-scope="plataforma"],
+.settings-content[data-settings-scope="plataforma"] .set-section[data-scope="widget"]{display:none!important}

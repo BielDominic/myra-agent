@@ -18,8 +18,9 @@ const state = {
 
 // ---------- Tamanhos ----------
 const SZ = {
-    idle:     { w: 200, h: 44  },
-    compact:  { w: 90,  h: 44  },
+    idle:     { w: 320, h: 144 },
+    compact:  { w: 84,  h: 44  },
+    'compact-playing': { w: 152, h: 44 },
     settings: { w: 380, h: 550 },
     card:     { w: 340, h: 260 },
 };
@@ -27,10 +28,10 @@ const SZ = {
 async function applyWindowSize(mode) {
     const compact = document.body.dataset.compact === 'on';
     let s;
-    if (mode === 'idle')          s = compact ? SZ.compact : SZ.idle;
+    if (mode === 'idle')          s = compact ? (document.body.dataset.musicPlaying === 'on' ? SZ['compact-playing'] : SZ.compact) : SZ.idle;
     else if (mode === 'settings') s = SZ.settings;
     else                          s = SZ.card;
-    const size = mode === 'idle' ? (compact ? 'compact' : 'idle')
+    const size = mode === 'idle' ? (compact ? (document.body.dataset.musicPlaying === 'on' ? 'compact-playing' : 'compact') : 'idle')
         : mode === 'settings' ? null
         : (document.body.dataset.runningMode === 'pill' ? 'pill' : 'running');
     setTimeout(() => {
@@ -230,6 +231,27 @@ window.myraOnError = function() {
 };
 
 // ---------- Abrir/fechar settings ----------
+function myraSettingsScope(scope, panel) {
+    const content = document.querySelector('.settings-content');
+    if (!content) return;
+    content.dataset.settingsScope = scope;
+    document.querySelectorAll('.settings-scope').forEach((b) => {
+        const active = b.dataset.settingsScope === scope;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+    });
+    const sub = document.getElementById('settings-subtitle');
+    if (sub) sub.textContent = scope === 'widget'
+        ? 'Só o widget: mascote, tamanho e sons'
+        : 'Plataforma: plugins, conectores, voz, dados e mais';
+    try { localStorage.setItem('myra-settings-scope', scope); } catch (_) {}
+    if (scope === 'plataforma' && panel && window.myraShowPanel) window.myraShowPanel(panel);
+}
+window.myraSettingsScope = myraSettingsScope;
+window.myraOpenPlatform = (panel) => { openSettings(); myraSettingsScope('plataforma', panel || 'biblioteca'); };
+document.querySelectorAll('.settings-scope').forEach((b) =>
+    b.addEventListener('click', (e) => { e.stopPropagation(); myraSettingsScope(b.dataset.settingsScope); }));
+
 function openSettings() {
     const island = document.getElementById('island');
     if (!island) return;
@@ -242,6 +264,7 @@ function openSettings() {
     const v = document.querySelector('.view-settings');
     if (v) v.classList.add('active');
     applyWindowSize('settings');
+    myraSettingsScope('widget');
     playSound('pop');
 }
 
@@ -276,7 +299,7 @@ function bindButtons() {
     // (cancelar é um controle próprio, com confirmação).
     document.getElementById('btn-close-widget')?.addEventListener('click', async (e) => {
         e.stopPropagation();
-        window.__TAURI__.window.getCurrentWindow().close();
+        try { await _invoke('set_widget_visible', { visible: false }); } catch (_) { window.__TAURI__.window.getCurrentWindow().hide(); }
     });
 
     // Tema
@@ -306,6 +329,31 @@ function bindButtons() {
         state.compact = !state.compact;
         localStorage.setItem('myra-compact', state.compact ? 'on' : 'off');
         applyCompact(); playSound('pop');
+    });
+
+    // Widget: abertura automática (padrão ligada) + ocultar sem fechar backend
+    const autostartBtn = document.getElementById('btn-widget-autostart');
+    const paintAutostart = () => {
+        const on = localStorage.getItem('myra-widget-autostart') !== 'off';
+        if (autostartBtn) { autostartBtn.classList.toggle('active', on); autostartBtn.textContent = on ? 'Ativado' : 'Desativado'; }
+        return on;
+    };
+    paintAutostart();
+    autostartBtn?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const on = localStorage.getItem('myra-widget-autostart') === 'off';
+        localStorage.setItem('myra-widget-autostart', on ? 'on' : 'off');
+        paintAutostart(); playSound('pop');
+        try {
+            await window.myraAuthFetch('http://127.0.0.1:8000/widget/preferences', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ widget_autostart: on }) });
+        } catch (_) { /* backend desligado: vale o localStorage */ }
+    });
+    document.getElementById('btn-widget-hide')?.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        try { await _invoke('set_widget_visible', { visible: false }); }
+        catch (_) { window.__TAURI__.window.getCurrentWindow().hide(); }
     });
 
     // Monitor de GPU

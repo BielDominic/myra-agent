@@ -12,8 +12,8 @@
       {
         "label": "main",
         "title": "MYRA",
-        "width": 300,
-        "height": 92,
+        "width": 320,
+        "height": 144,
         "resizable": false,
         "decorations": false,
         "transparent": true,

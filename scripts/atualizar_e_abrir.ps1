@@ -144,13 +144,30 @@ if (-not $backendOk) {
 }
 Write-Host "  Backend respondendo em http://127.0.0.1:8000" -ForegroundColor Green
 
-if (-not $SemWidget) {
+# Widget abre automaticamente por padrao; configuravel nas
+# Configuracoes do widget (settings.json widget_autostart=false).
+# MYRA_WIDGET=1 forca abrir; -SemWidget forca nao abrir.
+$autostartWidget = $true
+try {
+    $settingsPath = Join-Path $env:LOCALAPPDATA "MYRA\settings.json"
+    if ($env:MYRA_DATA_DIR) { $settingsPath = Join-Path $env:MYRA_DATA_DIR "settings.json" }
+    if (Test-Path $settingsPath) {
+        $cfg = Get-Content $settingsPath -Raw | ConvertFrom-Json
+        if ($cfg.PSObject.Properties.Name -contains "widget_autostart") {
+            $autostartWidget = [bool]$cfg.widget_autostart
+        }
+    }
+} catch { }
+if ($env:MYRA_WIDGET -eq "1") { $autostartWidget = $true }
+if (-not $SemWidget -and $autostartWidget) {
     Start-Process $widgetExe
     Start-Sleep -Seconds 2
     if (-not (Get-Process myra-widget -ErrorAction SilentlyContinue)) {
         Falha "o widget abriu e fechou. Rode $widgetExe pelo terminal para ver o erro."
     }
-    Write-Host "  Widget aberto (interface recompilada/atual)." -ForegroundColor Green
+    Write-Host "  Widget aberto automaticamente (interface recompilada/atual)." -ForegroundColor Green
+} elseif (-not $SemWidget) {
+    Write-Host "  Widget nao aberto: abertura automatica desligada nas Configuracoes. Para abrir agora: `$env:MYRA_WIDGET='1'; .\ATUALIZAR-E-ABRIR.bat" -ForegroundColor Yellow
 }
 
 $commitFinal = ""

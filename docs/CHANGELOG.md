@@ -2,6 +2,20 @@
 
 Este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Datas em ISO 8601. O histórico abaixo resume mudanças identificáveis nos commits recentes do repositório; não pretende substituir o histórico Git completo.
 
+## Correção widget compacto/completo + abertura automática
+
+- Bug da foto do Gabriel corrigido: completo 320x144 com fundo da ilha
+  opaco preto/branco (transparência só fora da ilha), miniplayer dentro
+  do layout sem overflow; compacto 84x44 só mascote + engrenagem;
+  tocando no compacto, 152x44 com pause/próxima dentro da pílula.
+- Widget abre automaticamente ao iniciar a Myra (padrão); opção nas
+  Configurações para desligar e botão Ocultar widget sem fechar o
+  backend (`set_widget_visible`, preferência persistida).
+- Correção de sintaxe Rust `replace('\'', "''")` incorporada (a main
+  tinha forma inválida); Cargo.lock sincronizado em 0.2.0.
+- Fontes Michroma/Sora embutidas em base64 (`src/fonts-embedded.css`),
+  sem 404 nem dependência de binários fora do GitHub.
+
 ## [Unreleased]
 
 ### Planejador geral, documentos locais, Telegram/iOS hardening e modularização

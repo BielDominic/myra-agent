@@ -92,8 +92,23 @@ for _ in $(seq 1 30); do
 done
 [ "$OK" -eq 1 ] || falha "backend não respondeu em 30s. Veja $LOG_DIR/backend-erro.log"
 echo "  Backend respondendo em http://127.0.0.1:8000"
-nohup "$ROOT/$WIDGET" >"$LOG_DIR/widget.log" 2>&1 &
-sleep 2
-pgrep -f "myra-widget" >/dev/null || falha "widget abriu e fechou. Veja $LOG_DIR/widget.log"
+# Widget abre automaticamente por padrão; configurável nas
+# Configurações (settings.json widget_autostart=false).
+# MYRA_WIDGET=1 força abrir.
+AUTOSTART=1
+SETTINGS="${MYRA_DATA_DIR:-$HOME/Library/Application Support/MYRA}/settings.json"
+[ "$(uname -s)" = "Darwin" ] || SETTINGS="${MYRA_DATA_DIR:-$HOME/.local/share/myra}/settings.json"
+if [ -f "$SETTINGS" ] && grep -Eq '"widget_autostart"[[:space:]]*:[[:space:]]*false' "$SETTINGS"; then
+  AUTOSTART=0
+fi
+[ "${MYRA_WIDGET:-}" = "1" ] && AUTOSTART=1
+if [ "$AUTOSTART" = "1" ]; then
+  nohup "$ROOT/$WIDGET" >"$LOG_DIR/widget.log" 2>&1 &
+  sleep 2
+  pgrep -f "myra-widget" >/dev/null || falha "widget abriu e fechou. Veja $LOG_DIR/widget.log"
+  echo "  Widget aberto automaticamente."
+else
+  echo "  Widget não aberto: abertura automática desligada nas Configurações. Para abrir: MYRA_WIDGET=1 ./scripts/atualizar_e_abrir.sh"
+fi
 echo ""
 echo "MYRA ATUALIZADA E ABERTA (commit $(git rev-parse --short HEAD 2>/dev/null || echo '?'))."

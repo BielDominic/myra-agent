@@ -24,10 +24,11 @@ let resetting = false;
 // não pode chegar depois de "done" e reabrir o estado de execução.
 let pollInFlight = false;
 
+window.addEventListener("myra-music-playing", () => setWindowSize(lastState || "idle"));
 async function setWindowSize(state) {
     const compact = document.body.dataset.compact === "on";
     let size;
-    if (state === "idle") size = compact ? "compact" : "idle";
+    if (state === "idle") size = compact ? (document.body.dataset.musicPlaying === "on" ? "compact-playing" : "compact") : "idle";
     else if (state === "settings") {
         // Keep the existing larger settings window.
         const w = SETTINGS_W, h = SETTINGS_H;

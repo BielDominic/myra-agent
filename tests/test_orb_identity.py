@@ -5,6 +5,7 @@ Substitui o Orb WebGL restaurado como presença principal (reversível:
 o componente antigo segue em src/components/ui, sem ser carregado).
 """
 import os
+from pathlib import Path
 import unittest
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -84,7 +85,8 @@ class TestIdentidadePB(unittest.TestCase):
     def test_fontes_locais_sem_cdn(self):
         self.assertIn("Michroma", CSS)
         self.assertIn("Sora", CSS)
-        self.assertIn("assets/fonts/michroma-latin.woff2", CSS)
+        embedded=Path(ROOT,"src","fonts-embedded.css").read_text(encoding="utf-8")
+        self.assertIn("data:font/woff2;base64,", embedded)
         self.assertNotIn("fonts.googleapis.com", HTML + CSS)
         for fonte in ("michroma-latin.woff2", "sora-latin.woff2",
                       "LICENSE-Michroma.txt", "LICENSE-Sora.txt"):
