@@ -7,7 +7,7 @@ conversa, usa ferramentas reais e executa tarefas em vários passos,<br>
 com você no controlo.</strong></p>
 
 <p align="center">
-[![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.26.15-111111?style=flat-square)](docs/CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.26.16-111111?style=flat-square)](docs/CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.14-111111?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-111111?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama_local-111111?style=flat-square&logo=ollama&logoColor=white)](https://ollama.com/)
@@ -24,7 +24,7 @@ objetivo foi atingido e recupera de falhas, usando ferramentas reais de
 navegador, ficheiros, documentos, código, e-mail, YouTube, rotinas e, com a
 sua permissão, **teclado, rato e visão da tela**.
 
-> **Estado do projeto:** desenvolvimento ativo, versão **0.26.15**. O estado
+> **Estado do projeto:** desenvolvimento ativo, versão **0.26.16**. O estado
 > honesto de cada função — o que está testado, o que falta validar na
 > máquina real e o que está planeado — está na
 > **[trilha completa](docs/MYRA-COMPLETE-TRAIL.md)**, o roadmap único do
@@ -273,7 +273,7 @@ até ser revisto.
 
 ## Versão e atualização
 
-- Versão atual: **0.26.15** (fonte única: `tasks/version.py`); histórico em
+- Versão atual: **0.26.16** (fonte única: `tasks/version.py`); histórico em
   [docs/CHANGELOG.md](docs/CHANGELOG.md).
 - **Botão de atualização na interface**: procura a versão mais recente no
   GitHub, mostra as novidades, aplica preservando dados e configurações,

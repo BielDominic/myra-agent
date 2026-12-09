@@ -99,3 +99,23 @@ body:not([data-theme="light"]) ::placeholder{color:#aeb6c6;opacity:1}
 .music-connect-card strong{font-size:18px}
 .music-connect-card .plugin-state{font-size:13px;margin-left:8px}
 .music-connect-actions .primary-button{font-size:16px;padding:14px 22px;border-radius:12px;min-height:52px}
+
+/* Rodapé: versão do app + verificar atualização (fonte única backend) */
+.statusbar{height:auto!important;min-height:30px;gap:12px;flex-wrap:wrap;padding-top:4px;padding-bottom:4px}
+.update-footer{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.update-footer-version{font-weight:700;letter-spacing:.04em;color:#e5e7eb}
+.update-footer-status{color:#c7c9d1}
+.update-footer-status[data-state="update_available"]{color:#fafafa;font-weight:700}
+.update-footer-status[data-state="error"],.update-footer-status[data-state="unavailable"]{color:#fca5a5}
+.update-footer-button{min-height:24px;padding:2px 10px;border-radius:999px;border:1px solid #ffffff40;background:transparent;color:#fafafa;font:inherit;font-size:10px;cursor:pointer}
+.update-footer-button:hover:not(:disabled){background:#ffffff1a}
+.update-footer-button:disabled{opacity:.55;cursor:wait}
+.update-footer-apply{background:#fafafa;color:#0a0a0a;font-weight:700;border-color:#fafafa}
+body[data-theme="light"] .update-footer-version{color:#111827}
+body[data-theme="light"] .update-footer-status{color:#374151}
+body[data-theme="light"] .update-footer-status[data-state="update_available"]{color:#111827}
+body[data-theme="light"] .update-footer-status[data-state="error"],body[data-theme="light"] .update-footer-status[data-state="unavailable"]{color:#991b1b}
+body[data-theme="light"] .update-footer-button{border-color:#6b7280;color:#111827;background:#fff}
+body[data-theme="light"] .update-footer-button:hover:not(:disabled){background:#e5e7eb}
+body[data-theme="light"] .update-footer-apply{background:#111827;color:#fff;border-color:#111827}
+@media(max-width:760px){.update-footer-status{display:none}.update-footer-status[data-state="update_available"],.update-footer-status[data-state="checking"],.update-footer-status[data-state="applying"]{display:inline}}
