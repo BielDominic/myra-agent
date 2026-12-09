@@ -90,3 +90,24 @@ conceder — o resto da Myra continua funcionando.
 - **Mouse/teclado/tela negados** → permissões do passo 4; depois de
   conceder, feche e reabra o Terminal.
 - **Diagnóstico geral** → `.venv/bin/python scripts/doctor.py --json`.
+
+## Instalador .app/.dmg sem licença Apple (GitHub)
+
+A Myra é publicada pelo GitHub justamente para não pagar a licença de
+desenvolvedor da Apple. Por isso o `Myra.app`/`Myra.dmg` **não é
+assinado nem notarizado** — e funciona para usuário novo assim:
+
+1. Baixe `Myra.dmg` da release no GitHub e arraste **Myra** para Aplicativos.
+2. Na **primeira abertura**, o macOS mostra o aviso do Gatekeeper
+   ("desenvolvedor não identificado"). Clique com o **botão direito**
+   no app > **Abrir** > **Abrir** de novo. Só precisa fazer uma vez.
+   Se o botão não aparecer: Ajustes do Sistema > Privacidade e
+   Segurança > "Abrir mesmo assim" ao lado do aviso da Myra.
+3. Na primeira execução o app baixa/instala as dependências
+   automaticamente (bootstrap com progresso em `/tmp/myra-bootstrap.log`);
+   você não instala pacotes à mão. Sem Python 3.11+, ele abre a página
+   oficial do Python e explica o passo seguinte.
+
+Gerar localmente (Mac): `./scripts/build-macos-app.sh` cria
+`dist/Myra.app`, `dist/Myra.dmg` e o checksum SHA-256. Validação final
+é no MacBook do usuário — nenhum artefato é prometido sem existir.

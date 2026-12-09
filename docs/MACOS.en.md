@@ -90,3 +90,14 @@ what to grant — the rest of Myra keeps working.
 - **Mouse/keyboard/screen denied** → step 4 permissions; after granting,
   quit and reopen Terminal.
 - **General diagnostics** → `.venv/bin/python scripts/doctor.py --json`.
+
+## .app/.dmg installer without an Apple licence (GitHub)
+
+Myra is published on GitHub precisely to avoid paying Apple's
+developer licence, so `Myra.app`/`Myra.dmg` is **not signed or
+notarized** — and works for a new user like this: download the DMG,
+drag Myra to Applications, then on **first launch** right-click the
+app > **Open** > **Open** again (Gatekeeper prompt, once only), or
+System Settings > Privacy & Security > "Open Anyway". First run
+bootstraps dependencies automatically; no manual package installs.
+Build on a Mac with `./scripts/build-macos-app.sh`.

@@ -57,6 +57,11 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## [Unreleased]
 
+### Trilha completa única, README profissional e bibliotecas/licenças
+- Novo `docs/MYRA-COMPLETE-TRAIL.md`: roadmap único e canónico (objetivo, capacidades reais com estado funciona-testado/validar-na-máquina/planeado, arquitetura, segurança/permissões, interfaces, plugins/conectores, instalação/atualização sem licença Apple, suporte via GitHub sem custo, fases futuras e concluídos com evidência). `docs/ROADMAP.md` passa a ser só um ponteiro para a trilha (histórico no Git), sem duplicação divergente.
+- README reescrito em pt-BR: identidade preto/branco com a logo, instalação Windows/macOS/Linux, primeira execução, Hey Myra, plugins um-clique, Telegram do próprio utilizador, widget/mascote, segurança, termos/boas-vindas, versão/atualização com rollback e suporte via GitHub — sem promessas não validadas nem dados pessoais.
+- Novo `docs/LIBRARIES.md`: inventário de dependências e licenças (requirements por grupo, Rust/Tauri, open-mascot MIT, fontes Michroma/Sora OFL 1.1), com alertas copyleft (Ultralytics AGPL-3.0, PyGetWindow GPL-3.0) antes de distribuir.
+
 ### Telegram por usuário, plugins um-clique, execução ao vivo e identidade P&B
 - Boas-vindas em pop-up na primeira vez e a cada atualização (versão e funções do registro real, pt-BR/en; fechar não repete até a próxima), com Termos de Uso e Consentimento completos em linguagem simples (uso local, privacidade, permissões, automação/aprovações, conectores, plugins/licenças, modelos, limites sem garantia, atualização/rollback, exportar/apagar), aceite registrado por versão e novo aceite se os termos mudarem.
 - Telegram por usuário: assistente guiado em Conectores (criar o próprio bot no @BotFather, colar o token — guardado só na pasta local, 0600, nunca no repo nem devolvido pela API —, código de pareamento de uso único para só a conta do dono entrar na allowlist, teste de conexão e revogar/trocar token). Terceiros são ignorados por padrão.
@@ -66,9 +71,4 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 - Novo Orb: motor vetorial open-mascot-studio (MIT, Copyright © 2026 0oooh; vendorizado em src/vendor/open-mascot com licença) como presença principal, substituindo o Orb WebGL restaurado (que fica no repo, sem carregar, para reversão). 15 expressões/11 movimentos mapeados aos estados reais (ociosa, ouvindo, pensando, executando, aguardando aprovação, pausada, sucesso, erro, dormindo), piscar/micro-movimentos, olhos seguindo o cursor global (Windows e macOS), personalização com prévia ao vivo (forma, cores, olhos, expressão padrão, tamanho, sons), clique com boing, duplo clique/clique direito com ações rápidas, widget always-on-top sem roubar foco.
 
 ### Leitura de arquivos + instalador macOS
-- Leitura real de arquivos (tasks/file_reader.py): PDF (texto por página, tabelas prováveis, OCR local de escaneado quando disponível), DOCX/PPTX/XLSX via OOXML sem dependência, CSV/TSV, TXT/MD/JSON/código, imagens (OCR/visão local) e áudio (transcrição local faster-whisper/whisper.cpp), com resumo extrativo, perguntas com fontes por página/slide/planilha/trecho, paginação, limites e erros honestos. Rotas /files/read, /files/upload (arrastar-soltar/anexar), /files/ask e /files/formats; /read_file e a busca em documentos passam a cobrir esses formatos.
-- Painel Documentos ganha arrastar-soltar/anexar, resumo, avisos e perguntas sobre o arquivo (pt-BR/en).
-- macOS: setup.sh/start.sh, diagnóstico (scripts/doctor.py), dependências por plataforma (sem pywin32/PowerShell/PyGetWindow no caminho Mac), dados em ~/Library/Application Support/MYRA, guias docs/MACOS.md e docs/MACOS.en.md (permissões, Gatekeeper/quarentena). Backend não quebra mais no Mac por imports só-Windows; Windows preservado.
-
-### Fase 0 — identidade, i18n, usuário novo, boas-vindas e atualização (0.2.0)
-- Identidade canônica única (tasks/identity.py): nome, propósito local-first, capacidades reais do registro, limites honestos, privacidade, autonomia local com salvaguardas e personalidade; usada em chat,
+- Leitura real de arquivos (tasks/file_reader.py): PDF (texto por página, tabelas prováveis, OCR local de escaneado quando disponível), DOCX/PPTX/XLSX via OOXML sem dependência, CSV/TSV, TXT/MD/JSON/código, imagens

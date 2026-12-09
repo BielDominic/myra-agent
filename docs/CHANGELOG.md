@@ -4,6 +4,11 @@ Este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/en/1.
 
 ## [Unreleased]
 
+### Trilha completa única, README profissional e bibliotecas/licenças
+- Novo `docs/MYRA-COMPLETE-TRAIL.md`: roadmap único e canónico (objetivo, capacidades reais com estado funciona-testado/validar-na-máquina/planeado, arquitetura, segurança/permissões, interfaces, plugins/conectores, instalação/atualização sem licença Apple, suporte via GitHub sem custo, fases futuras e concluídos com evidência). `docs/ROADMAP.md` passa a ser só um ponteiro para a trilha (histórico no Git), sem duplicação divergente.
+- README reescrito em pt-BR: identidade preto/branco com a logo, instalação Windows/macOS/Linux, primeira execução, Hey Myra, plugins um-clique, Telegram do próprio utilizador, widget/mascote, segurança, termos/boas-vindas, versão/atualização com rollback e suporte via GitHub — sem promessas não validadas nem dados pessoais.
+- Novo `docs/LIBRARIES.md`: inventário de dependências e licenças (requirements por grupo, Rust/Tauri, open-mascot MIT, fontes Michroma/Sora OFL 1.1), com alertas copyleft (Ultralytics AGPL-3.0, PyGetWindow GPL-3.0) antes de distribuir.
+
 ### Telegram por usuário, plugins um-clique, execução ao vivo e identidade P&B
 - Boas-vindas em pop-up na primeira vez e a cada atualização (versão e funções do registro real, pt-BR/en; fechar não repete até a próxima), com Termos de Uso e Consentimento completos em linguagem simples (uso local, privacidade, permissões, automação/aprovações, conectores, plugins/licenças, modelos, limites sem garantia, atualização/rollback, exportar/apagar), aceite registrado por versão e novo aceite se os termos mudarem.
 - Telegram por usuário: assistente guiado em Conectores (criar o próprio bot no @BotFather, colar o token — guardado só na pasta local, 0600, nunca no repo nem devolvido pela API —, código de pareamento de uso único para só a conta do dono entrar na allowlist, teste de conexão e revogar/trocar token). Terceiros são ignorados por padrão.

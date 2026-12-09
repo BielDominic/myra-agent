@@ -162,7 +162,7 @@ def is_explicit_action(text) -> bool:
     if _IMPERATIVE_STARTERS.match(value):
         # Imperativo genérico só vira ação com objeto de domínio conhecido
         # ou alvo de navegador; "escreve um poema" continua conversa/criação.
-        if _has(value, r"\b(google|site|pagina|navegador|chrome|youtube|e-?mail|gmail|arquivo|pasta|nota|tela|janela|botao|campo|codigo|python|video|web|internet)\b"):
+        if _has(value, r"\b(google|github|gitlab|site|pagina|website|browser|navegador|chrome|youtube|e-?mail|gmail|arquivo|pasta|nota|tela|janela|botao|campo|codigo|python|video|web|internet)\b"):
             return True
     return False
 

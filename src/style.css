@@ -54,7 +54,7 @@ body[data-theme="dark"] {
     --border-accent: rgba(255, 255, 255, 0.28);
     --border-accent-soft: rgba(255, 255, 255, 0.13);
     --text-main: #f5f5f4;
-    --text-dim: #a3a3a3;
+    --text-dim: #b8b8b8;
     --text-soft: #d4d4d4;
     --text-accent: #ffffff;
     --ui-accent: #f5f5f4;
@@ -73,7 +73,7 @@ body[data-theme="light"] {
     --border-accent: rgba(0, 0, 0, 0.32);
     --border-accent-soft: rgba(0, 0, 0, 0.14);
     --text-main: #0a0a0a;
-    --text-dim: #525252;
+    --text-dim: #454545;
     --text-soft: #262626;
     --text-accent: #0a0a0a;
     --ui-accent: #0a0a0a;
@@ -1019,3 +1019,157 @@ body[data-theme="light"] .welcome-logo{filter:invert(1)}
 .welcome-terms summary{cursor:pointer;font-weight:650;font-size:12px}
 #welcome-terms-text{max-height:240px;overflow-y:auto;font-size:11px;line-height:1.6;color:var(--text-soft);margin-top:8px;padding-right:4px}
 #welcome-terms-text h3{color:var(--text-main);font-size:11.5px;margin:12px 0 4px}
+
+/* ============================================================
+   Transparência da pílula + responsividade
+   (celular pequeno/grande, tablet, notebook, desktop, TV/4K)
+
+   Transparência: a janela Tauri tem exatamente o tamanho da
+   ilha (300x92 idle, 84x44 minimizado, 252x44 pílula running,
+   340x340 cartão, 380x550 configurações). Qualquer sombra
+   externa ou backdrop-filter pinta os cantos arredondados e
+   aparece como um retângulo ao redor da pílula; por isso a
+   ilha só tem sombra interna e nenhum filtro de fundo, e
+   tudo fora dela é transparente e não captura clique.
+   ============================================================ */
+html, body {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 0;
+    outline: 0;
+    box-shadow: none;
+    pointer-events: none;
+}
+body {
+    /* Área segura de celular/TV; zero na janela Tauri. */
+    padding:
+        env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+#particles, #confetti-layer { background: transparent; }
+.island, .orb-quick-menu, .welcome-popup { pointer-events: auto; }
+.island {
+    /* Sem sombra externa nem backdrop: nada vaza p/ fora da pílula. */
+    box-shadow:
+        inset 0 1px 0 var(--ui-soft),
+        inset 0 0 24px var(--ui-softer);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    /* Centraliza quando a viewport é maior que a ilha (navegador,
+       tablet, TV); na janela Tauri de tamanho exato é neutro. */
+    margin: auto;
+    max-width: 100%;
+    max-height: 100%;
+}
+/* Badge de GPU ancorado na ilha (acima do rodapé), não no canto da tela. */
+#gpu-badge { position: absolute; left: 12px; bottom: 52px; pointer-events: none; }
+/* Na pílula running o badge flutuaria fora dela: some. */
+body[data-running-mode="pill"] #gpu-badge { display: none !important; }
+
+/* Tamanhos fluidos: nunca maiores que a viewport disponível.
+   Os valores máximos são os tamanhos nativos da janela Tauri. */
+.island.idle { width: min(300px, 100%); height: min(92px, 100dvh); }
+body[data-compact="on"] .island.idle { width: min(84px, 100%); height: min(44px, 100dvh); }
+.island.settings { width: min(380px, 100%); height: min(550px, 100dvh); }
+.island.running, .island.done, .island.error {
+    width: min(340px, 100%); height: min(340px, 100dvh);
+}
+/* Pílula running: mesma largura da janela nativa (252px em
+   set_widget_size); antes eram 200px e sobrava uma faixa
+   transparente de 52px bloqueando clique ao lado da pílula. */
+body[data-running-mode="pill"] .island.running {
+    width: min(252px, 100%); height: min(44px, 100dvh);
+}
+
+/* Sem overflow horizontal em nenhuma largura. */
+.island .view, .content { overflow-x: hidden; }
+.header, .footer, .idle-row, .panel-row, .set-control-row { min-width: 0; }
+.header .label {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tool-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+select.routine-input, input.routine-input, textarea.routine-input { max-width: 100%; }
+img { max-width: 100%; }
+
+/* Contraste: texto sobre acento usa a cor "sobre acento" do tema
+   (antes branco sobre prata no tema escuro ficava ilegível). */
+.set-btn.active { color: var(--ui-on-accent); }
+.btn-back:hover, .btn-cancel:hover, .btn-ok:hover, .qa:hover { color: var(--text-main); }
+body[data-theme="light"] .btn-cancel:hover { color: var(--text-main); }
+
+/* ---------- Celular pequeno (<= 374px; janela Tauri de
+   configurações tem 380px e não é afetada) ---------- */
+@media (max-width: 374px) {
+    .view-settings .settings-header { padding: 12px 12px 10px; gap: 8px; }
+    .view-settings .content.settings-content { padding: 10px 12px; }
+    .view-settings .settings-footer { padding: 8px 12px 10px; }
+    .settings-footer .meta:last-child { display: none; }
+    .header { padding: 10px 12px; gap: 8px; }
+    .content { padding: 12px; }
+    .footer { padding: 10px 12px; flex-wrap: wrap; }
+    /* Barra de funções recolhe em rolagem horizontal, sem quebrar
+       em várias linhas nem empurrar o conteúdo. */
+    .panel-nav {
+        flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+        scrollbar-width: none; padding-bottom: 6px;
+        -webkit-overflow-scrolling: touch;
+    }
+    .panel-nav::-webkit-scrollbar { display: none; }
+    .panel-tab { flex: 0 0 auto; }
+    .set-control-row { flex-wrap: wrap; }
+    .settings-content .set-btn { min-width: 0; }
+    .panel-help, .set-description { font-size: 11px; }
+    .welcome-card { padding: 16px; border-radius: 16px; }
+    .welcome-novidades { columns: 1; }
+}
+
+/* ---------- Pílula idle em tela muito estreita (<= 299px;
+   a janela Tauri idle tem 300px e não é afetada) ---------- */
+@media (max-width: 299px) {
+    body:not([data-compact="on"]) .view-idle .status-dot,
+    body:not([data-compact="on"]) .view-idle #btn-quick { display: none; }
+    .view-idle .label { letter-spacing: 0.12em; }
+    .idle-row { gap: 5px; }
+}
+
+/* ---------- Toque: alvos maiores nas telas de cartão ---------- */
+@media (pointer: coarse) {
+    .panel-tab, .exec-control, .qa { padding: 9px 13px; }
+    .settings-content .set-btn, .btn-pause, .btn { min-height: 36px; }
+    .view-settings .btn-back, .view-settings .btn-close { width: 36px; height: 36px; flex-basis: 36px; }
+    .panel-check input { width: 18px; height: 18px; }
+}
+
+/* ---------- Tablet / notebook / desktop / TV ----------
+   A viewport aqui é a tela (navegador/TV), não a janela Tauri
+   (máx. 380x550), então escalar a ilha não afeta o widget.
+   zoom escala fonte, ícones e espaçamentos juntos. */
+@media (min-width: 768px) and (min-height: 600px) {
+    .island { zoom: 1.15; }
+    .orb-quick-menu { left: calc(50% - 170px); top: calc(50% - 30px); }
+}
+@media (min-width: 1280px) and (min-height: 720px) {
+    .island { zoom: 1.3; }
+}
+@media (min-width: 1920px) and (min-height: 1080px) {
+    .island { zoom: 1.5; }
+    .welcome-card { width: min(560px, 92vw); }
+}
+@media (min-width: 2560px) and (min-height: 1440px) {
+    .island { zoom: 1.8; }
+}
+@media (min-width: 3840px) and (min-height: 2160px) {
+    .island { zoom: 2.4; }
+    .welcome-card { width: min(720px, 92vw); }
+}
+
+/* Miniplayer: expandido completo; minimizado só controles essenciais,
+   sem fundo fora da pílula (transparência preservada). */
+.music-miniplayer{background:transparent;color:inherit}
+.music-miniplayer .music-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.music-miniplayer iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}
+.music-miniplayer .music-state{font-size:11px;opacity:.75;margin:2px 0}
+body.minimized .music-miniplayer input[type=text],
+body.minimized .music-miniplayer iframe,
+body.minimized .music-miniplayer .music-state,
+body.minimized .music-miniplayer input[type=range]{display:none}

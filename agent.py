@@ -1189,7 +1189,7 @@ def _controlar_tarefa(task_id, acao, payload=None):
                "resume": "continuar", "continue": "continuar",
                "stop": "parar", "cancel": "cancelar", "answer": "responder",
                "undo": "desfazer", "repeat": "repetir",
-               "dismiss": "dispensar", "copy": "copiar"}
+               "dismiss": "dispensar", "copy": "copiar", "steer": "orientar"}
     acao = aliases.get(acao, acao)
     validos = _execution.controles_validos(task)
     if acao not in validos:
@@ -1238,6 +1238,16 @@ def _controlar_tarefa(task_id, acao, payload=None):
         return {"status": "ok",
                 "result": "Aprovado." if aprovado else "Recusado.",
                 "snapshot": _hub.snapshot()}, 200
+    if acao == "orientar":
+        mensagem = str(payload.get("mensagem") or payload.get("message")
+                       or payload.get("resposta") or "").strip()
+        if not mensagem:
+            return {"status": "erro", "result": "mensagem vazia"}, 422
+        _hub.orientar(tid, mensagem,
+                      origem=payload.get("origem") or "chat")
+        return {"status": "ok",
+                "result": "Orientação recebida; aplico sem parar a tarefa.",
+                "task_id": tid, "snapshot": _hub.snapshot()}, 200
     if acao == "responder":
         resposta = str(payload.get("resposta") or "").strip()
         if not resposta:
@@ -1330,6 +1340,91 @@ def tasks_question(task_id: str, payload: dict = None):
     if task is None:
         return {"status": "erro", "result": "tarefa não encontrada ou fase inválida"}
     return {"status": "ok", "snapshot": _hub.snapshot()}
+
+
+@app.post("/task_steer")
+def task_steer(payload: dict = None):
+    """Steering: orientar a tarefa em curso sem a parar."""
+    payload = payload or {}
+    resultado, http = _controlar_tarefa(
+        payload.get("task_id"), "orientar", payload)
+    from fastapi.responses import JSONResponse as _JR
+    return _JR(resultado, status_code=http)
+
+
+@app.get("/code/panel")
+def code_panel(task_id: str = None):
+    """Painel código/preview ao vivo na conversa (passos reais + preview)."""
+    from tasks import code_preview as _code_preview
+    task = _hub.obter(task_id) if task_id else (
+        _hub._public(_hub.ativa()) if _hub.ativa() else None)
+    if task is None:
+        return {"status": "erro", "result": "nenhuma tarefa ativa"}
+    return {"status": "ok",
+            "painel": _code_preview.painel(task, WORKSPACE_DIR)}
+
+
+@app.get("/code/preview")
+def code_preview_html():
+    """Preview interativo do projeto (iframe sandbox na conversa)."""
+    from fastapi.responses import HTMLResponse as _HR
+    from tasks import code_preview as _code_preview
+    conteudo = _code_preview.preview_html(WORKSPACE_DIR)
+    if conteudo is None:
+        return _HR("<p>Ainda não há preview do projeto.</p>",
+                   status_code=404)
+    return _HR(conteudo)
+
+
+@app.get("/music/status")
+def music_status():
+    from tasks import music as _music
+    return _music.status()
+
+
+@app.get("/music/spotify/auth")
+def music_spotify_auth(redirect_uri: str):
+    from tasks import music as _music
+    return _music.spotify_auth_url(redirect_uri)
+
+
+@app.get("/music/deezer/auth")
+def music_deezer_auth(redirect_uri: str):
+    from tasks import music as _music
+    return _music.deezer_auth_url(redirect_uri)
+
+
+@app.get("/music/spotify/search")
+def music_spotify_search(q: str, limit: int = 10):
+    from tasks import music as _music
+    return _music.spotify_buscar(q, limit)
+
+
+@app.post("/music/spotify/control")
+async def music_spotify_control(request: Request):
+    from tasks import music as _music
+    payload = await request.json()
+    return _music.spotify_control(
+        payload.get("acao", ""), payload.get("uri"),
+        payload.get("volume"), payload.get("device_id"))
+
+
+@app.get("/music/youtube/embed")
+def music_youtube_embed(url: str, autoplay: bool = False):
+    from tasks import music as _music
+    return _music.youtube_embed(url, autoplay)
+
+
+@app.post("/music/queue")
+async def music_queue(request: Request):
+    from tasks import music as _music
+    payload = await request.json()
+    acao = payload.get("acao", "listar")
+    if acao == "adicionar":
+        return _music.fila_adicionar(payload.get("item") or {})
+    if acao == "proxima":
+        return _music.fila_proxima()
+    return _music.fila_listar()
 
 
 @app.post("/task_cancel")
@@ -5092,10 +5187,11 @@ def update_apply(payload: dict = None):
 
 
 @app.get("/remira/status")
+@app.get("/hey-myra/status")
 def remira_status():
     return {
         "status": "ok",
-        "remira": True,
+        "remira": True, "hey_myra": True, "nome": "Hey Myra",
         "model": os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M")),
         "stt": "web_speech_api_no_widget",
         "tts": "speech_synthesis_no_widget",
@@ -5126,6 +5222,7 @@ async def _remira_tool_reply(text, history):
 
 
 @app.post("/remira/turn")
+@app.post("/hey-myra/turn")
 async def remira_turn(payload: dict):
     """Um turno da chamada Remira: texto transcrito -> resposta curta falável."""
     text = str(payload.get("text") or "").strip()
@@ -5167,6 +5264,7 @@ async def remira_turn(payload: dict):
 
 
 @app.post("/remira/stream")
+@app.post("/hey-myra/stream")
 async def remira_stream(payload: dict):
     """Remira em streaming: SSE com tokens do Ollama para fala por frases."""
     from fastapi.responses import StreamingResponse

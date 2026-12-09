@@ -49,6 +49,18 @@
                 <button type="submit" aria-label="Enviar pedido">&#8593;</button>
             </form>
             <div id="drop-actions" class="drop-actions" hidden></div>
+            <section id="music-miniplayer" class="music-miniplayer" aria-label="Player de música">
+                <div class="music-row">
+                    <input type="text" placeholder="Link do YouTube ou busca…" aria-label="Música">
+                    <button type="button" data-music="youtube" aria-label="Tocar no YouTube incorporado">&#9654;</button>
+                    <button type="button" data-music="anterior" aria-label="Anterior">&#9198;</button>
+                    <button type="button" data-music="pause" aria-label="Pausar Spotify">&#10073;&#10073;</button>
+                    <button type="button" data-music="proxima" aria-label="Próxima">&#9197;</button>
+                    <input type="range" min="0" max="100" value="50" aria-label="Volume">
+                </div>
+                <iframe title="YouTube" hidden allow="autoplay; encrypted-media" allowfullscreen></iframe>
+                <p class="music-state" role="status">Música: verificando serviços…</p>
+            </section>
         </div>
 
         <!-- VIEW: configuracoes -->
@@ -597,16 +609,15 @@
             </div>
         </div>
 
+        <div id="gpu-badge" title="VRAM da GPU">
+            <span id="gpu-icon">&#127918;</span>
+            <span id="gpu-text">0/4096 MB</span>
+            <div id="gpu-bar"><div id="gpu-fill"></div></div>
+        </div>
     </div>
 
     <canvas id="particles"></canvas>
     <div id="confetti-layer"></div>
-
-    <div id="gpu-badge" title="VRAM da GPU">
-        <span id="gpu-icon">&#127918;</span>
-        <span id="gpu-text">0/4096 MB</span>
-        <div id="gpu-bar"><div id="gpu-fill"></div></div>
-    </div>
 
     <script>window.MYRA_RICH_WIDGET = true;</script>
     <script type="module" src="mascot-orb.js"></script>
@@ -617,6 +628,7 @@
     <script src="i18n.js"></script>
     <script src="execution.js"></script>
     <script src="panels.js"></script>
+    <script src="music.js"></script>
     <script src="first-run.js"></script>
 </body>
 </html>

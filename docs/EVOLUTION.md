@@ -1,9 +1,12 @@
 # Evolução da Myra
 
-## Remira — chamada de voz
+> **Documento subordinado:** o roadmap/trilha canónico é [MYRA-COMPLETE-TRAIL.md](MYRA-COMPLETE-TRAIL.md). Em caso de divergência, vale a trilha.
+
+
+## Hey Myra — chamada de voz (antes chamada "Remira")
 Diagnóstico: no código disponível não existia botão Remira nem STT/TTS; só menção futura a Whisper/Piper no roadmap. Por isso a função não funcionava.
 
-Agora: botão **Remira** no widget oficial (`src/`). Um toque pede permissão do microfone, cumprimenta em voz e entra em conversa contínua: ouvir (Web Speech API, pt-BR) → `POST /remira/stream` autenticado (SSE, fala por frases; `/remira/turn` continua disponível) → resposta falada (`speechSynthesis`, pt-BR) → ouvir de novo. Toque durante a fala interrompe (barge-in) e volta a ouvir; toque fora da fala encerra. Estados visuais: ouvindo/pensando/falando/erro, com transcrição nas configurações. Se STT/TTS/microfone não estiverem disponíveis no WebView/Windows, a Remira mostra o motivo e o restante da Myra continua igual. Modelo: `MYRA_REMIRA_MODEL` ou `MYRA_CHAT_MODEL`, via Ollama local.
+Agora: botão **Hey Myra** no widget oficial (`src/`). Um toque pede permissão do microfone, cumprimenta em voz e entra em conversa contínua: ouvir (Web Speech API, pt-BR) → `POST /remira/stream` autenticado (SSE, fala por frases; `/remira/turn` continua disponível) → resposta falada (`speechSynthesis`, pt-BR) → ouvir de novo. Toque durante a fala interrompe (barge-in) e volta a ouvir; toque fora da fala encerra. Estados visuais: ouvindo/pensando/falando/erro, com transcrição nas configurações. Se STT/TTS/microfone não estiverem disponíveis no WebView/Windows, a Remira mostra o motivo e o restante da Myra continua igual. Modelo: `MYRA_REMIRA_MODEL` ou `MYRA_CHAT_MODEL`, via Ollama local.
 
 Validação manual necessária no Windows: permissão de microfone, voz pt-BR instalada, Ollama rodando com o modelo, e teste de interrupção/encerramento.
 

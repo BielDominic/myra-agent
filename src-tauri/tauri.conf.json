@@ -22,7 +22,8 @@
         "shadow": false,
         "center": false,
         "focus": false,
-        "visibleOnAllWorkspaces": true
+        "visibleOnAllWorkspaces": true,
+        "backgroundColor": "#00000000"
       },
       {
         "label": "overlay",
@@ -39,12 +40,14 @@
         "fullscreen": true,
         "focus": false,
         "visible": false,
-        "visibleOnAllWorkspaces": true
+        "visibleOnAllWorkspaces": true,
+        "backgroundColor": "#00000000"
       }
     ],
     "security": {
       "csp": null
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": false,

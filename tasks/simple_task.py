@@ -9,7 +9,7 @@ Integrado com o widget: notifica passo_atual, passo_num, historico.
 import json
 from tasks.cancel_state import (definir_tarefa_corrente, esta_cancelada,
                                esta_pausada, resetar, resetar_pausa)
-from tasks import autonomy, task_store
+from tasks import autonomy, steering, task_store
 from tasks import structured_memory
 from tasks import intent_router
 from tasks import identity as _identity
@@ -836,6 +836,19 @@ def executar_task(
             _evento(task_id, "cancelada", "cancelada antes de decidir", passo=passo_num)
             return _resposta("cancelado", objetivo, historico, task_id)
 
+        # Steering em tempo real: correcao do usuario sem parar a tarefa.
+        _diretriz_steering = steering.diretriz(task_id) if task_id else ""
+        if _diretriz_steering:
+            historico.append({
+                "passo": passo_num, "ferramenta": "orientacao_usuario",
+                "args": {}, "motivo": _diretriz_steering[:500], "ok": True,
+                "resultado": "orientacao aplicada ao rumo da tarefa",
+                "erro": None, "timestamp": time.time(),
+            })
+            _evento(task_id, "orientacao_aplicada",
+                    _diretriz_steering[:300], passo=passo_num)
+            diretriz_recuperacao = (
+                (diretriz_recuperacao + "\n" + _diretriz_steering).strip())
         try:
             decisao = _decidir_proximo_passo(
                 objetivo,
@@ -1184,7 +1197,11 @@ def retomar_task(task_id: str, max_passos: int | None = None) -> dict:
         )
 
     if estado == task_store.ESTADO_INTERROMPIDO:
-        _evento(task_id, "retomada_apos_interrupcao", registo.get("erro") or "")
+        motivo = registo.get("erro") or "processo interrompido (crash ou reinicio)"
+        steering.registrar_interrupcao(task_id, motivo, origem="sistema")
+        aviso = steering.reconhecer_e_retomar(task_id)
+        _evento(task_id, "retomada_apos_interrupcao", aviso)
+        print(f"[TASK] {aviso}")
 
     # Retomar significa voltar a rodar: limpa cancelamento e pausa
     # só desta tarefa (outras tarefas não são afetadas).
