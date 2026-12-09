@@ -110,10 +110,10 @@ local (ex.: `ollama pull qwen2.5:7b`) para conversa/voz/tarefas. Chrome é
 necessário apenas para a extensão do navegador; Docker apenas para a
 interface Open WebUI opcional.
 
-> **Nota:** a plataforma "MYRA Desktop" (sidebar Chat/Atividades/Projetos/
-> Code Studio) **não faz parte deste repositório** — aqui vivem o backend
-> e o widget Tauri (`src/`). Estado honesto, contrato de integração e
-> diagnóstico: [docs/PLATAFORMA-MYRA-DESKTOP.md](docs/PLATAFORMA-MYRA-DESKTOP.md).
+> **Plataforma MYRA Desktop integrada:** sidebar Chat/Atividades/
+> Projetos/Code Studio/Multiagentes/Música/Biblioteca vive em
+> `src/desktop.html` e abre como janela `desktop` do mesmo app Tauri
+> do widget. Detalhe: [docs/PLATAFORMA-MYRA-DESKTOP.md](docs/PLATAFORMA-MYRA-DESKTOP.md).
 
 ```bash
 git clone https://github.com/BielDominic/myra-agent.git

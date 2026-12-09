@@ -18,7 +18,7 @@ I'm Myra (version 0.2.0), a local-first personal agent that runs on your own com
 - **Time, date and weather** (`time-weather`): Report local time/date and the weather forecast for the requested city.
 - **PC and screen vision** (`pc-vision`): Screenshot, list/focus windows, click, type and use vision to find elements on screen. (requires Windows with a display)
 - **Autonomous tasks** (`autonomous-tasks`): Run multi-step tasks with pause, resume, cancellation and a timeline. (requires local Ollama with a model installed)
-- **Remira (real-time voice)** (`remira`): Voice call with live transcription, automatic sending and barge-in; action requests use the real tools. (requires a microphone and local Ollama)
+- **Hey Myra (voice call)** (`remira`): Voice call with live transcription, automatic sending and barge-in; action requests use the real tools. (requires a microphone and local Ollama)
 - **Routines and reminders** (`routines`): Scheduled recurring routines (daily, weekly or every interval) with due items, pause and complete.
 - **Approvals and undo** (`approvals-undo`): Approval inbox to decide pending requests and an undo stack for reversible operations.
 - **Local document search** (`knowledge-search`): Search local documents (text, code, PDF, DOCX, PPTX, XLSX, CSV) and answer with source, page/slide/sheet and excerpt.
@@ -47,6 +47,8 @@ I'm Myra (version 0.2.0), a local-first personal agent that runs on your own com
 - **Verified complex local tasks** (`long-task`): Build complete local projects (e.g. a phone/tablet store without publishing it online) in checkpointed steps, with mid-task steering, acknowledged interruption, resume without repeating work and completion only after verifying the result.
 - **General complex-task planner** (`general-planner`): Breaks a free-form goal into verifiable steps with real tools, checkpoints, mid-task steering, pause (resumable), cancel (terminal), acknowledged interruption, resume without repeating work and approval for sensitive actions; controllable from the panel, chat, voice and Telegram; completes only with evidence for each step.
 - **Local documents with preview** (`local-documents`): Creates real PPTX presentations, XLSX spreadsheets, DOCX documents and binary PDF locally (standard library only, no new dependency), with tables and local images confined to the workspace, plus HTML/CSV/Markdown, with preview right in the conversation.
+- **MYRA Desktop platform** (`desktop-platform`): Full window with Chat, Activity, Projects, Code Studio with live code in the conversation, Multi-agents, Music, plugin library and platform settings, alongside the floating mascot widget.
+- **Search-based music player** (`music`): Search by name/artist and play with Spotify, Deezer and YouTube kept separate, a configurable predominant source and honest connected state.
 - **Control of your own data** (`data-control`): Export and erase (reset) your own local data; memory and history start empty for each user.
 
 ## Limits and privacy

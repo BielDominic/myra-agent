@@ -165,7 +165,7 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 | Capacidade | Estado | Notas |
 |---|---|---|
 | Chat (Open WebUI/Docker ou interface própria) com identidade P&B | 🧪 | Proxy local; ver arquitetura §5 |
-| Plataforma "MYRA Desktop" (sidebar Chat/Atividades/Projetos/Code Studio) | ⛔ fonte ausente | **Não existe neste repo** (grep 2026-12-09: 0 ocorrências); mudanças recentes foram backend + widget, a plataforma não foi atualizada. Contrato de integração e diagnóstico "Biblioteca indisponível": [PLATAFORMA-MYRA-DESKTOP.md](PLATAFORMA-MYRA-DESKTOP.md). Pendente subir a fonte (branch própria, sem segredos/dados) |
+| Plataforma "MYRA Desktop" (Chat/Atividades/Projetos/Code Studio/Multiagentes/Música/Biblioteca) | ✅ integrada / 🧪 validar Windows | Fonte da branch `plataforma-myra-desktop` integrada em `src/desktop.*` + janela `desktop` no mesmo Tauri; auth local injetada (causa do "Biblioteca indisponível" era 401 sem token), catálogo/instalação reais, rotas de compatibilidade em `tasks/routes_platform.py`, botão topo widget, telefone só ícone, PT/EN, P&B responsivo. Ver [PLATAFORMA-MYRA-DESKTOP.md](PLATAFORMA-MYRA-DESKTOP.md) |
 | Widget Tauri (`src/` + `src-tauri/`), always-on-top sem roubar foco | 🧪 | Modos minimizado (mascote + engrenagens) e expandido |
 | **Mascote/Orb novo**: motor vetorial **open-mascot-studio (MIT)** vendorizado em `src/vendor/open-mascot` com licença; 15 expressões/11 movimentos mapeados a estados reais (ociosa, ouvindo, pensando, executando, aguardando aprovação, pausada, sucesso, erro, dormindo); olhos seguem o cursor global (Windows/macOS); personalização com prévia ao vivo; clique/duplo clique/clique direito com ações rápidas | ✅ testado / 🧪 validar na máquina | Commit `4df6805`; Orb WebGL antigo fica no repo sem carregar, para reversão |
 | Pílula do widget com transparência total ao redor (sem retângulo visível) | 🧪 | Visual aprovado; garantir transparência real no Windows/macOS |
@@ -474,9 +474,9 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
    observação com screenshot no ciclo autónomo.
 8. iOS em aparelho; responsividade em telemóvel/TV.
 9. Revisão final do texto dos Termos antes de distribuição pública.
-10. Plataforma "MYRA Desktop": subir a fonte (branch própria, sem
-    segredos/dados) para integrar identidade P&B, configurações separadas
-    e rotas reais — ver [PLATAFORMA-MYRA-DESKTOP.md](PLATAFORMA-MYRA-DESKTOP.md).
+10. Plataforma "MYRA Desktop": validar na máquina Windows (pull +
+    ATUALIZAR-E-ABRIR.bat, capturas plataforma+widget) — integração no
+    repo concluída, ver [PLATAFORMA-MYRA-DESKTOP.md](PLATAFORMA-MYRA-DESKTOP.md).
 
 ## 14. Como retomar (outro programador ou modelo de IA)
 
@@ -520,3 +520,10 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   seletor manual de expressão (estado real natural) e maior
   (24→30px, teto compacto 36px). Plataforma MYRA Desktop: fonte
   ausente, contrato em PLATAFORMA-MYRA-DESKTOP.md.
+
+- [x] Integração plataforma MYRA Desktop: fonte recuperada integrada
+  sem cópia morta (desktop+widget mesmo Tauri), Biblioteca corrigida
+  (auth + catálogo real), Multiagentes/Música, código ao vivo na
+  conversa, botão topo widget, telefone só ícone, anti-fake das telas,
+  screenshots desktop/notebook/tablet/celular/TV claro/escuro.
+  Validação Windows/Mac/contas pendente.

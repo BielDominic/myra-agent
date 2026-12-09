@@ -1,3 +1,28 @@
+# Plataforma MYRA Desktop — integrada
+
+> **Atualização 2026-12-09 (integração):** a fonte recuperada da branch
+> `plataforma-myra-desktop` (`61ae3b0`) foi integrada **sem cópia morta**:
+> `src/desktop.html|css|js`, `src/credentials-ui.js`,
+> `src/desktop-platform.js|css` e janela `desktop` no mesmo Tauri do
+> widget (`src-tauri/tauri.conf.json`: desktop + main 320×144 + overlay).
+> Causa do "Biblioteca indisponível": a plataforma chamava o backend
+> **sem Authorization** (401) e esperava `data.plugins`; agora injeta o
+> token local via Tauri `get_local_token`, lê `data.catalog` e instala
+> com `install-oneclick` mostrando permissões. Rotas antigas que não
+> existiam foram implementadas de verdade em `tasks/routes_platform.py`
+> (setup/runtime/voz/modelos/workspace/GitHub/credenciais sem devolver
+> segredo/APIs com guarda SSRF/plugins validate-create-enable-disable/
+> cognitivo sobre rotinas reais) ou devolvem erro honesto (ComfyUI sem
+> workflow, Piper/Ollama ausentes). Novas abas **Multiagentes** e
+> **Música** (fontes separadas, predominante salva), painel de código
+> ao vivo na conversa, botão no topo para ocultar/ativar o widget,
+> chamada só com ícone de telefone, idioma PT/EN na navegação,
+> identidade preto/branco e responsivo. Validação na máquina Windows
+> do Gabriel continua pendente (pull + ATUALIZAR-E-ABRIR.bat + capturas);
+> stash local intacto. O texto histórico abaixo fica como registo do
+> diagnóstico anterior.
+
+---
 # Plataforma "MYRA Desktop" — estado honesto e contrato de integração
 
 > Verificado em 2026-12-09 contra o working tree deste repositório
