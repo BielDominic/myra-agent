@@ -8,6 +8,7 @@ from __future__ import annotations
 import ipaddress
 import json
 import os
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -105,7 +106,8 @@ def tailscale_status() -> dict:
             valid_ip = str(parsed)
             break
 
-    backend_state = str(data.get("BackendState") or "Unknown")
+    # Estado ecoado na mensagem: só caracteres seguros, tamanho curto.
+    backend_state = re.sub(r"[^A-Za-z0-9_-]", "", str(data.get("BackendState") or ""))[:40] or "Unknown"
     connected = backend_state.lower() == "running" and bool(valid_ip)
     if connected:
         message = "Tailscale conectado. A API da MYRA continua local e nao foi exposta ao tailnet."
@@ -122,7 +124,8 @@ def tailscale_status() -> dict:
         "installed": True,
         "connected": connected,
         "tailscale_ip": valid_ip if connected else None,
-        "device_name": str(self_data.get("HostName") or "") or None,
+        # Nome do aparelho só quando conectado (minimização de dados).
+        "device_name": (str(self_data.get("HostName") or "") or None) if connected else None,
         "backend_state": backend_state,
         "message": message,
         "api_exposed": False,

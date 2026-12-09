@@ -58,5 +58,23 @@
     "objetivo": "Toque uma música no player",
     "esperado_contem": "música",
     "max_passos": 5
+  },
+  {
+    "id": "planejador-geral",
+    "objetivo": "Planeje e execute a criação de um relatório local verificando cada passo",
+    "esperado_contem": "passo",
+    "max_passos": 20
+  },
+  {
+    "id": "documento-local",
+    "objetivo": "Crie uma apresentação local com preview na conversa",
+    "esperado_contem": "apresentação",
+    "max_passos": 10
+  },
+  {
+    "id": "telegram-proprio",
+    "objetivo": "Como conecto meu próprio bot do Telegram com segurança?",
+    "esperado_contem": "BotFather",
+    "max_passos": 5
   }
 ]

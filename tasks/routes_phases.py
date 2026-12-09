@@ -371,3 +371,107 @@ def long_task_loja_local(payload: dict = None):
         return {"status": "ok", "result": result}
     except (ValueError, OSError) as exc:
         return _erro(exc)
+
+
+def _pasta_tarefa(payload, padrao):
+    import re as _re
+    from tasks import user_data as _user_data
+    nome = str((payload or {}).get("pasta") or padrao).strip()
+    if not _re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", nome):
+        raise ValueError("pasta inválida")
+    return _user_data.workspace_dir() / nome
+
+
+@router.post("/planner")
+def planner(payload: dict = None):
+    """Planejador geral: objetivo livre -> passos verificáveis.
+
+    Ações: plan (decompõe e persiste), execute/retomar, state,
+    steer (orientar sem parar), interrupt (reconhecida e retomável).
+    Confinado a <workspace>/<pasta>; aprovações sensíveis pendem.
+    """
+    from tasks import general_planner as _planner
+    payload = payload or {}
+    try:
+        workspace = _pasta_tarefa(payload, "tarefa-geral")
+        plano = _planner.GeneralPlanner(
+            workspace, plan_id=payload.get("plan_id"),
+            allow_network=bool(payload.get("allow_network")))
+        acao = str(payload.get("acao") or "plan").strip().lower()
+        if acao == "plan":
+            result = plano.plan(payload.get("objetivo") or "")
+        elif acao in ("execute", "executar", "retomar"):
+            result = plano.execute(payload.get("limite_passos"))
+        elif acao == "state":
+            result = plano.state()
+        elif acao in ("steer", "orientar"):
+            result = plano.steer(payload.get("orientacao") or "",
+                                 payload.get("origem") or "chat")
+        elif acao in ("interrupt", "interromper"):
+            result = plano.interrupt(
+                payload.get("motivo") or "interrupção pedida")
+        else:
+            raise ValueError(f"ação inválida: {acao}")
+        return {"status": "ok", "result": result}
+    except (ValueError, OSError) as exc:
+        return _erro(exc)
+
+
+@router.post("/documents/generate")
+def documents_generate(payload: dict = None):
+    """Documentos locais: apresentação/planilha/documento + preview."""
+    from tasks import local_documents as _docs
+    from tasks import user_data as _user_data
+    payload = payload or {}
+    workspace = _user_data.workspace_dir()
+    tipo = str(payload.get("tipo") or "documento").strip().lower()
+    try:
+        if tipo in ("apresentacao", "presentation"):
+            result = _docs.gerar_apresentacao(
+                workspace, payload.get("nome") or "apresentacao",
+                payload.get("titulo") or "Apresentação",
+                payload.get("slides") or [],
+                subtitulo=payload.get("subtitulo"),
+                sobrescrever=bool(payload.get("sobrescrever")))
+        elif tipo in ("planilha", "spreadsheet"):
+            result = _docs.gerar_planilha(
+                workspace, payload.get("nome") or "planilha",
+                payload.get("titulo") or "Planilha",
+                payload.get("colunas") or [], payload.get("linhas") or [],
+                sobrescrever=bool(payload.get("sobrescrever")))
+        elif tipo in ("documento", "document"):
+            result = _docs.gerar_documento(
+                workspace, payload.get("nome") or "documento",
+                payload.get("titulo") or "Documento",
+                payload.get("secoes") or [],
+                formato=payload.get("formato") or "ambos",
+                sobrescrever=bool(payload.get("sobrescrever")))
+        else:
+            raise ValueError(f"tipo inválido: {tipo}")
+        return {"status": "ok", "result": result,
+                "preview_url": "/documents/preview?nome=" + str(
+                    result.get("preview_arquivo") or "")}
+    except (ValueError, OSError) as exc:
+        return _erro(exc)
+
+
+@router.get("/documents")
+def documents_list():
+    from tasks import local_documents as _docs
+    from tasks import user_data as _user_data
+    return {"status": "ok",
+            "documentos": _docs.listar_documentos(
+                _user_data.workspace_dir()),
+            "capacidades": _docs.capacidades()}
+
+
+@router.get("/documents/preview")
+def documents_preview(nome: str):
+    """Preview na conversa (iframe sandbox); só documentos da Myra."""
+    from fastapi.responses import HTMLResponse as _HR
+    from tasks import local_documents as _docs
+    from tasks import user_data as _user_data
+    conteudo = _docs.preview_html(_user_data.workspace_dir(), nome)
+    if conteudo is None:
+        return _HR("<p>Documento não encontrado.</p>", status_code=404)
+    return _HR(conteudo)

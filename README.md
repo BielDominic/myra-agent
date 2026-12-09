@@ -85,6 +85,7 @@ internet quando usados.
   fontes, rotinas/lembretes recorrentes, notificações, resumo do dia,
   notas de reunião, área de transferência inteligente, backup sem
   segredos.
+- **Planejador geral e documentos locais** — objetivo livre decomposto em passos verificáveis com checkpoints/steering/retomada e evidência; apresentações, planilhas CSV e documentos HTML/Markdown locais com preview na conversa (sem PPTX/XLSX/DOCX binários).
 - **Objetivos de longo prazo** — objetivos persistentes multi-dia com
   checkpoints com evidência, bloqueios e relatórios (painel Objetivos).
 - **Aprendizado com consentimento** — desligado por padrão; só aprende

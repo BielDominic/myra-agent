@@ -191,6 +191,29 @@
             });
         $("btn-long-task-store")?.addEventListener("click", longTask("executar"));
         $("btn-long-task-state")?.addEventListener("click", longTask("estado"));
+        const planner = (acao) => (e) => void run(
+            "objetivos", e.currentTarget,
+            acao === "plan" ? "Decompondo objetivo em passos verificáveis…" : "Executando passos com checkpoints…",
+            async () => {
+                const objetivo = $("planner-objective").value.trim();
+                if (acao === "plan" && !objetivo) throw new Error("escreva o objetivo");
+                const data = await post("/planner", { acao, objetivo });
+                const box = $("result-objetivos");
+                box.textContent = JSON.stringify(data.result || {}, null, 2);
+                box.hidden = false;
+                const r = data.result || {};
+                return `Planejador: ${r.status || "ok"} (${(r.progresso || {}).verificados || 0}/${(r.progresso || {}).total || 0} passos verificados).`;
+            });
+        $("btn-planner-plan")?.addEventListener("click", planner("plan"));
+        $("btn-planner-execute")?.addEventListener("click", planner("execute"));
+        $("btn-documents-list")?.addEventListener("click", (e) => void run(
+            "objetivos", e.currentTarget, "Listando documentos locais…", async () => {
+                const data = await api("/documents");
+                const box = $("result-objetivos");
+                box.textContent = JSON.stringify(data.documentos || [], null, 2);
+                box.hidden = false;
+                return `${(data.documentos || []).length} documento(s) local(is). Preview em /documents/preview.`;
+            }));
         $("btn-support-diagnostic")?.addEventListener("click", (e) => void run(
             "objetivos", e.currentTarget, "Gerando diagnóstico…", async () => {
                 const data = await post("/support/diagnostic", {});

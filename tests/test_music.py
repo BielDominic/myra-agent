@@ -37,7 +37,9 @@ def test_fila_unificada():
 
 def test_rotas_music():
     import agent
+    from tasks.routes_media import router as _media_router
     rotas = {getattr(r, "path", "") for r in agent.app.routes}
+    rotas |= {getattr(r, "path", "") for r in _media_router.routes}
     assert {"/music/status", "/music/spotify/search",
             "/music/spotify/control", "/music/youtube/embed",
             "/music/queue"} <= rotas

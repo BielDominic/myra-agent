@@ -28,7 +28,9 @@ def test_preview_interativo_quando_index_existe(tmp_path):
 
 def test_hey_myra_aliases_e_nome():
     import agent
+    from tasks.routes_media import router as _media_router
     rotas = {getattr(r, "path", "") for r in agent.app.routes}
+    rotas |= {getattr(r, "path", "") for r in _media_router.routes}
     assert {"/hey-myra/status", "/hey-myra/turn", "/hey-myra/stream",
             "/remira/status", "/code/panel", "/code/preview",
             "/task_steer"} <= rotas

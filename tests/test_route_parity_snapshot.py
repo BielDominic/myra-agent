@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def current_routes():
     routes = set()
-    for relative in ("agent.py", "tasks/browser_bridge.py", "tasks/routes_phases.py"):
+    for relative in ("agent.py", "tasks/browser_bridge.py", "tasks/routes_phases.py", "tasks/routes_media.py"):
         tree = ast.parse((ROOT / relative).read_text(encoding="utf-8-sig", errors="replace"))
         for node in ast.walk(tree):
             if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
