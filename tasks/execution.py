@@ -41,7 +41,8 @@ CANCELADA = "cancelada"
 FASES_TERMINAIS = (CONCLUIDA, FALHOU, CANCELADA)
 FASES_ATIVAS = (RECEBIDA, PLANEJANDO, EXECUTANDO, AGUARDANDO_APROVACAO,
                 AGUARDANDO_RESPOSTA, PAUSADA)
-ORIGENS = ("chat", "telegram", "voz", "widget", "remoto", "rotina", "sistema")
+ORIGENS = ("chat", "telegram", "voz", "widget", "plataforma", "remoto",
+           "rotina", "sistema")
 
 # Transições permitidas. Terminal não volta: repetir cria tarefa nova.
 TRANSICOES = {

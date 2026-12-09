@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "myra-widget",
+  "productName": "MYRA",
   "version": "0.2.0",
   "identifier": "com.myra.widget",
   "build": {
@@ -9,6 +9,21 @@
   "app": {
     "withGlobalTauri": true,
     "windows": [
+      {
+        "label": "desktop",
+        "title": "MYRA Desktop",
+        "url": "desktop.html",
+        "width": 1440,
+        "height": 780,
+        "minWidth": 760,
+        "minHeight": 520,
+        "resizable": true,
+        "decorations": true,
+        "transparent": false,
+        "center": true,
+        "focus": true,
+        "visible": true
+      },
       {
         "label": "main",
         "title": "MYRA",

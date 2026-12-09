@@ -1692,6 +1692,23 @@ def request_confirmation(data: Confirmation):
     return {"status": "aguardando", "result": msg}
 
 
+@app.get("/confirmation_status")
+def confirmation_status():
+    """Estado da confirmação pendente para a plataforma/widget."""
+    if pending_confirmation is None:
+        return {"status": "ok", "pending": False}
+    idade = time.time() - pending_confirmation["timestamp"]
+    if idade > CONFIRMATION_TIMEOUT:
+        return {"status": "ok", "pending": False, "expired": True}
+    return {"status": "ok", "pending": True,
+            "acao": pending_confirmation.get("acao", ""),
+            "detalhes": pending_confirmation.get("detalhes", ""),
+            "timestamp": pending_confirmation["timestamp"],
+            "expires_in": max(0, CONFIRMATION_TIMEOUT - idade),
+            "executing": bool(pending_confirmation.get("confirmada")),
+            "task_id": pending_confirmation.get("task_id")}
+
+
 @app.post("/confirm_action")
 def confirm_action():
     global pending_confirmation
@@ -4586,6 +4603,9 @@ app.include_router(_phases_router)
 from tasks import routes_media as _routes_media
 _routes_media.configure(_hub, lambda: WORKSPACE_DIR)
 app.include_router(_routes_media.router)
+from tasks import routes_platform as _routes_platform
+_routes_platform.configure(_hub, lambda: WORKSPACE_DIR, executar_task)
+app.include_router(_routes_platform.router)
 
 
 @app.get("/remira/status")

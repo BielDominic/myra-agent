@@ -60,7 +60,13 @@ class TestPillTransparency(unittest.TestCase):
 
     def test_native_windows_transparent_without_decorations_or_shadow(self):
         self.assertTrue(CONFIG["app"]["macOSPrivateApi"])
+        # Widget + overlay transparentes; a janela desktop da
+        # plataforma é opaca com decorações (janela normal).
         for window in CONFIG["app"]["windows"]:
+            if window["label"] == "desktop":
+                self.assertFalse(window["transparent"])
+                self.assertTrue(window["decorations"])
+                continue
             self.assertTrue(window["transparent"], window["label"])
             self.assertFalse(window["decorations"], window["label"])
             self.assertFalse(window["shadow"], window["label"])

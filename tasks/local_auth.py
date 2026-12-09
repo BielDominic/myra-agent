@@ -33,7 +33,11 @@ _EXECUTE_POSTS = frozenset({
     "/code_run", "/code_run_file", "/code_test", "/code_benchmark",
     "/open_url", "/click_element", "/type_text", "/press_key", "/go_back",
     "/telegram/start", "/telegram/stop", "/v1/chat/completions", "/remira/turn", "/remira/stream",
-    "/ollama/pull", "/plugins/install", "/plugins/import",
+    "/ollama/pull", "/plugins/install", "/plugins/import", "/task_start",
+    "/setup/ollama", "/setup/model", "/setup/vision", "/github/sync",
+    "/plugins/create", "/plugins/validate", "/images/generate",
+    "/images/edit", "/voice/transcribe", "/voice/speak",
+    "/integrations/apis/test",
 })
 
 
@@ -132,7 +136,7 @@ def required_scope(method: str, path: str) -> str:
     if path.startswith(_PC_PREFIXES):
         return "pc"
     if path in _EXECUTE_POSTS or path.startswith("/tasks/") or path.startswith("/telegram/setup/") or \
-            path.endswith("/install-oneclick") or path in (
+            path.endswith("/install-oneclick") or path.startswith("/runtime/service/") or path in (
                 "/monitors/check",
                 "/plugins/instagram-autopost/publicar",
                 "/plugins/video-foto/processar",

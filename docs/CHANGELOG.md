@@ -1,5 +1,17 @@
 # Changelog
 
+## Plataforma MYRA Desktop integrada
+
+- Plataforma e widget no mesmo app Tauri (janelas desktop, widget
+  320×144 e overlay), identidade preto/branco, responsivo e PT/EN.
+- Biblioteca corrigida: token local injetado nas chamadas (antes 401
+  "indisponível"), catálogo real com permissões e instalação um clique.
+- Novas abas Multiagentes e Música (Spotify/Deezer/YouTube separados,
+  fonte predominante salva), código ao vivo na conversa, botão no topo
+  para ocultar/ativar o widget e chamada só com ícone de telefone.
+- Anti-fake: rotas antigas implementadas de verdade ou erro honesto
+  (ComfyUI/Piper/Ollama ausentes), sem alegação de DPAPI/Docker falso.
+
 Este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Datas em ISO 8601. O histórico abaixo resume mudanças identificáveis nos commits recentes do repositório; não pretende substituir o histórico Git completo.
 
 ## Player por busca, mascote que salva, botão telefone

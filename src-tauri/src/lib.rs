@@ -146,6 +146,29 @@ fn set_widget_visible(app: tauri::AppHandle, visible: bool) -> Result<bool, Stri
     Ok(visible)
 }
 #[tauri::command]
+fn get_widget_visible(app: tauri::AppHandle) -> bool {
+    app.get_webview_window("main")
+        .and_then(|w| w.is_visible().ok()).unwrap_or(false)
+}
+#[tauri::command]
+fn open_external_url(url: String) -> Result<bool, String> {
+    // Só http/https; nunca file:// ou esquemas arbitrários da webview.
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("URL externa inválida".to_string());
+    }
+    #[cfg(target_os = "windows")]
+    let mut cmd = { let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", "", &url]); c };
+    #[cfg(target_os = "macos")]
+    let mut cmd = { let mut c = std::process::Command::new("open");
+        c.arg(&url); c };
+    #[cfg(not(any(target_os = "windows", target_os = "macos")))]
+    let mut cmd = { let mut c = std::process::Command::new("xdg-open");
+        c.arg(&url); c };
+    cmd.spawn().map_err(|e| e.to_string())?;
+    Ok(true)
+}
+#[tauri::command]
 fn toggle_always_on_top(app: tauri::AppHandle, on_top: bool) -> Result<bool, String> {
     let win = app.get_webview_window("main").ok_or_else(|| "janela main nao encontrada".to_string())?;
     win.set_always_on_top(on_top).map_err(|e| e.to_string())?;
@@ -321,6 +344,8 @@ pub fn run() {
             get_gpu_info,
             toggle_always_on_top,
             set_widget_visible,
+            open_external_url,
+            get_widget_visible,
             get_cursor_relative_to_window,
             get_mouse_pos,
             set_ignore_cursor_events,
