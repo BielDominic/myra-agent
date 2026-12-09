@@ -4,26 +4,51 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MYRA</title>
+    <link rel="icon" type="image/svg+xml" href="assets/myra-logo.svg">
     <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="dark" data-compact="off" data-popover="off">
 
+    <div id="welcome-popup" class="welcome-popup" role="dialog" aria-modal="true" aria-labelledby="welcome-popup-title" hidden>
+        <div class="welcome-card">
+            <img class="welcome-logo" src="assets/myra-logo.svg" alt="MYRA">
+            <h2 id="welcome-popup-title">Boas-vindas à Myra</h2>
+            <p class="panel-help" id="welcome-popup-sub"></p>
+            <div class="welcome-novidades" id="welcome-novidades"></div>
+            <details class="welcome-terms">
+                <summary id="welcome-terms-summary">Termos de Uso e Consentimento</summary>
+                <div id="welcome-terms-text" tabindex="0"></div>
+            </details>
+            <label class="panel-check"><input type="checkbox" id="welcome-accept-check">
+                <span id="welcome-accept-label">Li e aceito os termos desta versão.</span></label>
+            <div class="panel-row">
+                <button type="button" class="set-btn panel-primary" id="btn-welcome-accept" disabled>Aceitar e continuar</button>
+                <button type="button" class="set-btn" id="btn-welcome-close">Fechar</button>
+            </div>
+            <div class="panel-status" id="welcome-popup-status" role="status" aria-live="polite"></div>
+        </div>
+    </div>
+    <div id="orb-quick-menu" class="orb-quick-menu" role="menu" hidden></div>
     <!-- Isla principal -->
     <div id="island" class="island idle">
 
         <!-- VIEW: idle -->
         <div class="view view-idle active" data-tauri-drag-region>
-            <div class="mascot idle" id="mascot">
-                <div class="eye left"></div>
-                <div class="eye right"></div>
-                <div class="mouth"></div>
-                <div class="zzz">zZz</div>
-                <div class="speech" id="speech"></div>
-            </div>
+            <div class="idle-row">
+            <div class="mascot idle" id="mascot" title="Arraste um arquivo, imagem ou texto para cá"><myra-orb data-state="idle" data-variant="open-mascot"></myra-orb><button id="mascot-notice" type="button" hidden aria-label="Ver aviso"></button></div>
             <span class="label" data-tauri-drag-region>MYRA</span>
             <span class="status-dot"></span>
-            <button id="btn-remira" title="Remira — chamada de voz com a Myra" aria-label="Iniciar chamada Remira">Remira</button>
-            <button id="btn-open-settings" title="Configurações e funções" aria-label="Abrir configurações e funções">&#9881;</button>
+            <button id="btn-remira" title="Hey Myra — chamada de voz com a Myra" aria-label="Iniciar chamada Hey Myra">Hey Myra</button>
+            <button id="btn-quick" title="Funções rápidas" aria-label="Abrir funções rápidas">&#10022;</button>
+            <button id="btn-minimize" title="Minimizar (só mascote e engrenagem)" aria-label="Minimizar widget">&#8722;</button>
+            <button id="btn-open-settings" title="Configurações e funções" aria-label="Abrir configurações e funções">&#9881;&#65038;</button>
+            </div>
+            <form id="quick-ask" class="quick-ask">
+                <input id="quick-ask-input" type="text" autocomplete="off"
+                    placeholder="Peça algo à Myra…" aria-label="Pedido rápido para a Myra">
+                <button type="submit" aria-label="Enviar pedido">&#8593;</button>
+            </form>
+            <div id="drop-actions" class="drop-actions" hidden></div>
         </div>
 
         <!-- VIEW: configuracoes -->
@@ -31,7 +56,7 @@
             <div class="header settings-header" data-tauri-drag-region>
                 <button class="btn-back" id="btn-back-settings" title="Voltar (Esc)" aria-label="Voltar">&#8592;</button>
                 <div class="settings-heading">
-                    <span class="label">Prefer&ecirc;ncias</span>
+                    <span class="label brand"><img class="brand-logo" src="assets/myra-logo.svg" alt="MYRA">Prefer&ecirc;ncias</span>
                     <span class="settings-subtitle">Personalize o widget</span>
                 </div>
                 <button class="btn-close" id="btn-close-widget" title="Fechar widget" aria-label="Fechar">&#10005;</button>
@@ -50,10 +75,19 @@
                             <button class="set-btn set-btn-small" id="btn-compact" title="Atalho: Ctrl+Shift+M">Desativado</button>
                         </div>
                         <div class="set-divider"></div>
-                        <label class="set-control-row set-color">
-                            <span class="set-copy"><span class="set-name">Cor de destaque</span><span class="set-description">Cor do mascote e dos detalhes</span></span>
-                            <input type="color" id="mascot-color" value="#6366f1" aria-label="Cor de destaque">
-                        </label>
+                        <div class="avatar-preview-row"><myra-orb class="avatar-settings-preview" data-state="idle" data-variant="open-mascot"></myra-orb><span>Pré-visualização ao vivo</span></div>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Mascote MYRA</span><span class="set-description">Expressão segue o estado real: ociosa, ouvindo, pensando, executando, aguardando você, sucesso, erro e dormindo. Os olhos seguem o mouse.</span></span><select id="mascot-preview-state"><option value="idle">Ociosa</option><option value="listening">Ouvindo</option><option value="thinking">Pensando</option><option value="working">Executando</option><option value="waiting">Aguardando aprovação</option><option value="paused">Pausada</option><option value="success">Sucesso</option><option value="error">Erro</option><option value="sleeping">Dormindo</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Forma</span><span class="set-description">Silhueta do mascote</span></span><select id="mascot-shape"><option value="round">Redonda</option><option value="soft">Suave</option><option value="compact">Compacta</option><option value="drop">Gota</option><option value="wide">Larga</option><option value="tall">Alta</option><option value="large">Grande</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Cores</span><span class="set-description">Identidade preto/branco ou cor sua</span></span><select id="mascot-color-mode"><option value="identidade">Preto/branco (logo)</option><option value="personalizada">Personalizada</option></select></label>
+                        <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Cor do mascote</span><span class="set-description">Usada no modo personalizado</span></span><input type="color" id="mascot-color" value="#f5f5f4"></label>
+                        <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Cor dos olhos</span><span class="set-description">Contraste dos olhos</span></span><input type="color" id="mascot-eye-color" value="#0a0a0a"></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Olhos</span><span class="set-description">Formato dos olhos</span></span><select id="mascot-eye-shape"><option value="capsule">Cápsula</option><option value="oval">Oval</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Expressão padrão</span><span class="set-description">Quando está ociosa</span></span><select id="mascot-default-expression"><option value="neutral">Neutra</option><option value="curious">Curiosa</option><option value="focused">Focada</option><option value="soft-gaze">Olhar suave</option><option value="beaming">Radiante</option><option value="sleepy">Sonolenta</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Tamanho</span><span class="set-description">Tamanho no widget</span></span><select id="mascot-size"><option value="pequeno">Pequeno</option><option value="normal">Normal</option><option value="grande">Grande</option></select></label>
+                        <div class="set-control-row"><span class="set-copy"><span class="set-name">Sons do mascote</span><span class="set-description">Som ao tocar no Orb</span></span><button class="set-btn set-btn-small" id="mascot-sounds" type="button">Ativado</button></div>
+                        <div class="widget-setting-actions"><button class="set-btn routine-save" id="mascot-reset" type="button">Restaurar padrão</button><button class="set-btn routine-save" id="mascot-save" type="button">Salvar mascote</button></div>
+                        <div class="panel-status" id="mascot-save-status" role="status" aria-live="polite" hidden></div>
+                        <div class="set-control-row"><span class="set-copy"><span class="set-name">Motor do mascote</span><span class="set-description">open-mascot-studio (MIT) — preto/branco da logo, claro e escuro.</span></span></div>
                     </div>
                 </section>
                 <section class="set-section">
@@ -92,7 +126,7 @@
                     </div>
                 </section>
                 <section class="set-section">
-                    <div class="set-title">Remira — chamada de voz</div>
+                    <div class="set-title">Hey Myra — chamada de voz</div>
                     <div class="set-panel">
                         <div class="set-control-row">
                             <div class="set-copy"><span class="set-name" id="remira-state" role="status" aria-live="polite">Desligada</span><span class="set-description" id="remira-transcript" aria-live="polite">Um toque inicia a chamada. Fale naturalmente; toque de novo para interromper ou encerrar.</span></div>
@@ -162,6 +196,28 @@
                     </div>
                 </section>
 
+                <section class="set-section" id="execucao">
+                    <div class="set-title">Execução agora</div>
+                    <div class="set-panel">
+                        <div class="exec-head"><span id="exec-connection" data-state="reconectando" role="status" aria-live="polite">Ligando…</span></div>
+                        <div id="exec-pending" hidden>
+                            <p class="exec-question" id="exec-question"></p>
+                            <form id="exec-answer-form" hidden>
+                                <label class="set-name" for="exec-answer">Sua resposta</label>
+                                <div class="panel-row">
+                                    <input id="exec-answer" class="routine-input" autocomplete="off">
+                                    <button type="submit" class="set-btn panel-primary">Responder</button>
+                                </div>
+                            </form>
+                            <div class="exec-controls" id="exec-pending-controls"></div>
+                        </div>
+                        <div id="exec-tasks" class="exec-tasks" hidden></div>
+                        <p class="panel-help" id="exec-empty">Nenhuma tarefa agora. Peça algo no chat, no Telegram, por voz ou aqui — acompanhe e controle tudo neste painel.</p>
+                        <div class="panel-status" id="exec-feedback" role="status" aria-live="polite"></div>
+                        <div class="exec-recent-head"><span>Últimas ações</span><button type="button" class="set-btn set-btn-small" id="btn-undo-last">Desfazer última</button></div>
+                        <div id="exec-recent" class="exec-recent"></div>
+                    </div>
+                </section>
                 <section class="set-section" id="funcoes">
                     <div class="set-title">Funções da Myra</div>
                     <nav class="panel-nav" role="tablist" aria-label="Funções da Myra">
@@ -332,7 +388,7 @@
                         </div>
 
                         <div class="fn-panel" role="tabpanel" id="panel-biblioteca" aria-label="biblioteca" hidden>
-                            <p class="panel-help">Plugins gratuitos embutidos. Os escopos são mostrados antes de instalar e você confirma cada instalação.</p>
+                            <p class="panel-help">Um clique instala: a Myra baixa e configura o que falta, testa e só marca pronto quando funciona. Se algo falhar, ela explica em linguagem simples e desfaz a instalação.</p>
                             <div class="panel-row">
                                 <input id="library-search" class="routine-input" placeholder="Buscar plugin (ex.: rss, mapas, modelos)" aria-label="Buscar plugin">
                                 <select id="library-category" class="routine-input" aria-label="Categoria">
@@ -358,6 +414,17 @@
                             <button type="button" class="set-btn panel-primary" id="btn-refresh-connectors">Atualizar estado</button>
                             <div class="panel-status" id="status-conectores" role="status" aria-live="polite"></div>
                             <div id="connectors-list" class="local-list"></div>
+                            <div class="panel-sub">Telegram — o seu próprio bot</div>
+                            <p class="panel-help">Cada pessoa cria o próprio bot: fale com @BotFather no Telegram, envie /newbot, copie o token e cole aqui. Ele fica só neste computador. Depois envie o código de pareamento ao seu bot — só a sua conta poderá usar a Myra; outras pessoas são ignoradas.</p>
+                            <div class="panel-status" id="telegram-setup-status" role="status" aria-live="polite"></div>
+                            <label class="set-name" for="telegram-token">Token do BotFather</label>
+                            <input id="telegram-token" class="routine-input" type="password" autocomplete="off" placeholder="Cole o token do seu bot">
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-telegram-save">Salvar e gerar código</button>
+                                <button type="button" class="set-btn" id="btn-telegram-test">Testar conexão</button>
+                                <button type="button" class="set-btn" id="btn-telegram-revoke">Revogar</button>
+                            </div>
+                            <div class="panel-result" id="telegram-pair-result" hidden></div>
                             <div class="panel-sub">Usar um conector gratuito</div>
                             <label class="set-name" for="connector-query">URL do feed RSS, termo da Wikipedia ou lugar no mapa</label>
                             <input id="connector-query" class="routine-input" placeholder="Ex.: https://…/feed.xml ou Lisboa">
@@ -430,7 +497,7 @@
                     <div class="set-title">Histórico</div>
                     <div class="set-panel">
                         <div class="set-control-row">
-                            <div class="set-copy"><span class="set-name">Execuções recentes</span><span class="set-description">Guardadas localmente neste widget</span></div>
+                            <div class="set-copy"><span class="set-name">Execuções recentes</span><span class="set-description">Do backend: chat, Telegram, voz e widget</span></div>
                             <div class="history-actions">
                                 <button class="set-btn set-btn-small" id="btn-history-toggle" aria-expanded="false">Mostrar</button>
                                 <button class="set-btn set-btn-small" id="btn-history-clear">Limpar</button>
@@ -449,12 +516,7 @@
         <!-- VIEW: running -->
         <div class="view view-running">
             <div class="header" data-tauri-drag-region>
-                <div class="mascot running" id="mascot-running">
-                    <div class="eye left"></div>
-                    <div class="eye right"></div>
-                    <div class="mouth"></div>
-                    <div class="speech"></div>
-                </div>
+                <div class="mascot running" id="mascot-running"><myra-orb data-state="working" data-variant="open-mascot"></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="status-dot running-dot"></span>
                 <span class="pill-timer" id="pill-timer"></span>
@@ -475,6 +537,10 @@
                 <div class="tool-row">
                     <span class="tool-name" id="tool-name">&mdash;</span>
                 </div>
+                <div id="running-pending" hidden>
+                    <p class="exec-question" id="running-question"></p>
+                    <div class="exec-controls" id="running-controls"></div>
+                </div>
                 <div class="task-timeline" id="task-timeline" aria-label="Etapas recentes"></div>
             </div>
             <div class="footer running-footer">
@@ -488,12 +554,7 @@
         <!-- VIEW: done -->
         <div class="view view-done">
             <div class="header" data-tauri-drag-region>
-                <div class="mascot done" id="mascot-done">
-                    <div class="eye left"></div>
-                    <div class="eye right"></div>
-                    <div class="mouth"></div>
-                    <div class="speech"></div>
-                </div>
+                <div class="mascot done" id="mascot-done"><myra-orb data-state="success" data-variant="open-mascot"></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <button class="btn-close" onclick="closeWidget()" title="Fechar" aria-label="Fechar">&times;</button>
             </div>
@@ -516,12 +577,7 @@
         <!-- VIEW: error -->
         <div class="view view-error">
             <div class="header" data-tauri-drag-region>
-                <div class="mascot error" id="mascot-error">
-                    <div class="eye left"></div>
-                    <div class="eye right"></div>
-                    <div class="mouth"></div>
-                    <div class="speech"></div>
-                </div>
+                <div class="mascot error" id="mascot-error"><myra-orb data-state="error" data-variant="open-mascot"></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <button class="btn-close" onclick="closeWidget()" title="Fechar" aria-label="Fechar">&times;</button>
             </div>
@@ -553,11 +609,13 @@
     </div>
 
     <script>window.MYRA_RICH_WIDGET = true;</script>
+    <script type="module" src="mascot-orb.js"></script>
     <script src="tauri-widget.js"></script>
     <script src="main.js"></script>
     <script src="features.js"></script>
     <script src="features-vida.js"></script>
     <script src="i18n.js"></script>
+    <script src="execution.js"></script>
     <script src="panels.js"></script>
     <script src="first-run.js"></script>
 </body>

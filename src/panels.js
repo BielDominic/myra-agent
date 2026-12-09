@@ -418,8 +418,83 @@
     // ---------- Clipboard ----------
     let clipboardObjective = "";
 
-    // ---------- Biblioteca de plugins ----------
+    // ---------- Biblioteca de plugins (um clique, para leigo) ----------
     let libraryCategoriesLoaded = false;
+    const CONFIG_FIELDS = {
+        instagram_token: ["Token do Instagram (Meta)", "password"],
+        instagram_user_id: ["ID da conta do Instagram", "text"],
+        ha_url: ["Endereço do Home Assistant", "text"],
+        ha_token: ["Token do Home Assistant", "password"],
+    };
+    function pluginLang() {
+        try { return localStorage.getItem("myra-lang") || "pt-BR"; }
+        catch (_) { return "pt-BR"; }
+    }
+    const msg = (m) => !m ? "" : (typeof m === "string" ? m
+        : (pluginLang() === "en" ? (m.en || m.pt) : (m.pt || m.en)));
+
+    async function instalarUmClique(plugin, item, button) {
+        const config = {};
+        item.querySelectorAll("[data-config]").forEach((input) => {
+            if (input.value.trim()) config[input.dataset.config] = input.value.trim();
+        });
+        const caixa = item.querySelector(".plugin-progress");
+        caixa.hidden = false;
+        caixa.replaceChildren(el("p", "panel-snippet",
+            "Instalando… a Myra cuida de tudo, sem terminal."));
+        if (button) { button.disabled = true; button.setAttribute("aria-busy", "true"); }
+        try {
+            const data = await post("/plugins/" + encodeURIComponent(plugin.name) +
+                "/install-oneclick",
+                { granted_scopes: plugin.scopes, config, origem: "widget" });
+            let job = data.job;
+            // Acompanha passo a passo até pronto/falha (nunca finge pronto).
+            for (let i = 0; i < 900 && job.estado === "instalando"; i++) {
+                await new Promise((r) => setTimeout(r, 1000));
+                const atual = await api("/plugins/install-jobs/" + job.id);
+                job = atual.job;
+                caixa.replaceChildren();
+                const lista = el("ol", "plugin-steps");
+                (job.passos || []).forEach((passo) => {
+                    lista.append(el("li", "", msg(passo.texto)));
+                });
+                if (job.passo_atual) {
+                    caixa.append(el("p", "panel-snippet", msg(job.passo_atual)));
+                }
+                caixa.append(lista);
+            }
+            if (job.estado === "pronto") {
+                setStatus("biblioteca", plugin.title + " pronto e testado.", "success");
+                await loadLibrary();
+                return;
+            }
+            // Falha: erro simples + corrigir/tentar de novo (rollback já feito)
+            caixa.replaceChildren();
+            caixa.append(el("p", "panel-snippet",
+                (job.estado === "precisa_voce" ? "Falta um passo seu: " : "Não deu certo: ") +
+                msg(job.erro) +
+                (job.rollback ? " Desfiz a instalação para não deixar nada pela metade." : "")));
+            const acoes = el("div", "exec-controls");
+            if (job.acao && job.acao.tipo === "abrir_url" && job.acao.url) {
+                const abrir = actionBtn("Corrigir (abrir página oficial)",
+                    "Abrir página oficial", () => {
+                        window.open(job.acao.url, "_blank");
+                    });
+                acoes.append(abrir);
+            }
+            acoes.append(actionBtn("Tentar de novo", "Tentar instalar de novo",
+                (e) => void instalarUmClique(plugin, item, e.currentTarget)));
+            caixa.append(acoes);
+            setStatus("biblioteca", msg(job.erro), "error");
+        } catch (err) {
+            caixa.replaceChildren(el("p", "panel-snippet",
+                "Não consegui falar com a Myra: " + err.message));
+            setStatus("biblioteca", "Erro: " + err.message, "error");
+        } finally {
+            if (button) { button.disabled = false; button.removeAttribute("aria-busy"); }
+        }
+    }
+
     async function loadLibrary() {
         const list = $("library-list");
         setStatus("biblioteca", "Carregando catálogo…", "loading");
@@ -443,38 +518,62 @@
             catalog.forEach((plugin) => {
                 const item = el("div", "history-item plugin-item");
                 const main = el("div", "history-main");
+                const estado = plugin.pronto ? " · pronto"
+                    : plugin.installed ? " · instalado, inativo" : "";
                 main.append(el("span", "history-objective",
-                    plugin.title + (plugin.installed ? (plugin.enabled ? " · ativo" : " · instalado, inativo") : "")));
-                main.append(el("span", "panel-snippet", plugin.description || ""));
+                    plugin.title + estado));
+                main.append(el("span", "panel-snippet",
+                    (pluginLang() === "en" && plugin.description_en)
+                        ? plugin.description_en : plugin.description || ""));
                 main.append(el("span", "history-meta",
                     plugin.category + " · v" + plugin.version + " · " + plugin.license +
-                    " · escopos: " + plugin.scopes.join(", ") +
-                    " · sha256 " + String(plugin.sha256 || "").slice(0, 12) + "…"));
+                    " · permissões: " + plugin.scopes.join(", ")));
+                // Campos de conta (só quando o plugin precisa da sua conta)
+                const campos = [...new Set((plugin.precisa || [])
+                    .flatMap((d) => d.campos || []))];
+                if (campos.length && !plugin.pronto) {
+                    const caixaConfig = el("div", "plugin-config");
+                    campos.forEach((campo) => {
+                        const [rotulo, tipo] = CONFIG_FIELDS[campo] || [campo, "text"];
+                        const label = el("label", "set-name", rotulo);
+                        const input = el("input", "routine-input");
+                        input.type = tipo;
+                        input.dataset.config = campo;
+                        input.autocomplete = "off";
+                        label.append(input);
+                        caixaConfig.append(label);
+                    });
+                    main.append(caixaConfig);
+                }
+                const progresso = el("div", "plugin-progress");
+                progresso.hidden = true;
+                main.append(progresso);
                 item.append(main);
                 const actions = el("div", "panel-actions");
-                if (!plugin.installed) {
-                    actions.append(actionBtn("Instalar", "Instalar " + plugin.title, (e) => {
-                        if (!confirm("Instalar “" + plugin.title + "” concedendo os escopos: " +
-                            plugin.scopes.join(", ") + "?")) return;
-                        void run("biblioteca", e.currentTarget, "Instalando…", async () => {
-                            await post("/plugins/install",
-                                { name: plugin.name, granted_scopes: plugin.scopes });
-                            await loadLibrary();
-                            return plugin.title + " instalado e ativo.";
-                        });
-                    }));
+                if (!plugin.pronto) {
+                    actions.append(actionBtn(
+                        plugin.installed ? "Ativar e testar" : "Instalar com um clique",
+                        "Instalar " + plugin.title + " (a Myra baixa, configura e testa)",
+                        (e) => {
+                            if (!confirm("Instalar “" + plugin.title +
+                                "” concedendo as permissões: " +
+                                plugin.scopes.join(", ") +
+                                "? A Myra baixa e configura o que faltar.")) return;
+                            void instalarUmClique(plugin, item, e.currentTarget);
+                        }));
                 } else {
-                    actions.append(actionBtn(plugin.enabled ? "Desativar" : "Ativar",
-                        (plugin.enabled ? "Desativar " : "Ativar ") + plugin.title, (e) => {
-                            if (!plugin.enabled && !confirm("Ativar “" + plugin.title +
-                                "” concedendo os escopos: " + plugin.scopes.join(", ") + "?")) return;
+                    main.append(el("span", "plugin-ready", "✓ Pronto e testado"));
+                    actions.append(actionBtn("Desativar",
+                        "Desativar " + plugin.title, (e) => {
                             void run("biblioteca", e.currentTarget, "Atualizando…", async () => {
                                 await post("/plugins/" + encodeURIComponent(plugin.name) + "/enabled",
-                                    { enabled: !plugin.enabled, granted_scopes: plugin.scopes });
+                                    { enabled: false, granted_scopes: plugin.scopes });
                                 await loadLibrary();
-                                return plugin.title + (plugin.enabled ? " desativado." : " ativado.");
+                                return plugin.title + " desativado.";
                             });
                         }));
+                }
+                if (plugin.installed) {
                     actions.append(actionBtn("Rollback", "Voltar à versão anterior de " + plugin.title, (e) => {
                         if (!confirm("Fazer rollback de “" + plugin.title + "” para a versão anterior importada?")) return;
                         void run("biblioteca", e.currentTarget, "Fazendo rollback…", async () => {
@@ -533,7 +632,54 @@
             return "Estado atualizado.";
         });
     }
-    loaders.conectores = () => loadConnectors(null);
+    loaders.conectores = async () => { await loadConnectors(null); await loadTelegramSetup(); };
+    // Telegram por usuário: token local + código de pareamento.
+    async function loadTelegramSetup() {
+        const box = $("telegram-setup-status");
+        if (!box) return;
+        try {
+            const d = await api("/telegram/setup");
+            box.textContent = d.pareado
+                ? "Bot @" + (d.bot_username || "?") + " pareado com a sua conta. Só você pode usar."
+                : d.configurado
+                    ? "Bot @" + (d.bot_username || "?") + " ligado, aguardando pareamento: envie o código ao bot."
+                    : "Nenhum bot ainda. Crie o seu no @BotFather e cole o token.";
+            box.dataset.kind = d.pareado ? "success" : "";
+        } catch (err) { box.textContent = "Erro: " + err.message; box.dataset.kind = "error"; }
+    }
+    window.loadTelegramSetup = loadTelegramSetup;
+    $("btn-telegram-save")?.addEventListener("click", (e) => {
+        const token = $("telegram-token").value.trim();
+        if (!token) { setStatus("conectores", "Cole o token do BotFather primeiro.", "error"); return; }
+        void run("conectores", e.currentTarget, "Testando o seu bot…", async () => {
+            const d = await post("/telegram/setup/token", { token });
+            $("telegram-token").value = "";
+            if (d.status !== "ok") throw new Error(d.erro_pt || "Token recusado.");
+            const box = $("telegram-pair-result");
+            box.hidden = false;
+            box.textContent = "Bot @" + d.bot_username + " pronto. Abra o Telegram, fale com ele e envie este código (vale 10 minutos): " + d.codigo_pareamento;
+            await loadTelegramSetup();
+            return "Código de pareamento gerado.";
+        });
+    });
+    $("btn-telegram-test")?.addEventListener("click", (e) => {
+        void run("conectores", e.currentTarget, "Testando conexão…", async () => {
+            const d = await post("/telegram/setup/test", {});
+            if (d.status !== "ok") throw new Error(d.erro_pt || "Sem conexão.");
+            await loadTelegramSetup();
+            return "Conexão ok com @" + d.bot_username + (d.pareado ? " (pareado)." : " (ainda sem pareamento).");
+        });
+    });
+    $("btn-telegram-revoke")?.addEventListener("click", (e) => {
+        if (!confirm("Revogar o bot neste computador? O token e o pareamento serão apagados.")) return;
+        void run("conectores", e.currentTarget, "Revogando…", async () => {
+            const d = await post("/telegram/setup/revoke", {});
+            $("telegram-pair-result").hidden = true;
+            await loadTelegramSetup();
+            return d.result_pt || "Revogado.";
+        });
+    });
+
     function connectorResult(text) {
         const box = $("result-conectores");
         box.textContent = text;
