@@ -1,6 +1,6 @@
 # Boas-vindas à Myra 0.2.0
 
-![MYRA](assets/myra-logo.png)
+![MYRA](assets/myra-logo.svg)
 
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 

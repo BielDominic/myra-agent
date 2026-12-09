@@ -334,13 +334,13 @@ def welcome_markdown(lang="pt-BR", changelog_excerpt="") -> str:
     lines = []
     if en:
         lines += [f"# Welcome to Myra {VERSION}", "",
-                  "![MYRA](assets/myra-logo.png)", "",
+                  "![MYRA](assets/myra-logo.svg)", "",
                   "<!-- Generated automatically from the capability registry "
                   "(tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->",
                   "", introduction("en"), "", "## What Myra can do", ""]
     else:
         lines += [f"# Boas-vindas à Myra {VERSION}", "",
-                  "![MYRA](assets/myra-logo.png)", "",
+                  "![MYRA](assets/myra-logo.svg)", "",
                   "<!-- Gerado automaticamente do registro de capacidades "
                   "(tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->",
                   "", introduction("pt-BR"), "", "## O que a Myra sabe fazer", ""]

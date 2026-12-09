@@ -4997,7 +4997,8 @@ def monitors_check(payload: dict = None):
 def plugins_instagram_publish(payload: dict):
     try:
         return {"status": "ok", **_connectors.instagram_publish(
-            payload.get("image_url") or "", payload.get("legenda") or "")}
+            payload.get("image_url") or "", payload.get("legenda") or "",
+            confirmado=bool(payload.get("confirmado")))}
     except Exception as exc:
         return JSONResponse({"status": "erro",
                              "result": f"{type(exc).__name__}: {exc}"},
@@ -5189,14 +5190,53 @@ def update_apply(payload: dict = None):
 @app.get("/remira/status")
 @app.get("/hey-myra/status")
 def remira_status():
+    from tasks import voice_local as _voice_local
     return {
         "status": "ok",
         "remira": True, "hey_myra": True, "nome": "Hey Myra",
         "model": os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M")),
         "stt": "web_speech_api_no_widget",
         "tts": "speech_synthesis_no_widget",
+        "voz_local": _voice_local.status(),
         "fallback": "Se STT/TTS não estiverem disponíveis no WebView, o widget mostra o erro e mantém o chat por texto/tarefa existente.",
     }
+
+
+@app.get("/hey-myra/voice-local/status")
+def voice_local_status():
+    from tasks import voice_local as _voice_local
+    return {"status": "ok", **_voice_local.status()}
+
+
+@app.post("/hey-myra/voice-local/transcribe")
+def voice_local_transcribe(payload: dict):
+    """STT local (Whisper) a partir de áudio base64; erro honesto sem motor."""
+    import base64 as _b64
+    from tasks import voice_local as _voice_local
+    try:
+        dados = _b64.b64decode(str(payload.get("audio_base64") or ""),
+                               validate=True)
+    except Exception:
+        return JSONResponse({"status": "erro", "result": "audio_base64 inválido"},
+                            status_code=422)
+    try:
+        return {"status": "ok", **_voice_local.transcrever_audio_bytes(
+            dados, payload.get("extensao") or ".wav")}
+    except (ValueError, RuntimeError) as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)},
+                            status_code=422)
+
+
+@app.post("/hey-myra/voice-local/synthesize")
+def voice_local_synthesize(payload: dict):
+    """TTS local (Piper); erro honesto se a voz não estiver instalada."""
+    from tasks import voice_local as _voice_local
+    try:
+        return {"status": "ok",
+                **_voice_local.sintetizar(payload.get("texto") or "")}
+    except (ValueError, RuntimeError) as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)},
+                            status_code=422)
 
 
 async def _remira_tool_reply(text, history):

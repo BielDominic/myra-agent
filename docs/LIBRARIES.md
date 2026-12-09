@@ -74,7 +74,9 @@ controlo de PC. No macOS, itens só-Windows levam marcador de plataforma.
 
 | Pacote | Versão | Licença | Uso |
 |---|---|---|---|
+| pytest | (não fixada) | MIT | Runner da suíte |
 | httpx2 | (não fixada) | BSD-3-Clause (confirmar no pacote) | TestClient do Starlette nos testes |
+| mss | (não fixada) | MIT | Import de captura nos testes de visão |
 
 `requirements.txt` da raiz reúne núcleo + YouTube + visão + desktop +
 widget para o ambiente Windows verificado (Python 3.14); no Mac usar

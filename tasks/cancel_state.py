@@ -33,6 +33,31 @@ def tarefa_corrente():
     return _tarefa_corrente.get()
 
 
+def restaurar_tarefa_corrente(token) -> None:
+    """Restaura o contexto anterior (token de definir_tarefa_corrente).
+
+    Sem isto, a tarefa corrente vaza para quem chamou executar_task na
+    mesma thread/contexto e contamina pausa/cancelamento seguintes.
+    """
+    if token is not None:
+        _tarefa_corrente.reset(token)
+
+
+def limpar_tudo() -> None:
+    """Limpa todas as flags e a tarefa corrente (isolamento de testes).
+
+    Não usar em produção: apagaria pausa/cancelamento legítimos de
+    outras tarefas. Rotas e planner usam as funções por tarefa.
+    """
+    global _cancelada, _pausada
+    with _lock:
+        _cancelada = False
+        _pausada = False
+        _canceladas.clear()
+        _pausadas.clear()
+    _tarefa_corrente.set(None)
+
+
 def _alvo(task_id):
     return str(task_id) if task_id else _tarefa_corrente.get()
 

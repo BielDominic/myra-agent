@@ -76,7 +76,7 @@ CHAVES_WIDGET = {
     "target_y", "target_label", "approval_id", "confirmacao",
     "pode_desfazer", "dispensada", "cancelamento_solicitado",
     "pausa_solicitada", "criado_em", "atualizado_em", "revisao",
-    "ultimo_seq", "terminal",
+    "ultimo_seq", "terminal", "orientacoes", "interrupcoes",
 }
 
 DIAS_SEMANA = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo")
