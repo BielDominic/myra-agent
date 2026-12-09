@@ -6,6 +6,11 @@
   if (!box) return;
   const frame = box.querySelector('iframe');
   const state = box.querySelector('.music-state');
+  const setPlaying = (on) => {
+    document.body.dataset.musicPlaying = on ? 'on' : 'off';
+    window.dispatchEvent(new CustomEvent('myra-music-playing', { detail: { playing: !!on } }));
+  };
+  setPlaying(false);
   const api = (path, opts) => fetch('http://127.0.0.1:8000' + path, opts)
     .then(r => r.json()).catch(() => ({ status: 'erro', result: 'backend desligado' }));
 
@@ -13,7 +18,7 @@
     const r = await api('/music/youtube/embed?autoplay=true&url=' +
       encodeURIComponent(url));
     if (r.status === 'ok') {
-      frame.src = r.embed_url; frame.hidden = false;
+      frame.src = r.embed_url; frame.hidden = false; setPlaying(true);
       state.textContent = 'YouTube (player oficial incorporado)';
     } else state.textContent = r.result || 'Não consegui tocar.';
   }
@@ -21,6 +26,7 @@
     const r = await api('/music/spotify/control', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ acao, ...(extra || {}) }) });
+    if (r.status === 'ok') setPlaying(acao !== 'pause');
     state.textContent = r.status === 'ok' ? 'Spotify: ' + acao
       : (r.result || 'Spotify indisponível');
   }

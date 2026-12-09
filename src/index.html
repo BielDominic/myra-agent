@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MYRA</title>
     <link rel="icon" type="image/svg+xml" href="assets/myra-logo.svg">
+    <link rel="stylesheet" href="fonts-embedded.css">
     <link rel="stylesheet" href="style.css">
 </head>
 <body data-theme="dark" data-compact="off" data-popover="off">
@@ -85,6 +86,16 @@
                         <div class="set-control-row">
                             <div class="set-copy"><span class="set-name">Modo compacto</span><span class="set-description">Reduzir o tamanho do widget</span></div>
                             <button class="set-btn set-btn-small" id="btn-compact" title="Atalho: Ctrl+Shift+M">Desativado</button>
+                        </div>
+                        <div class="set-divider"></div>
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Abrir widget ao iniciar a Myra</span><span class="set-description">Automático por padrão ao abrir a plataforma</span></div>
+                            <button class="set-btn set-btn-small" id="btn-widget-autostart">Ativado</button>
+                        </div>
+                        <div class="set-divider"></div>
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Widget</span><span class="set-description">Ocultar sem fechar o backend; reabra pelo script de início</span></div>
+                            <button class="set-btn set-btn-small" id="btn-widget-hide">Ocultar widget</button>
                         </div>
                         <div class="set-divider"></div>
                         <div class="avatar-preview-row"><myra-orb class="avatar-settings-preview" data-state="idle" data-variant="open-mascot"></myra-orb><span>Pré-visualização ao vivo</span></div>

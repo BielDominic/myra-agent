@@ -67,6 +67,13 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 ## [Unreleased]
 
+### Planejador geral, documentos locais, Telegram/iOS hardening e modularização
+- **Planejador geral** (`tasks/general_planner.py`, `POST /planner`): objetivo livre decomposto em passos verificáveis (heurística pt-BR/en + decider de modelo injetável), ferramentas reais com escopo por papel, checkpoints persistidos, steering em ponto seguro, interrupção reconhecida, retomada sem repetir passo verificado, aprovação para sensível e conclusão só com evidência por passo; botões no painel Objetivos. Sem rede por padrão e sem código arbitrário.
+- **Documentos locais** (`tasks/local_documents.py`, `POST /documents/generate`, `GET /documents`, `GET /documents/preview`): apresentação HTML navegável/imprimível preto/branco, planilha CSV+HTML e documento HTML/Markdown, só stdlib, confinados ao workspace, escape XSS, sem sobrescrever ficheiro alheio e preview na conversa. Não gera PPTX/XLSX/DOCX binários.
+- **Telegram/iOS hardening**: limite de tentativas/expiração no pareamento, allowlist só do dono, token nunca exposto, escopos/expiração do acesso remoto e cliente iOS alinhados, com testes dedicados. Validação com bot/aparelho reais continua pendente.
+- **Modularização**: rotas código/preview+música extraídas de `agent.py` para `tasks/routes_media.py` com paridade (caminhos/métodos/respostas) e testes ajustados ao router do FastAPI.
+- Evals: 13 tarefas (planejador geral, documento local, Telegram próprio). Suíte completa: **1341 passed, 15 skipped, 60 xfailed, 0 failed** (antes: 1283 verde confirmado após regeneração das boas-vindas).
+
 ### Executor multiagente real, consolidação de memória, tarefa longa local e modularização
 - **Multiagentes com executor real por papel** (`tasks/multiagent_executor.py`, `POST /multiagent/plans/{id}/run`): pesquisa/código/desktop/revisão ligados às ferramentas existentes do planner, escopos por papel, aprovação para sensível/destrutivo, planos persistidos; sem modelo/ferramenta/aprovação, estado `aguardando_*` honesto.
 - **Consolidação automática de memória** (`POST /learning/consolidate`, relatório e desfazer): só com consentimento, duplicatas/quase-duplicatas fundidas preservando fontes/datas/confiança, conflitos viram pendentes nunca fundidos em silêncio, idempotente e reversível; botões de prévia/consolidar no painel Objetivos.
@@ -78,13 +85,4 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 ### Atualizar e abrir um-clique (correção: interface velha após pull)
 - Causa: a interface do widget fica embutida no executável Tauri; `git pull` + `start.ps1` subia backend/Open WebUI mas não recompilava/abria o widget, e `abrir_tudo.ps1` abria o `.exe` antigo.
 - Novo `ATUALIZAR-E-ABRIR.bat` + `scripts/atualizar_e_abrir.ps1` (Windows) e `scripts/atualizar_e_abrir.sh` (macOS/Linux): stash seguro das alterações locais, `git pull --ff-only origin main`, restaura alterações (conflito = para e avisa, nada perdido), dependências, recompila o widget se `src/`/`src-tauri/` mudaram depois do binário (sem cargo, erro claro com link do rustup em vez de abrir interface velha), para só backend/widget antigos (não mata todo o Python), sobe backend+widget, espera health em `127.0.0.1:8000`, logs e commit aberto.
-- `scripts/abrir_tudo.ps1` e `start.ps1` passam a usar esse fluxo (`-SemPull`).
-- Export/reset de dados passa a incluir `goals/learning/proactive.sqlite3`, `home_assistant.json` e `context_consent.json`.
-
-### Objetivos, aprendizado, multiagentes, casa, contexto e suporte
-- **Objetivos de longo prazo** (`tasks/goals.py`, rotas `/goals*`, painel Objetivos no widget): objetivos persistentes multi-dia com critérios de sucesso, checkpoints com evidência e próximo passo, bloqueios, pausa/retomada/cancelamento, relatórios pt-BR/en e conclusão só com evidência.
-- **Aprendizado com consentimento** (`tasks/learning.py`, rotas `/learning*`, `/skills*`): desligado por padrão; aprender exige opt-in, conflitos ficam pendentes de confirmação, esquecer/explicar fonte; skills criadas/validadas/testadas em modo seco sem executar nada.
-- **Multiagentes locais** (`tasks/multiagent.py`, `/multiagent/plans*`): papéis pesquisa/código/desktop/revisão, dependências, timeline única, pausar/continuar/cancelar; sem executor registado, estado honesto `aguardando_executor`.
-- **Monitoramento proativo com limites** (`tasks/proactive.py`, `/proactive/*`): intervalo mínimo 60s, teto diário de notificações, pausa global, só avisa em mudança.
-- **Home Assistant** (`tasks/home_assistant.py`, `/home-assistant/*`): instância/token do próprio utilizador (local 0600, nunca devolvido), desconectado honesto, fechaduras/alarmes exigem confirmação.
-- **Contexto com permissão** (`tasks/context_sources.py`, `/context/*`): tela/reunião/documentos/microfone só com permissão ativa
+- `scri

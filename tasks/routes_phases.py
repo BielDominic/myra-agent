@@ -475,3 +475,24 @@ def documents_preview(nome: str):
     if conteudo is None:
         return _HR("<p>Documento não encontrado.</p>", status_code=404)
     return _HR(conteudo)
+
+
+@router.get("/widget/preferences")
+def widget_preferences():
+    """Widget abre ao iniciar a Myra por padrão; configurável."""
+    from tasks import user_data as _user_data
+    settings = _user_data.load_settings()
+    return {"status": "ok",
+            "widget_autostart": settings.get("widget_autostart", True)}
+
+
+@router.post("/widget/preferences")
+def widget_preferences_save(payload: dict = None):
+    from tasks import user_data as _user_data
+    payload = payload or {}
+    if "widget_autostart" not in payload:
+        return _erro(ValueError("widget_autostart é obrigatório"))
+    settings = _user_data.save_settings(
+        {"widget_autostart": bool(payload["widget_autostart"])})
+    return {"status": "ok",
+            "widget_autostart": settings.get("widget_autostart", True)}

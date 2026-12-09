@@ -100,10 +100,11 @@ fn resize_window(window: tauri::Window, width: u32, height: u32) -> Result<(), S
 #[tauri::command]
 fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
     let (width, height) = match size.as_str() {
-        "idle" => (300.0, 92.0),
+        "idle" => (320.0, 144.0),
         "pill" => (252.0, 44.0),
         "running" | "done" | "error" => (340.0, 340.0),
         "compact" => (84.0, 44.0),
+        "compact-playing" => (152.0, 44.0),
         _ => return Err(format!("unknown widget size: {size}")),
     };
     window
@@ -131,6 +132,18 @@ async fn get_gpu_info() -> serde_json::Value {
     let used = parts[0].parse::<u64>().unwrap_or(0);
     let total = parts[1].parse::<u64>().unwrap_or(0);
     serde_json::json!({ "ok": true, "used": used, "total": total })
+}
+#[tauri::command]
+fn set_widget_visible(app: tauri::AppHandle, visible: bool) -> Result<bool, String> {
+    // Mostrar/ocultar sem fechar o backend (processo continua vivo).
+    let win = app.get_webview_window("main").ok_or_else(|| "janela main nao encontrada".to_string())?;
+    if visible {
+        win.show().map_err(|e| e.to_string())?;
+        win.set_always_on_top(true).map_err(|e| e.to_string())?;
+    } else {
+        win.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(visible)
 }
 #[tauri::command]
 fn toggle_always_on_top(app: tauri::AppHandle, on_top: bool) -> Result<bool, String> {
@@ -214,7 +227,7 @@ fn local_token() -> Result<String, String> {
 fn get_local_token() -> Result<String, String> { local_token() }
 
 fn powershell_auth_header() -> Result<String, String> {
-    let token = local_token()?.replace(''', "''");
+    let token = local_token()?.replace('\'', "''");
     Ok(format!("-Headers @{{ Authorization = 'Bearer {}' }}", token))
 }
 
@@ -307,6 +320,7 @@ pub fn run() {
             cancel_task,
             get_gpu_info,
             toggle_always_on_top,
+            set_widget_visible,
             get_cursor_relative_to_window,
             get_mouse_pos,
             set_ignore_cursor_events,
