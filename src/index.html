@@ -296,13 +296,40 @@
                                 <button type="button" class="set-btn panel-primary" id="btn-long-task-store">Montar ou retomar loja local</button>
                                 <button type="button" class="set-btn" id="btn-long-task-state">Ver estado da loja local</button>
                             </div>
-                            <div class="panel-sub">Planejador geral e documentos</div>
-                            <p class="panel-help">Descreva um objetivo livre: a Myra decompõe em passos verificáveis, executa com checkpoints e só conclui com evidência. Documentos locais têm preview na conversa.</p>
+                            <div class="panel-sub">Planejador geral ao vivo</div>
+                            <p class="panel-help">Descreva um objetivo livre: a Myra decompõe em passos verificáveis, executa com checkpoints e só conclui com evidência. Este painel mostra o estado real guardado no checkpoint — orientar e interromper funcionam durante a execução; interromper guarda o checkpoint para retomar (o planejador não tem cancelar). Passo sensível só avança com a sua aprovação.</p>
                             <div class="panel-row">
-                                <input id="planner-objective" class="routine-input" maxlength="500" placeholder="Objetivo (ex.: criar relatório local e verificar)">
+                                <input id="planner-objective" class="routine-input" maxlength="500" placeholder="Objetivo (ex.: criar relatório local e verificar)" aria-label="Objetivo do planejador">
                                 <button type="button" class="set-btn panel-primary" id="btn-planner-plan">Planejar</button>
                                 <button type="button" class="set-btn" id="btn-planner-execute">Executar / retomar</button>
                             </div>
+                            <div id="planner-live" class="planner-live">
+                                <p id="planner-empty" class="local-list-empty">Nenhum plano carregado ainda. Planeje um objetivo ou atualize o estado.</p>
+                                <div id="planner-body" hidden>
+                                    <div class="planner-head">
+                                        <strong id="planner-goal" class="planner-goal"></strong>
+                                        <span id="planner-badge" class="planner-badge"></span>
+                                    </div>
+                                    <div class="planner-progress-row">
+                                        <div class="planner-progress" id="planner-progress" role="progressbar" aria-label="Passos verificados" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="planner-bar"></span></div>
+                                        <span id="planner-progress-text" class="history-meta"></span>
+                                    </div>
+                                    <p id="planner-meta" class="history-meta planner-meta"></p>
+                                    <p id="planner-notice" class="planner-notice" hidden></p>
+                                    <ol id="planner-steps" class="planner-steps"></ol>
+                                    <div id="planner-steers" class="planner-steers" hidden></div>
+                                </div>
+                                <div class="panel-row planner-steer-row">
+                                    <input id="planner-steer" class="routine-input" maxlength="2000" placeholder="Orientação sem parar (ex.: incluir também a verificação final)" aria-label="Orientação para o planejador">
+                                    <button type="button" class="set-btn" id="btn-planner-steer" disabled>Orientar</button>
+                                    <button type="button" class="set-btn" id="btn-planner-interrupt" disabled>Interromper</button>
+                                    <button type="button" class="set-btn" id="btn-planner-refresh">Atualizar estado</button>
+                                </div>
+                                <p id="planner-updated" class="history-meta planner-updated"></p>
+                                <div class="panel-status" id="planner-feedback" role="status" aria-live="polite" hidden></div>
+                            </div>
+                            <div class="panel-sub">Documentos locais</div>
+                            <p class="panel-help">Documentos locais têm preview na conversa.</p>
                             <div class="panel-row">
                                 <button type="button" class="set-btn" id="btn-documents-list">Listar documentos locais</button>
                             </div>

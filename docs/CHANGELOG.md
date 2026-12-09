@@ -2,6 +2,26 @@
 
 Este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Datas em ISO 8601. O histórico abaixo resume mudanças identificáveis nos commits recentes do repositório; não pretende substituir o histórico Git completo.
 
+## Documentos Office binários, painel do planejador e modularização
+
+- **PPTX/XLSX/DOCX reais** (`tasks/local_documents.py`, `POST /documents/generate`
+  com `formato=pptx|xlsx|docx`): OOXML montado só com a biblioteca padrão
+  (zip+xml), sem dependência nova nem rede, com preview HTML na conversa,
+  confinamento e sem sobrescrever arquivo alheio. Validado em LibreOffice
+  e leitores OOXML; PowerPoint/Excel/Word reais pendentes. Sem PDF binário.
+- **Painel do planejador ao vivo** em Plataforma > Objetivos: passos,
+  checkpoints e evidência reais, orientar/interromper durante a execução,
+  aprovar só com id real, polling do estado sem animação falsa; erro do
+  planejador devolve erro claro em vez de 500. Configurações Widget e
+  Plataforma continuam separadas; compacto/completo sem regressão.
+- **Modularização**: plugins/conectores/monitores/Ollama extraídos de
+  `agent.py` (5300→5099 linhas) para `tasks/routes_plugins.py`, paridade
+  e gates contra rota duplicada/router órfão.
+- **Qualidade/update**: evals validam dataset e isolam falha por tarefa;
+  updater corrige zip-slip por prefixo irmão, recusa update com alterações
+  locais rastreadas em vez de arriscar apagá-las no rollback e usa pasta
+  de backup única.
+
 ## Correção widget compacto/completo + abertura automática
 
 - Bug da foto do Gabriel corrigido: completo 320x144 com fundo da ilha

@@ -781,6 +781,89 @@ body[data-theme="light"] .panel-status[data-kind="error"] { color: var(--text-ma
 }
 .panel-result[hidden] { display: none !important; }
 
+/* Planejador geral ao vivo (preto/branco, temas claro/escuro) */
+.planner-live {
+    display: flex; flex-direction: column; gap: 8px; min-width: 0;
+    border: 1px solid var(--border-accent-soft); border-radius: 10px;
+    padding: 10px 11px; background: var(--bg-card);
+}
+.planner-live [hidden] { display: none !important; }
+.planner-head {
+    display: flex; align-items: flex-start; gap: 8px; min-width: 0;
+}
+.planner-goal {
+    flex: 1; min-width: 0; color: var(--text-main);
+    font-size: 12px; line-height: 1.4; overflow-wrap: anywhere;
+}
+.planner-badge {
+    flex: 0 0 auto; max-width: 55%; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid var(--border-accent); color: var(--text-soft);
+    font-size: 9px; font-weight: 650; line-height: 1.3; text-align: center;
+}
+.planner-badge[data-status="concluida"] {
+    background: var(--silver); border-color: transparent; color: var(--ui-on-accent);
+}
+.planner-badge[data-status="aguardando_aprovacao"],
+.planner-badge[data-status="interrompida"],
+.planner-badge[data-status="bloqueada"] { border-style: dashed; color: var(--text-main); }
+.planner-progress-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.planner-progress {
+    flex: 1; min-width: 0; height: 6px; border-radius: 999px;
+    border: 1px solid var(--border-accent-soft); overflow: hidden;
+}
+.planner-progress > span {
+    display: block; height: 100%; width: 0; background: var(--silver);
+    /* Largura = percentual real do backend; sem animação inventada. */
+    transition: none;
+}
+.planner-meta, .planner-updated { overflow-wrap: anywhere; }
+.planner-notice {
+    margin: 0; padding: 7px 9px; border-radius: 8px; white-space: pre-wrap;
+    border: 1px dashed var(--border-accent); color: var(--text-main);
+    font-size: 10.5px; line-height: 1.5; overflow-wrap: anywhere;
+}
+.planner-steps {
+    display: flex; flex-direction: column; margin: 0; padding: 0;
+    list-style: none; min-width: 0;
+}
+.planner-step {
+    display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    padding: 8px 0; border-bottom: 1px solid var(--border-accent-soft);
+}
+.planner-step:last-child { border-bottom: 0; padding-bottom: 2px; }
+.planner-step-head { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
+.planner-step-marker {
+    flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%;
+    border: 1px solid var(--border-accent); color: var(--text-main);
+    font-size: 10px; font-weight: 700; line-height: 17px; text-align: center;
+}
+.planner-step[data-estado="verificado"] .planner-step-marker {
+    background: var(--silver); border-color: transparent; color: var(--ui-on-accent);
+}
+.planner-step-title {
+    flex: 1; min-width: 0; color: var(--text-main);
+    font-size: 11px; line-height: 1.4; overflow-wrap: anywhere;
+}
+.planner-step-badge { max-width: 45%; }
+.planner-step-error, .planner-step-result { margin: 0; overflow-wrap: anywhere; }
+.planner-step-error { color: var(--text-main); font-size: 10.5px; line-height: 1.45; }
+.planner-evidence { display: flex; flex-direction: column; gap: 2px; padding-left: 25px; }
+.planner-criteria {
+    margin: 0; padding: 0; list-style: none;
+    color: var(--text-dim); font-size: 9.5px; line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.planner-criteria .is-fail { color: var(--text-main); font-weight: 600; }
+.planner-steers { display: flex; flex-direction: column; gap: 3px; }
+.planner-steers p { margin: 0; }
+.planner-steer-row > .routine-input { flex: 1 1 150px; }
+@media (max-width: 420px) {
+    .planner-head, .planner-step-head { flex-wrap: wrap; }
+    .planner-badge, .planner-step-badge { max-width: 100%; }
+    .planner-steer-row .set-btn { flex: 1 1 auto; }
+    .planner-evidence { padding-left: 0; }
+}
+
 /* Microinterações discretas, respeitando quem prefere menos movimento */
 .set-btn, .qa, .history-rerun, .routine-remove { transition: background 150ms ease, color 150ms ease, border-color 150ms ease; }
 .set-btn:active, .qa:active, .panel-tab:active { transform: translateY(1px); }

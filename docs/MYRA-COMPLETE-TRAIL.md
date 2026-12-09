@@ -101,8 +101,8 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 | Home Assistant (instância/token do utilizador, sensíveis com confirmação) | ✅ testado / 🧪 instância real | `tasks/home_assistant.py`, rotas `/home-assistant/*` |
 | Contexto tela/reunião/documentos/microfone só com permissão expirável | ✅ testado | `tasks/context_sources.py`, rotas `/context/*` |
 | Diagnóstico de suporte sem segredos + modelos de issue | ✅ testado | `tasks/support.py`, `/support/diagnostic`, `.github/ISSUE_TEMPLATE/` |
-| Planejador geral de tarefas complexas | ✅ testado / 🧪 horas reais | `tasks/general_planner.py`, `POST /planner`: objetivo livre → passos verificáveis, escopos, checkpoints, steering, interrupção/retomada, aprovações, evidência por passo; painel Objetivos |
-| Documentos locais com preview | ✅ testado | `tasks/local_documents.py`, `/documents*`: apresentação HTML, planilha CSV+HTML, documento HTML/MD, confinados, sem PPTX/XLSX/DOCX binários |
+| Planejador geral de tarefas complexas | ✅ testado / 🧪 horas reais | `tasks/general_planner.py`, `POST /planner`: objetivo livre → passos verificáveis, escopos, checkpoints, steering, interrupção/retomada, aprovações, evidência por passo; painel ao vivo em Plataforma>Objetivos (passos/checkpoints/evidência, orientar/interromper, aprovar com id real, polling estado real) |
+| Documentos locais com preview | ✅ testado | `tasks/local_documents.py`, `/documents*`: PPTX/XLSX/DOCX binários reais OOXML só stdlib + HTML/CSV/MD, confinados, preview na conversa; validado LibreOffice/leitores OOXML, 🧪 PowerPoint/Excel/Word reais |
 | Tarefa complexa local verificada (loja celulares/tablets sem publicar) | ✅ testado / 🧪 horas reais | `tasks/long_task.py`, `/long-task/loja-local`: workspace confinado, checkpoints, steering, interrupção/retomada, conclusão só com verificação |
 
 ### 3.2 Navegador, web e YouTube
