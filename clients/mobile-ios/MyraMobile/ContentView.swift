@@ -90,6 +90,15 @@ struct ContentView: View {
                 Text("O token fica no Keychain do iPhone. Use HTTPS; nao compartilhe o token.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                if api.isConfigured {
+                    Button(role: .destructive) {
+                        api.disconnect()
+                        token = ""
+                    } label: {
+                        Label("Desconectar e apagar token", systemImage: "trash")
+                    }
+                    .font(.footnote)
+                }
             }
         }
         .padding()

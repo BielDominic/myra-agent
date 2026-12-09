@@ -12,7 +12,7 @@
 > Última atualização: 2026-12-09 · Versão da Myra: **0.2.0**
 > (`tasks/version.py` é a fonte única da versão) · Branch de trabalho:
 > `novas-funcoes` · Fase 0 mergeada na `main` via PR #9 (`cf785d5`);
-> continuação mergeada via PR #10 (`00ac9248`), PR #11 (`d1b507e`), PR #12 e PR #13.
+> continuação mergeada via PR #10 (`00ac9248`), PR #11 (`d1b507e`), PR #12, PR #13 e PR #14 (`86140959`).
 
 ## Legenda de estado
 
@@ -101,6 +101,8 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 | Home Assistant (instância/token do utilizador, sensíveis com confirmação) | ✅ testado / 🧪 instância real | `tasks/home_assistant.py`, rotas `/home-assistant/*` |
 | Contexto tela/reunião/documentos/microfone só com permissão expirável | ✅ testado | `tasks/context_sources.py`, rotas `/context/*` |
 | Diagnóstico de suporte sem segredos + modelos de issue | ✅ testado | `tasks/support.py`, `/support/diagnostic`, `.github/ISSUE_TEMPLATE/` |
+| Planejador geral de tarefas complexas | ✅ testado / 🧪 horas reais | `tasks/general_planner.py`, `POST /planner`: objetivo livre → passos verificáveis, escopos, checkpoints, steering, interrupção/retomada, aprovações, evidência por passo; painel Objetivos |
+| Documentos locais com preview | ✅ testado | `tasks/local_documents.py`, `/documents*`: apresentação HTML, planilha CSV+HTML, documento HTML/MD, confinados, sem PPTX/XLSX/DOCX binários |
 | Tarefa complexa local verificada (loja celulares/tablets sem publicar) | ✅ testado / 🧪 horas reais | `tasks/long_task.py`, `/long-task/loja-local`: workspace confinado, checkpoints, steering, interrupção/retomada, conclusão só com verificação |
 
 ### 3.2 Navegador, web e YouTube
@@ -495,3 +497,9 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   (loja sem publicar), modularização `tasks/routes_phases.py` com
   paridade, release preparada (`scripts/prepare_release.py`), canal de
   atualização padrão `main`, evals com 10 tarefas.
+- [x] Pós-PR #14: suíte completa rerodada verde (1283 passed) após
+  regeneração das boas-vindas; planejador geral sobre o executor
+  determinístico, documentos locais com preview na conversa,
+  Telegram/iOS hardening, modularização `tasks/routes_media.py` com
+  paridade, evals 13 tarefas. Suíte **1341 passed, 0 failed**
+  (15 skipped, 60 xfailed).

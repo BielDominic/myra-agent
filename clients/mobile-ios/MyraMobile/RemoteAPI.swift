@@ -64,6 +64,12 @@ final class RemoteAPI: ObservableObject {
     @Published var errorMessage: String?
 
     private static let baseURLKey = "myra.remote.baseURL"
+    // Sem redirect: o Bearer nunca é reenviado para outro destino.
+    private let session = URLSession(
+        configuration: .ephemeral,
+        delegate: NoRedirectDelegate(),
+        delegateQueue: nil
+    )
 
     init() {
         self.baseURL = UserDefaults.standard.string(forKey: Self.baseURLKey) ?? ""
@@ -82,7 +88,9 @@ final class RemoteAPI: ObservableObject {
               let host = components.host,
               !host.isEmpty,
               components.query == nil,
-              components.fragment == nil else {
+              components.fragment == nil,
+              components.user == nil,
+              components.password == nil else {
             throw MyraRemoteError.invalidURL
         }
         let isLoopback = ["localhost", "127.0.0.1", "::1"].contains(host.lowercased())
@@ -134,6 +142,15 @@ final class RemoteAPI: ObservableObject {
         }
     }
 
+    /// Apaga token do Keychain e a URL salva (revogação no aparelho).
+    func disconnect() {
+        KeychainTokenStore.delete()
+        baseURL = ""
+        status = nil
+        errorMessage = nil
+        UserDefaults.standard.removeObject(forKey: Self.baseURLKey)
+    }
+
     func cancelTask() async {
         guard isConfigured, !isBusy else { return }
         isBusy = true
@@ -171,7 +188,7 @@ final class RemoteAPI: ObservableObject {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         }
 
-        let (data, response) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse else {
             throw MyraRemoteError.http(-1, "Resposta de rede invalida.")
         }
@@ -214,16 +231,44 @@ private enum KeychainTokenStore {
             kSecAttrAccount as String: account
         ]
         let data = Data(token.utf8)
-        let update: [String: Any] = [kSecValueData as String: data]
+        let update: [String: Any] = [
+            kSecValueData as String: data,
+            kSecAttrAccessible as String: kSecAttrAccessibleWhenUnlockedThisDeviceOnly,
+            kSecAttrSynchronizable as String: false
+        ]
         let status = SecItemUpdate(key as CFDictionary, update as CFDictionary)
         if status == errSecItemNotFound {
             var add = key
             add[kSecValueData as String] = data
             add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+            add[kSecAttrSynchronizable as String] = false
             let addStatus = SecItemAdd(add as CFDictionary, nil)
             guard addStatus == errSecSuccess else { throw MyraRemoteError.keychain(addStatus) }
         } else if status != errSecSuccess {
             throw MyraRemoteError.keychain(status)
         }
+    }
+}
+
+private extension KeychainTokenStore {
+    static func delete() {
+        let key: [String: Any] = [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: service,
+            kSecAttrAccount as String: account
+        ]
+        SecItemDelete(key as CFDictionary)
+    }
+}
+
+private final class NoRedirectDelegate: NSObject, URLSessionTaskDelegate {
+    func urlSession(
+        _ session: URLSession,
+        task: URLSessionTask,
+        willPerformHTTPRedirection response: HTTPURLResponse,
+        newRequest request: URLRequest,
+        completionHandler: @escaping (URLRequest?) -> Void
+    ) {
+        completionHandler(nil)
     }
 }

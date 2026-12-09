@@ -51,6 +51,22 @@ FAST_CHAT_MODEL = "qwen2.5:3b-instruct-q5_K_M"
 MAX_CHAT_TOKENS = 350
 
 
+def _url_segura(url: str, padrao: str) -> str:
+    """HTTPS, ou HTTP só em loopback: token/bearer nunca em texto claro
+    para host remoto (env mal configurado cai no padrão local)."""
+    from urllib.parse import urlparse
+    try:
+        partes = urlparse(str(url or "").strip())
+    except ValueError:
+        return padrao
+    host = (partes.hostname or "").lower()
+    if partes.scheme == "https" and host:
+        return str(url).strip().rstrip("/")
+    if partes.scheme == "http" and host in {"127.0.0.1", "localhost", "::1"}:
+        return str(url).strip().rstrip("/")
+    return padrao
+
+
 class TelegramBot:
     def __init__(
         self,
@@ -62,8 +78,8 @@ class TelegramBot:
     ):
         self.token = (token or "").strip()
         self.allowed_chat_ids = {str(value).strip() for value in (allowed_chat_ids or set()) if str(value).strip()}
-        self.agent_url = agent_url.rstrip("/")
-        self.api_base = api_base.rstrip("/")
+        self.agent_url = _url_segura(agent_url, DEFAULT_AGENT_URL)
+        self.api_base = _url_segura(api_base, "https://api.telegram.org")
         self.http = http or requests.Session()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
@@ -172,18 +188,14 @@ class TelegramBot:
         """Troca token/allowlist em quente (assistente guiado/revogar)."""
         self.stop()
         self.token = str(token or "").strip()
-        self.allowed_chat_ids = {str(c) for c in (allowed_chat_ids or set())}
+        self.allowed_chat_ids = {str(c).strip() for c in (allowed_chat_ids or set()) if str(c).strip()}
 
     def test_connection(self, token=None) -> str:
-        """getMe real; devolve @username ou levanta."""
-        anterior = self.token
-        if token:
-            self.token = str(token).strip()
-        try:
-            payload = self._telegram("getMe")
-            return (payload.get("result") or {}).get("username")
-        finally:
-            self.token = anterior
+        """getMe real; devolve @username ou levanta. Não troca self.token:
+        o polling em curso nunca usa o token candidato."""
+        payload = self._telegram(
+            "getMe", token=str(token).strip() if token else None)
+        return (payload.get("result") or {}).get("username")
 
     @property
     def configured(self) -> bool:
@@ -200,7 +212,9 @@ class TelegramBot:
             "running": self.running,
             "allowed_chat_count": len(self.allowed_chat_ids),
             "task_command_running": self._task_running,
-            "last_error": self._last_error,
+            "last_error": (self._last_error.replace(self.token, "***")
+                           if self._last_error and self.token
+                           else self._last_error),
             "transport": "long_polling",
         }
 
@@ -224,13 +238,23 @@ class TelegramBot:
             thread.join(timeout=2.0)
         return {"status": "ok", "result": "Parada solicitada."}
 
-    def _telegram(self, method: str, *, params=None, data=None, files=None, timeout=15) -> dict:
-        url = f"{self.api_base}/bot{self.token}/{method}"
-        response = self.http.post(url, data=data, files=files, timeout=timeout) if files else (
-            self.http.get(url, params=params, timeout=timeout) if params is not None
-            else self.http.post(url, json=data or {}, timeout=timeout)
-        )
-        response.raise_for_status()
+    def _telegram(self, method: str, *, params=None, data=None, files=None,
+                  timeout=15, token: str | None = None) -> dict:
+        # A URL contém o token: nenhuma exceção daqui pode carregá-la
+        # (requests inclui a URL na mensagem de HTTPError).
+        url = f"{self.api_base}/bot{token or self.token}/{method}"
+        try:
+            response = self.http.post(url, data=data, files=files, timeout=timeout) if files else (
+                self.http.get(url, params=params, timeout=timeout) if params is not None
+                else self.http.post(url, json=data or {}, timeout=timeout)
+            )
+            response.raise_for_status()
+        except requests.exceptions.HTTPError as exc:
+            status = getattr(getattr(exc, "response", None), "status_code", "?")
+            raise RuntimeError(f"Telegram HTTP {status} em {method}.") from None
+        except requests.exceptions.RequestException as exc:
+            raise RuntimeError(
+                f"Telegram inacessivel em {method} ({type(exc).__name__}).") from None
         payload = response.json()
         if not payload.get("ok"):
             raise RuntimeError("Telegram API recusou a operacao.")
@@ -624,6 +648,17 @@ class TelegramBot:
             daemon=True,
         ).start()
 
+    @staticmethod
+    def _conversa_privada_do_dono(chat: dict, remetente: dict | None) -> bool:
+        """Allowlist é por conta, não por grupo: chat de grupo/canal ou
+        remetente diferente do chat privado nunca comanda a Myra.
+        Updates sem type/from (testes/legado) seguem o caminho antigo."""
+        tipo = str((chat or {}).get("type") or "private").lower()
+        if tipo != "private":
+            return False
+        remetente_id = str((remetente or {}).get("id") or "")
+        return not remetente_id or remetente_id == str((chat or {}).get("id", ""))
+
     def handle_update(self, update: dict) -> None:
         callback = update.get("callback_query")
         if isinstance(callback, dict):
@@ -633,6 +668,8 @@ class TelegramBot:
             callback_id = str(callback.get("id", ""))
             data = str(callback.get("data") or "")
             if not chat_id or chat_id not in self.allowed_chat_ids:
+                return
+            if not self._conversa_privada_do_dono(chat, callback.get("from")):
                 return
             if data.startswith("model:"):
                 model_name = data[len("model:"):]
@@ -647,13 +684,16 @@ class TelegramBot:
                 self._send_message(chat_id, result)
             return
 
-        message = update.get("message") or update.get("edited_message")
+        # edited_message ignorado: editar uma mensagem antiga não reexecuta comando.
+        message = update.get("message")
         if not isinstance(message, dict):
             return
         chat = message.get("chat") or {}
         chat_id = str(chat.get("id", ""))
         text = str(message.get("text") or "").strip()
         if not chat_id:
+            return
+        if not self._conversa_privada_do_dono(chat, message.get("from")):
             return
         if chat_id not in self.allowed_chat_ids:
             # Padrão: ninguém além do dono pareado usa. Terceiros são
@@ -933,16 +973,9 @@ class TelegramBot:
                     except Exception as exc:
                         self._last_error = f"update: {type(exc).__name__}"
                     self._offset = max(self._offset, int(update.get("update_id", 0)) + 1)
-            except requests.exceptions.HTTPError as exc:
-                response = exc.response
-                status = getattr(response, "status_code", "unknown")
-                try:
-                    payload = response.json() if response is not None else {}
-                    detail = str(payload.get("description", ""))[:120] if isinstance(payload, dict) else ""
-                except Exception:
-                    detail = ""
-                suffix = f" {detail}" if detail else ""
-                self._last_error = f"polling: HTTP {status}{suffix}"[:180]
+            except RuntimeError as exc:
+                # Mensagem já sanitizada (sem URL/token) por _telegram.
+                self._last_error = f"polling: {exc}"[:180]
                 self._stop_event.wait(3)
             except Exception as exc:
                 self._last_error = f"polling: {type(exc).__name__}"
