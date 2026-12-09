@@ -100,8 +100,24 @@ def ollama_pull(model):
     return {"modelo": str(model), "status": last.get("status") or "concluído"}
 
 
+def _vault_path(vault=None):
+    if vault:
+        return Path(vault).expanduser()
+    env = os.environ.get("MYRA_OBSIDIAN_VAULT", "").strip()
+    if env:
+        return Path(env).expanduser()
+    try:
+        from tasks import user_data
+        saved = str(user_data.load_settings().get("obsidian_vault") or "").strip()
+        if saved:
+            return Path(saved).expanduser()
+    except Exception:
+        pass
+    return Path("")
+
+
 def local_notes_search(query, vault=None, limit=10):
-    root = Path(vault or os.environ.get("MYRA_OBSIDIAN_VAULT", "")).expanduser()
+    root = _vault_path(vault)
     if not str(root) or not root.is_dir():
         return {"status": "erro",
                 "result": "vault de notas não configurado (MYRA_OBSIDIAN_VAULT)"}
@@ -140,6 +156,14 @@ def home_assistant_status():
     url = os.environ.get("MYRA_HOME_ASSISTANT_URL", "").strip().rstrip("/")
     token = os.environ.get("MYRA_HOME_ASSISTANT_TOKEN", "").strip()
     if not url or not token:
+        try:
+            from tasks import home_assistant as _ha
+            cfg = _ha._load()
+            url = url or str(cfg.get("base_url") or "").rstrip("/")
+            token = token or str(cfg.get("token") or "")
+        except Exception:
+            pass
+    if not url or not token:
         return {"conectado": False,
                 "motivo": "configure MYRA_HOME_ASSISTANT_URL e MYRA_HOME_ASSISTANT_TOKEN"}
     req = urllib.request.Request(url + "/api/", headers={
@@ -169,7 +193,7 @@ def connectors_status():
     status["rss"] = {"conectado": True, "motivo": "feeds públicos, sem chave"}
     status["wikipedia"] = {"conectado": True, "motivo": "API pública, sem chave"}
     status["openstreetmap"] = {"conectado": True, "motivo": "Nominatim público, sem chave"}
-    status["obsidian"] = {"conectado": bool(os.environ.get("MYRA_OBSIDIAN_VAULT")),
+    status["obsidian"] = {"conectado": _vault_path().is_dir(),
                           "motivo": "requer MYRA_OBSIDIAN_VAULT"}
     status["google_calendar_drive"] = {
         "conectado": False,

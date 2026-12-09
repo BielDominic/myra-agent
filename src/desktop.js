@@ -212,16 +212,27 @@
     parent.append(card);
   }
   async function installCatalogPlugin(plugin,button){
-    if(plugin.installed)return;
+    if(plugin.estado==="pronto")return;
     const scopes=plugin.scopes||[];
     if(!window.confirm("Instalar "+(plugin.title||plugin.name)+"? Permissões: "+(scopes.join(", ")||"nenhuma")+". Gratuito e local. Só fica pronto se o teste real passar."))return;
     button.disabled=true;button.textContent="Instalando...";
     const status=$("plugin-source-status");
     try{
-      const r=await fetch(API+"/plugins/"+encodeURIComponent(plugin.name)+"/install-oneclick",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({granted_scopes:scopes,origem:"plataforma"}),signal:AbortSignal.timeout(30000)});
+      const r=await fetch(API+"/plugins/"+encodeURIComponent(plugin.id||plugin.name)+"/install-oneclick",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({granted_scopes:scopes,origem:"plataforma"}),signal:AbortSignal.timeout(30000)});
       const data=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(data.result||data.detail||"Falha na instalação.");
-      status.textContent="Instalação iniciada; acompanhe em Atividades. Só aparece como pronto após o teste real.";
+      status.textContent="Instalando e testando de verdade…";
+      const jobId=data.job&&data.job.id;
+      for(let i=0;i<120&&jobId;i++){
+        await new Promise(r=>setTimeout(r,1500));
+        const jd=await (await fetch(API+"/plugins/install-jobs/"+encodeURIComponent(jobId))).json().catch(()=>({}));
+        const job=jd.job||{};
+        if(job.passo_atual)status.textContent=(job.passo_atual.pt||job.passo_atual)+"";
+        if(job.estado==="pronto"){status.textContent=(job.passo_atual&&job.passo_atual.pt)||"Pronto e testado.";break}
+        if(job.estado==="precisa_voce"||job.estado==="falhou"){
+          status.textContent=((job.erro&&job.erro.pt)||"A instalação não concluiu.")+" Toque em Instalar para tentar de novo.";
+          button.disabled=false;button.textContent="Instalar";break}
+      }
       const host=$("plugin-installed-list");if(host)host.dataset.loaded="false";
       await refreshInstalledPlugins();await renderPlugins();
     }catch(error){status.textContent="Falha na instalação: "+error.message;button.disabled=false;button.textContent="Instalar"}
@@ -233,17 +244,17 @@
     try{
       const response=await fetch(API+"/plugins/catalog",{cache:"no-store",signal:AbortSignal.timeout(7000)});
       const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Biblioteca MYRA indisponível.");
-      const entries=(Array.isArray(data.catalog)?data.catalog:[]).map(p=>({...p,id:p.name,name:p.title||p.name,type:p.category||"plugin",status:p.pronto?"native":"available",installable:!p.installed,source:(p.license||"gratuito")+" · permissões: "+((p.scopes||[]).join(", ")||"nenhuma")+((p.precisa||[]).length?" · precisa: "+p.precisa.map(d=>d.tipo).join(", "):"")}));host.replaceChildren();
-      const filtered=entries.filter(p=>(category==="all"||p.category===category)&&[p.name,p.description,p.type,p.category].join(" ").toLowerCase().includes(query));
+      const entries=(Array.isArray(data.catalog)?data.catalog:[]).map(p=>({...p,id:p.name,name:p.title||p.name,type:p.category||"plugin",status:p.pronto?"native":"available",installable:true,source:(p.license||"gratuito")+" · permissões: "+((p.scopes||[]).join(", ")||"nenhuma")+((p.precisa||[]).length?" · precisa: "+p.precisa.map(d=>d.tipo).join(", "):"")}));host.replaceChildren();
+      const catMap={development:["desenvolvimento"],design:["mídia","design"],research:["conhecimento","informação","mapas"],automation:["sistema","casa","monitores"],productivity:["redes sociais","vídeo","modelos"]};const filtered=entries.filter(p=>(category==="all"||(catMap[category]||[category]).includes(p.category))&&[p.name,p.description,p.type,p.category].join(" ").toLowerCase().includes(query));
       if(!filtered.length){const empty=document.createElement("p");empty.className="muted-note";empty.textContent="Nenhuma extensão encontrada nesta categoria.";host.append(empty)}
       filtered.forEach(p=>{
         const card=document.createElement("article");card.className="plugin-card";
-        const top=document.createElement("div");top.className="plugin-card-top";const type=document.createElement("span");type.textContent=String(p.type||"plugin").toUpperCase();const state=document.createElement("span");state.className="plugin-state "+(p.status==="native"?"native":p.status==="available"?"available":"planned");state.textContent=p.installed?(p.enabled?"ATIVO":"INSTALADO"):p.status==="native"?"NATIVO":p.installable?"PRONTO PARA INSTALAR":"EM DESENVOLVIMENTO";top.append(type,state);
+        const top=document.createElement("div");top.className="plugin-card-top";const type=document.createElement("span");type.textContent=String(p.type||"plugin").toUpperCase();const state=document.createElement("span");state.className="plugin-state "+(p.status==="native"?"native":p.status==="available"?"available":"planned");state.textContent={pronto:"PRONTO ✓",configurado:"CONFIGURADO",instalado:"INSTALADO",precisa_voce:"PRECISA DE VOCÊ",erro:"ERRO",nao_instalado:"PRONTO PARA INSTALAR"}[p.estado]||(p.installed?"INSTALADO":"PRONTO PARA INSTALAR");top.append(type,state);
         const name=document.createElement("h3");name.textContent=p.name||p.id;const desc=document.createElement("p");desc.textContent=p.description||"Sem descrição.";
         const actions=document.createElement("div");actions.className="plugin-card-actions";
         const source=document.createElement("small");source.textContent=p.source||"Componente interno da MYRA";actions.append(source);
         if(p.installable){
-          const install=document.createElement("button");install.type="button";install.className=p.installed?"soft-button":"primary-button";install.textContent=p.installed?"Já instalado":"Instalar";install.disabled=Boolean(p.installed);install.addEventListener("click",()=>installCatalogPlugin(p,install));actions.append(install);
+          const install=document.createElement("button");install.type="button";install.className=p.installed?"soft-button":"primary-button";install.textContent=p.estado==="pronto"?"Já instalado ✓":p.installed?"Corrigir / ativar":"Instalar";install.disabled=p.estado==="pronto";install.addEventListener("click",()=>installCatalogPlugin(p,install));actions.append(install);
         }else if(p.status==="native"){
           const native=document.createElement("small");native.className="plugin-state native";native.textContent="Disponível no chat";actions.append(native);
         }
@@ -415,12 +426,12 @@
     const settings=$("settings-button");if(settings)settings.innerHTML=iconSvg("settings");
   }
   function setBusy(v){busy=Boolean(v);const indicator=$("typing");if(indicator){indicator.hidden=!busy;indicator.style.display=busy?"flex":"none";indicator.setAttribute("aria-hidden",String(!busy));}const send=$("send-button");if(send){send.classList.toggle("is-stop",busy);send.disabled=busy?stopRequested:!$("message-input").value.trim();send.title=busy?"Interromper tarefa atual":"Enviar mensagem";send.setAttribute("aria-label",busy?"Interromper tarefa atual":"Enviar mensagem");send.innerHTML=busy?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\" fill=\"currentColor\"/></svg>":"?";}$("message-input").disabled=false;$("mode-toggle").disabled=false;$("message-input").placeholder=busy?"MYRA trabalhando ? envie outra mensagem para a fila...":(executionMode?"Descreva o que a MYRA deve executar...":"O que vamos construir hoje?")}
-  async function setChatActivity(active){try{const r=await fetch(API+"/chat_activity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:Boolean(active)})});if(!r.ok)throw new Error("HTTP "+r.status)}catch(e){console.warn("[WIDGET CHAT ACTIVITY]",e)}}
+  async function setChatActivity(active,extra={}){try{const r=await fetch(API+"/chat_activity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:Boolean(active),...extra})});if(!r.ok)throw new Error("HTTP "+r.status)}catch(e){console.warn("[WIDGET CHAT ACTIVITY]",e)}}
   const WIDGET_VISIBILITY_REPAIR_KEY="myra-widget-visibility-repaired-v1";
   // Widget abre por padrão junto da plataforma; o botão no topo
   // oculta/ativa e a preferência fica salva.
   let widgetVisible=true; // abrir plataforma restaura conforme autostart; localStorage antigo não prende oculto
-  function updateWidgetVisibilityButton(){const b=$("widget-visibility-toggle");if(!b)return;b.setAttribute("aria-pressed",String(widgetVisible));b.setAttribute("aria-label",widgetVisible?"Ocultar widget":"Mostrar widget");b.title=widgetVisible?"Ocultar widget":"Mostrar widget";b.innerHTML='Widget '+(widgetVisible?'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12s3.4-6 9.5-6 9.5 6 9.5 6-3.4 6-9.5 6-9.5-6-9.5-6Z" fill="none" stroke="currentColor" stroke-width="1.7"/><circle cx="12" cy="12" r="2.8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>':'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 3 18 18M10.6 6.2A10.8 10.8 0 0 1 12 6c6.1 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.2 6.3C3.8 8 2.5 12 2.5 12s3.4 6 9.5 6c1 0 1.9-.2 2.7-.5" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>'); }
+  function updateWidgetVisibilityButton(){const b=$("widget-visibility-toggle");if(!b)return;b.setAttribute("aria-pressed",String(widgetVisible));b.setAttribute("aria-checked",String(widgetVisible));b.setAttribute("aria-label",widgetVisible?"Ocultar widget":"Mostrar widget");b.title=widgetVisible?"Widget ligado — clique para ocultar":"Widget desligado — clique para mostrar";b.innerHTML='<span>'+(widgetVisible?"Widget ligado":"Widget desligado")+'</span><span class="widget-switch" aria-hidden="true"></span>'; }
   async function applyWidgetVisibility(visible){if(!window.__TAURI__?.core?.invoke)throw new Error("Controle nativo disponível apenas no aplicativo MYRA.");try{const actual=await window.__TAURI__.core.invoke("set_widget_visible",{visible});widgetVisible=actual!==false;localStorage.setItem("myra-widget-visible",String(widgetVisible));updateWidgetVisibilityButton();return widgetVisible}catch(error){updateWidgetVisibilityButton();console.error("[WIDGET VISIBILITY]",error);throw error}}
   async function toggleWidgetVisibility(){try{const actual=window.__TAURI__?.core?.invoke?await window.__TAURI__.core.invoke("get_widget_visible"):widgetVisible;await applyWidgetVisibility(!actual)}catch(error){const b=$("widget-visibility-toggle");if(b)b.title="Não foi possível alterar o widget: "+error.message}}
   async function syncNativeWidgetVisibility(){try{if(window.__TAURI__?.core?.invoke){widgetVisible=!!(await window.__TAURI__.core.invoke("get_widget_visible"));localStorage.setItem("myra-widget-visible",String(widgetVisible));updateWidgetVisibilityButton()}}catch(_){}}
@@ -800,7 +811,7 @@
     if(activeId===c.id){$("welcome").hidden=true;appendMessage("user",content,true,sentAt)}setBusy(true);
     save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
     try{
-      await setChatActivity(true);let answer;
+      await setChatActivity(true,{objetivo:displayContent.slice(0,500),task_mode:Boolean(taskMode)});let answer;
       if(taskMode){
         const directSite=resolveDirectWebUrl(displayContent);
         if(directSite){
@@ -830,10 +841,10 @@
     }catch(e){
       const failure=(stopRequested||e?.name==="AbortError")?"Tarefa interrompida por voc?.":("N?o consegui concluir. "+(e?.name==="TimeoutError"?"O modelo demorou mais de 120 segundos. Verifique o modelo local e tente novamente.":(e?.message||"Verifique o backend local.")));
       const failedAt=Date.now();c.messages.push({role:"assistant",content:failure,createdAt:failedAt});c.updatedAt=failedAt;if(activeId===c.id)appendMessage("assistant",failure,true,failedAt);save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
-      console.error("[MYRA CHAT]",e);
+      window.__myraChatFailure=failure;console.error("[MYRA CHAT]",e);
     }finally{
       await refreshToolApproval();
-      await setChatActivity(false);activeChatController=null;activeTaskMode=false;stopRequested=false;setBusy(false);refreshTaskStatus();
+      await setChatActivity(false,window.__myraChatFailure?{erro:window.__myraChatFailure}:{resultado:"Resposta enviada na plataforma."});window.__myraChatFailure="";activeChatController=null;activeTaskMode=false;stopRequested=false;setBusy(false);refreshTaskStatus();
       if(messageQueue.length)processQueue();else $("message-input").focus();
     }
   }

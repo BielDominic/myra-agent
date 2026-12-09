@@ -146,6 +146,86 @@ def _esperar(condicao, segundos=90, intervalo=3) -> bool:
     return condicao()
 
 
+
+def _pip_install(pacote):
+    """pip no ambiente da Myra; se sem permissão (ex.: Program Files no
+    Windows), tenta --user em vez de falhar."""
+    out = subprocess.run(
+        [sys.executable, "-m", "pip", "install",
+         "--disable-pip-version-check", pacote],
+        capture_output=True, text=True, timeout=1200)
+    if out.returncode != 0:
+        out2 = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--user",
+             "--disable-pip-version-check", pacote],
+            capture_output=True, text=True, timeout=1200)
+        if out2.returncode == 0:
+            return out2
+    return out
+
+
+def _dep_estado(dep):
+    """Detecção leve (sem rede longa) de uma dependência já existente."""
+    tipo = dep.get("tipo")
+    if tipo == "python":
+        modulo = dep.get("modulo") or dep.get("pacote")
+        return {"tipo": tipo, "ok": _importavel(modulo),
+                "detalhe": dep.get("pacote")}
+    if tipo == "ffmpeg":
+        return {"tipo": tipo, "ok": bool(shutil.which("ffmpeg")),
+                "detalhe": shutil.which("ffmpeg") or "ffmpeg"}
+    if tipo == "ollama":
+        instalado = bool(shutil.which("ollama"))
+        return {"tipo": tipo, "ok": instalado, "instalado": instalado,
+                "detalhe": "Ollama detectado" if instalado else "Ollama não detectado"}
+    if tipo == "docker":
+        instalado = bool(shutil.which("docker"))
+        return {"tipo": tipo, "ok": instalado, "instalado": instalado,
+                "detalhe": "Docker detectado" if instalado else "Docker não detectado"}
+    if tipo == "pasta_notas":
+        from tasks import connectors_free
+        vault = connectors_free._vault_path()
+        return {"tipo": tipo, "ok": vault.is_dir(),
+                "detalhe": str(vault) if str(vault) else "pasta de notas"}
+    if tipo == "conta":
+        faltando = []
+        for campo in dep.get("campos") or []:
+            if os.environ.get(campo["env"], "").strip():
+                continue
+            if campo["env"].startswith("MYRA_HOME_ASSISTANT"):
+                try:
+                    from tasks import home_assistant as _ha
+                    cfg = _ha._load()
+                    if cfg.get("base_url") and cfg.get("token"):
+                        continue
+                except Exception:
+                    pass
+            faltando.append(campo["id"])
+        return {"tipo": tipo, "ok": not faltando, "faltando": faltando,
+                "detalhe": "conta ligada" if not faltando else "conta não ligada"}
+    return {"tipo": tipo, "ok": False, "detalhe": "desconhecido"}
+
+
+def detectar(entry, instalado=False, ativado=False):
+    """Estado real do plugin sem instalar nada: pronto / configurado /
+    instalado / precisa_voce / nao_instalado. Só falta o que não existe."""
+    deps = [_dep_estado(d) for d in entry.get("dependencias") or []]
+    falta_conta = any(d["tipo"] == "conta" and not d["ok"] for d in deps)
+    tudo_ok = all(d["ok"] for d in deps)
+    if instalado and ativado and tudo_ok:
+        estado = "pronto"
+    elif falta_conta:
+        estado = "precisa_voce"
+    elif tudo_ok and deps:
+        estado = "configurado"
+    elif instalado:
+        estado = "instalado"
+    else:
+        estado = "nao_instalado"
+    return {"estado": estado, "instalado": bool(instalado),
+            "ativado": bool(ativado), "dependencias": deps,
+            "falta": [d["tipo"] for d in deps if not d["ok"]]}
+
 # ------------------------------------------------------------- healthcheck
 def healthcheck(entry: dict) -> dict:
     """Teste real do plugin. Só 'pronto' quando isto passa."""
@@ -233,10 +313,7 @@ def _resolver_dependencia(dep, job, hub, task_id, instalados_agora):
         _passo(job, hub, task_id, f"Baixando {pacote}…",
                f"Downloading {pacote}…")
         antes = _pip_instalados()
-        out = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check",
-             pacote],
-            capture_output=True, text=True, timeout=1200)
+        out = _pip_install(pacote)
         importlib.invalidate_caches()
         if out.returncode != 0 or not _importavel(modulo):
             raise _FalhaInstalacao(
@@ -317,20 +394,29 @@ def _resolver_dependencia(dep, job, hub, task_id, instalados_agora):
                "Downloading ffmpeg (video)…")
         # imageio-ffmpeg traz um binário pronto via pip: sem terminal.
         antes = _pip_instalados()
-        out = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "imageio-ffmpeg"],
-            capture_output=True, text=True, timeout=600)
+        out = _pip_install("imageio-ffmpeg")
         importlib.invalidate_caches()
         if out.returncode == 0:
             try:
                 import imageio_ffmpeg
                 exe = imageio_ffmpeg.get_ffmpeg_exe()
-                pasta = Path(sys.executable).parent
-                destino = pasta / ("ffmpeg.exe" if os.name == "nt" else "ffmpeg")
-                if not destino.exists():
-                    shutil.copy(exe, destino)
-                    destino.chmod(0o755)
-                os.environ["PATH"] = str(pasta) + os.pathsep + os.environ["PATH"]
+                nome_exe = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+                candidatos = [Path(sys.executable).parent]
+                base = os.environ.get("LOCALAPPDATA", "").strip()
+                candidatos.append((Path(base) / "Myra" / "bin") if base
+                                  else Path.home() / ".local" / "share" / "myra" / "bin")
+                for pasta in candidatos:
+                    try:
+                        pasta.mkdir(parents=True, exist_ok=True)
+                        destino = pasta / nome_exe
+                        if not destino.exists():
+                            shutil.copy(exe, destino)
+                            destino.chmod(0o755)
+                        if str(pasta) not in os.environ.get("PATH", ""):
+                            os.environ["PATH"] = str(pasta) + os.pathsep + os.environ.get("PATH", "")
+                        break
+                    except OSError:
+                        continue
             except Exception:
                 pass
         if not shutil.which("ffmpeg"):
@@ -349,6 +435,8 @@ def _resolver_dependencia(dep, job, hub, task_id, instalados_agora):
                    "Notes folder found.", "ok")
             return
         destino = Path.home() / "Documents" / "Myra Notas"
+        if not destino.parent.is_dir():
+            destino = Path.home() / "Myra Notas"
         destino.mkdir(parents=True, exist_ok=True)
         os.environ["MYRA_OBSIDIAN_VAULT"] = str(destino)
         try:
@@ -378,18 +466,25 @@ def _resolver_dependencia(dep, job, hub, task_id, instalados_agora):
                 acao={"tipo": "configurar",
                       "campos": [c["id"] for c in faltando],
                       "url": dep.get("url")})
+        if os.environ.get("MYRA_HOME_ASSISTANT_URL") and os.environ.get("MYRA_HOME_ASSISTANT_TOKEN"):
+            try:
+                from tasks import home_assistant as _ha
+                _ha.configure(os.environ["MYRA_HOME_ASSISTANT_URL"],
+                              os.environ["MYRA_HOME_ASSISTANT_TOKEN"])
+            except Exception:
+                pass
         _passo(job, hub, task_id, "Conta ligada.", "Account connected.", "ok")
         return
     raise _FalhaInstalacao(f"Dependência desconhecida: {tipo}",
                            f"Unknown dependency: {tipo}")
 
 
-def _rollback(entry, instalados_agora, ja_estava_instalado):
+def _rollback(entry, instalados_agora, ja_estava_instalado, estava_ativado=False):
     """Desfaz a instalação que falhou: nada fica meio-instalado."""
     try:
         if ja_estava_instalado:
             new_features.set_plugin_enabled(
-                entry["name"], False, entry.get("scopes") or [])
+                entry["name"], bool(estava_ativado), entry.get("scopes") or [])
         else:
             conn = new_features._connect()
             try:
@@ -428,9 +523,19 @@ def instalar(entry, granted_scopes, config=None, hub=None,
         task_id = task["task_id"]
         job["task_id"] = task_id
     instalados_agora: list[str] = []
-    ja_instalado = any(p["name"] == entry["name"]
-                       for p in new_features.list_plugins())
+    _existente = next((p for p in new_features.list_plugins()
+                       if p["name"] == entry["name"]), None)
+    ja_instalado = _existente is not None
+    estava_ativado = bool(_existente and _existente.get("enabled"))
     try:
+        if ja_instalado and estava_ativado and healthcheck(entry).get("ok"):
+            job["estado"] = "pronto"
+            job["ja_estava_pronto"] = True
+            job["passo_atual"] = _msg(
+                f"{entry['title']} já estava instalado, configurado e testado — nada foi reinstalado.",
+                f"{entry['title']} was already installed, configured and tested — nothing was reinstalled.")
+            job["terminado_em"] = time.time()
+            return {k: v for k, v in job.items() if k != "config"}
         if not set(entry.get("scopes") or []).issubset(set(granted_scopes or [])):
             raise _FalhaInstalacao(
                 "Faltou confirmar as permissões do plugin.",
@@ -463,7 +568,7 @@ def instalar(entry, granted_scopes, config=None, hub=None,
                           resultado=job["passo_atual"]["pt"],
                           passo_num=job["total_passos"])
     except _FalhaInstalacao as falha:
-        _rollback(entry, instalados_agora, ja_instalado)
+        _rollback(entry, instalados_agora, ja_instalado, estava_ativado)
         job["estado"] = "precisa_voce" if falha.precisa_usuario else "falhou"
         job["erro"] = _msg(falha.pt, falha.en)
         job["acao"] = falha.acao or {"tipo": "tentar_de_novo"}
@@ -472,7 +577,7 @@ def instalar(entry, granted_scopes, config=None, hub=None,
             hub.atualizar(task_id, fase="falhou", tipo="falhou",
                           erro=falha.pt)
     except Exception as exc:  # erro inesperado: claro + rollback
-        _rollback(entry, instalados_agora, ja_instalado)
+        _rollback(entry, instalados_agora, ja_instalado, estava_ativado)
         job["estado"] = "falhou"
         job["erro"] = _msg(
             f"Algo deu errado ({type(exc).__name__}). Desfiz a instalação; "

@@ -299,3 +299,14 @@ Este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/en/1.
 - `e7a5875` — `feat(widget): bloco A (passos, tema, compacto, trava, pausa UI) + cancelamento real de tasks`
 - `7103b03` — `feat(bridge): browser_search_google_visivel + fix polling serializado`
 - `67f47ac` — `fix(offscreen): polling serializado com setTimeout recursivo + guarda pollRunning`
+
+## 2026-12-09 — sincronização widget, toggle, plugins, i18n, navegação, contraste, Spotify/Deezer
+
+- ✅ Chat da plataforma entra no hub de execução (widget reage: pensando→concluída/erro); música com estado/comandos compartilhados plataforma↔widget (`/music/state`, `/music/command`). Testes: `tests/test_widget_live_sync.py`.
+- ✅ Toggle **Widget ligado/desligado** visível no topo (causa: CSS `display:none!important`); clique oculta/ativa sem fechar backend; visível no celular.
+- ✅ Plugins: instalação pelo **id** (antes ia o título e o backend não encontrava — causa da falha), acompanhamento do job até pronto/precisa você/erro, detecção de já instalado/configurado (`pronto/configurado/instalado/precisa_voce/erro`), sem reinstalar o que já está pronto, rollback restaura estado anterior, pip `--user` e ffmpeg em pasta do usuário como fallback Windows, vault/HA persistidos.
+- ✅ i18n: todos os textos estáticos da plataforma com tradução PT/EN (teste falha se faltar), placeholders traduzidos, rótulo Atividades corrigido.
+- ✅ Navegação enxuta: 14→9 itens (Chat, Atividades, Projetos, Code Studio, Música, Integrações, Biblioteca, Automação, Configurações); Ferramentas/Credenciais/Servidores/Modelos/Primeiros passos acessíveis via Integrações, sem perder função.
+- ✅ Contraste modo claro AA (texto/ícones/placeholder/disabled/bordas) + teste automatizado.
+- ✅ **Conectar Spotify/Deezer** visível em Música e Integrações: OAuth da conta própria com passo a passo do app gratuito, callback local com state, testar/desconectar, refresh do token Spotify, estados honestos (Premium/aparelho ativo; Deezer preview 30s). 🧪 Validar com contas reais na máquina do Gabriel.
+- Suíte: 1529 passed + welcome regenerado (2 falhas corrigidas); screenshots em `screenshots/widget-live-sync/` e `screenshots/platform-polish/` (render local, backend mockado — não é validação Windows).

@@ -60,7 +60,7 @@ _DEPS = {
     "wikipedia": [],
     "openstreetmap": [],
     "github-publico": [],
-    "ollama-modelos": [{"tipo": "ollama", "modelo": "qwen2.5:3b-instruct-q5_K_M"}],
+    "ollama-modelos": [{"tipo": "ollama", "modelo": "qwen2.5:3b"}],
     "notas-locais": [{"tipo": "pasta_notas"}],
     "docker-local": [{"tipo": "docker"}],
     "home-assistant": [{"tipo": "conta",
@@ -142,6 +142,15 @@ def catalog(query="", category=None):
         item["installed"] = entry["name"] in installed
         item["enabled"] = bool(installed.get(entry["name"], {}).get("enabled"))
         item["pronto"] = bool(item["installed"] and item["enabled"])
+        try:
+            from tasks import plugin_installer
+            det = plugin_installer.detectar(entry, item["installed"], item["enabled"])
+        except Exception as exc:
+            det = {"estado": "erro", "detalhe": type(exc).__name__, "dependencias": []}
+        item["estado"] = det["estado"]
+        item["deteccao"] = det
+        if det["estado"] == "pronto":
+            item["pronto"] = True
         item["precisa"] = [
             {"tipo": d.get("tipo"),
              "campos": [c["id"] for c in d.get("campos") or []]}

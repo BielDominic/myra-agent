@@ -49,4 +49,44 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .music-source-tab[aria-selected="true"]{background:#fafafa;color:#0a0a0a;font-weight:700}
 #music-results button{min-height:52px;text-align:left}
 
-#widget-visibility-toggle{display:inline-flex;align-items:center;gap:6px;padding:0 12px;font-weight:600}#widget-visibility-toggle svg{width:17px;height:17px}
+#widget-visibility-toggle{display:inline-flex!important;align-items:center;gap:8px;width:auto!important;min-width:132px;padding:0 12px;font-weight:700;flex:0 0 auto}
+#widget-visibility-toggle .widget-switch{position:relative;width:34px;height:19px;border-radius:999px;background:#3a3a40;flex:0 0 34px;transition:background .18s}
+#widget-visibility-toggle .widget-switch::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#fafafa;transition:transform .18s}
+#widget-visibility-toggle[aria-pressed="true"] .widget-switch{background:#fafafa}
+#widget-visibility-toggle[aria-pressed="true"] .widget-switch::after{background:#0a0a0a;transform:translateX(15px)}
+@media(max-width:650px){#widget-visibility-toggle{min-width:118px;padding:0 9px;font-size:12px}}
+@media(max-width:650px){.topbar{height:auto!important;min-height:64px;flex-wrap:wrap}.top-actions{max-width:100%!important;flex-wrap:wrap;justify-content:flex-end}.breadcrumbs{flex:1 1 auto}}
+
+/* Contraste claro/escuro (Gabriel: textos claros ilegíveis no claro) */
+body[data-theme="light"]{--text:#111827;--muted:#374151;--dim:#4b5563;--line:rgba(17,24,39,.28);--line2:rgba(17,24,39,.42);color:#111827}
+body[data-theme="light"] p,body[data-theme="light"] small,body[data-theme="light"] span,
+body[data-theme="light"] label,body[data-theme="light"] li,body[data-theme="light"] td,
+body[data-theme="light"] .muted-note,body[data-theme="light"] .widget-note,
+body[data-theme="light"] .page-heading p,body[data-theme="light"] .integration-card p,
+body[data-theme="light"] .setting-row small,body[data-theme="light"] .surface p{color:#374151}
+body[data-theme="light"] h1,body[data-theme="light"] h2,body[data-theme="light"] h3,
+body[data-theme="light"] strong,body[data-theme="light"] b,body[data-theme="light"] .surface-head{color:#111827}
+body[data-theme="light"] button,body[data-theme="light"] .nav-item,body[data-theme="light"] .soft-button,
+body[data-theme="light"] input,body[data-theme="light"] select,body[data-theme="light"] textarea{color:#111827}
+body[data-theme="light"] input,body[data-theme="light"] select,body[data-theme="light"] textarea,
+body[data-theme="light"] .search-field{background:#fff;border-color:#6b7280}
+body[data-theme="light"] ::placeholder{color:#4b5563;opacity:1}
+body[data-theme="light"] button:disabled,body[data-theme="light"] input:disabled{color:#4b5563;background:#e5e7eb;opacity:1}
+body[data-theme="light"] svg{color:#1f2937;stroke:currentColor}
+body[data-theme="light"] .nav-icon,body[data-theme="light"] .integration-icon,body[data-theme="light"] .resource-icon{color:#111827}
+body[data-theme="light"] .eyebrow,body[data-theme="light"] .page-tag,body[data-theme="light"] .integration-meta,
+body[data-theme="light"] .nav-group-label,body[data-theme="light"] .history-heading{color:#374151}
+body[data-theme="light"] .primary-button{background:#111827;color:#fff}
+body[data-theme="light"] .primary-button *{color:#fff}
+body[data-theme="light"] a{color:#1d4ed8}
+body:not([data-theme="light"]){--muted:#c3c9d6;--dim:#aeb6c6}
+body:not([data-theme="light"]) ::placeholder{color:#aeb6c6;opacity:1}
+/* Conectar Spotify/Deezer */
+.music-connect{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px;margin:12px 0}
+.music-connect-card{border:1px solid var(--line2,var(--line));border-radius:12px;padding:14px}
+.music-connect-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.music-connect-guide{margin-top:10px}
+.music-connect-guide label{display:block;margin:8px 0}
+.music-connect-guide input{display:block;width:100%;margin-top:4px;padding:8px;border-radius:8px}
+
+#music-connect-status{grid-column:1/-1}

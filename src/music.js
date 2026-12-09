@@ -26,6 +26,20 @@
   let fonteAtiva = predominante;
   let abaManual = false; // sem clique em aba, busca é "auto" (fallback)
   let tocandoFonte = '';
+  let donoAtual = '';       // 'widget' | 'plataforma' | 'backend'
+  let faixaAtual = null;
+  let cmdSeq = 0, estadoSeq = -1;
+  const reportar = (item, playing, fonte) => {
+    donoAtual = 'widget'; faixaAtual = item || faixaAtual;
+    return api('/music/state', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ playing, fonte: fonte || item?.fonte || tocandoFonte,
+        titulo: item?.titulo || faixaAtual?.titulo || '',
+        artista: item?.artista || faixaAtual?.artista || '',
+        capa_url: item?.capa_url || '', uri: item?.uri || '',
+        video_id: item?.video_id || item?.id || '',
+        preview_url: item?.preview_url || '', origem: 'widget' }) });
+  };
 
   const setPlaying = (on) => {
     document.body.dataset.musicPlaying = on ? 'on' : 'off';
@@ -65,13 +79,13 @@
     });
   }
 
-  async function tocarYouTube(urlOuId, titulo) {
+  async function tocarYouTube(urlOuId, titulo, item) {
     const r = await api('/music/youtube/embed?autoplay=true&url=' +
       encodeURIComponent(urlOuId));
     if (r.status === 'ok') {
       audio.pause();
       frame.src = r.embed_url; frame.hidden = false;
-      tocandoFonte = 'youtube'; setPlaying(true); expandir(true);
+      tocandoFonte = 'youtube'; setPlaying(true); expandir(true); reportar(item || {titulo: titulo || 'YouTube', video_id: r.video_id}, true, 'youtube');
       state.textContent = '▶ ' + (titulo || 'YouTube') +
         ' (player oficial incorporado)';
     } else state.textContent = r.result || 'Não consegui tocar.';
@@ -79,7 +93,7 @@
   async function controleSpotify(acao, extra) {
     const r = await api('/music/spotify/control', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ acao, ...(extra || {}) }) });
+      body: JSON.stringify({ acao, origem: 'widget', titulo: extra?.titulo || faixaAtual?.titulo || '', artista: extra?.artista || faixaAtual?.artista || '', ...(extra || {}) }) });
     if (r.status === 'ok') {
       if (acao === 'play') { tocandoFonte = 'spotify'; setPlaying(true); }
       if (acao === 'pause') setPlaying(false);
@@ -92,16 +106,16 @@
   }
   function tocarResultado(item) {
     if (item.fonte === 'youtube') {
-      tocarYouTube(item.video_id || item.uri, item.titulo);
+      tocarYouTube(item.video_id || item.uri, item.titulo, item);
     } else if (item.fonte === 'spotify') {
       frame.hidden = true; frame.removeAttribute('src'); audio.pause();
-      controleSpotify('play', { uri: item.uri, titulo: item.titulo });
+      faixaAtual = item; controleSpotify('play', { uri: item.uri, titulo: item.titulo, artista: item.artista });
     } else if (item.fonte === 'deezer') {
       if (item.preview_url) {
         frame.hidden = true; frame.removeAttribute('src');
         audio.src = item.preview_url;
         audio.play().then(() => {
-          tocandoFonte = 'deezer'; setPlaying(true);
+          tocandoFonte = 'deezer'; faixaAtual = item; setPlaying(true); reportar(item, true, 'deezer');
           state.textContent = '▶ ' + item.titulo +
             ' (preview oficial Deezer, 30s)';
         }).catch(() => {
@@ -113,7 +127,11 @@
       }
     }
   }
-  audio.addEventListener('ended', () => setPlaying(false));
+  audio.addEventListener('ended', () => { setPlaying(false);
+    if (donoAtual === 'widget') reportar(faixaAtual, false, 'deezer'); });
+  audio.addEventListener('pause', () => {
+    if (donoAtual === 'widget' && tocandoFonte === 'deezer' && !audio.ended) {
+      setPlaying(false); reportar(faixaAtual, false, 'deezer'); } });
 
   function mostrarResultados(resposta) {
     results.replaceChildren();
@@ -211,7 +229,8 @@
   if (select) select.addEventListener('change', () =>
     definirPredominante(select.value, true));
   box.addEventListener('click', (ev) => {
-    const acao = ev.target.dataset && ev.target.dataset.music;
+    let acao = ev.target.dataset && ev.target.dataset.music;
+    if (acao === 'pause' && document.body.dataset.musicPlaying !== 'on' && donoAtual) acao = 'play';
     if (!acao || acao === 'buscar') return;
     if (acao === 'fechar') { expandir(false); return; }
     if (acao === 'youtube-link') {
@@ -220,10 +239,34 @@
       else state.textContent = 'Cole um link do YouTube ou busque pelo nome.';
       return;
     }
+    if (donoAtual && donoAtual !== 'widget' && tocandoFonte !== 'spotify') {
+      // Música toca na plataforma: comando pelo backend, dono confirma.
+      api('/music/command', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao, destino: donoAtual, origem: 'widget' }) })
+        .then(() => { state.textContent = 'Comando enviado: ' + acao + '.'; });
+      return;
+    }
+    if (acao === 'pause' && tocandoFonte === 'youtube') {
+      frame.contentWindow?.postMessage(JSON.stringify(
+        {event: 'command', func: 'pauseVideo', args: []}), '*');
+      setPlaying(false); reportar(faixaAtual, false, 'youtube');
+      state.textContent = 'YouTube: pausado.';
+      return;
+    }
     if (acao === 'pause' && tocandoFonte === 'deezer' && !audio.paused) {
       audio.pause(); setPlaying(false);
       state.textContent = 'Deezer: pausado.';
       return;
+    }
+    if (acao === 'play' && tocandoFonte === 'youtube') {
+      frame.contentWindow?.postMessage(JSON.stringify(
+        {event: 'command', func: 'playVideo', args: []}), '*');
+      setPlaying(true); reportar(faixaAtual, true, 'youtube'); return;
+    }
+    if (acao === 'play' && tocandoFonte === 'deezer' && audio.src) {
+      audio.play().then(() => { setPlaying(true);
+        reportar(faixaAtual, true, 'deezer'); }); return;
     }
     controleSpotify(acao);
   });
@@ -247,13 +290,46 @@
   api('/music/status').then((s) => {
     if (s && s.spotify) {
       marcarAbas(s);
-      state.textContent = 'Busque pelo nome — predominante: ' +
+      if (!faixaAtual) state.textContent = 'Busque pelo nome — predominante: ' +
         ROTULO[predominante] + ' · Spotify ' +
         (s.spotify.conectado ? 'conectado' : 'desconectado') +
         ' · Deezer ' + (s.deezer.conectado ? 'conectado' : 'desconectado') +
         ' · YouTube pronto';
     }
   });
+
+  async function sincronizarMusica() {
+    try {
+      const d = await api('/music/state?destino=widget&desde=' + cmdSeq);
+      const st = d.tocando_agora || {};
+      for (const cmd of d.comandos || []) {
+        cmdSeq = Math.max(cmdSeq, cmd.seq);
+        if (donoAtual === 'widget') {
+          const btn = box.querySelector('[data-music="pause"]');
+          if (cmd.acao === 'pause' && document.body.dataset.musicPlaying === 'on') btn?.click();
+          else if (cmd.acao === 'play' && document.body.dataset.musicPlaying !== 'on') btn?.click();
+          else if (['proxima', 'anterior'].includes(cmd.acao) && tocandoFonte === 'spotify')
+            controleSpotify(cmd.acao);
+        }
+      }
+      if (st.seq === estadoSeq) return;
+      estadoSeq = st.seq;
+      if (!st.fonte && !st.titulo) return;
+      donoAtual = st.origem || donoAtual;
+      tocandoFonte = st.fonte || tocandoFonte;
+      fonteAtiva = tocandoFonte; marcarAbas();
+      faixaAtual = { titulo: st.titulo, artista: st.artista,
+                     fonte: st.fonte, uri: st.uri, video_id: st.video_id };
+      setPlaying(!!st.playing);
+      state.textContent = (st.playing ? '▶ ' : '⏸ ') +
+        (st.titulo || 'Música') +
+        (st.artista ? ' — ' + st.artista : '') +
+        ' · ' + (ROTULO[st.fonte] || st.fonte) +
+        (st.origem && st.origem !== 'widget' ? ' · via ' + st.origem : '');
+    } catch (_) { /* próximo polling reconcilia */ }
+  }
+  sincronizarMusica();
+  setInterval(sincronizarMusica, 2000);
   window.MyraMusic = { buscar, tocarYouTube, controleSpotify,
                        definirPredominante };
 })();

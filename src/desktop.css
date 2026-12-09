@@ -1129,7 +1129,7 @@ body:not([data-theme="light"]) #view-chat .chat-scroll {
 }
 
 /* The legacy floating widget is intentionally disabled; use MYRA Desktop. */
-.widget-visibility-button{display:none!important;}
+/* Widget toggle visível no topo (pedido do Gabriel). */
 /* Prevent leftover narrow-viewport offsets from shifting the composer off-centre. */
 .view-chat .composer-wrap{left:auto!important;right:auto!important;transform:none!important;margin-left:auto!important;margin-right:auto!important;align-self:center!important;}
 /* Composer stop-current-task control */

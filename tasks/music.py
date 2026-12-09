@@ -24,6 +24,8 @@ import json
 import os
 import re
 import secrets
+import threading
+import time
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -61,13 +63,15 @@ def status() -> dict:
     return {
         "spotify": {
             "conectado": bool(tokens.get("spotify", {}).get("access_token")),
-            "client_id_configurado": bool(os.getenv("MYRA_SPOTIFY_CLIENT_ID")),
+            "client_id_configurado": bool(_config("spotify").get("client_id")),
+            "redirect_uri": "http://127.0.0.1:8000/music/spotify/callback",
             "nota": "OAuth oficial da sua conta; controlar reprodução "
                     "exige Spotify Premium (regra do Spotify).",
         },
         "deezer": {
             "conectado": bool(tokens.get("deezer", {}).get("access_token")),
-            "app_id_configurado": bool(os.getenv("MYRA_DEEZER_APP_ID")),
+            "app_id_configurado": bool(_config("deezer").get("app_id")),
+            "redirect_uri": "http://127.0.0.1:8000/music/deezer/callback",
             "busca_sem_conta": True,
             "nota": "Busca pública sem conta; tocar aqui é só o preview "
                     "oficial de 30s (reprodução completa na sua conta "
@@ -79,6 +83,8 @@ def status() -> dict:
                     "anúncios e regras do YouTube valem normalmente.",
         },
         "fonte_predominante": fonte_predominante(),
+        "tocando_agora": estado_reproducao(),
+        "now_playing": estado_reproducao(),
         "open_spotify_librespot": {
             "instalado": False,
             "nota": "Opcional, MIT, só conta própria e Premium; pode "
@@ -88,13 +94,131 @@ def status() -> dict:
     }
 
 
+
+def _config(servico):
+    cfg = dict((_tokens().get("config") or {}).get(servico) or {})
+    if servico == "spotify" and os.getenv("MYRA_SPOTIFY_CLIENT_ID"):
+        cfg["client_id"] = os.getenv("MYRA_SPOTIFY_CLIENT_ID")
+    if servico == "deezer":
+        if os.getenv("MYRA_DEEZER_APP_ID"):
+            cfg["app_id"] = os.getenv("MYRA_DEEZER_APP_ID")
+        if os.getenv("MYRA_DEEZER_SECRET"):
+            cfg["secret"] = os.getenv("MYRA_DEEZER_SECRET")
+    return cfg
+
+
+def salvar_config(servico, dados):
+    """Guarda o app gratuito do próprio usuário (0600, fora do repo)."""
+    if servico not in ("spotify", "deezer"):
+        return {"status": "erro", "result": "Serviço inválido."}
+    campos = ("client_id",) if servico == "spotify" else ("app_id", "secret")
+    tokens = _tokens()
+    cfg = tokens.setdefault("config", {}).setdefault(servico, {})
+    for campo in campos:
+        valor = str((dados or {}).get(campo) or "").strip()
+        if valor:
+            cfg[campo] = valor
+    _save_tokens(tokens)
+    pronto = bool(cfg.get(campos[0])) and (servico == "spotify" or bool(cfg.get("secret")))
+    return {"status": "ok", "configurado": pronto,
+            "result": "App guardado neste computador. Agora toque em Conectar." if pronto
+                      else "Falta preencher o app gratuito (veja o passo a passo)."}
+
+
+def _novo_state(servico):
+    state = secrets.token_urlsafe(24)
+    tokens = _tokens()
+    tokens.setdefault(servico, {})["oauth_state"] = state
+    tokens[servico]["oauth_state_ts"] = time.time()
+    _save_tokens(tokens)
+    return state
+
+
+def _state_valido(servico, state):
+    dados = _tokens().get(servico) or {}
+    ok = bool(state) and secrets.compare_digest(str(dados.get("oauth_state") or ""), str(state)) \
+        and time.time() - float(dados.get("oauth_state_ts") or 0) < 900
+    if ok:
+        tokens = _tokens(); tokens[servico].pop("oauth_state", None); _save_tokens(tokens)
+    return ok
+
+
+def spotify_callback(code, state, redirect_uri="http://127.0.0.1:8000/music/spotify/callback"):
+    if not _state_valido("spotify", state):
+        return {"status": "erro", "result": "Link de conexão expirado. Volte à Myra e toque em Conectar Spotify de novo."}
+    cfg = _config("spotify")
+    verifier = (_tokens().get("spotify") or {}).get("code_verifier") or ""
+    if not cfg.get("client_id") or not verifier or not code:
+        return {"status": "erro", "result": "Falta o app do Spotify ou o código. Recomece em Música > Conectar Spotify."}
+    body = urllib.parse.urlencode({
+        "grant_type": "authorization_code", "code": code,
+        "redirect_uri": redirect_uri, "client_id": cfg["client_id"],
+        "code_verifier": verifier}).encode()
+    req = urllib.request.Request("https://accounts.spotify.com/api/token", data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            dados = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        return {"status": "erro", "result": f"O Spotify recusou a conexão ({type(exc).__name__}). Confira o Redirect URI do seu app e tente de novo."}
+    if not dados.get("access_token"):
+        return {"status": "erro", "result": "O Spotify não devolveu o acesso. Tente conectar de novo."}
+    tokens = _tokens()
+    tokens["spotify"] = {"access_token": dados["access_token"],
+                         "refresh_token": dados.get("refresh_token", ""),
+                         "expires_at": time.time() + int(dados.get("expires_in") or 3600)}
+    _save_tokens(tokens)
+    return {"status": "ok", "result": "Spotify conectado! Volte à Myra, aba Música."}
+
+
+def deezer_callback(code, state):
+    if not _state_valido("deezer", state):
+        return {"status": "erro", "result": "Link de conexão expirado. Volte à Myra e toque em Conectar Deezer de novo."}
+    cfg = _config("deezer")
+    if not cfg.get("app_id") or not cfg.get("secret") or not code:
+        return {"status": "erro", "result": "Falta o app do Deezer (ID e segredo) ou o código. Recomece em Música > Conectar Deezer."}
+    params = urllib.parse.urlencode({"app_id": cfg["app_id"], "secret": cfg["secret"],
+                                     "code": code, "output": "json"})
+    try:
+        with urllib.request.urlopen(
+                "https://connect.deezer.com/oauth/access_token.php?" + params, timeout=20) as resp:
+            dados = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        return {"status": "erro", "result": f"O Deezer recusou a conexão ({type(exc).__name__}). Confira o app e tente de novo."}
+    if not dados.get("access_token"):
+        return {"status": "erro", "result": "O Deezer não devolveu o acesso. Tente conectar de novo."}
+    tokens = _tokens()
+    tokens["deezer"] = {"access_token": dados["access_token"],
+                        "expires_at": time.time() + int(dados.get("expires") or 0)}
+    _save_tokens(tokens)
+    return {"status": "ok", "result": "Deezer conectado! Volte à Myra, aba Música."}
+
+
+def testar_conexao(servico):
+    token = (_tokens().get(servico) or {}).get("access_token")
+    if not token:
+        return {"status": "erro", "conectado": False,
+                "result": f"{servico.capitalize()} ainda não conectado. Toque em Conectar {servico.capitalize()}."}
+    url = ("https://api.spotify.com/v1/me" if servico == "spotify"
+           else "https://api.deezer.com/user/me?access_token=" + urllib.parse.quote(token))
+    req = urllib.request.Request(url, headers={"Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            dados = json.loads(resp.read().decode("utf-8"))
+    except Exception as exc:
+        return {"status": "erro", "conectado": False,
+                "result": f"A conexão com o {servico.capitalize()} falhou ({type(exc).__name__}). Desconecte e conecte de novo."}
+    nome = dados.get("display_name") or dados.get("name") or "sua conta"
+    return {"status": "ok", "conectado": True,
+            "result": f"{servico.capitalize()} conectado como {nome}."}
+
 # --- OAuth oficial (PKCE no Spotify, sem segredo no código) -------------
 def spotify_auth_url(redirect_uri: str) -> dict:
-    client_id = os.getenv("MYRA_SPOTIFY_CLIENT_ID", "")
+    client_id = _config("spotify").get("client_id", "")
     if not client_id:
-        return {"status": "erro", "result":
-                "Configure MYRA_SPOTIFY_CLIENT_ID (app gratuito em "
-                "developer.spotify.com) para conectar sua conta."}
+        return {"status": "erro", "precisa_configurar": True, "result":
+                "Falta um passo único: criar o seu app gratuito do Spotify "
+                "(botão abaixo) e colar o Client ID aqui. Depois é só conectar."}
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(
         hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
@@ -104,20 +228,22 @@ def spotify_auth_url(redirect_uri: str) -> dict:
     params = urllib.parse.urlencode({
         "client_id": client_id, "response_type": "code",
         "redirect_uri": redirect_uri, "scope": SPOTIFY_SCOPES,
-        "code_challenge_method": "S256", "code_challenge": challenge})
+        "code_challenge_method": "S256", "code_challenge": challenge,
+        "state": _novo_state("spotify")})
     return {"status": "ok",
             "url": f"https://accounts.spotify.com/authorize?{params}"}
 
 
 def deezer_auth_url(redirect_uri: str) -> dict:
-    app_id = os.getenv("MYRA_DEEZER_APP_ID", "")
-    if not app_id:
-        return {"status": "erro", "result":
-                "Configure MYRA_DEEZER_APP_ID (app gratuito em "
-                "developers.deezer.com) para conectar sua conta."}
+    app_id = _config("deezer").get("app_id", "")
+    if not app_id or not _config("deezer").get("secret"):
+        return {"status": "erro", "precisa_configurar": True, "result":
+                "Falta um passo único: criar o seu app gratuito do Deezer "
+                "(botão abaixo) e colar o App ID e o segredo aqui. Depois é só conectar."}
     params = urllib.parse.urlencode({
         "app_id": app_id, "redirect_uri": redirect_uri,
-        "perms": "basic_access,manage_library,listening_history"})
+        "perms": "basic_access,manage_library,listening_history",
+        "state": _novo_state("deezer")})
     return {"status": "ok",
             "url": f"https://connect.deezer.com/oauth/auth.php?{params}"}
 
@@ -129,12 +255,43 @@ def desconectar(servico: str) -> dict:
     return {"status": "ok", "result": f"{servico} desconectado."}
 
 
+
+def _spotify_token_valido():
+    dados = _tokens().get("spotify") or {}
+    token = dados.get("access_token")
+    if not token:
+        return None
+    if float(dados.get("expires_at") or 0) > time.time() + 60:
+        return token
+    refresh = dados.get("refresh_token")
+    client_id = _config("spotify").get("client_id")
+    if not refresh or not client_id:
+        return token
+    body = urllib.parse.urlencode({"grant_type": "refresh_token",
+        "refresh_token": refresh, "client_id": client_id}).encode()
+    req = urllib.request.Request("https://accounts.spotify.com/api/token", data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"})
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            novo = json.loads(resp.read().decode("utf-8"))
+    except Exception:
+        return token
+    if novo.get("access_token"):
+        tokens = _tokens()
+        tokens["spotify"]["access_token"] = novo["access_token"]
+        tokens["spotify"]["expires_at"] = time.time() + int(novo.get("expires_in") or 3600)
+        if novo.get("refresh_token"):
+            tokens["spotify"]["refresh_token"] = novo["refresh_token"]
+        _save_tokens(tokens)
+        return novo["access_token"]
+    return token
+
 # --- Spotify Web API (conta do usuário) ---------------------------------
 def _spotify(method: str, path: str, body=None, params=None):
-    token = _tokens().get("spotify", {}).get("access_token")
+    token = _spotify_token_valido()
     if not token:
         return {"status": "erro", "result":
-                "Spotify não conectado. Conecte sua conta em Conectores."}
+                "Spotify não conectado. Toque em Conectar Spotify na aba Música."}
     url = "https://api.spotify.com/v1" + path
     if params:
         url += "?" + urllib.parse.urlencode(params)
@@ -166,7 +323,7 @@ def spotify_buscar(query: str, limit: int = 10) -> dict:
                     params={"q": query, "type": "track", "limit": limit})
 
 
-def spotify_control(acao: str, uri: str = None, volume: int = None,
+def _spotify_control_api(acao: str, uri: str = None, volume: int = None,
                     device_id: str = None) -> dict:
     """play/pause/proxima/anterior/volume/fila/aparelhos/estado."""
     params = {"device_id": device_id} if device_id else None
@@ -191,6 +348,23 @@ def spotify_control(acao: str, uri: str = None, volume: int = None,
     if acao == "estado":
         return _spotify("GET", "/me/player")
     return {"status": "erro", "result": f"ação desconhecida: {acao}"}
+
+
+def spotify_control(acao: str, uri: str = None, volume: int = None,
+                    device_id: str = None, titulo: str = "",
+                    artista: str = "", origem: str = "backend") -> dict:
+    resultado = _spotify_control_api(acao, uri, volume, device_id)
+    if resultado.get("status") == "ok" and acao in (
+            "play", "pause", "proxima", "anterior"):
+        definir_estado_reproducao({
+            "playing": acao != "pause", "fonte": "spotify",
+            "uri": uri or estado_reproducao().get("uri", ""),
+            "titulo": titulo or estado_reproducao().get("titulo", ""),
+            "artista": artista or estado_reproducao().get("artista", ""),
+            "origem": origem})
+        resultado = {**resultado,
+                     "tocando_agora": estado_reproducao()}
+    return resultado
 
 
 # --- YouTube incorporado oficial -----------------------------------------
@@ -224,6 +398,91 @@ def youtube_embed(url_ou_id: str, autoplay: bool = False) -> dict:
             "nota": "Player oficial incorporado; anúncios/regras do "
                     "YouTube valem, vídeos não incorporáveis dão erro "
                     "do próprio YouTube."}
+
+
+# --- Estado de reprodução compartilhado (fonte única) -------------------
+# Plataforma e widget são janelas separadas: sem isto, tocar numa não
+# aparecia na outra (bug reportado). Quem toca é o "dono" (origem);
+# a outra janela reflete faixa/fonte/play-pause e envia comandos, que o
+# dono consome e confirma reportando o novo estado. Nada é animado sem
+# confirmação do dono/backend.
+_estado_lock = threading.RLock()
+_estado_reproducao = {
+    "playing": False, "fonte": "", "titulo": "", "artista": "",
+    "capa_url": "", "uri": "", "video_id": "", "preview_url": "",
+    "origem": "", "atualizado_em": 0.0, "seq": 0,
+}
+_comandos: list[dict] = []
+_comando_seq = 0
+
+
+def estado_reproducao() -> dict:
+    with _estado_lock:
+        return dict(_estado_reproducao)
+
+
+def definir_estado_reproducao(payload: dict) -> dict:
+    payload = payload or {}
+    fonte = str(payload.get("fonte") or "").strip().lower()
+    if fonte and fonte not in FONTES:
+        return {"status": "erro", "result": "fonte de música inválida"}
+    with _estado_lock:
+        for chave in ("titulo", "artista", "capa_url", "uri", "video_id",
+                      "preview_url", "origem"):
+            if chave in payload:
+                _estado_reproducao[chave] = str(payload.get(chave) or "")[:500]
+        if fonte:
+            _estado_reproducao["fonte"] = fonte
+        if "playing" in payload:
+            _estado_reproducao["playing"] = bool(payload.get("playing"))
+        _estado_reproducao["atualizado_em"] = time.time()
+        _estado_reproducao["seq"] += 1
+        return {"status": "ok", "tocando_agora": dict(_estado_reproducao),
+                "now_playing": dict(_estado_reproducao)}
+
+
+def enviar_comando_reproducao(payload: dict) -> dict:
+    global _comando_seq
+    payload = payload or {}
+    acao = str(payload.get("acao") or "").strip().lower()
+    if acao not in ("play", "pause", "proxima", "anterior", "volume"):
+        return {"status": "erro", "result": "ação de música inválida"}
+    with _estado_lock:
+        destino = str(payload.get("destino") or
+                      _estado_reproducao.get("origem") or "").strip()
+        if not destino:
+            return {"status": "erro",
+                    "result": "Nenhuma música ativa para controlar."}
+        _comando_seq += 1
+        comando = {"seq": _comando_seq, "acao": acao, "destino": destino,
+                   "volume": payload.get("volume"),
+                   "origem": str(payload.get("origem") or ""),
+                   "criado_em": time.time()}
+        _comandos.append(comando)
+        del _comandos[:-20]
+        return {"status": "ok", "comando": comando,
+                "tocando_agora": dict(_estado_reproducao)}
+
+
+def comandos_reproducao(destino: str, desde: int = 0) -> dict:
+    with _estado_lock:
+        pendentes = [dict(c) for c in _comandos
+                      if c["destino"] == destino and c["seq"] > int(desde or 0)]
+        return {"status": "ok", "comandos": pendentes,
+                "tocando_agora": dict(_estado_reproducao),
+                "now_playing": dict(_estado_reproducao)}
+
+
+def limpar_estado_reproducao() -> None:
+    """Testes/isolamento."""
+    global _comando_seq
+    with _estado_lock:
+        _estado_reproducao.update({
+            "playing": False, "fonte": "", "titulo": "", "artista": "",
+            "capa_url": "", "uri": "", "video_id": "", "preview_url": "",
+            "origem": "", "atualizado_em": 0.0, "seq": 0})
+        _comandos.clear()
+        _comando_seq = 0
 
 
 # --- Fila local unificada (chat/voz/widget) ------------------------------
@@ -444,7 +703,7 @@ def buscar_spotify(q: str, limit: int = 10) -> dict:
     if not _estado_fonte("spotify")["conectado"]:
         return _busca_erro(
             "spotify",
-            "Spotify desconectado: conecte sua conta em Conectores "
+            "Spotify desconectado: toque em Conectar Spotify na aba Música "
             "para buscar e tocar pelo Spotify.", q)
     resposta = spotify_buscar(q, limit)
     if resposta.get("status") != "ok":
