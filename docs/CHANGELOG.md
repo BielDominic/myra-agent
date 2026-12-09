@@ -1,5 +1,13 @@
 # Changelog
 
+## Mesmo aplicativo MYRA Desktop (sem duplicar programa)
+
+- A plataforma integrada evolui o MYRA Desktop já instalado
+  (0.26.12): mesmo produto/identificador Tauri, mesmos dados e
+  configurações; versão alinhada para 0.26.13 para o updater
+  atualizar o instalado sem criar programa/executável duplicado.
+- Botão "Widget" rotulado e visível no topo da plataforma.
+
 ## Correções urgentes da plataforma (401, modelos, navegação, ligação)
 
 - **401 corrigido**: token local vazio/falho não fica mais cacheado;
