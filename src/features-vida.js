@@ -68,6 +68,8 @@ function wakeUp() {
     _vida.sleeping = false;
     const m = getVisibleMascot();
     if (m) m.classList.remove('sleeping');
+    document.querySelectorAll('myra-orb:not(.avatar-settings-preview)')
+        .forEach(orb => { if (orb.dataset.state === 'sleeping') orb.dataset.state = 'idle'; });
     const g = getGreeting();
     speak(g[Math.floor(Math.random() * g.length)]);
 }
@@ -80,6 +82,8 @@ function sleep() {
         m.classList.add('sleeping');
         m.classList.remove('playful', 'yawning');
     }
+    document.querySelectorAll('myra-orb:not(.avatar-settings-preview)')
+        .forEach(orb => { orb.dataset.state = 'sleeping'; });
 }
 
 function yawn() {

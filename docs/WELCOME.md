@@ -1,5 +1,7 @@
 # Boas-vindas à Myra 0.2.0
 
+![MYRA](assets/myra-logo.png)
+
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 
 Eu sou a Myra (versão 0.2.0), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
@@ -23,12 +25,12 @@ Eu sou a Myra (versão 0.2.0), uma agente pessoal local-first que roda no seu pr
 - **Leitura de arquivos anexados** (`file-reading`): Arrastar ou anexar PDF (texto, tabelas prováveis e OCR local de escaneado), DOCX, XLSX/CSV, PPTX, TXT/MD/JSON/código, imagens (OCR e visão local) e áudio (transcrição local), com resumo e perguntas citando página/trecho; limites e dependências opcionais são ditos com clareza.
 - **Notificações e resumo do dia** (`notifications-summary`): Notificações locais e resumo do dia (rotinas vencidas, aprovações, tarefas retomáveis).
 - **Backup sem segredos** (`backup`): Exportar/importar rotinas, notificações, plugins e memórias em JSON, sem segredos.
-- **Biblioteca de plugins** (`plugins`): Catálogo gratuito com escopos, hash e licença; instalar, ativar, desativar, importar, rollback e desinstalar.
+- **Biblioteca de plugins** (`plugins`): Um clique instala: a Myra baixa e configura dependências (Ollama, Docker, modelos, ffmpeg), testa e só marca pronto quando funciona; falha explica em linguagem simples e desfaz. Inclui YouTube, Instagram, vídeo/foto e monitores de preço/voo.
 - **Conectores gratuitos** (`connectors`): RSS, Wikipedia, OpenStreetMap, GitHub público e Ollama local sem chave; outros conectores pedem as credenciais do próprio usuário.
 - **Notas de reunião** (`meeting-notes`): Transformar transcrição em resumo e ações, com opção de salvar na memória.
 - **Área de transferência inteligente** (`clipboard`): Resumir, corrigir, traduzir ou transformar texto copiado em tarefa.
 - **Contexto de tela sob demanda** (`screen-context`): Descrever a tela só depois de confirmação explícita do usuário, a cada pedido. (requer Windows com display)
-- **Bot do Telegram** (`telegram`): Controlar e conversar pelo Telegram com allowlist de chats do próprio usuário. (requer o bot e os chat IDs do próprio usuário)
+- **Bot do Telegram** (`telegram`): Cada usuário cria o próprio bot no BotFather, cola o token localmente e pareia só a sua conta com um código; ninguém além do dono pareado usa. (requer o bot e os chat IDs do próprio usuário)
 - **API remota e app iOS** (`remote-ios`): API remota autenticada para o app iOS (status, tarefa, cancelar). (requer token remoto configurado pelo usuário)
 - **Ferramentas MCP locais** (`mcp`): Servidor MCP local sobre a API autenticada, com escopos e confirmação.
 - **Multi-modelo local** (`models`): Estado dos modelos locais (configurados, recomendado, latência e falhas) e baixar modelos do Ollama. (requer Ollama local com um modelo instalado)
@@ -55,31 +57,18 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## [Unreleased]
 
+### Telegram por usuário, plugins um-clique, execução ao vivo e identidade P&B
+- Boas-vindas em pop-up na primeira vez e a cada atualização (versão e funções do registro real, pt-BR/en; fechar não repete até a próxima), com Termos de Uso e Consentimento completos em linguagem simples (uso local, privacidade, permissões, automação/aprovações, conectores, plugins/licenças, modelos, limites sem garantia, atualização/rollback, exportar/apagar), aceite registrado por versão e novo aceite se os termos mudarem.
+- Telegram por usuário: assistente guiado em Conectores (criar o próprio bot no @BotFather, colar o token — guardado só na pasta local, 0600, nunca no repo nem devolvido pela API —, código de pareamento de uso único para só a conta do dono entrar na allowlist, teste de conexão e revogar/trocar token). Terceiros são ignorados por padrão.
+- Plugins para leigo: um clique detecta, baixa e configura dependências (pacotes Python, Ollama + modelo, Docker, ffmpeg, pasta de notas), guia em linguagem simples quando precisa da conta do usuário (Instagram/Home Assistant), testa de verdade e só marca pronto quando funciona; falha mostra erro claro, corrigir/tentar de novo e rollback. Catálogo ganha transcrição do YouTube, autopostagem no Instagram (API oficial), vídeo/foto e monitores de preço/voo.
+- Widget/execução reestruturados: fonte única de eventos no backend (tasks/execution.py) com fases reais, origem (chat/Telegram/voz/widget/remoto/rotina), timestamps, várias tarefas, SSE com replay e reconciliação por polling; o widget nunca finaliza sozinho e a barra só chega a 100% em conclusão real. Controles reais no widget: aprovar/recusar, pausar, continuar, parar/cancelar, responder pendente, desfazer, copiar e repetir — só os válidos, com confirmação destrutiva.
+- Identidade premium preto/branco baseada na logo M prateado sobre preto (widget, chat, painéis, ícones/favicons, boas-vindas e docs), fontes locais Michroma (marca/títulos) + Sora (corpo), claro/escuro coerentes.
+- Novo Orb: motor vetorial open-mascot-studio (MIT, Copyright © 2026 0oooh; vendorizado em src/vendor/open-mascot com licença) como presença principal, substituindo o Orb WebGL restaurado (que fica no repo, sem carregar, para reversão). 15 expressões/11 movimentos mapeados aos estados reais (ociosa, ouvindo, pensando, executando, aguardando aprovação, pausada, sucesso, erro, dormindo), piscar/micro-movimentos, olhos seguindo o cursor global (Windows e macOS), personalização com prévia ao vivo (forma, cores, olhos, expressão padrão, tamanho, sons), clique com boing, duplo clique/clique direito com ações rápidas, widget always-on-top sem roubar foco.
+
 ### Leitura de arquivos + instalador macOS
 - Leitura real de arquivos (tasks/file_reader.py): PDF (texto por página, tabelas prováveis, OCR local de escaneado quando disponível), DOCX/PPTX/XLSX via OOXML sem dependência, CSV/TSV, TXT/MD/JSON/código, imagens (OCR/visão local) e áudio (transcrição local faster-whisper/whisper.cpp), com resumo extrativo, perguntas com fontes por página/slide/planilha/trecho, paginação, limites e erros honestos. Rotas /files/read, /files/upload (arrastar-soltar/anexar), /files/ask e /files/formats; /read_file e a busca em documentos passam a cobrir esses formatos.
 - Painel Documentos ganha arrastar-soltar/anexar, resumo, avisos e perguntas sobre o arquivo (pt-BR/en).
 - macOS: setup.sh/start.sh, diagnóstico (scripts/doctor.py), dependências por plataforma (sem pywin32/PowerShell/PyGetWindow no caminho Mac), dados em ~/Library/Application Support/MYRA, guias docs/MACOS.md e docs/MACOS.en.md (permissões, Gatekeeper/quarentena). Backend não quebra mais no Mac por imports só-Windows; Windows preservado.
 
 ### Fase 0 — identidade, i18n, usuário novo, boas-vindas e atualização (0.2.0)
-- Identidade canônica única (tasks/identity.py): nome, propósito local-first, capacidades reais do registro, limites honestos, privacidade, autonomia local com salvaguardas e personalidade; usada em chat, planner, Remira, Telegram, overlay/WebUI e primeira execução, em pt-BR e en, com respostas determinísticas para "quem é você?", "se apresente" e "o que você sabe fazer?" (e equivalentes em inglês).
-- Interface multilíngue pt-BR/en com botão de troca rápida persistente, traduzindo telas, painéis, ações, estados e erros.
-- Usuário novo do zero: sem segredos/dados/caminhos de outra pessoa no repo, padrões locais gratuitos sem conta, assistente de primeira execução (idioma, modelo local/Ollama, permissões, conectores opcionais com credenciais do próprio usuário, privacidade, pular e usar só local), memória/histórico vazios, conectores desconectados com motivo claro, exportação e reset dos próprios dados.
-- Boas-vindas geradas automaticamente do registro de capacidades + versão + changelog (docs/WELCOME.md e docs/WELCOME.en.md), com teste que falha se função registrada não aparecer.
-- Botão de atualização na interface: versão atual, consulta ao GitHub (releases ou branch), novidades, aplicar preservando dados/configurações, integridade, progresso, erro claro, reinício orientado e rollback se falhar; sem canal válido, estado honesto e caminho de configuração.
-
-
-### Roadmap e validacao (2026-10-20)
-- Auditoria do `ROADMAP.md`: progresso atualizado para 32% por contagem simples dos checkboxes em portugues (76/241); o valor anterior de 72% nao correspondia ao checklist verificavel.
-- FASE 27 (Overlay Visual TARS) marcada como concluida no roadmap, com base nos sete itens implementados e nos testes de contrato/integração existentes.
-- FASE 26 permanece em progresso: adicionados como pendentes os dois problemas de visao/encoding identificados nos testes.
-- Suite completa executada: `pytest -q` — 997 passed, 9 skipped, 60 xfailed, 79 warnings e 2.905 subtests aprovados. Os testes xfailed continuam precisando de triagem; teste automatizado nao substitui validacao real no navegador, Telegram, Tailscale e iOS.
-
-
-### Added
-- Roteamento central do myra-agent em /v1/chat/completions; o Pipe MYRA Local foi removido do Open WebUI.
-- Memória curta por conversa, separada por user_id/chat_id, armazenada localmente em %LOCALAPPDATA%\\MYRA\\myra_openwebui_chat_memory.json.
-- Testes de roteamento, separação de memória, IDs explícitos e encaminhamento de identidade por headers.
-
-### Changed
-- Ações explícitas chamam a rota existente /task_simple em thread, mantendo um único ciclo de task, persistência, cancelamento e atualização do widget.
-- Os 12 nomes browser_* existentes foram preservados, mas suas implementações no registro do planner agora usam Playwright isolado; a extensão/Browser Bridge continua disponível pelas rotas própria
+- Identidade canônica única (tasks/identity.py): nome, propósito local-first, capacidades reais do registro, limites honestos, privacidade, autonomia local com salvaguardas e personalidade; usada em chat,

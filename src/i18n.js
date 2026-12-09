@@ -1,11 +1,35 @@
 // Myra i18n — pt-BR (fonte) / en. Troca rápida e persistente (localStorage
 // "myra-lang" + backend /settings). Traduz telas estáticas, painéis
 // dinâmicos, ações, estados e erros sem tocar no Orb/olho/overlay: o
-// observer ignora .mascot/.eye/.speech e o overlay.
+// observer ignora .mascot/myra-orb e o overlay.
 (function () {
   "use strict";
   var KEY = "myra-lang";
   var DICT = {
+    "Execução agora": "Running now", "Funções rápidas": "Quick actions",
+    "Abrir funções rápidas": "Open quick actions", "Ligando…": "Connecting…",
+    "Sua resposta": "Your reply", "Responder": "Reply",
+    "Nenhuma tarefa agora. Peça algo no chat, no Telegram, por voz ou aqui — acompanhe e controle tudo neste painel.":
+      "No tasks right now. Ask in chat, Telegram, by voice or here — follow and control everything in this panel.",
+    "Do backend: chat, Telegram, voz e widget": "From the backend: chat, Telegram, voice and widget",
+    "Um clique instala: a Myra baixa e configura o que falta, testa e só marca pronto quando funciona. Se algo falhar, ela explica em linguagem simples e desfaz a instalação.":
+      "One click installs: Myra downloads and sets up what is missing, tests it, and only marks it ready when it works. If something fails, she explains in plain language and undoes the install.",
+    "Avatar MYRA": "MYRA Avatar", "Pré-visualização ao vivo": "Live preview",
+    "Modelo visual": "Visual model", "Estilo do avatar": "Avatar style",
+    "Animação fluida ou visual sólido": "Fluid animation or solid look",
+    "Orb animado": "Animated orb", "Orb sólido": "Solid orb",
+    "Minimalista": "Minimal", "Cor principal": "Main color",
+    "Cor do avatar sólido": "Solid avatar color", "Cor dos olhos": "Eye color",
+    "Contraste dos olhos": "Eye contrast", "Gradiente 1": "Gradient 1",
+    "Gradiente 2": "Gradient 2", "Gradiente 3": "Gradient 3",
+    "Primeira cor do orb animado": "First animated orb color",
+    "Segunda cor do orb animado": "Second animated orb color",
+    "Terceira cor do orb animado": "Third animated orb color",
+    "Restaurar padrão MYRA": "Restore MYRA default", "Salvar avatar": "Save avatar",
+    "Instalar com um clique": "Install with one click",
+    "Ativar e testar": "Enable and test", "✓ Pronto e testado": "✓ Ready and tested",
+    "Continuar": "Continue", "Aguardando sua aprovação": "Waiting for your approval",
+    "Aguardando sua resposta": "Waiting for your reply",
     "(sem mensagem)": "(no message)", "(sem resultado)": "(no result)",
     "0 passos": "0 steps", "A cada…": "Every…", "Abrir arquivo": "Open file",
     "Abrir configurações e funções": "Open settings and functions",
@@ -247,7 +271,7 @@
   var originals = new WeakMap();
   function isProtected(node) {
     var el = node.nodeType === 1 ? node : node.parentElement;
-    return !!(el && el.closest && el.closest(".mascot, .eye, .speech, #particles, script, style, textarea, input"));
+    return !!(el && el.closest && el.closest(".mascot, myra-orb, #particles, script, style, textarea, input"));
   }
   function translateNode(node) {
     if (isProtected(node)) return;
