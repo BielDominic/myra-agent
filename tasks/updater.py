@@ -177,8 +177,14 @@ def _download(url, dest: Path, timeout=300):
 
 
 def _backup_code(root: Path) -> Path:
-    backup = data_dir() / "update-backup" / time.strftime("%Y%m%d-%H%M%S")
-    backup.mkdir(parents=True, exist_ok=True)
+    # Único mesmo em atualizações no mesmo segundo (senão copytree colide
+    # com o backup anterior e a atualização falha sem aplicar nada).
+    base = data_dir() / "update-backup" / time.strftime("%Y%m%d-%H%M%S")
+    backup, contador = base, 1
+    while backup.exists():
+        contador += 1
+        backup = base.with_name(f"{base.name}-{contador}")
+    backup.mkdir(parents=True)
     for item in root.iterdir():
         if item.name in _PRESERVE:
             continue
@@ -206,10 +212,15 @@ def _apply_zip(zip_path: Path, root: Path) -> None:
         shutil.rmtree(staging)
     staging.mkdir(parents=True)
     with zipfile.ZipFile(zip_path) as zf:
+        raiz = staging.resolve()
         for member in zf.namelist():  # anti zip-slip
             target = (staging / member).resolve()
-            if not str(target).startswith(str(staging.resolve())):
-                raise ValueError("zip com caminho fora do destino")
+            # relative_to, não startswith: "../update-staging-evil/x"
+            # tem o prefixo textual do staging mas está fora dele.
+            try:
+                target.relative_to(raiz)
+            except ValueError:
+                raise ValueError("zip com caminho fora do destino") from None
         zf.extractall(staging)
     entries = [p for p in staging.iterdir()]
     source = entries[0] if len(entries) == 1 and entries[0].is_dir() else staging
@@ -242,6 +253,23 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
         if latest["kind"] == "branch":
             run = runner or (lambda cmd: subprocess.run(
                 cmd, capture_output=True, text=True, timeout=600))
+            # Rollback usa reset --hard: com alterações locais rastreadas
+            # ele as apagaria se o merge falhasse. Árvore suja aborta
+            # antes, sem tocar em nada (untracked não é apagado pelo
+            # reset e não bloqueia).
+            estado = subprocess.run(
+                ["git", "-C", str(root), "status", "--porcelain",
+                 "--untracked-files=no"],
+                capture_output=True, text=True, timeout=30)
+            if estado.returncode != 0:
+                raise RuntimeError("não consegui verificar o estado do "
+                                   "repositório local; nada foi aplicado")
+            if estado.stdout.strip():
+                raise RuntimeError(
+                    "há alterações locais não commitadas no código da "
+                    "Myra; atualização pela branch abortada sem tocar "
+                    "nos seus arquivos (faça commit ou stash e tente "
+                    "de novo)")
             before = _local_commit(root)
             fetched = run(["git", "-C", str(root), "fetch", "origin", latest["branch"]])
             if getattr(fetched, "returncode", 1) != 0:

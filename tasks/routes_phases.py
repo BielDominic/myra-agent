@@ -413,39 +413,51 @@ def planner(payload: dict = None):
         else:
             raise ValueError(f"ação inválida: {acao}")
         return {"status": "ok", "result": result}
-    except (ValueError, OSError) as exc:
+    except (_planner.ErroPlanejador, ValueError, OSError) as exc:
         return _erro(exc)
 
 
 @router.post("/documents/generate")
 def documents_generate(payload: dict = None):
-    """Documentos locais: apresentação/planilha/documento + preview."""
+    """Documentos locais + preview; formato pptx/xlsx/docx gera binário OOXML."""
     from tasks import local_documents as _docs
     from tasks import user_data as _user_data
     payload = payload or {}
     workspace = _user_data.workspace_dir()
     tipo = str(payload.get("tipo") or "documento").strip().lower()
+    formato = str(payload.get("formato") or "").strip().lower()
     try:
         if tipo in ("apresentacao", "presentation"):
-            result = _docs.gerar_apresentacao(
+            gerar = (_docs.gerar_apresentacao_pptx if formato == "pptx"
+                     else _docs.gerar_apresentacao)
+            result = gerar(
                 workspace, payload.get("nome") or "apresentacao",
                 payload.get("titulo") or "Apresentação",
                 payload.get("slides") or [],
                 subtitulo=payload.get("subtitulo"),
                 sobrescrever=bool(payload.get("sobrescrever")))
         elif tipo in ("planilha", "spreadsheet"):
-            result = _docs.gerar_planilha(
+            gerar = (_docs.gerar_planilha_xlsx if formato == "xlsx"
+                     else _docs.gerar_planilha)
+            result = gerar(
                 workspace, payload.get("nome") or "planilha",
                 payload.get("titulo") or "Planilha",
                 payload.get("colunas") or [], payload.get("linhas") or [],
                 sobrescrever=bool(payload.get("sobrescrever")))
         elif tipo in ("documento", "document"):
-            result = _docs.gerar_documento(
-                workspace, payload.get("nome") or "documento",
-                payload.get("titulo") or "Documento",
-                payload.get("secoes") or [],
-                formato=payload.get("formato") or "ambos",
-                sobrescrever=bool(payload.get("sobrescrever")))
+            if formato == "docx":
+                result = _docs.gerar_documento_docx(
+                    workspace, payload.get("nome") or "documento",
+                    payload.get("titulo") or "Documento",
+                    payload.get("secoes") or [],
+                    sobrescrever=bool(payload.get("sobrescrever")))
+            else:
+                result = _docs.gerar_documento(
+                    workspace, payload.get("nome") or "documento",
+                    payload.get("titulo") or "Documento",
+                    payload.get("secoes") or [],
+                    formato=formato or "ambos",
+                    sobrescrever=bool(payload.get("sobrescrever")))
         else:
             raise ValueError(f"tipo inválido: {tipo}")
         return {"status": "ok", "result": result,

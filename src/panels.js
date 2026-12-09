@@ -114,6 +114,11 @@
             island && island.classList.contains("settings")) {
             loadedOnce.add(name);
             void loaders[name]();
+        } else if (name === "objetivos" && island &&
+            island.classList.contains("settings") &&
+            typeof refreshPlanner === "function") {
+            // Reabrir Objetivos mostra o checkpoint como está agora.
+            void refreshPlanner(true);
         }
         if (focus) {
             const panel = $("panel-" + name);
@@ -141,10 +146,387 @@
             const learning = await api("/learning/status");
             const box = $("learning-consent");
             if (box) box.checked = Boolean(learning.ativo ?? learning.consentimento ?? learning.enabled);
+            // Estado real do planejador junto; falha dele não esconde
+            // os objetivos (o erro fica no próprio painel ao vivo).
+            await refreshPlanner(true);
             return "Objetivos atualizados.";
         });
     }
     loaders.objetivos = () => loadObjetivos(null);
+
+    // ---------- Planejador geral ao vivo ----------
+    // Fonte única: POST /planner (plan|execute|state|steer|interrupt).
+    // O painel só mostra o que o checkpoint do backend diz: sem
+    // animação de progresso inventada, sem pausar/cancelar fingidos
+    // (a API não tem; interromper é retomável) e aprovação só quando
+    // o passo traz approval_id real de /approvals/{id}/decide.
+    const plannerLang = () => {
+        try { return localStorage.getItem("myra-lang") || "pt-BR"; }
+        catch (_) { return "pt-BR"; }
+    };
+    const PL = (pt, en) => (plannerLang() === "en" ? en : pt);
+    const PLANNER_STATUS = {
+        sem_plano: ["Sem plano", "No plan"],
+        pendente: ["Planejado, aguardando execução", "Planned, waiting to run"],
+        em_execucao: ["Em execução", "Running"],
+        pausada: ["Pausada (checkpoint salvo)", "Paused (checkpoint saved)"],
+        interrompida: ["Interrompida — retomável do checkpoint", "Interrupted — resumable from checkpoint"],
+        bloqueada: ["Bloqueada", "Blocked"],
+        concluida: ["Concluída com evidência", "Done with evidence"],
+        aguardando_aprovacao: ["Aguardando a sua aprovação", "Waiting for your approval"],
+        aguardando_executor: ["Aguardando executor", "Waiting for executor"],
+        sem_permissao: ["Sem permissão", "No permission"],
+        falhou: ["Falhou", "Failed"],
+        verificacao_falhou: ["Verificação falhou", "Verification failed"],
+    };
+    const PLANNER_STEP = {
+        pendente: ["○", "Pendente", "Pending"],
+        verificado: ["✓", "Verificado", "Verified"],
+        falhou: ["✕", "Falhou", "Failed"],
+        verificacao_falhou: ["✕", "Verificação falhou", "Verification failed"],
+        aguardando_aprovacao: ["!", "Aguardando aprovação", "Waiting for approval"],
+        aguardando_executor: ["…", "Aguardando executor", "Waiting for executor"],
+        sem_permissao: ["✕", "Sem permissão", "No permission"],
+    };
+    let plannerState = null;      // último estado confirmado do backend
+    let plannerExecuting = false; // POST execute em curso (steer/interrupt livres)
+    let plannerBusy = false;      // plan/refresh em curso
+    let plannerPolling = false;
+    let plannerPollTimer = null;
+
+    function plannerFeedback(text, kind) {
+        const box = $("planner-feedback");
+        if (!box) return;
+        box.textContent = text || "";
+        box.dataset.kind = kind || "";
+        box.hidden = !text;
+    }
+    function plannerVisible() {
+        const island = document.getElementById("island");
+        const panel = $("panel-objetivos");
+        return Boolean(island && island.classList.contains("settings") &&
+            panel && !panel.hidden && !document.hidden);
+    }
+    function plannerSyncControls() {
+        const status = plannerState ? plannerState.status : null;
+        const hasPlan = Boolean(plannerState && status && status !== "sem_plano");
+        const done = status === "concluida";
+        const set = (id, disabled) => { const b = $(id); if (b) b.disabled = disabled; };
+        set("btn-planner-plan", plannerBusy || plannerExecuting);
+        set("btn-planner-execute", plannerBusy || plannerExecuting || !hasPlan || done);
+        set("btn-planner-refresh", plannerBusy);
+        // Orientar/interromper continuam livres durante a execução:
+        // é assim que a API foi feita (ponto seguro entre passos).
+        set("btn-planner-steer", !hasPlan || done);
+        set("btn-planner-interrupt", !hasPlan || done);
+    }
+    function plannerEvidence(step) {
+        const ev = step.evidencia;
+        const wrap = el("div", "planner-evidence");
+        if (!ev) {
+            const tipos = (step.verificacao || []).map((c) => c.tipo).filter(Boolean);
+            if (tipos.length) {
+                wrap.append(el("span", "history-meta",
+                    PL("Verificação prevista: ", "Planned check: ") + tipos.join(", ")));
+            }
+            return wrap;
+        }
+        const criterios = ev.criterios || [];
+        const okCount = criterios.filter((c) => c.ok).length;
+        let head = PL("Evidência: ", "Evidence: ") +
+            (ev.ok ? PL("verificado", "verified") : PL("não passou", "did not pass")) +
+            " · " + PL("critérios ", "checks ") + okCount + "/" + criterios.length;
+        if (ev.resultado_caracteres !== undefined) {
+            head += " · " + ev.resultado_caracteres + PL(" caracteres", " characters");
+        }
+        if (ev.resultado_sha256) head += " · sha256 " + String(ev.resultado_sha256).slice(0, 12) + "…";
+        if (ev.verificado_em) head += " · " + fmtDate(ev.verificado_em);
+        wrap.append(el("span", "history-meta", head));
+        if (criterios.length) {
+            const list = el("ul", "planner-criteria");
+            criterios.forEach((c) => {
+                list.append(el("li", c.ok ? "is-ok" : "is-fail",
+                    (c.ok ? "✓ " : "✕ ") + c.tipo + (c.detalhe ? " — " + c.detalhe : "")));
+            });
+            wrap.append(list);
+        }
+        return wrap;
+    }
+    function renderPlanner(state) {
+        if (!state || typeof state !== "object") return;
+        plannerState = state;
+        const empty = $("planner-empty");
+        const body = $("planner-body");
+        if (!empty || !body) return;
+        const hasPlan = state.status && state.status !== "sem_plano";
+        empty.hidden = Boolean(hasPlan);
+        if (!hasPlan) {
+            empty.textContent = PL(
+                "Nenhum plano ainda. Descreva um objetivo e toque em Planejar.",
+                "No plan yet. Describe a goal and tap Plan.");
+            body.hidden = true;
+        } else {
+            body.hidden = false;
+            $("planner-goal").textContent = state.objetivo || PL("(sem objetivo)", "(no goal)");
+            const label = PLANNER_STATUS[state.status] || [state.status, state.status];
+            const badge = $("planner-badge");
+            badge.textContent = PL(label[0], label[1]);
+            badge.dataset.status = state.status;
+            const prog = state.progresso || {};
+            const total = Number(prog.total) || (state.passos || []).length;
+            const verified = Number(prog.verificados) || 0;
+            const pct = Math.max(0, Math.min(100,
+                Number(prog.percentual) || (total ? Math.round(1000 * verified / total) / 10 : 0)));
+            // Barra = percentual real do backend, sem animação falsa.
+            $("planner-bar").style.width = pct + "%";
+            $("planner-progress").setAttribute("aria-valuenow", String(Math.round(pct)));
+            $("planner-progress-text").textContent =
+                verified + "/" + total + PL(" passos verificados", " steps verified") +
+                " · " + pct + "%";
+            const meta = [];
+            if (state.plan_id) meta.push(PL("plano ", "plan ") + state.plan_id);
+            if (state.fonte) meta.push(PL("fonte: ", "source: ") + state.fonte);
+            if (state.atualizado_em) meta.push(PL("checkpoint atualizado ", "checkpoint updated ") + fmtDate(state.atualizado_em));
+            const metaEl = $("planner-meta");
+            metaEl.textContent = meta.join(" · ");
+            metaEl.title = state.checkpoint || "";
+            const notices = [];
+            if (state.aviso) notices.push(state.aviso);
+            (state.avisos || []).forEach((a) => notices.push(a));
+            if (state.interrupcao && state.interrupcao.motivo) {
+                notices.push(PL("Interrupção: ", "Interruption: ") + state.interrupcao.motivo +
+                    (state.interrupcao.reconhecida
+                        ? PL(" (reconhecida; retome com Executar / retomar)", " (acknowledged; resume with Run / resume)")
+                        : ""));
+            }
+            const notice = $("planner-notice");
+            notice.textContent = notices.join("\n");
+            notice.hidden = !notices.length;
+            const steps = $("planner-steps");
+            steps.replaceChildren();
+            (state.passos || []).forEach((step, index) => {
+                const item = el("li", "planner-step");
+                item.dataset.estado = step.estado || "";
+                const info = PLANNER_STEP[step.estado] || ["○", step.estado || "", step.estado || ""];
+                const head = el("div", "planner-step-head");
+                head.append(el("span", "planner-step-marker", info[0]));
+                head.append(el("span", "planner-step-title",
+                    (index + 1) + ". " + (step.titulo || step.id || "")));
+                head.append(el("span", "planner-badge planner-step-badge", PL(info[1], info[2])));
+                item.append(head);
+                const metaParts = [];
+                if (step.ferramenta) metaParts.push(step.ferramenta);
+                if (step.papel) metaParts.push(PL("papel: ", "role: ") + step.papel);
+                if (step.tentativas) metaParts.push(PL("tentativas: ", "attempts: ") + step.tentativas);
+                if ((step.depende_de || []).length) {
+                    metaParts.push(PL("depende de ", "depends on ") + step.depende_de.join(", "));
+                }
+                if (metaParts.length) item.append(el("span", "history-meta", metaParts.join(" · ")));
+                if (step.erro) {
+                    item.append(el("p", "planner-step-error",
+                        PL("Erro: ", "Error: ") + String(step.erro).slice(0, 400)));
+                }
+                if (step.resultado) {
+                    item.append(el("p", "panel-snippet planner-step-result",
+                        PL("Resultado: ", "Result: ") + String(step.resultado).slice(0, 240)));
+                }
+                item.append(plannerEvidence(step));
+                // Aprovação real: só com approval_id do backend.
+                if (step.estado === "aguardando_aprovacao" &&
+                    step.approval_id !== null && step.approval_id !== undefined) {
+                    const actions = el("div", "exec-controls");
+                    const decide = (approved) => (e) => void run(
+                        "objetivos", e.currentTarget,
+                        approved ? PL("Aprovando…", "Approving…") : PL("Rejeitando…", "Rejecting…"),
+                        async () => {
+                            await post("/approvals/" +
+                                encodeURIComponent(step.approval_id) + "/decide",
+                                { approved });
+                            await refreshPlanner(true);
+                            const msg = approved
+                                ? PL("Aprovado. Toque em Executar / retomar para continuar do checkpoint.",
+                                     "Approved. Tap Run / resume to continue from the checkpoint.")
+                                : PL("Rejeitado. O passo não será executado; oriente ou planeje de novo.",
+                                     "Rejected. The step will not run; steer or plan again.");
+                            plannerFeedback(msg, "success");
+                            return msg;
+                        });
+                    const approveBtn = actionBtn(PL("Aprovar", "Approve"),
+                        PL("Aprovar este passo", "Approve this step"), decide(true));
+                    approveBtn.classList.add("exec-primary");
+                    actions.append(approveBtn);
+                    actions.append(actionBtn(PL("Rejeitar", "Reject"),
+                        PL("Rejeitar este passo", "Reject this step"), decide(false), true));
+                    item.append(actions);
+                } else if (step.estado === "aguardando_aprovacao") {
+                    item.append(el("p", "panel-snippet", PL(
+                        "Aguardando aprovação, mas o backend não deu um id de aprovação — veja o painel Aprovações.",
+                        "Waiting for approval, but the backend gave no approval id — see the Approvals panel.")));
+                }
+                steps.append(item);
+            });
+            if (!(state.passos || []).length) {
+                steps.append(el("li", "local-list-empty",
+                    PL("Plano sem passos registrados.", "Plan with no recorded steps.")));
+            }
+            const steers = state.orientacoes_aplicadas || [];
+            const steersBox = $("planner-steers");
+            steersBox.hidden = !steers.length;
+            if (steers.length) {
+                steersBox.replaceChildren(el("div", "panel-sub",
+                    PL("Orientações aplicadas", "Applied guidance")));
+                steers.slice(-5).forEach((s) => {
+                    const text = typeof s.orientacao === "string" ? s.orientacao
+                        : JSON.stringify(s.orientacao || {});
+                    steersBox.append(el("p", "panel-snippet",
+                        (s.aplicada ? "✓ " : "✕ ") + String(text).slice(0, 200) +
+                        ((s.erros || []).length ? " — " + s.erros.join("; ") : "")));
+                });
+            }
+        }
+        const updated = $("planner-updated");
+        if (updated) {
+            updated.textContent = PL("Estado confirmado pelo backend às ",
+                "State confirmed by the backend at ") +
+                new Date().toLocaleTimeString(plannerLang(),
+                    { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + ".";
+        }
+        plannerSyncControls();
+        plannerEnsurePolling();
+    }
+    async function plannerCall(acao, extra) {
+        const data = await post("/planner", Object.assign({ acao }, extra || {}));
+        return data.result || {};
+    }
+    async function refreshPlanner(silent) {
+        if (plannerPolling) return;
+        plannerPolling = true;
+        try {
+            renderPlanner(await plannerCall("state"));
+            if (!silent) plannerFeedback("", "");
+        } catch (err) {
+            // Mantém o último estado confirmado; erro claro, sem fingir.
+            plannerFeedback(PL("Não consegui atualizar o planejador: ",
+                "Could not refresh the planner: ") + err.message +
+                (plannerState ? PL(" Mostrando o último estado confirmado.",
+                    " Showing the last confirmed state.") : ""), "error");
+            if (!silent) setStatus("objetivos",
+                PL("Erro: ", "Error: ") + err.message, "error");
+        } finally {
+            plannerPolling = false;
+            plannerSyncControls();
+        }
+    }
+    function plannerEnsurePolling() {
+        if (plannerPollTimer) return;
+        // Polling do estado real só com o painel visível e algo em
+        // curso/aguardando; fora disso, nada de chamadas escondidas.
+        plannerPollTimer = setInterval(() => {
+            const status = plannerState && plannerState.status;
+            const live = plannerExecuting ||
+                ["em_execucao", "aguardando_aprovacao", "aguardando_executor"]
+                    .includes(status);
+            if (live && plannerVisible()) void refreshPlanner(true);
+        }, 2500);
+    }
+    document.addEventListener("myra-language", () => {
+        if (plannerState) renderPlanner(plannerState);
+    });
+    function wirePlanner() {
+        $("btn-planner-refresh")?.addEventListener("click", (e) => void run(
+            "objetivos", e.currentTarget, PL("Buscando estado do planejador…", "Fetching planner state…"),
+            async () => {
+                plannerBusy = true; plannerSyncControls();
+                try {
+                    renderPlanner(await plannerCall("state"));
+                    plannerFeedback("", "");
+                } finally { plannerBusy = false; plannerSyncControls(); }
+                const st = plannerState && plannerState.status;
+                return st === "sem_plano"
+                    ? PL("Nenhum plano ainda.", "No plan yet.")
+                    : PL("Estado do planejador atualizado.", "Planner state updated.");
+            }));
+        $("btn-planner-plan")?.addEventListener("click", (e) => void run(
+            "objetivos", e.currentTarget,
+            PL("Decompondo objetivo em passos verificáveis…", "Breaking the goal into verifiable steps…"),
+            async () => {
+                const objetivo = $("planner-objective").value.trim();
+                if (!objetivo) throw new Error(PL("escreva o objetivo", "write the goal"));
+                plannerBusy = true; plannerSyncControls();
+                try {
+                    renderPlanner(await plannerCall("plan", { objetivo }));
+                } finally { plannerBusy = false; plannerSyncControls(); }
+                plannerFeedback(PL("Plano criado. Reveja os passos e toque em Executar / retomar.",
+                    "Plan created. Review the steps and tap Run / resume."), "success");
+                const r = plannerState || {};
+                return PL("Planejador: ", "Planner: ") + (r.status || "ok") + " (" +
+                    ((r.progresso || {}).verificados || 0) + "/" +
+                    ((r.progresso || {}).total || 0) +
+                    PL(" passos verificados).", " steps verified).");
+            }));
+        $("btn-planner-execute")?.addEventListener("click", (e) => void run(
+            "objetivos", e.currentTarget,
+            PL("Executando passos com checkpoints… pode orientar ou interromper sem parar.",
+               "Running steps with checkpoints… you can steer or interrupt without stopping."),
+            async () => {
+                plannerExecuting = true; plannerSyncControls();
+                plannerEnsurePolling();
+                try {
+                    renderPlanner(await plannerCall("execute"));
+                } catch (err) {
+                    await refreshPlanner(true);
+                    throw err;
+                } finally { plannerExecuting = false; plannerSyncControls(); }
+                const r = plannerState || {};
+                const label = PLANNER_STATUS[r.status] || [r.status, r.status];
+                const msg = PL("Planejador: ", "Planner: ") + PL(label[0] || "ok", label[1] || "ok") +
+                    " (" + ((r.progresso || {}).verificados || 0) + "/" +
+                    ((r.progresso || {}).total || 0) +
+                    PL(" passos verificados).", " steps verified).");
+                plannerFeedback(r.aviso || msg,
+                    r.status === "concluida" ? "success" : "");
+                return msg;
+            }));
+        const steer = () => void run(
+            "objetivos", $("btn-planner-steer"),
+            PL("Enviando orientação…", "Sending guidance…"), async () => {
+                const orientacao = $("planner-steer").value.trim();
+                if (!orientacao) throw new Error(PL("escreva a orientação", "write the guidance"));
+                const result = await plannerCall("steer",
+                    { orientacao, origem: "widget" });
+                $("planner-steer").value = "";
+                await refreshPlanner(true);
+                const msg = result.nota || PL(
+                    "Orientação guardada; será aplicada no próximo ponto seguro.",
+                    "Guidance saved; it will apply at the next safe point.");
+                plannerFeedback(msg, "success");
+                return msg;
+            });
+        $("btn-planner-steer")?.addEventListener("click", steer);
+        $("planner-steer")?.addEventListener("keydown", (e) => {
+            if (e.key === "Enter") { e.preventDefault(); steer(); }
+        });
+        $("btn-planner-interrupt")?.addEventListener("click", (e) => {
+            if (!confirm(PL(
+                "Interromper no próximo ponto seguro? O checkpoint fica salvo para retomar depois.",
+                "Interrupt at the next safe point? The checkpoint stays saved to resume later."))) return;
+            void run("objetivos", e.currentTarget,
+                PL("Pedindo interrupção…", "Requesting interruption…"), async () => {
+                    await plannerCall("interrupt",
+                        { motivo: PL("interrupção pedida no painel", "interruption requested in the panel") });
+                    await refreshPlanner(true);
+                    const msg = plannerExecuting
+                        ? PL("Interrupção pedida: para no próximo ponto seguro, com checkpoint salvo.",
+                             "Interruption requested: it stops at the next safe point, checkpoint saved.")
+                        : PL("Interrupção registada. Retome quando quiser com Executar / retomar.",
+                             "Interruption recorded. Resume any time with Run / resume.");
+                    plannerFeedback(msg, "success");
+                    return msg;
+                });
+        });
+        plannerSyncControls();
+    }
+
     function wireObjetivos() {
         $("btn-goals-refresh")?.addEventListener("click", (e) => void loadObjetivos(e.currentTarget));
         $("btn-goal-create")?.addEventListener("click", (e) => void run(
@@ -191,21 +573,7 @@
             });
         $("btn-long-task-store")?.addEventListener("click", longTask("executar"));
         $("btn-long-task-state")?.addEventListener("click", longTask("estado"));
-        const planner = (acao) => (e) => void run(
-            "objetivos", e.currentTarget,
-            acao === "plan" ? "Decompondo objetivo em passos verificáveis…" : "Executando passos com checkpoints…",
-            async () => {
-                const objetivo = $("planner-objective").value.trim();
-                if (acao === "plan" && !objetivo) throw new Error("escreva o objetivo");
-                const data = await post("/planner", { acao, objetivo });
-                const box = $("result-objetivos");
-                box.textContent = JSON.stringify(data.result || {}, null, 2);
-                box.hidden = false;
-                const r = data.result || {};
-                return `Planejador: ${r.status || "ok"} (${(r.progresso || {}).verificados || 0}/${(r.progresso || {}).total || 0} passos verificados).`;
-            });
-        $("btn-planner-plan")?.addEventListener("click", planner("plan"));
-        $("btn-planner-execute")?.addEventListener("click", planner("execute"));
+        wirePlanner();
         $("btn-documents-list")?.addEventListener("click", (e) => void run(
             "objetivos", e.currentTarget, "Listando documentos locais…", async () => {
                 const data = await api("/documents");

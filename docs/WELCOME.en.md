@@ -46,7 +46,7 @@ I'm Myra (version 0.2.0), a local-first personal agent that runs on your own com
 - **GitHub support** (`support`): Locally generated, secret-free diagnostics for you to review and open an issue; nothing is sent automatically.
 - **Verified complex local tasks** (`long-task`): Build complete local projects (e.g. a phone/tablet store without publishing it online) in checkpointed steps, with mid-task steering, acknowledged interruption, resume without repeating work and completion only after verifying the result.
 - **General complex-task planner** (`general-planner`): Breaks a free-form goal into verifiable steps with real tools, checkpoints, mid-task steering, acknowledged interruption, resume without repeating work and approval for sensitive actions; completes only with evidence for each step.
-- **Local documents with preview** (`local-documents`): Creates navigable presentations, CSV spreadsheets and HTML/Markdown documents locally, with preview right in the conversation; does not generate binary PPTX/XLSX/DOCX.
+- **Local documents with preview** (`local-documents`): Creates real PPTX presentations, XLSX spreadsheets and DOCX documents locally (OOXML with the standard library only, no new dependency), plus HTML/CSV/Markdown, with preview right in the conversation.
 - **Control of your own data** (`data-control`): Export and erase (reset) your own local data; memory and history start empty for each user.
 
 ## Limits and privacy

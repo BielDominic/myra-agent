@@ -8,12 +8,16 @@ A Myra gera, dentro de ``<workspace>/documentos/`` (confinado):
   impressão que mostra todos os slides;
 - **planilha** CSV (abre no Excel/LibreOffice) + HTML com a mesma tabela
   para preview na conversa;
-- **documento** HTML e/ou Markdown a partir de título + seções.
+- **documento** HTML e/ou Markdown a partir de título + seções;
+- **binários Office reais** ``.pptx``/``.xlsx``/``.docx`` (OOXML =
+  ZIP+XML montado só com a stdlib, sem python-pptx/openpyxl/python-docx
+  e sem dependência nova), sempre acompanhados do preview HTML acima
+  (a planilha também mantém o CSV; o documento, também o Markdown).
 
-Limite honesto: NÃO gera ``.pptx``/``.xlsx``/``.docx`` binários — os
-requirements do projeto não trazem python-pptx/openpyxl e este módulo
-não adiciona dependência. HTML/CSV/Markdown são formatos reais e
-abrem em qualquer navegador/planilha/editor.
+Limites honestos dos binários: texto/tabela simples, preto/branco —
+sem imagens, gráficos, tabelas dentro de slides/documento, notas do
+orador, animações, fórmulas (célula de texto nunca vira fórmula),
+datas/moeda formatadas nem macros. Não gera PDF binário.
 
 Segurança: todo o texto do usuário é escapado (``html.escape``), o HTML
 gerado não referencia script/estilo/fonte externos (CSP
@@ -34,6 +38,10 @@ API para rotas/preview na conversa::
                             ["Produto", "Qtd"], [["Teclado", 3]])
     r = docs.gerar_documento(ws, "relatorio", "Relatório",
                              [{"titulo": "Intro", "paragrafos": ["..."]}])
+    # Binários Office (+ preview HTML; mesmos argumentos das funções acima):
+    r = docs.gerar_apresentacao_pptx(ws, "vendas", "Vendas 2026", slides)
+    r = docs.gerar_planilha_xlsx(ws, "estoque", "Estoque", colunas, linhas)
+    r = docs.gerar_documento_docx(ws, "relatorio", "Relatório", secoes)
     html = docs.preview_html(ws, r["preview_arquivo"])   # str ou None
     docs.listar_documentos(ws); docs.capacidades()
 
@@ -47,10 +55,13 @@ import csv
 import hashlib
 import html
 import io
+import math
 import os
 import re
 import tempfile
 import unicodedata
+import zipfile
+from xml.sax.saxutils import escape as _escape_xml
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -66,6 +77,7 @@ MAX_SECOES = 100
 MAX_COLUNAS = 50
 MAX_LINHAS = 5_000
 MAX_BYTES = 2_000_000      # teto do arquivo final gerado/preview
+EXTENSOES_BINARIAS = (".pptx", ".xlsx", ".docx")
 
 
 class DocumentoErro(ValueError):
@@ -110,7 +122,7 @@ def _slug(nome) -> str:
     bruto = _texto(nome, "nome", MAX_NOME, obrigatorio=True)
     if "/" in bruto or "\\" in bruto or "\x00" in bruto:
         raise DocumentoErro("nome não pode conter caminho (/, \\).")
-    sem_ext = re.sub(r"\.(html?|csv|md|markdown)$", "", bruto,
+    sem_ext = re.sub(r"\.(html?|csv|md|markdown|pptx|xlsx|docx)$", "", bruto,
                      flags=re.IGNORECASE)
     ascii_ = unicodedata.normalize("NFKD", sem_ext)
     ascii_ = ascii_.encode("ascii", "ignore").decode("ascii").lower()
@@ -142,25 +154,44 @@ def _destino(pasta: Path, nome_arquivo: str) -> Path:
     return destino
 
 
-def _eh_da_myra(caminho: Path) -> bool:
-    """True se o arquivo tem o marcador da Myra (HTML/MD) ou é o CSV de
-    uma planilha cuja tabela HTML irmã tem o marcador."""
+def _tipo_marcador_binario(caminho: Path) -> str | None:
+    """Tipo gravado no marcador OOXML (``docProps/core.xml``), ou None.
+
+    Lê só essa parte do ZIP, com teto de tamanho — arquivo alheio,
+    corrompido ou com parte gigante simplesmente não tem marcador.
+    """
     try:
-        if caminho.suffix.lower() == ".csv":
+        with zipfile.ZipFile(caminho) as zf:
+            info = zf.getinfo("docProps/core.xml")
+            if info.file_size > 65_536:
+                return None
+            dados = zf.read(info)
+    except (OSError, RuntimeError, KeyError, zipfile.BadZipFile):
+        return None
+    m = re.search(rb"myra-documento:tipo=([a-z]+)", dados)
+    return m.group(1).decode("ascii", "ignore") if m else None
+
+
+def _eh_da_myra(caminho: Path) -> bool:
+    """True se o arquivo tem o marcador da Myra (HTML/MD, ou
+    ``docProps/core.xml`` nos binários OOXML) ou é o CSV de uma
+    planilha cuja tabela HTML irmã tem o marcador."""
+    try:
+        sufixo = caminho.suffix.lower()
+        if sufixo == ".csv":
             irma = caminho.with_suffix(".html")
             return irma.is_file() and _eh_da_myra(irma)
+        if sufixo in EXTENSOES_BINARIAS:
+            return _tipo_marcador_binario(caminho) is not None
         with caminho.open("rb") as fh:
             return MARCADOR.encode() in fh.read(4096)
     except OSError:
         return False
 
 
-def _gravar(pasta: Path, nome_arquivo: str, conteudo: bytes,
-            sobrescrever: bool) -> dict:
-    if len(conteudo) > MAX_BYTES:
-        raise DocumentoErro(
-            f"documento gerado passa do limite de {MAX_BYTES} bytes "
-            f"({len(conteudo)} bytes); reduza o conteúdo.")
+def _validar_destino(pasta: Path, nome_arquivo: str,
+                     sobrescrever: bool) -> Path:
+    """Destino livre ou substituível; levanta DocumentoErro se não."""
     destino = _destino(pasta, nome_arquivo)
     if destino.exists():
         if not _eh_da_myra(destino):
@@ -171,6 +202,16 @@ def _gravar(pasta: Path, nome_arquivo: str, conteudo: bytes,
             raise DocumentoErro(
                 f"'{nome_arquivo}' já existe; passe sobrescrever=True "
                 "para gerar de novo por cima.")
+    return destino
+
+
+def _gravar(pasta: Path, nome_arquivo: str, conteudo: bytes,
+            sobrescrever: bool) -> dict:
+    if len(conteudo) > MAX_BYTES:
+        raise DocumentoErro(
+            f"documento gerado passa do limite de {MAX_BYTES} bytes "
+            f"({len(conteudo)} bytes); reduza o conteúdo.")
+    destino = _validar_destino(pasta, nome_arquivo, sobrescrever)
     fd, tmp = tempfile.mkstemp(dir=pasta, prefix=".myra-", suffix=".tmp")
     try:
         with os.fdopen(fd, "wb") as fh:
@@ -377,15 +418,10 @@ td.num{text-align:right;font-variant-numeric:tabular-nums}
 """
 
 
-def gerar_planilha(workspace, nome, titulo, colunas, linhas, *,
-                   delimitador=";", sobrescrever=False) -> dict:
-    """Planilha real: ``<nome>.csv`` (Excel/LibreOffice) + ``<nome>.html``
-    com a mesma tabela para preview. Delimitador padrão ``;`` (Excel
-    pt-BR); aceita ``,``. Não é ``.xlsx`` binário."""
+def _normalizar_planilha(titulo, colunas, linhas):
+    """(titulo, colunas, dados) validados — mesma regra p/ CSV e XLSX."""
     titulo = _texto(titulo, "titulo", MAX_TITULO, obrigatorio=True,
                         linha_unica=True)
-    if delimitador not in (";", ","):
-        raise DocumentoErro("delimitador deve ser ';' ou ','.")
     cols = [_texto(c, "colunas", MAX_TITULO, obrigatorio=True,
                         linha_unica=True)
             for c in _lista(colunas, "colunas", MAX_COLUNAS)]
@@ -400,6 +436,18 @@ def gerar_planilha(workspace, nome, titulo, colunas, linhas, *,
                 f"linhas[{i}] tem {len(linha)} células; "
                 f"esperado {len(cols)} (uma por coluna).")
         dados.append([_celula(v, f"linhas[{i}]") for v in linha])
+    return titulo, cols, dados
+
+
+def gerar_planilha(workspace, nome, titulo, colunas, linhas, *,
+                   delimitador=";", sobrescrever=False) -> dict:
+    """Planilha real: ``<nome>.csv`` (Excel/LibreOffice) + ``<nome>.html``
+    com a mesma tabela para preview. Delimitador padrão ``;`` (Excel
+    pt-BR); aceita ``,``. Para ``.xlsx`` binário, ver
+    ``gerar_planilha_xlsx`` (mantém CSV + preview)."""
+    if delimitador not in (";", ","):
+        raise DocumentoErro("delimitador deve ser ';' ou ','.")
+    titulo, cols, dados = _normalizar_planilha(titulo, colunas, linhas)
 
     buf = io.StringIO(newline="")
     escritor = csv.writer(buf, delimiter=delimitador)
@@ -428,15 +476,7 @@ def gerar_planilha(workspace, nome, titulo, colunas, linhas, *,
     slug = _slug(nome)
     # Valida os dois destinos antes de gravar qualquer um (sem meia-planilha).
     for nome_arq in (f"{slug}.csv", f"{slug}.html"):
-        destino = _destino(pasta, nome_arq)
-        if destino.exists() and not _eh_da_myra(destino):
-            raise DocumentoErro(
-                f"'{nome_arq}' já existe e não foi gerado pela Myra; "
-                "não sobrescrevo arquivo alheio. Escolha outro nome.")
-        if destino.exists() and not sobrescrever:
-            raise DocumentoErro(
-                f"'{nome_arq}' já existe; passe sobrescrever=True "
-                "para gerar de novo por cima.")
+        _validar_destino(pasta, nome_arq, sobrescrever)
     arquivos = [_gravar(pasta, f"{slug}.csv", csv_bytes, sobrescrever),
                 _gravar(pasta, f"{slug}.html", html_bytes, sobrescrever)]
     r = _resultado("planilha", titulo, arquivos, f"{slug}.html")
@@ -461,7 +501,8 @@ def gerar_documento(workspace, nome, titulo, secoes, *,
     """Documento a partir de título + seções ``{titulo, paragrafos, itens}``.
 
     ``formato``: ``"html"`` (preview na conversa, com índice), ``"md"``
-    (Markdown) ou ``"ambos"`` (padrão). Não é ``.docx``/PDF binário.
+    (Markdown) ou ``"ambos"`` (padrão). Para ``.docx`` binário, ver
+    ``gerar_documento_docx`` (mantém HTML + Markdown). Não gera PDF.
     """
     titulo = _texto(titulo, "titulo", MAX_TITULO, obrigatorio=True,
                         linha_unica=True)
@@ -506,6 +547,700 @@ def gerar_documento(workspace, nome, titulo, secoes, *,
     return r
 
 
+# ------------------------------------------------- binários Office (OOXML)
+# .pptx/.xlsx/.docx são ZIP+XML (OOXML). Montados só com zipfile + escape
+# de XML da stdlib — nenhuma dependência nova, nenhuma rede. Cada binário
+# sai junto do preview HTML já existente (e do CSV/Markdown), com o mesmo
+# confinamento, marcador (em docProps/core.xml) e regra de sobrescrever.
+_NS_REL = "http://schemas.openxmlformats.org/package/2006/relationships"
+_NS_CT = "http://schemas.openxmlformats.org/package/2006/content-types"
+_NS_R = ("http://schemas.openxmlformats.org/officeDocument/2006/"
+         "relationships")
+_TIPO_REL = _NS_R + "/"
+_CT_CORE = ("application/vnd.openxmlformats-package.core-properties+xml")
+_CT_APP = ("application/vnd.openxmlformats-officedocument.extended-"
+           "properties+xml")
+
+
+def _xml_limpo(texto: str) -> str:
+    """Remove caracteres proibidos no XML 1.0 (controles, surrogates)."""
+    return "".join(
+        c for c in texto
+        if c in "\t\n\r" or (ord(c) >= 0x20
+                             and not 0xD800 <= ord(c) <= 0xDFFF
+                             and ord(c) not in (0xFFFE, 0xFFFF)))
+
+
+def _x(texto) -> str:
+    """Texto escapado para conteúdo XML."""
+    return _escape_xml(_xml_limpo(str(texto)))
+
+
+def _xa(texto) -> str:
+    """Texto escapado e entre aspas, para atributo XML."""
+    return '"' + _escape_xml(_xml_limpo(str(texto)),
+                              {'"': "&quot;"}) + '"'
+
+
+def _xml_doc(corpo: str) -> bytes:
+    return ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            + corpo).encode("utf-8")
+
+
+def _rels_xml(relacoes) -> bytes:
+    """``relacoes``: [(id, tipo_curto_ou_url, alvo)] de um .rels."""
+    itens = "".join(
+        f'<Relationship Id={_xa(rid)} '
+        f'Type={_xa(tipo if "://" in tipo else _TIPO_REL + tipo)} '
+        f'Target={_xa(alvo)}/>'
+        for rid, tipo, alvo in relacoes)
+    return _xml_doc(f'<Relationships xmlns="{_NS_REL}">{itens}'
+                    "</Relationships>")
+
+
+def _content_types_xml(overrides) -> bytes:
+    """``overrides``: [(parte_sem_barra, content_type)]."""
+    itens = "".join(
+        f'<Override PartName={_xa("/" + parte)} '
+        f'ContentType={_xa(tipo)}/>' for parte, tipo in overrides)
+    return _xml_doc(
+        f'<Types xmlns="{_NS_CT}">'
+        '<Default Extension="rels" ContentType="application/vnd.'
+        'openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        f"{itens}</Types>")
+
+
+def _core_props_xml(tipo: str, titulo: str) -> bytes:
+    agora = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    marcador = f"{MARCADOR}:tipo={tipo}"
+    return _xml_doc(
+        '<cp:coreProperties '
+        'xmlns:cp="http://schemas.openxmlformats.org/package/2006/'
+        'metadata/core-properties" '
+        'xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns:dcterms="http://purl.org/dc/terms/" '
+        'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">'
+        f"<dc:title>{_x(titulo)}</dc:title>"
+        "<dc:creator>Myra</dc:creator>"
+        "<cp:lastModifiedBy>Myra</cp:lastModifiedBy>"
+        f"<dc:description>{_x(marcador)}</dc:description>"
+        f"<cp:keywords>{_x(marcador)}</cp:keywords>"
+        "<dc:language>pt-BR</dc:language>"
+        f'<dcterms:created xsi:type="dcterms:W3CDTF">{agora}'
+        "</dcterms:created>"
+        f'<dcterms:modified xsi:type="dcterms:W3CDTF">{agora}'
+        "</dcterms:modified></cp:coreProperties>")
+
+
+def _app_props_xml() -> bytes:
+    return _xml_doc(
+        '<Properties xmlns="http://schemas.openxmlformats.org/'
+        'officeDocument/2006/extended-properties" '
+        'xmlns:vt="http://schemas.openxmlformats.org/officeDocument/'
+        '2006/docPropsVTypes"><Application>Myra</Application>'
+        "</Properties>")
+
+
+def _ooxml_zip(partes) -> bytes:
+    """ZIP determinístico das partes [(nome, bytes)] do pacote OOXML."""
+    nomes = [nome for nome, _ in partes]
+    if len(set(nomes)) != len(nomes):
+        raise DocumentoErro("pacote OOXML com parte duplicada (erro interno).")
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        for nome, dados in partes:
+            info = zipfile.ZipInfo(nome, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_DEFLATED
+            info.external_attr = 0o600 << 16
+            zf.writestr(info, dados)
+    return buf.getvalue()
+
+
+def _pacote_ooxml(tipo: str, titulo: str, parte_principal: str,
+                  tipo_principal: str, overrides, relacoes_raiz,
+                  partes) -> bytes:
+    """Fecha o pacote: [Content_Types], _rels/.rels e docProps."""
+    todas = [("[Content_Types].xml", _content_types_xml(
+        [(parte_principal, tipo_principal),
+         ("docProps/core.xml", _CT_CORE),
+         ("docProps/app.xml", _CT_APP)] + list(overrides))),
+        ("_rels/.rels", _rels_xml(
+            [("rId1", "officeDocument", parte_principal),
+             ("rId2", "http://schemas.openxmlformats.org/package/2006/"
+              "relationships/metadata/core-properties",
+              "docProps/core.xml"),
+             ("rId3", "extended-properties", "docProps/app.xml")]
+            + list(relacoes_raiz))),
+        ("docProps/core.xml", _core_props_xml(tipo, titulo)),
+        ("docProps/app.xml", _app_props_xml())]
+    return _ooxml_zip(todas + list(partes))
+
+
+def _gravar_binario_com_preview(workspace, nome, extensao, conteudo,
+                                sobrescrever, gerar_preview) -> dict:
+    """Valida o destino binário ANTES de gerar o preview: colisão em
+    qualquer um dos arquivos não deixa geração pela metade."""
+    if len(conteudo) > MAX_BYTES:
+        raise DocumentoErro(
+            f"documento gerado passa do limite de {MAX_BYTES} bytes "
+            f"({len(conteudo)} bytes); reduza o conteúdo.")
+    pasta = _pasta(workspace)
+    nome_binario = f"{_slug(nome)}.{extensao}"
+    _validar_destino(pasta, nome_binario, sobrescrever)
+    resultado = gerar_preview()
+    resultado["arquivos"].append(
+        _gravar(pasta, nome_binario, conteudo, sobrescrever))
+    resultado["formato"] = extensao + "+html"
+    return resultado
+
+
+# ------------------------------------------------------------------ DOCX
+_NS_W = ("http://schemas.openxmlformats.org/wordprocessingml/2006/main")
+_CT_DOCX = ("application/vnd.openxmlformats-officedocument."
+            "wordprocessingml.document.main+xml")
+_CT_W = "application/vnd.openxmlformats-officedocument.wordprocessingml."
+
+
+def _docx_paragrafo(texto: str, estilo: str | None = None) -> str:
+    ppr = (f'<w:pPr><w:pStyle w:val="{estilo}"/></w:pPr>'
+           if estilo else "")
+    trechos = []
+    for i, linha in enumerate(texto.split("\n")):
+        if i:
+            trechos.append("<w:br/>")
+        if linha:
+            trechos.append(
+                f'<w:t xml:space="preserve">{_x(linha)}</w:t>')
+    return f"<w:p>{ppr}<w:r>{''.join(trechos)}</w:r></w:p>"
+
+
+def _docx_bytes(titulo: str, blocos: list[dict]) -> bytes:
+    corpo = [_docx_paragrafo(titulo, "Title")]
+    for bloco in blocos:
+        corpo.append(_docx_paragrafo(bloco["titulo"], "Heading1"))
+        # Linha nova vira parágrafo novo (o leitor da Myra e o Word
+        # leem igual); em item de lista, mantém quebra dentro do item.
+        for paragrafo in bloco["paragrafos"]:
+            corpo += [_docx_paragrafo(linha)
+                      for linha in paragrafo.split("\n")]
+        corpo += [_docx_paragrafo(item, "ListBullet")
+                  for item in bloco["itens"]]
+    # A4 (11906x16838 twips), margens de 2 cm (1134 twips).
+    corpo.append(
+        '<w:sectPr><w:pgSz w:w="11906" w:h="16838"/>'
+        '<w:pgMar w:top="1134" w:right="1134" w:bottom="1134" '
+        'w:left="1134" w:header="720" w:footer="720" w:gutter="0"/>'
+        "</w:sectPr>")
+    documento = _xml_doc(
+        f'<w:document xmlns:w="{_NS_W}" xmlns:r="{_NS_R}">'
+        f"<w:body>{''.join(corpo)}</w:body></w:document>")
+    estilos = _xml_doc(
+        f'<w:styles xmlns:w="{_NS_W}">'
+        "<w:docDefaults><w:rPrDefault><w:rPr>"
+        '<w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'
+        '<w:color w:val="000000"/><w:sz w:val="22"/>'
+        '<w:lang w:val="pt-BR"/></w:rPr></w:rPrDefault>'
+        "<w:pPrDefault><w:pPr><w:spacing w:after=\"160\" "
+        'w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault>'
+        "</w:docDefaults>"
+        '<w:style w:type="paragraph" w:default="1" w:styleId="Normal">'
+        '<w:name w:val="Normal"/><w:qFormat/></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Title">'
+        '<w:name w:val="Title"/><w:basedOn w:val="Normal"/>'
+        '<w:next w:val="Normal"/><w:qFormat/>'
+        '<w:pPr><w:spacing w:after="300"/></w:pPr>'
+        '<w:rPr><w:b/><w:sz w:val="56"/></w:rPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="Heading1">'
+        '<w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>'
+        '<w:next w:val="Normal"/><w:qFormat/>'
+        '<w:pPr><w:keepNext/><w:spacing w:before="360" w:after="120"/>'
+        '<w:outlineLvl w:val="0"/></w:pPr>'
+        '<w:rPr><w:b/><w:sz w:val="32"/></w:rPr></w:style>'
+        '<w:style w:type="paragraph" w:styleId="ListBullet">'
+        '<w:name w:val="List Bullet"/><w:basedOn w:val="Normal"/>'
+        '<w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="1"/>'
+        "</w:numPr><w:spacing w:after=\"60\"/></w:pPr></w:style>"
+        "</w:styles>")
+    numeracao = _xml_doc(
+        f'<w:numbering xmlns:w="{_NS_W}">'
+        '<w:abstractNum w:abstractNumId="0">'
+        '<w:lvl w:ilvl="0"><w:start w:val="1"/>'
+        '<w:numFmt w:val="bullet"/><w:lvlText w:val="•"/>'
+        '<w:lvlJc w:val="left"/>'
+        '<w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr>'
+        '<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri"/>'
+        "</w:rPr></w:lvl></w:abstractNum>"
+        '<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num>'
+        "</w:numbering>")
+    return _pacote_ooxml(
+        "documento", titulo, "word/document.xml", _CT_DOCX,
+        [("word/styles.xml", _CT_W + "styles+xml"),
+         ("word/numbering.xml", _CT_W + "numbering+xml")],
+        [],
+        [("word/document.xml", documento),
+         ("word/_rels/document.xml.rels", _rels_xml(
+             [("rId1", "styles", "styles.xml"),
+              ("rId2", "numbering", "numbering.xml")])),
+         ("word/styles.xml", estilos),
+         ("word/numbering.xml", numeracao)])
+
+
+def gerar_documento_docx(workspace, nome, titulo, secoes, *,
+                         sobrescrever=False) -> dict:
+    """Documento ``.docx`` real (Word/LibreOffice) + preview HTML +
+    Markdown — mesmos argumentos de ``gerar_documento``.
+
+    Título vira estilo Title, seções Heading 1, itens lista com
+    marcadores. Sem imagens/tabelas/notas de rodapé.
+    """
+    titulo_norm = _texto(titulo, "titulo", MAX_TITULO, obrigatorio=True,
+                         linha_unica=True)
+    blocos = _normalizar_blocos(secoes, "secoes", MAX_SECOES)
+    conteudo = _docx_bytes(titulo_norm, blocos)
+    return _gravar_binario_com_preview(
+        workspace, nome, "docx", conteudo, sobrescrever,
+        lambda: gerar_documento(workspace, nome, titulo, secoes,
+                                formato="ambos",
+                                sobrescrever=sobrescrever))
+
+
+# ------------------------------------------------------------------ XLSX
+_NS_XL = ("http://schemas.openxmlformats.org/spreadsheetml/2006/main")
+_CT_XLSX = ("application/vnd.openxmlformats-officedocument."
+            "spreadsheetml.sheet.main+xml")
+_CT_XL = "application/vnd.openxmlformats-officedocument.spreadsheetml."
+
+
+def _coluna_letra(indice: int) -> str:
+    """0->A, 25->Z, 26->AA (referência de célula do Excel)."""
+    letras = ""
+    indice += 1
+    while indice:
+        indice, resto = divmod(indice - 1, 26)
+        letras = chr(65 + resto) + letras
+    return letras
+
+
+def _nome_aba(titulo: str) -> str:
+    """Nome de aba válido no Excel: ≤31 chars, sem []:*?/\\ nem ' nas
+    pontas; 'History' é reservado."""
+    nome = re.sub(r"[\[\]:*?/\\]", " ", titulo).strip().strip("'").strip()
+    nome = re.sub(r"\s+", " ", nome)[:31].strip().strip("'").strip()
+    if not nome:
+        return "Planilha"
+    if nome.lower() == "history":
+        nome = (nome + " (Myra)")[:31]
+    return nome
+
+
+def _xlsx_celula(ref: str, valor, estilo: int) -> str:
+    if isinstance(valor, (int, float)) and not isinstance(valor, bool):
+        if (isinstance(valor, float) and not math.isfinite(valor)) or \
+                (isinstance(valor, int) and valor.bit_length() > 1024):
+            # Excel guarda número como double: fora disso, repararia o
+            # arquivo. O CSV continua aceitando o inteiro exato.
+            raise DocumentoErro(
+                "célula numérica inválida para .xlsx (infinito/NaN); "
+                "use um número finito ou texto.")
+        return (f'<c r="{ref}" s="{estilo}">'
+                f"<v>{valor!r}</v></c>")
+    texto = str(valor)
+    if not texto:
+        return ""
+    # inlineStr: texto é sempre texto — "=SOMA(...)" nunca vira fórmula.
+    return (f'<c r="{ref}" s="{estilo}" t="inlineStr"><is>'
+            f'<t xml:space="preserve">{_x(texto)}</t></is></c>')
+
+
+def _xlsx_bytes(titulo: str, cols: list, dados: list) -> bytes:
+    ultima = f"{_coluna_letra(len(cols) - 1)}{len(dados) + 1}"
+    larguras = []
+    for j, coluna in enumerate(cols):
+        maior = max([len(coluna)]
+                    + [len(str(linha[j])) for linha in dados])
+        larguras.append(min(max(maior + 2, 12), 48))
+    cols_xml = "".join(
+        f'<col min="{j + 1}" max="{j + 1}" width="{largura}" '
+        'customWidth="1"/>' for j, largura in enumerate(larguras))
+    linhas_xml = [
+        '<row r="1" ht="30" customHeight="1">' + "".join(
+            _xlsx_celula(f"{_coluna_letra(j)}1", coluna, 1)
+            for j, coluna in enumerate(cols)) + "</row>"]
+    for i, linha in enumerate(dados, 2):
+        celulas = "".join(
+            _xlsx_celula(f"{_coluna_letra(j)}{i}", valor, 2)
+            for j, valor in enumerate(linha))
+        linhas_xml.append(f'<row r="{i}">{celulas}</row>')
+    orientacao = "landscape" if len(cols) > 6 else "portrait"
+    planilha = _xml_doc(
+        f'<worksheet xmlns="{_NS_XL}" xmlns:r="{_NS_R}">'
+        '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>'
+        f'<dimension ref="A1:{ultima}"/>'
+        '<sheetViews><sheetView workbookViewId="0">'
+        '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" '
+        'state="frozen"/><selection pane="bottomLeft" '
+        'activeCell="A2" sqref="A2"/></sheetView></sheetViews>'
+        '<sheetFormatPr defaultRowHeight="15"/>'
+        f"<cols>{cols_xml}</cols>"
+        f"<sheetData>{''.join(linhas_xml)}</sheetData>"
+        f'<autoFilter ref="A1:{ultima}"/>'
+        f'<pageSetup paperSize="9" orientation="{orientacao}" '
+        'fitToWidth="1" fitToHeight="0"/>'
+        '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" '
+        'header="0.3" footer="0.3"/></worksheet>')
+    borda = ("<border>" + "".join(
+        f'<{lado} style="thin"><color rgb="FF000000"/></{lado}>'
+        for lado in ("left", "right", "top", "bottom"))
+        + "<diagonal/></border>")
+    estilos = _xml_doc(
+        f'<styleSheet xmlns="{_NS_XL}">'
+        '<fonts count="2">'
+        '<font><sz val="11"/><color rgb="FF000000"/>'
+        '<name val="Calibri"/></font>'
+        '<font><b/><sz val="11"/><color rgb="FFFFFFFF"/>'
+        '<name val="Calibri"/></font></fonts>'
+        '<fills count="3"><fill><patternFill patternType="none"/></fill>'
+        '<fill><patternFill patternType="gray125"/></fill>'
+        '<fill><patternFill patternType="solid">'
+        '<fgColor rgb="FF000000"/><bgColor rgb="FF000000"/>'
+        "</patternFill></fill></fills>"
+        f'<borders count="2"><border><left/><right/><top/><bottom/>'
+        f"<diagonal/></border>{borda}</borders>"
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" '
+        'fillId="0" borderId="0"/></cellStyleXfs>'
+        '<cellXfs count="3">'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        '<xf numFmtId="0" fontId="1" fillId="2" borderId="1" xfId="0" '
+        'applyFont="1" applyFill="1" applyBorder="1" '
+        'applyAlignment="1"><alignment horizontal="center" '
+        'vertical="center" wrapText="1"/></xf>'
+        '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" '
+        'applyBorder="1" applyAlignment="1">'
+        '<alignment vertical="top" wrapText="1"/></xf></cellXfs>'
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" '
+        'builtinId="0"/></cellStyles></styleSheet>')
+    workbook = _xml_doc(
+        f'<workbook xmlns="{_NS_XL}" xmlns:r="{_NS_R}">'
+        '<bookViews><workbookView xWindow="0" yWindow="0" '
+        'windowWidth="16000" windowHeight="9000"/></bookViews>'
+        f'<sheets><sheet name={_xa(_nome_aba(titulo))} sheetId="1" '
+        'r:id="rId1"/></sheets></workbook>')
+    return _pacote_ooxml(
+        "planilha", titulo, "xl/workbook.xml", _CT_XLSX,
+        [("xl/worksheets/sheet1.xml", _CT_XL + "worksheet+xml"),
+         ("xl/styles.xml", _CT_XL + "styles+xml")],
+        [],
+        [("xl/workbook.xml", workbook),
+         ("xl/_rels/workbook.xml.rels", _rels_xml(
+             [("rId1", "worksheet", "worksheets/sheet1.xml"),
+              ("rId2", "styles", "styles.xml")])),
+         ("xl/worksheets/sheet1.xml", planilha),
+         ("xl/styles.xml", estilos)])
+
+
+def gerar_planilha_xlsx(workspace, nome, titulo, colunas, linhas, *,
+                        delimitador=";", sobrescrever=False) -> dict:
+    """Planilha ``.xlsx`` real (Excel/LibreOffice) + CSV + preview HTML
+    — mesmos argumentos de ``gerar_planilha``.
+
+    Cabeçalho preto/branco negrito, primeira linha congelada, filtro,
+    larguras estimadas e ajuste à página. Números são células
+    numéricas; texto (mesmo começando com ``=``) é sempre texto, nunca
+    fórmula. Sem fórmulas, datas/moeda formatadas nem várias abas:
+    uma aba só, nomeada a partir do título.
+    """
+    if delimitador not in (";", ","):
+        raise DocumentoErro("delimitador deve ser ';' ou ','.")
+    titulo_norm, cols, dados = _normalizar_planilha(titulo, colunas,
+                                                    linhas)
+    conteudo = _xlsx_bytes(titulo_norm, cols, dados)
+    resultado = _gravar_binario_com_preview(
+        workspace, nome, "xlsx", conteudo, sobrescrever,
+        lambda: gerar_planilha(workspace, nome, titulo, colunas, linhas,
+                               delimitador=delimitador,
+                               sobrescrever=sobrescrever))
+    resultado["aba"] = _nome_aba(titulo_norm)
+    return resultado
+
+
+# ------------------------------------------------------------------ PPTX
+_NS_A = "http://schemas.openxmlformats.org/drawingml/2006/main"
+_NS_P = ("http://schemas.openxmlformats.org/presentationml/2006/main")
+_CT_PPTX = ("application/vnd.openxmlformats-officedocument."
+            "presentationml.presentation.main+xml")
+_CT_P = "application/vnd.openxmlformats-officedocument.presentationml."
+_SLIDE_CX, _SLIDE_CY = 12_192_000, 6_858_000   # 16:9 (13,33 x 7,5 pol)
+
+
+def _a_paragrafo(texto: str, tamanho: int, *, negrito=False,
+                 alinhamento="l", bullet=False,
+                 espaco_antes=0) -> str:
+    """Parágrafo DrawingML; tamanho em pontos (sz = centésimos)."""
+    recuo = ' marL="228600" indent="-228600"' if bullet else ""
+    marcador = '<a:buChar char="•"/>' if bullet else "<a:buNone/>"
+    espaco = (f'<a:spcBef><a:spcPts val="{espaco_antes}"/></a:spcBef>'
+              if espaco_antes else "")
+    return (
+        f'<a:p><a:pPr algn="{alinhamento}"{recuo}>{espaco}{marcador}'
+        f'<a:defRPr sz="{tamanho * 100}"/></a:pPr>'
+        f'<a:r><a:rPr lang="pt-BR" sz="{tamanho * 100}"'
+        f'{" b=\"1\"" if negrito else ""}>'
+        '<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'
+        '<a:latin typeface="Calibri"/></a:rPr>'
+        f"<a:t>{_x(texto)}</a:t></a:r></a:p>")
+
+
+def _a_paragrafos(texto: str, tamanho: int, **opcoes) -> list:
+    return [_a_paragrafo(linha, tamanho, **opcoes)
+            for linha in texto.split("\n")]
+
+
+def _pptx_forma(forma_id: int, nome_forma: str, x: int, y: int,
+                cx: int, cy: int, paragrafos, *, placeholder=None,
+                ancora="t", preenchimento=None) -> str:
+    ph = ""
+    if placeholder:
+        tipo, idx = placeholder
+        ph = (f'<p:ph type="{tipo}"'
+              + (f' idx="{idx}"' if idx is not None else "") + "/>")
+    fill = (f'<a:solidFill><a:srgbClr val="{preenchimento}"/>'
+            "</a:solidFill>" if preenchimento else "<a:noFill/>")
+    corpo = ""
+    if paragrafos is not None:
+        corpo = (
+            f'<p:txBody><a:bodyPr wrap="square" anchor="{ancora}">'
+            "<a:normAutofit/></a:bodyPr><a:lstStyle/>"
+            + ("".join(paragrafos) or _a_paragrafo("", 18))
+            + "</p:txBody>")
+    return (
+        f"<p:sp><p:nvSpPr><p:cNvPr id=\"{forma_id}\" "
+        f"name={_xa(nome_forma)}/>"
+        '<p:cNvSpPr><a:spLocks noGrp="1"/></p:cNvSpPr>'
+        f"<p:nvPr>{ph}</p:nvPr></p:nvSpPr>"
+        f'<p:spPr><a:xfrm><a:off x="{x}" y="{y}"/>'
+        f'<a:ext cx="{cx}" cy="{cy}"/></a:xfrm>'
+        '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+        f"{fill}<a:ln><a:noFill/></a:ln></p:spPr>{corpo}</p:sp>")
+
+
+def _pptx_sp_tree(formas) -> str:
+    return (
+        "<p:spTree><p:nvGrpSpPr>"
+        '<p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/>'
+        "</p:nvGrpSpPr><p:grpSpPr><a:xfrm>"
+        '<a:off x="0" y="0"/><a:ext cx="0" cy="0"/>'
+        '<a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/>'
+        f"</a:xfrm></p:grpSpPr>{''.join(formas)}</p:spTree>")
+
+
+def _pptx_fundo() -> str:
+    return ('<p:bg><p:bgPr><a:solidFill>'
+            '<a:srgbClr val="FFFFFF"/></a:solidFill>'
+            "<a:effectLst/></p:bgPr></p:bg>")
+
+
+def _pptx_slide_xml(bloco: dict | None, titulo: str,
+                    subtitulo: str) -> bytes:
+    """bloco=None gera a capa; senão, slide título + parágrafos/itens."""
+    pol = 914_400
+    if bloco is None:
+        formas = [
+            _pptx_forma(2, "Faixa", 0, int(2.55 * pol), _SLIDE_CX,
+                        int(0.09 * pol), None, preenchimento="000000"),
+            _pptx_forma(3, "Título", int(0.7 * pol), int(1.15 * pol),
+                        int(11.93 * pol), int(1.3 * pol),
+                        [_a_paragrafo(titulo, 44, negrito=True,
+                                      alinhamento="ctr")],
+                        placeholder=("title", None), ancora="b"),
+        ]
+        if subtitulo:
+            formas.append(_pptx_forma(
+                4, "Subtítulo", int(0.7 * pol), int(2.95 * pol),
+                int(11.93 * pol), int(1.0 * pol),
+                _a_paragrafos(subtitulo, 24, alinhamento="ctr"),
+                placeholder=("body", 1)))
+    else:
+        paragrafos = [par for p in bloco["paragrafos"]
+                      for par in _a_paragrafos(p, 24, espaco_antes=600)]
+        paragrafos += [par for item in bloco["itens"]
+                       for par in _a_paragrafos(item, 24, bullet=True,
+                                                espaco_antes=400)]
+        formas = [
+            _pptx_forma(2, "Faixa", 0, 0, _SLIDE_CX, int(0.09 * pol),
+                        None, preenchimento="000000"),
+            _pptx_forma(3, "Título", int(0.6 * pol), int(0.35 * pol),
+                        int(12.13 * pol), int(1.05 * pol),
+                        [_a_paragrafo(bloco["titulo"], 36, negrito=True)],
+                        placeholder=("title", None), ancora="ctr"),
+            _pptx_forma(4, "Conteúdo", int(0.6 * pol), int(1.65 * pol),
+                        int(12.13 * pol), int(5.35 * pol), paragrafos,
+                        placeholder=("body", 1)),
+        ]
+    return _xml_doc(
+        f'<p:sld xmlns:a="{_NS_A}" xmlns:r="{_NS_R}" xmlns:p="{_NS_P}">'
+        f'<p:cSld>{_pptx_fundo()}{_pptx_sp_tree(formas)}</p:cSld>'
+        "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>")
+
+
+def _pptx_tema_xml() -> bytes:
+    cores = "".join(
+        f'<a:{nome}><a:srgbClr val="{valor}"/></a:{nome}>'
+        for nome, valor in (
+            ("dk2", "000000"), ("lt2", "FFFFFF"), ("accent1", "000000"),
+            ("accent2", "404040"), ("accent3", "808080"),
+            ("accent4", "BFBFBF"), ("accent5", "262626"),
+            ("accent6", "595959"), ("hlink", "000000"),
+            ("folHlink", "404040")))
+    fonte = ('<a:latin typeface="Calibri"/><a:ea typeface=""/>'
+             '<a:cs typeface=""/>')
+    preenchimentos = "".join(
+        "<a:solidFill><a:schemeClr val=\"phClr\">"
+        f'<a:lumMod val="{valor}"/></a:schemeClr></a:solidFill>'
+        for valor in (100_000, 95_000, 90_000))
+    linhas = "".join(
+        f'<a:ln w="{largura}" cap="flat" cmpd="sng" algn="ctr">'
+        '<a:solidFill><a:schemeClr val="phClr"/></a:solidFill>'
+        '<a:prstDash val="solid"/></a:ln>'
+        for largura in (9_525, 19_050, 28_575))
+    efeitos = "<a:effectStyle><a:effectLst/></a:effectStyle>" * 3
+    return _xml_doc(
+        f'<a:theme xmlns:a="{_NS_A}" name="Myra Preto e Branco">'
+        "<a:themeElements>"
+        '<a:clrScheme name="Preto e Branco">'
+        '<a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1>'
+        '<a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1>'
+        f"{cores}</a:clrScheme>"
+        '<a:fontScheme name="Myra">'
+        f"<a:majorFont>{fonte}</a:majorFont>"
+        f"<a:minorFont>{fonte}</a:minorFont></a:fontScheme>"
+        '<a:fmtScheme name="Myra">'
+        f"<a:fillStyleLst>{preenchimentos}</a:fillStyleLst>"
+        f"<a:lnStyleLst>{linhas}</a:lnStyleLst>"
+        f"<a:effectStyleLst>{efeitos}</a:effectStyleLst>"
+        f"<a:bgFillStyleLst>{preenchimentos}</a:bgFillStyleLst>"
+        "</a:fmtScheme></a:themeElements></a:theme>")
+
+
+def _pptx_placeholders_mestre() -> list:
+    pol = 914_400
+    return [
+        _pptx_forma(2, "Título", int(0.6 * pol), int(0.35 * pol),
+                    int(12.13 * pol), int(1.05 * pol),
+                    [_a_paragrafo("", 36, negrito=True)],
+                    placeholder=("title", None)),
+        _pptx_forma(3, "Conteúdo", int(0.6 * pol), int(1.65 * pol),
+                    int(12.13 * pol), int(5.35 * pol),
+                    [_a_paragrafo("", 24)], placeholder=("body", 1)),
+    ]
+
+
+def _pptx_bytes(titulo: str, subtitulo: str, blocos: list[dict]) -> bytes:
+    total = len(blocos) + 1                     # capa + slides
+    ids_slides = "".join(
+        f'<p:sldId id="{255 + i}" r:id="rId{i + 1}"/>'
+        for i in range(1, total + 1))
+    apresentacao = _xml_doc(
+        f'<p:presentation xmlns:a="{_NS_A}" xmlns:r="{_NS_R}" '
+        f'xmlns:p="{_NS_P}">'
+        '<p:sldMasterIdLst><p:sldMasterId id="2147483648" '
+        'r:id="rId1"/></p:sldMasterIdLst>'
+        f"<p:sldIdLst>{ids_slides}</p:sldIdLst>"
+        f'<p:sldSz cx="{_SLIDE_CX}" cy="{_SLIDE_CY}" '
+        'type="screen16x9"/>'
+        '<p:notesSz cx="6858000" cy="9144000"/>'
+        "<p:defaultTextStyle>"
+        '<a:lvl1pPr marL="0" algn="l"><a:defRPr sz="1800">'
+        '<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'
+        '<a:latin typeface="Calibri"/></a:defRPr></a:lvl1pPr>'
+        "</p:defaultTextStyle></p:presentation>")
+    estilo_texto = (
+        '<a:lvl1pPr marL="0" algn="l"><a:defRPr sz="{sz}"{b}>'
+        '<a:solidFill><a:srgbClr val="000000"/></a:solidFill>'
+        '<a:latin typeface="Calibri"/></a:defRPr></a:lvl1pPr>')
+    mestre = _xml_doc(
+        f'<p:sldMaster xmlns:a="{_NS_A}" xmlns:r="{_NS_R}" '
+        f'xmlns:p="{_NS_P}">'
+        f'<p:cSld>{_pptx_fundo()}'
+        f'{_pptx_sp_tree(_pptx_placeholders_mestre())}</p:cSld>'
+        '<p:clrMap bg1="lt1" tx1="dk1" bg2="lt2" tx2="dk2" '
+        'accent1="accent1" accent2="accent2" accent3="accent3" '
+        'accent4="accent4" accent5="accent5" accent6="accent6" '
+        'hlink="hlink" folHlink="folHlink"/>'
+        '<p:sldLayoutIdLst><p:sldLayoutId id="2147483649" '
+        'r:id="rId1"/></p:sldLayoutIdLst>'
+        "<p:txStyles>"
+        f"<p:titleStyle>{estilo_texto.format(sz=3600, b=' b=\"1\"')}"
+        "</p:titleStyle>"
+        f"<p:bodyStyle>{estilo_texto.format(sz=2400, b='')}"
+        "</p:bodyStyle>"
+        f"<p:otherStyle>{estilo_texto.format(sz=1800, b='')}"
+        "</p:otherStyle></p:txStyles></p:sldMaster>")
+    layout = _xml_doc(
+        f'<p:sldLayout xmlns:a="{_NS_A}" xmlns:r="{_NS_R}" '
+        f'xmlns:p="{_NS_P}" type="tx" preserve="1">'
+        '<p:cSld name="Título e conteúdo">'
+        f'{_pptx_sp_tree(_pptx_placeholders_mestre())}</p:cSld>'
+        "<p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr>"
+        "</p:sldLayout>")
+    partes = [
+        ("ppt/presentation.xml", apresentacao),
+        ("ppt/_rels/presentation.xml.rels", _rels_xml(
+            [("rId1", "slideMaster", "slideMasters/slideMaster1.xml")]
+            + [(f"rId{i + 1}", "slide", f"slides/slide{i}.xml")
+               for i in range(1, total + 1)])),
+        ("ppt/slideMasters/slideMaster1.xml", mestre),
+        ("ppt/slideMasters/_rels/slideMaster1.xml.rels", _rels_xml(
+            [("rId1", "slideLayout",
+              "../slideLayouts/slideLayout1.xml"),
+             ("rId2", "theme", "../theme/theme1.xml")])),
+        ("ppt/slideLayouts/slideLayout1.xml", layout),
+        ("ppt/slideLayouts/_rels/slideLayout1.xml.rels", _rels_xml(
+            [("rId1", "slideMaster",
+              "../slideMasters/slideMaster1.xml")])),
+        ("ppt/theme/theme1.xml", _pptx_tema_xml()),
+    ]
+    slides_xml = [_pptx_slide_xml(None, titulo, subtitulo)] + [
+        _pptx_slide_xml(bloco, titulo, subtitulo) for bloco in blocos]
+    for i, slide in enumerate(slides_xml, 1):
+        partes.append((f"ppt/slides/slide{i}.xml", slide))
+        partes.append((f"ppt/slides/_rels/slide{i}.xml.rels",
+                       _rels_xml([("rId1", "slideLayout",
+                                   "../slideLayouts/"
+                                   "slideLayout1.xml")])))
+    overrides = [
+        ("ppt/slideMasters/slideMaster1.xml",
+         _CT_P + "slideMaster+xml"),
+        ("ppt/slideLayouts/slideLayout1.xml",
+         _CT_P + "slideLayout+xml"),
+        ("ppt/theme/theme1.xml",
+         "application/vnd.openxmlformats-officedocument.theme+xml"),
+    ] + [(f"ppt/slides/slide{i}.xml", _CT_P + "slide+xml")
+         for i in range(1, total + 1)]
+    return _pacote_ooxml("apresentacao", titulo,
+                         "ppt/presentation.xml", _CT_PPTX, overrides,
+                         [], partes)
+
+
+def gerar_apresentacao_pptx(workspace, nome, titulo, slides, *,
+                            subtitulo=None,
+                            sobrescrever=False) -> dict:
+    """Apresentação ``.pptx`` real (PowerPoint/LibreOffice, 16:9) +
+    preview HTML navegável — mesmos argumentos de
+    ``gerar_apresentacao``. Capa + um slide por item, preto/branco,
+    itens com marcadores. Sem imagens/gráficos/notas/animações."""
+    titulo_norm = _texto(titulo, "titulo", MAX_TITULO, obrigatorio=True,
+                         linha_unica=True)
+    subtitulo_norm = _texto(subtitulo, "subtitulo", MAX_TITULO)
+    blocos = _normalizar_blocos(slides, "slides", MAX_SLIDES)
+    conteudo = _pptx_bytes(titulo_norm, subtitulo_norm, blocos)
+    return _gravar_binario_com_preview(
+        workspace, nome, "pptx", conteudo, sobrescrever,
+        lambda: gerar_apresentacao(workspace, nome, titulo, slides,
+                                   subtitulo=subtitulo,
+                                   sobrescrever=sobrescrever))
+
+
 # ------------------------------------------------------- preview/listagem
 def preview_html(workspace, nome_arquivo) -> str | None:
     """HTML de um documento gerado pela Myra, para iframe na conversa.
@@ -543,14 +1278,21 @@ def listar_documentos(workspace) -> list[dict]:
     itens = []
     for caminho in pasta.iterdir():
         if (caminho.is_symlink() or not caminho.is_file()
-                or caminho.suffix.lower() not in (".html", ".csv", ".md")
+                or caminho.suffix.lower() not in
+                (".html", ".csv", ".md") + EXTENSOES_BINARIAS
                 or not _eh_da_myra(caminho)):
             continue
         dados = caminho.read_bytes()
-        tipo = "planilha" if caminho.suffix.lower() == ".csv" else None
-        m = re.search(rb"myra-documento:tipo=([a-z]+)", dados[:4096])
-        if m:
-            tipo = m.group(1).decode("ascii", "ignore")
+        sufixo = caminho.suffix.lower()
+        tipo = "planilha" if sufixo == ".csv" else None
+        if sufixo in EXTENSOES_BINARIAS:
+            tipo = _tipo_marcador_binario(caminho) or {
+                ".pptx": "apresentacao", ".xlsx": "planilha",
+                ".docx": "documento"}[sufixo]
+        else:
+            m = re.search(rb"myra-documento:tipo=([a-z]+)", dados[:4096])
+            if m:
+                tipo = m.group(1).decode("ascii", "ignore")
         itens.append({
             "nome": caminho.name,
             "caminho": f"{SUBPASTA}/{caminho.name}",
@@ -580,7 +1322,15 @@ def capacidades() -> dict:
             "planilha": "CSV + HTML (tabela para preview)",
             "documento": "HTML com índice e/ou Markdown",
         },
-        "nao_gera": [".pptx", ".xlsx", ".docx", "PDF binário"],
+        "binarios": {
+            "apresentacao": ".pptx (16:9) + preview HTML "
+                            "[gerar_apresentacao_pptx]",
+            "planilha": ".xlsx + CSV + preview HTML "
+                        "[gerar_planilha_xlsx]",
+            "documento": ".docx + HTML + Markdown "
+                         "[gerar_documento_docx]",
+        },
+        "nao_gera": ["PDF binário"],
         "limites": {
             "titulo_caracteres": MAX_TITULO,
             "slides": MAX_SLIDES,
