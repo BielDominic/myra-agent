@@ -362,8 +362,19 @@ def instagram_status():
             "id": data.get("id")}
 
 
-def instagram_publish(image_url, legenda=""):
-    """Publica foto pela API oficial (Graph) com o token do usuário."""
+def instagram_publish(image_url, legenda="", confirmado=False):
+    """Publica foto pela API oficial (Graph) com o token do usuário.
+
+    Publicar é ação externa irreversível: sem ``confirmado=True``
+    explícito do usuário, nada é enviado — devolve a prévia para ele
+    rever imagem e legenda antes.
+    """
+    if not confirmado:
+        return {"publicado": False, "precisa_confirmacao": True,
+                "previa": {"image_url": str(image_url or ""),
+                           "legenda": str(legenda or "")},
+                "motivo": "confirme a publicação para a Myra postar "
+                          "no seu Instagram"}
     token = os.environ.get("MYRA_INSTAGRAM_ACCESS_TOKEN", "").strip()
     conta = os.environ.get("MYRA_INSTAGRAM_USER_ID", "").strip()
     if not token or not conta:

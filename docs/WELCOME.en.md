@@ -1,6 +1,6 @@
 # Welcome to Myra 0.2.0
 
-![MYRA](assets/myra-logo.png)
+![MYRA](assets/myra-logo.svg)
 
 <!-- Generated automatically from the capability registry (tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->
 

@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/assets/myra-logo.png" alt="MYRA" width="140"></p>
+<p align="center"><img src="docs/assets/myra-logo.svg" alt="MYRA" width="140"></p>
 
 <h1 align="center">MYRA</h1>
 
@@ -299,6 +299,7 @@ tests/, evals/                testes automatizados e tarefas de referência
 ## Desenvolvimento
 
 ```bash
+pip install -r requirements/requirements-test.txt
 python -m pytest -q
 ```
 

@@ -1,2 +1,4 @@
 -r requirements/requirements-core.txt
+pytest
 httpx2
+mss

@@ -8,7 +8,8 @@ Integrado com o widget: notifica passo_atual, passo_num, historico.
 """
 import json
 from tasks.cancel_state import (definir_tarefa_corrente, esta_cancelada,
-                               esta_pausada, resetar, resetar_pausa)
+                               esta_pausada, resetar, resetar_pausa,
+                               restaurar_tarefa_corrente)
 from tasks import autonomy, steering, task_store
 from tasks import structured_memory
 from tasks import intent_router
@@ -728,7 +729,7 @@ def _bloquear_acao(acoes_bloqueadas: list, assinaturas: list) -> None:
             acoes_bloqueadas.append(assinatura)
 
 
-def executar_task(
+def _executar_task_impl(
     objetivo: str,
     max_passos: int = MAX_PASSOS_PADRAO,
     task_id: str | None = None,
@@ -1157,6 +1158,20 @@ def executar_task(
         resultado_final=resultado_final,
         motivo_encerramento=motivo_encerramento,
     )
+
+
+def executar_task(*args, **kwargs) -> dict:
+    """Executa restaurando a tarefa corrente anterior ao sair.
+
+    O loop define a tarefa corrente no contexto; sem restaurar, ela
+    vazava para o chamador (mesma thread) e a pausa/cancelamento da
+    tarefa seguinte eram avaliados contra o id errado.
+    """
+    token = definir_tarefa_corrente(kwargs.get("task_id"))
+    try:
+        return _executar_task_impl(*args, **kwargs)
+    finally:
+        restaurar_tarefa_corrente(token)
 
 
 # ============================================================

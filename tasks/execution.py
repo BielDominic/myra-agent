@@ -401,6 +401,7 @@ class ExecutionHub:
                     "dispensada": False, "cancelamento_solicitado": False,
                     "pausa_solicitada": False, "revisao": 0,
                     "ultimo_seq": self._seq, "terminal": False,
+                    "orientacoes": [], "interrupcoes": [],
                 })
                 return base
             pub = self._public(destaque)

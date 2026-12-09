@@ -11,7 +11,8 @@
 >
 > Última atualização: 2026-12-09 · Versão da Myra: **0.2.0**
 > (`tasks/version.py` é a fonte única da versão) · Branch de trabalho:
-> `novas-funcoes` · Fase 0 mergeada na `main` via PR #9 (`cf785d5`).
+> `novas-funcoes` · Fase 0 mergeada na `main` via PR #9 (`cf785d5`);
+> continuação mergeada via PR #10 (`00ac9248`).
 
 ## Legenda de estado
 
@@ -138,7 +139,7 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 |---|---|---|
 | Botão de chamada **Hey Myra**: conversa por voz em tempo real, transcrição ao vivo, envio automático após silêncio, barge-in (interromper falando) | 🧪 | Web Speech API (STT) + `speechSynthesis` (TTS), gratuitos e sem chave; validar microfone/voz pt-BR no Windows e no macOS |
 | Pedidos de ação por voz usam as ferramentas reais | ✅ testado / 🧪 | `POST /remira/stream` (SSE) — rota interna mantém nome antigo; `/remira/turn` disponível |
-| STT/TTS 100% locais (faster-whisper/whisper.cpp + Piper) | 📋 | faster-whisper já é dependência opcional de transcrição de áudio; Piper ainda não integrado. Modelos gratuitos, download único, depois offline |
+| STT/TTS 100% locais (faster-whisper/whisper.cpp + Piper) | ✅ backend testado / 🧪 validar voz real | `tasks/voice_local.py` + rotas `/hey-myra/voice-local/status\|transcribe\|synthesize`; estado honesto sem motor instalado, Web Speech como reserva; modelos gratuitos, download único, depois offline |
 
 ### 3.6 E-mail, Telegram e remoto
 
@@ -160,7 +161,7 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 | Falar/digitar com a Myra no próprio widget; avisos no mascote (aprovação/fim/erro); arrastar ficheiro sobre o mascote; histórico curto com desfazer | 🧪 | Aprovado e implementado na frente do widget; validar UX real |
 | Painéis de funções ligados a rotas reais (Biblioteca, Conectores, Aprovações, Notificações, Memória, Saúde, Documentos) | ✅ | Sem funções fictícias: painel sem backend não existe |
 | Responsividade (telemóvel/TV/Mac/Windows, várias resoluções, claro/escuro, contraste) | 🧪 | Verificação contínua; validar em dispositivos reais |
-| Código na conversa com preview ao vivo (estilo Codex/Manus) e aba Mira ampliada | 📋 | Pedido registado; ainda não implementado |
+| Código na conversa com preview ao vivo (estilo Codex/Manus) e aba Mira ampliada | ✅ testado / 🧪 validar UX | commit `1435ca5`: `/code/panel`, `/code/preview` interativo em iframe sandbox, editor expandido, passos reais sem animação falsa |
 
 ### 3.8 Primeira execução, boas-vindas e termos
 
@@ -282,9 +283,13 @@ plataforma). ✅ testado / 🧪 validar instalador no Mac real
 (commits `aec39e7`, `9539cfd`).
 
 ### Instaladores de verdade (Mac/Windows, todas as dependências, um clique)
-📋 Em curso: o objetivo é um utilizador leigo instalar sem terminal.
-Estado honesto: hoje a instalação é por scripts de setup; o instalador
-empacotado final ainda precisa de validação nas máquinas reais.
+✅ scripts de build testados / 🧪 validar nas máquinas reais (commit
+`5574f8e`): `scripts/build-macos-app.sh` gera `Myra.app`/`.dmg` +
+checksum **sem licença Apple** (instruções Gatekeeper simples pt-BR/en)
+com bootstrap automático de dependências na 1ª execução;
+`scripts/build-windows-installer.ps1` equivalente (Inno Setup ou ZIP
+com bootstrap). Artefato final ainda precisa de validação no MacBook/
+Windows reais — não declarar pronto para leigos antes disso.
 
 ## 9. Atualização e distribuição sem licença Apple
 
@@ -361,15 +366,16 @@ Ordem sujeita a repriorização; cada item só sai daqui com evidência.
 - Telemóvel: iOS validado em aparelho; Android 📋.
 - Mídia: vídeo/foto mais profundos (plugin já no catálogo), monitores de
   preço/voo com alertas.
-- **Player de música**: Spotify com a conta que o próprio utilizador
-  conectar (aceitando os termos do Spotify, ex.: Premium para controlo;
-  sem custo para o projeto), Deezer se possível, projeto open source
-  gratuito do ecossistema Spotify, ouvir música do YouTube dentro da
-  plataforma sem sair, e avaliar player também no widget. 📋
+- **Player de música** ✅ testado / 🧪 contas reais (commits `dcdee31`,
+  `4cf2138`): Spotify OAuth oficial da conta do utilizador (Premium
+  exigido pelo Spotify para controlo — erro honesto), Deezer OAuth
+  oficial, YouTube incorporado oficial sem sair da plataforma, fila
+  unificada, miniplayer no widget sem quebrar mascote/transparência;
+  librespot documentado como opcional (só conta própria, sem contornar
+  Premium/anúncios/DRM).
 
 ### Interface 📋
-- Código montado na própria conversa com preview ao vivo e edição no Mira;
-  aba Mira ampliada.
+- Aba Mira ampliada ainda mais (código/preview ao vivo já ✅, §3.7).
 - Screenshots oficiais dos modos do widget (minimizado/expandido) na
   documentação, após validação visual.
 
@@ -418,6 +424,20 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   honesta (`f439568`).
 - [x] Trilha completa única + README profissional + inventário de
   bibliotecas/licenças (este documento, `README.md`, `docs/LIBRARIES.md`).
+
+- [x] Continuação pós-PR #9 mergeada na `main` (PR #10, `00ac9248`):
+  steering/interrupção, Hey Myra + código/preview, instaladores
+  Mac sem licença Apple/Windows, música Spotify/Deezer/YouTube +
+  miniplayer, transparência total da pílula, responsividade
+  celular/TV/desktop.
+- [x] Suíte completa verde reproduzível: causa das 3 falhas
+  intermitentes corrigida (contexto de tarefa vazava entre testes;
+  snapshot mudava de chaves) — ver §13 nota de testes.
+- [x] Instagram só publica com confirmação explícita (prévia antes);
+  voz local Whisper/Piper com estado honesto (`tasks/voice_local.py`).
+- [x] Binários/workflow que o conector não publica inventariados com
+  SHA-256 e instrução mínima em `docs/PUBLICACAO-BINARIOS.md`
+  (logo SVG já na `main`; README/boas-vindas usam SVG).
 
 ## 13. Pendências de validação na máquina real (🧪)
 
