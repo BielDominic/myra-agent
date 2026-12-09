@@ -1349,3 +1349,15 @@ body[data-music-open="on"]:not([data-compact="on"]) .music-state{white-space:nor
 
 .orb-fallback-logo{width:100%;height:100%;border-radius:50%;display:block}
 myra-orb[data-ready] .orb-fallback-logo{display:none}
+
+/* Rodapé das configurações: versão + atualização (sem tocar no compacto) */
+.view-settings .settings-footer{align-items:center}
+.settings-footer .update-footer{display:flex;align-items:center;gap:7px;flex-wrap:wrap;width:100%}
+.settings-footer .update-footer-version{font-size:10px;font-weight:700;color:var(--text-main);white-space:nowrap}
+.settings-footer .update-footer-status{font-size:9px;color:var(--text-soft);flex:1 1 auto;min-width:0}
+.settings-footer .update-footer-status[data-state="update_available"]{color:var(--text-main);font-weight:700}
+.settings-footer .update-footer-button{min-height:24px;padding:2px 9px;border-radius:999px;border:1px solid var(--border-accent-soft);background:transparent;color:var(--text-main);font-size:9px;cursor:pointer;white-space:nowrap}
+.settings-footer .update-footer-button:hover:not(:disabled){background:var(--border-accent-soft)}
+.settings-footer .update-footer-button:disabled{opacity:.55;cursor:wait}
+.settings-footer .update-footer-apply{background:var(--text-main);color:var(--bg-island);font-weight:700}
+body[data-compact="on"] .settings-footer{display:none}

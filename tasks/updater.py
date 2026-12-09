@@ -22,6 +22,7 @@ import hashlib
 import json
 import os
 import shutil
+import re
 import subprocess
 import time
 import urllib.request
@@ -78,6 +79,7 @@ def status() -> dict:
         "progress": state.get("progress"),
         "message": state.get("message", ""),
         "latest": state.get("latest"),
+        "update_available": bool(state.get("update_available")),
         "restart_required": bool(state.get("restart_required")),
         "config_hint": ("Configure MYRA_UPDATE_REPO (dono/repo), MYRA_UPDATE_BRANCH e "
                         "MYRA_UPDATE_CHANNEL=auto|release|branch no ambiente."),
@@ -102,6 +104,26 @@ def _get_json(url, timeout=20):
         return json.loads(response.read().decode("utf-8"))
 
 
+def _get_text(url, timeout=20):
+    req = urllib.request.Request(url, headers=_UA)
+    with urllib.request.urlopen(req, timeout=timeout) as response:
+        return response.read().decode("utf-8", "replace")
+
+
+def _remote_branch_version(repo, branch, fetch_text):
+    """Versão declarada na branch (tasks/version.py), p/ mostrar
+    'nova versão X' mesmo sem release publicada. Falha = None."""
+    if fetch_text is None:
+        return None
+    try:
+        text = fetch_text(
+            f"https://raw.githubusercontent.com/{repo}/{branch}/tasks/version.py")
+    except Exception:
+        return None
+    match = re.search(r'^VERSION\s*=\s*["\']([^"\']+)["\']', text or "", re.M)
+    return match.group(1) if match else None
+
+
 def _local_commit(root: Path):
     try:
         out = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
@@ -111,9 +133,13 @@ def _local_commit(root: Path):
         return None
 
 
-def check(fetch_json=None, root: Path | None = None) -> dict:
+def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
     """Consulta o GitHub; retorna disponibilidade real ou estado honesto."""
     fetch = fetch_json or _get_json
+    # Só busca texto na rede quando é a consulta real (sem fetch injetado
+    # em teste) ou quando o chamador injeta fetch_text explicitamente.
+    text_fetch = fetch_text if fetch_text is not None else (
+        _get_text if fetch_json is None else None)
     root = root or ROOT
     repo, branch, channel = _repo(), _branch(), _channel()
     base = {"current_version": VERSION, "repo": repo, "branch": branch,
@@ -158,12 +184,19 @@ def check(fetch_json=None, root: Path | None = None) -> dict:
             if not remote_sha:
                 raise ValueError("branch sem commit")
             available = bool(local_sha and remote_sha != local_sha)
+            remote_version = (_remote_branch_version(repo, branch, text_fetch)
+                              if available else None)
             return _save_state({**base, "state": "update_available" if available else "up_to_date",
                                 "update_available": available,
                                 "latest": {"kind": "branch", "branch": branch,
-                                           "sha": remote_sha, "local_sha": local_sha},
+                                           "sha": remote_sha, "local_sha": local_sha,
+                                           "version": remote_version},
                                 "notes": message[:1000],
-                                "message": (f"Novos commits na branch {branch}." if available
+                                "message": ((f"Nova versão {remote_version} "
+                                             f"disponível na branch {branch}."
+                                             if remote_version and _is_newer(remote_version)
+                                             else f"Novos commits na branch {branch}.")
+                                            if available
                                             else "Você já está no commit mais recente da branch."
                                             if local_sha else
                                             "Instalação sem .git: não dá para comparar/aplicar "

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.26.16 — Versão no rodapé e verificar atualização
+
+- Rodapé da plataforma e das configurações do widget mostram a versão
+  do app (fonte única: backend `tasks/version.py`) e o botão
+  **Verificar atualização**, com estados reais (verificando, versão
+  mais recente, nova versão X disponível, erro simples) em PT/EN,
+  legível no claro e no escuro.
+- **Atualizar agora** aparece só quando há atualização: confirmação,
+  progresso e rollback do updater existente (release ou branch main),
+  preservando dados/configurações, sem duplicar o app.
+- Canal branch agora lê a versão declarada na branch para mostrar
+  "nova versão X" mesmo sem release publicada.
+
 ## 0.26.15 — Logo oficial, widget visível e conectar Spotify/Deezer
 
 - Logo oficial (M prateado sobre preto) na sidebar, topo, avatar e

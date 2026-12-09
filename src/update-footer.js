@@ -1,0 +1,135 @@
+/* Rodapé de versão/atualização compartilhado: plataforma + widget.
+   Fonte única = backend /update/status (tasks/version.py). Verifica no
+   GitHub (release ou branch main, conforme o updater existente), mostra
+   estados reais e aplica com confirmação/progresso/rollback do backend,
+   sem duplicar o app nem perder dados. */
+(function () {
+  "use strict";
+  var API = "http://127.0.0.1:8000";
+  function lang() {
+    if (window.MyraI18n && window.MyraI18n.current) return window.MyraI18n.current();
+    try { return localStorage.getItem("myra-lang") || "pt-BR"; } catch (_) { return "pt-BR"; }
+  }
+  function L(pt, en) { return lang() === "en" ? en : pt; }
+  async function api(path, options) {
+    var response;
+    if (window.myraAuthFetch) response = await window.myraAuthFetch(API + path, options || {});
+    else response = await fetch(API + path, options || {});
+    var data = {};
+    try { data = await response.json(); } catch (_) {}
+    if (!response.ok || data.status === "erro") {
+      throw new Error(data.result || data.message || ("HTTP " + response.status));
+    }
+    return data;
+  }
+  function post(path, payload) {
+    return api(path, { method: "POST", headers: { "Content-Type": "application/json" },
+                       body: JSON.stringify(payload || {}) });
+  }
+
+  var hosts = [];
+  var last = null;
+  var busy = false;
+
+  function latestLabel(data) {
+    var latest = data.latest || {};
+    if (latest.version && latest.version !== data.current_version) {
+      return L("Nova versão ", "New version ") + latest.version + L(" disponível", " available");
+    }
+    if (latest.sha) {
+      return L("Nova atualização disponível (", "New update available (") +
+        String(latest.sha).slice(0, 7) + ")";
+    }
+    return L("Nova atualização disponível", "New update available");
+  }
+  function statusText(data) {
+    if (!data) return L("Versão: verificando…", "Version: checking…");
+    if (busy === "checking") return L("Verificando atualização…", "Checking for updates…");
+    if (busy === "applying" || data.state === "applying") {
+      return L("Atualizando… ", "Updating… ") +
+        (data.progress != null ? data.progress + "%" : "");
+    }
+    switch (data.state) {
+      case "update_available": return latestLabel(data);
+      case "applied": return L("Atualização aplicada — reinicie a Myra", "Update applied — restart Myra");
+      case "error": return L("Não foi possível atualizar (revertido)", "Update failed (rolled back)");
+      case "unavailable": return L("Não consegui consultar o GitHub", "Could not reach GitHub");
+      case "no_release": return L("Nenhuma versão publicada encontrada", "No published version found");
+      case "not_configured": return L("Atualização não configurada", "Updates not configured");
+      case "up_to_date": return L("Você está na versão mais recente", "You're on the latest version");
+      default: return data.update_available ? latestLabel(data)
+        : L("Toque em verificar atualização", "Tap check for updates");
+    }
+  }
+  function render() {
+    hosts.forEach(function (h) {
+      var version = last && last.current_version ? "v" + last.current_version : "v…";
+      h.version.textContent = "MYRA " + version;
+      h.version.title = L("Versão atual do app: ", "Current app version: ") + version;
+      h.status.textContent = statusText(last);
+      h.status.dataset.state = busy || (last && last.state) || "";
+      h.check.textContent = L("Verificar atualização", "Check for updates");
+      h.check.disabled = !!busy;
+      h.apply.textContent = L("Atualizar agora", "Update now");
+      h.apply.hidden = !(last && last.update_available) || !!busy;
+      h.apply.disabled = !!busy;
+    });
+  }
+  async function refresh() {
+    try { last = await api("/update/status"); }
+    catch (_) {
+      if (!last) last = { state: "unavailable", current_version: null };
+    }
+    render();
+  }
+  async function check() {
+    if (busy) return;
+    busy = "checking"; render();
+    try { last = await post("/update/check"); }
+    catch (_) { last = Object.assign({}, last || {}, { state: "unavailable" }); }
+    busy = false; render();
+  }
+  async function apply() {
+    if (busy) return;
+    if (!window.confirm(L(
+      "Baixar e aplicar a atualização agora? Seus dados, configurações e chaves são preservados; se falhar, a Myra faz rollback e continua na versão atual.",
+      "Download and apply the update now? Your data, settings and keys are preserved; if it fails, Myra rolls back and stays on the current version."))) return;
+    busy = "applying"; render();
+    var poll = setInterval(refresh, 1500);
+    try { last = await post("/update/apply", { confirm: true }); }
+    catch (_) { last = Object.assign({}, last || {}, { state: "error" }); }
+    clearInterval(poll);
+    busy = false; render();
+  }
+  function build(host) {
+    host.textContent = "";
+    var version = document.createElement("span");
+    version.className = "update-footer-version";
+    var status = document.createElement("span");
+    status.className = "update-footer-status";
+    status.setAttribute("role", "status");
+    status.setAttribute("aria-live", "polite");
+    var checkBtn = document.createElement("button");
+    checkBtn.type = "button";
+    checkBtn.className = "update-footer-button";
+    checkBtn.addEventListener("click", check);
+    var applyBtn = document.createElement("button");
+    applyBtn.type = "button";
+    applyBtn.className = "update-footer-button update-footer-apply";
+    applyBtn.hidden = true;
+    applyBtn.addEventListener("click", apply);
+    host.append(version, status, checkBtn, applyBtn);
+    hosts.push({ version: version, status: status, check: checkBtn, apply: applyBtn });
+  }
+  document.addEventListener("DOMContentLoaded", function () {
+    document.querySelectorAll("[data-myra-update-footer]").forEach(build);
+    if (!hosts.length) return;
+    render();
+    refresh();
+    document.addEventListener("myra-language", render);
+    window.addEventListener("storage", function (e) {
+      if (e.key === "myra-lang") render();
+    });
+  });
+  window.MyraUpdateFooter = { refresh: refresh, check: check, render: render };
+})();

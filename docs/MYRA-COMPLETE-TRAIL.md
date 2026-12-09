@@ -550,3 +550,8 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
 - Suíte: 1529 passed + welcome regenerado (2 falhas corrigidas); screenshots em `screenshots/widget-live-sync/` e `screenshots/platform-polish/` (render local, backend mockado — não é validação Windows).
 
 - [x] 0.26.14 ciclo de vida Desktop/widget, instância única, backend gerenciado sem terminal, atalhos GUI com ícone oficial (validação visual Windows pendente: docs/WINDOWS-LIFECYCLE-TESTS.md)
+
+- [x] 0.26.16 rodapé plataforma+widget com versão do app (fonte única
+  backend) e botão verificar atualização (estados PT/EN claro/escuro,
+  aplicar com confirmação/progresso/rollback, sem duplicar app).
+  Validação visual Windows pendente.
