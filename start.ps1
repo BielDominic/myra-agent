@@ -1,4 +1,4 @@
-﻿# start.ps1 - Sobe todos os servicos do Computer Agent
+# start.ps1 - Sobe todos os servicos do Computer Agent
 
 Write-Host ""
 Write-Host "===============================================" -ForegroundColor Cyan
@@ -58,7 +58,7 @@ try {
     Write-Host "      agent.py ja esta rodando" -ForegroundColor Green
 } catch {
     Write-Host "      Iniciando agent.py em nova janela..." -ForegroundColor Yellow
-    $cmd = "cd C:\computer-agent; Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\venv\Scripts\Activate.ps1; uvicorn agent:app --host 127.0.0.1 --port 8000"
+    $cmd = "cd $PSScriptRoot; Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass; .\venv\Scripts\Activate.ps1; uvicorn agent:app --host 127.0.0.1 --port 8000"
     Start-Process powershell -ArgumentList "-NoExit", "-Command", $cmd
     $tentativas = 0
     $ok = $false

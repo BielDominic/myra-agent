@@ -833,4 +833,141 @@ body[data-running-mode="pill"] .view-running .btn-toggle-mode {
 .history-actions { display: flex; align-items: center; gap: 6px; }
 
 #gpu-badge[hidden] { display: none !important; }
-\n.error-actions { margin-top: 10px; }\n.error-actions .qa { flex: 1; min-width: 0; }\n
+.error-actions { margin-top: 10px; }
+.error-actions .qa { flex: 1; min-width: 0; }
+
+/* Remira — chamada de voz */
+#btn-remira{border:1px solid var(--myra-accent);background:transparent;color:inherit;border-radius:999px;padding:3px 9px;font-size:11px;cursor:pointer}
+#btn-remira[data-state="listening"]{background:#16a34a;color:#fff}
+#btn-remira[data-state="thinking"]{background:#d97706;color:#fff}
+#btn-remira[data-state="speaking"]{background:#2563eb;color:#fff}
+#btn-remira[data-state="error"]{background:#dc2626;color:#fff}
+
+/* ============================================================
+   Painéis de funções + polimento UX (identidade preservada:
+   mesmos roxos da logo/mascote, sem tocar Orb/olho/overlay)
+   ============================================================ */
+/* Pílula idle: mascote + MYRA + Remira + engrenagem cabem nos 200px.
+   (O botão Resumo ficava cortado; vive agora em Funções > Resumo.) */
+.view-idle { gap: 6px; padding: 0 8px 0 10px; }
+#btn-remira { white-space: nowrap; font-weight: 600; transition: background 150ms ease, color 150ms ease; }
+#btn-remira:hover { background: color-mix(in srgb, var(--myra-accent) 18%, transparent); }
+body[data-compact="on"] .view-idle #btn-remira { display: none; }
+
+/* Foco visível de teclado em todo controle (antes: nenhum) */
+button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, label.panel-file:focus-within {
+    outline: 2px solid var(--myra-accent);
+    outline-offset: 2px;
+}
+button:disabled { opacity: .5; cursor: default; }
+button[aria-busy="true"] { opacity: .75; }
+
+/* Contraste no tema claro: rosa de erro sobre fundo claro era ilegível */
+body[data-theme="light"] .result-text.error-text { color: #b91c1c; }
+body[data-theme="light"] .btn-cancel { color: #b91c1c; }
+body[data-theme="light"] .btn-cancel:hover { color: #ffffff; }
+
+/* Navegação das funções */
+.panel-nav {
+    display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 0 4px;
+}
+.panel-tab {
+    padding: 5px 9px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border-accent-soft);
+    background: transparent; color: var(--text-soft);
+    font-size: 10px; font-weight: 600; line-height: 1.2;
+    transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.panel-tab:hover { background: var(--border-accent-soft); color: var(--text-main); }
+.panel-tab.active {
+    /* tons mais escuros da mesma identidade: branco precisa de 4.5:1 */
+    background: linear-gradient(135deg, #4f46e5 0%, #6d28d9 100%);
+    border-color: transparent; color: #ffffff;
+}
+.panel-host { padding: 11px 13px; gap: 8px; }
+.fn-panel { display: flex; flex-direction: column; gap: 8px; }
+.fn-panel[hidden] { display: none !important; }
+.panel-help { color: var(--text-dim); font-size: 10px; line-height: 1.45; }
+.panel-sub {
+    color: var(--text-dim); font-size: 10px; font-weight: 650;
+    letter-spacing: .6px; text-transform: uppercase; margin-top: 4px;
+}
+.panel-row { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }
+.panel-row > .routine-input { flex: 1 1 120px; min-width: 0; }
+.panel-row .set-btn { flex: 0 0 auto; }
+.panel-field {
+    display: flex; flex-direction: column; gap: 4px;
+    color: var(--text-dim); font-size: 10px; font-weight: 600;
+}
+.panel-field .routine-input { width: auto; }
+.panel-inline { display: flex; gap: 4px; }
+.panel-num { width: 58px !important; }
+.panel-primary { width: 100%; max-width: none !important; }
+.panel-check {
+    display: flex; align-items: center; gap: 7px;
+    color: var(--text-soft); font-size: 11px; cursor: pointer; padding: 2px 0;
+}
+.panel-check input { accent-color: var(--myra-accent); width: 14px; height: 14px; }
+.panel-scopes {
+    border: 1px solid var(--border-accent-soft); border-radius: 8px;
+    padding: 7px 10px; display: flex; gap: 12px; flex-wrap: wrap;
+}
+.panel-scopes legend { color: var(--text-dim); font-size: 10px; font-weight: 600; padding: 0 4px; }
+.panel-file { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.panel-actions { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; }
+.panel-danger:hover { background: rgba(239, 68, 68, .18) !important; color: #fca5a5 !important; }
+body[data-theme="light"] .panel-danger:hover { color: #b91c1c !important; }
+.panel-snippet {
+    color: var(--text-dim); font-size: 10px; line-height: 1.45;
+    overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
+}
+.plugin-item { align-items: flex-start; }
+
+/* Estados: carregando / sucesso / erro, sempre no mesmo lugar do painel */
+.panel-status {
+    font-size: 11px; line-height: 1.45; border-radius: 8px;
+    padding: 7px 9px; border: 1px solid var(--border-accent-soft);
+    color: var(--text-soft); background: var(--bg-card);
+}
+.panel-status[hidden] { display: none !important; }
+.panel-status[data-kind="loading"] { color: var(--text-accent); }
+.panel-status[data-kind="success"] { border-color: rgba(16, 185, 129, .45); color: var(--text-main); }
+.panel-status[data-kind="error"] { border-color: rgba(239, 68, 68, .5); color: #fca5a5; }
+body[data-theme="light"] .panel-status[data-kind="error"] { color: #b91c1c; }
+.panel-result {
+    font-size: 11px; line-height: 1.55; color: var(--text-soft);
+    background: var(--bg-card); border-left: 3px solid var(--myra-accent);
+    border-radius: 8px; padding: 9px 11px; white-space: pre-wrap;
+    overflow-wrap: anywhere; max-height: 220px; overflow-y: auto;
+    user-select: text; -webkit-user-select: text;
+}
+.panel-result[hidden] { display: none !important; }
+
+/* Microinterações discretas, respeitando quem prefere menos movimento */
+.set-btn, .qa, .history-rerun, .routine-remove { transition: background 150ms ease, color 150ms ease, border-color 150ms ease; }
+.set-btn:active, .qa:active, .panel-tab:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+    .set-btn, .qa, .panel-tab, #btn-remira { transition: none; }
+    .set-btn:active, .qa:active, .panel-tab:active { transform: none; }
+    .state-icon.spinning { animation-duration: 2.4s; }
+}
+
+/* [hidden] precisa vencer display:flex dos campos/botões dos painéis */
+.panel-field[hidden], .fn-panel .set-btn[hidden] { display: none !important; }
+/* Controles nativos (hora, cor, scroll) acompanham o tema */
+body[data-theme="dark"] { color-scheme: dark; }
+body[data-theme="light"] { color-scheme: light; }
+::selection { background: color-mix(in srgb, var(--myra-accent) 45%, transparent); }
+
+/* Arrastar-soltar/anexar arquivo (painel Documentos) */
+.file-dropzone {
+    display: flex; flex-direction: column; gap: 2px; align-items: center;
+    text-align: center; padding: 12px 10px; margin: 6px 0; cursor: pointer;
+    border: 1.5px dashed var(--border-accent-soft); border-radius: 10px;
+    color: var(--text-soft); font-size: 11px; background: var(--bg-card);
+}
+.file-dropzone:hover, .file-dropzone:focus-visible, .file-dropzone.dragover {
+    border-color: var(--myra-accent); color: var(--text-main);
+}
+.file-dropzone:focus-visible { outline: 2px solid var(--myra-accent); outline-offset: 2px; }

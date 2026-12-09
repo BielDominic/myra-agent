@@ -4,6 +4,16 @@
 
 const invoke = window.__TAURI__.core.invoke;
 
+let __myraLocalToken = "";
+async function myraAuthFetch(url, options = {}) {
+    if (!__myraLocalToken) __myraLocalToken = await invoke("get_local_token");
+    const headers = { ...(options.headers || {}), Authorization: "Bearer " + __myraLocalToken };
+    const response = await fetch(url, { ...options, headers });
+    if (response.status === 401) __myraLocalToken = "";
+    return response;
+}
+
+window.myraAuthFetch = myraAuthFetch;
 const IDLE_W = 220, IDLE_H = 44;
 const CARD_W = 440, CARD_H = 340;
 const SETTINGS_W = 380, SETTINGS_H = 550;
@@ -310,7 +320,7 @@ async function pauseResumeTask() {
         let resumeId = status.task_id;
         // Compatibilidade com o backend que ainda mantém o ID temporário no status.
         if (paused && !String(resumeId || "").startsWith("task-")) {
-            const pendingResponse = await fetch("http://127.0.0.1:8000/task_pendentes?limite=20");
+            const pendingResponse = await myraAuthFetch("http://127.0.0.1:8000/task_pendentes?limite=20");
             const pendingData = await pendingResponse.json();
             const tasks = Array.isArray(pendingData.tasks) ? pendingData.tasks : [];
             const objective = String(status.objetivo || window.__ultimoObjetivo || "").trim();
@@ -319,11 +329,11 @@ async function pauseResumeTask() {
             else throw new Error("A tarefa pausada não apareceu na lista de retomada.");
         }
         const response = paused
-            ? await fetch("http://127.0.0.1:8000/task_resume", {
+            ? await myraAuthFetch("http://127.0.0.1:8000/task_resume", {
                 method: "POST", headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ task_id: resumeId })
               })
-            : await fetch("http://127.0.0.1:8000/task_pause", { method: "POST" });
+            : await myraAuthFetch("http://127.0.0.1:8000/task_pause", { method: "POST" });
         const data = await response.json();
         if (!response.ok || data.status === "erro") throw new Error(data.result || ("HTTP " + response.status));
         if (btn) btn.textContent = paused ? "Retomando..." : "Pausando...";
@@ -395,6 +405,7 @@ function renderTaskHistory() {
     });
 }
 
+window.runMyraObjective = runMyraObjective;
 async function runMyraObjective(objective) {
     const goal = String(objective || "").trim();
     if (!goal) return;
@@ -405,7 +416,7 @@ async function runMyraObjective(objective) {
     try {
         window.__ultimoObjetivo = goal;
         closeSettings();
-        const response = await fetch("http://127.0.0.1:8000/task_simple", {
+        const response = await myraAuthFetch("http://127.0.0.1:8000/task_simple", {
             method: "POST", headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ objetivo: goal })
         });
@@ -417,6 +428,7 @@ async function runMyraObjective(objective) {
     }
 }
 
+window.renderRoutines = renderRoutines;
 function renderRoutines() {
     const panel = document.getElementById("routine-list");
     if (!panel) return;
@@ -472,27 +484,6 @@ function setupLocalTaskTools() {
         if (!confirm("Apagar todo o histórico local de tarefas? Esta ação não pode ser desfeita.")) return;
         localStorage.removeItem(MYRA_HISTORY_KEY);
         renderTaskHistory();
-    });
-    const saveBtn = document.getElementById("btn-save-routine");
-    saveBtn && saveBtn.addEventListener("click", () => {
-        const nameEl = document.getElementById("routine-name");
-        const objectiveEl = document.getElementById("routine-objective");
-        const name = String(nameEl && nameEl.value || "").trim();
-        const objective = String(objectiveEl && objectiveEl.value || "").trim();
-        if (!name || !objective) {
-            alert("Preencha o nome e a instrução da rotina.");
-            return;
-        }
-        const routines = safeLocalArray(MYRA_ROUTINES_KEY);
-        if (routines.length >= 20) {
-            alert("Limite de 20 rotinas. Remova uma rotina antiga para adicionar outra.");
-            return;
-        }
-        routines.push({ name: name.slice(0, 48), objective: objective.slice(0, 1200) });
-        localStorage.setItem(MYRA_ROUTINES_KEY, JSON.stringify(routines));
-        nameEl.value = "";
-        objectiveEl.value = "";
-        renderRoutines();
     });
     renderTaskHistory();
     renderRoutines();
@@ -633,7 +624,7 @@ async function repeatTask() {
     }
     try {
         // Volta pra idle e manda o mesmo objetivo pro backend
-        await fetch("http://127.0.0.1:8000/task_simple", {
+        await myraAuthFetch("http://127.0.0.1:8000/task_simple", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ objetivo: objetivo })
@@ -824,3 +815,196 @@ document.addEventListener("keydown", (e) => {
         }, 380);
     }
 });
+
+// ============================================================
+// Remira — chamada de voz em tempo real (um toque, contínua)
+// STT: Web Speech API do WebView; TTS: speechSynthesis pt-BR.
+// Backend: POST /remira/turn (autenticado). Sem STT/TTS, mostra
+// fallback claro e não remove nenhum fluxo existente.
+// ============================================================
+const remira = { active:false, state:"off", recognition:null, history:[], speaking:false };
+function remiraSetState(state, transcript) {
+    remira.state = state;
+    const labels = {off:"Desligada",listening:"Ouvindo…",thinking:"Pensando…",speaking:"Falando…",error:"Erro na Remira"};
+    for (const id of ["btn-remira","btn-remira-settings"]) {
+        const btn = document.getElementById(id);
+        if (btn) { btn.dataset.state = state; btn.textContent = id === "btn-remira" ? (state === "off" ? "Remira" : labels[state]) : (state === "off" ? "Ligar" : "Encerrar"); }
+    }
+    const stateEl = document.getElementById("remira-state");
+    if (stateEl) stateEl.textContent = labels[state] || state;
+    if (transcript) {
+        const el = document.getElementById("remira-transcript");
+        if (el) el.textContent = transcript;
+    }
+}
+function remiraSpeak(text) {
+    return new Promise((resolve) => {
+        if (!("speechSynthesis" in window)) { resolve(false); return; }
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "pt-BR";
+        const voices = window.speechSynthesis.getVoices().filter(v => /^pt[-_]BR/i.test(v.lang));
+        const voice = voices.find(v => /natural|neural|francisca|antonio|antônio/i.test(v.name)) || voices[0];
+        if (voice) utterance.voice = voice;
+        remira.speaking = true;
+        remiraSetState("speaking", text);
+        utterance.onend = utterance.onerror = () => { remira.speaking = false; resolve(true); };
+        window.speechSynthesis.speak(utterance);
+    });
+}
+async function remiraTurn(text) {
+    // Guard anti-duplo-turno: o timer de silêncio e o resultado final do
+    // reconhecimento podem disparar o mesmo texto; só um turno por fala.
+    const now = Date.now();
+    if (remira._lastTurnText === text && now - (remira._lastTurnAt || 0) < 3000) return;
+    if (remira.state === "thinking") return;
+    remira._lastTurnText = text; remira._lastTurnAt = now;
+    remiraSetState("thinking", "Você: " + text);
+    const priorHistory = remira.history.slice(-12);
+    remira.history.push({role:"user",content:text});
+    try {
+        // Streaming: tokens chegam e a Myra fala por frases completas,
+        // sem esperar a resposta inteira (fluxo de chamada).
+        const response = await myraAuthFetch("http://127.0.0.1:8000/remira/stream", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body: JSON.stringify({text, history: priorHistory})
+        });
+        if (!response.ok || !response.body) throw new Error("HTTP " + response.status);
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "", reply = "", pendingSpeech = "";
+        const speakQueue = [];
+        let speakingPromise = Promise.resolve(true);
+        const enqueueSentences = (flush) => {
+            const parts = pendingSpeech.split(/(?<=[.!?…])\s+/);
+            pendingSpeech = flush ? "" : parts.pop();
+            for (const sentence of parts) if (sentence.trim()) speakQueue.push(sentence.trim());
+            if (flush && pendingSpeech.trim()) speakQueue.push(pendingSpeech.trim());
+            speakingPromise = speakingPromise.then(async () => {
+                while (speakQueue.length && remira.active) await remiraSpeak(speakQueue.shift());
+                return true;
+            });
+        };
+        while (true) {
+            const {value, done} = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, {stream:true});
+            const events = buffer.split("\n\n"); buffer = events.pop() || "";
+            for (const eventText of events) {
+                const line = eventText.split("\n").find(l => l.startsWith("data:"));
+                if (!line) continue;
+                const dataText = line.slice(5).trim();
+                if (dataText === "[DONE]") continue;
+                const data = JSON.parse(dataText);
+                if (data.error) throw new Error(data.error);
+                if (data.token) { reply += data.token; pendingSpeech += data.token; remiraSetState("thinking", reply); enqueueSentences(false); }
+            }
+        }
+        enqueueSentences(true);
+        remira.history.push({role:"assistant",content:reply});
+        await speakingPromise;
+        if (!reply.trim()) throw new Error("O modelo não retornou resposta.");
+    } catch (err) {
+        remiraSetState("error", String(err.message || err));
+    }
+    if (remira.active) remiraListen();
+}
+function remiraListen() {
+    if (!remira.active || remira.speaking) return;
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition) {
+        remira.active = false;
+        remiraSetState("error", "Reconhecimento de voz indisponível neste WebView. Verifique a permissão do microfone no Windows ou use o chat por texto.");
+        return;
+    }
+    const recognition = new Recognition();
+    remira.recognition = recognition;
+    recognition.lang = "pt-BR";
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    remiraSetState("listening");
+    recognition.onresult = (event) => {
+        let finalText = "", interim = "";
+        for (const result of event.results) {
+            if (result.isFinal) finalText += result[0].transcript;
+            else interim += result[0].transcript;
+        }
+        if (interim) {
+            // Transcrição parcial em tempo real + detecção de silêncio:
+            // 1,2s sem fala nova envia automaticamente, sem apertar botão.
+            remiraSetState("listening", interim);
+            clearTimeout(remira._silenceTimer);
+            const snapshot = interim.trim();
+            remira._silenceTimer = setTimeout(() => {
+                if (remira.active && remira.state === "listening" && snapshot) {
+                    try { recognition.stop(); } catch (_) {}
+                    void remiraTurn(snapshot);
+                }
+            }, 1200);
+        }
+        if (finalText.trim()) { clearTimeout(remira._silenceTimer); recognition.stop(); void remiraTurn(finalText.trim()); }
+    };
+    recognition.onerror = (event) => {
+        if (!remira.active) return;
+        if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+            remira.active = false;
+            remiraSetState("error", "Microfone bloqueado. Permita o microfone para a Myra nas configurações de privacidade do Windows e toque em Remira de novo.");
+        } else if (event.error !== "aborted") {
+            remiraSetState("error", "Não consegui ouvir (" + event.error + "). Tentando de novo…");
+            setTimeout(remiraListen, 800);
+        }
+    };
+    recognition.onend = () => {
+        if (remira.active && remira.state === "listening") setTimeout(remiraListen, 250);
+    };
+    try { recognition.start(); } catch (_) { setTimeout(remiraListen, 800); }
+}
+async function toggleRemira() {
+    // Barge-in: durante a fala, um toque interrompe e volta a ouvir.
+    if (remira.active && remira.speaking) {
+        window.speechSynthesis?.cancel();
+        remira.speaking = false;
+        remiraListen();
+        return;
+    }
+    if (remira.active) {
+        remira.active = false;
+        try { remira.recognition?.stop(); } catch (_) {}
+        window.speechSynthesis?.cancel();
+        remira.speaking = false;
+        remiraSetState("off", "Chamada encerrada.");
+        return;
+    }
+    remira.active = true;
+    remira.history = [];
+    // Um toque: pede microfone (permissão do sistema) e já entra na chamada.
+    try {
+        if (navigator.mediaDevices?.getUserMedia) {
+            const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+            stream.getTracks().forEach(track => track.stop());
+        }
+    } catch (_) {
+        remira.active = false;
+        remiraSetState("error", "Microfone não autorizado. Permita o microfone para a Myra no Windows e toque em Remira de novo.");
+        return;
+    }
+    await remiraSpeak(window.MyraI18n ? window.MyraI18n.greeting() : "Oi. Estou ouvindo.");
+    if (remira.active) remiraListen();
+}
+window.toggleRemira = toggleRemira;
+window.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("btn-remira")?.addEventListener("click", (e) => { e.stopPropagation(); void toggleRemira(); });
+    document.getElementById("btn-remira-settings")?.addEventListener("click", () => void toggleRemira());
+});
+
+// Resumo do dia: abre Configurações > Funções > Resumo (o botão saiu da
+// pílula idle, onde ficava cortado; a função continua a um toque da engrenagem).
+function showDailySummary() {
+    const island = document.getElementById("island");
+    if (island && !island.classList.contains("settings")) {
+        document.getElementById("btn-open-settings")?.click();
+    }
+    if (window.myraShowPanel) window.myraShowPanel("resumo", false);
+    document.getElementById("btn-panel-resumo")?.click();
+}
+window.showDailySummary = showDailySummary;
