@@ -79,8 +79,8 @@ agent.p
 # ============================================
 # FAVICONS ORIGINAIS
 # ============================================
-webui-custom/Favicons/MYRALOGO.jpeg
-webui-custom/Favicons/MYRALOGO_transparente.png
+clients/webui-custom/Favicons/MYRALOGO.jpeg
+clients/webui-custom/Favicons/MYRALOGO_transparente.png
 
 # ============================================
 # DOCKER / BANCO DE DADOS
@@ -134,8 +134,8 @@ resultado.json
 config_local.*
 *.local.json
 # Tauri / Rust
-widget-tauri/src-tauri/target/
-widget-tauri/src-tauri/gen/
+clients/widget-tauri/src-tauri/target/
+clients/widget-tauri/src-tauri/gen/
 **/*.rs.bk
 
 # Backups locais
@@ -144,7 +144,6 @@ _backups/
 *.backup_*
 *.bak
 *.backup
-`) 
 
 
 # === MYRA: patches temporarios ===
@@ -158,7 +157,6 @@ PS
 *.pt
 *.onnx
 
-_backups/
 
 # === FASE 26: suite de testes versionada ===
 # As regras test_*/_*.py acima sao para scripts temporarios na raiz; os testes
@@ -169,12 +167,12 @@ _backups/
 
 
 # Backups locais do widget
-widget-tauri/**/*.bak
-widget-tauri/**/*.bak_*
-widget-tauri/**/*.backup
-widget-tauri/**/*.backup_*
-widget-tauri/**/*.old
-widget-tauri/**/*.old_*
+clients/widget-tauri/**/*.bak
+clients/widget-tauri/**/*.bak_*
+clients/widget-tauri/**/*.backup
+clients/widget-tauri/**/*.backup_*
+clients/widget-tauri/**/*.old
+clients/widget-tauri/**/*.old_*
 
 # Arquivos temporarios de contexto
 _contexto_*.txt
@@ -190,13 +188,17 @@ _saida_*.txt
 recovery-backups/**
 
 # Segredos locais
-.env
 *.env
 !.env.example
 
 
 # Segredos locais
-.env
-*.env
-!.env.example
 
+
+# Workflow de seguranca deve ser versionado apesar de *secret*
+!.github/workflows/secret-scanning.yml
+
+# Estado local da Myra
+local_token
+.telegram_*
+*.sqlite3
