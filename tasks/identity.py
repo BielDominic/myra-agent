@@ -82,6 +82,20 @@ CAPABILITY_REGISTRY = (
      "en": ("Guided first run", "First-run assistant: language, local model, permissions, optional connectors and privacy; can be skipped for local-only use."), "requires": None},
     {"id": "self-update", "pt": ("Atualização pela interface", "Verificar, baixar e aplicar atualizações do GitHub preservando dados e configurações, com rollback se falhar."),
      "en": ("In-app update", "Check, download and apply GitHub updates while preserving data and settings, with rollback on failure."), "requires": "network"},
+    {"id": "goals", "pt": ("Objetivos de longo prazo", "Objetivos persistentes multi-dia com critérios de sucesso, checkpoints com evidência, bloqueios, relatórios de progresso e conclusão só com evidência."),
+     "en": ("Long-term goals", "Persistent multi-day goals with success criteria, evidence checkpoints, blockers, progress reports and completion only with evidence."), "requires": None},
+    {"id": "learning", "pt": ("Aprendizado com consentimento", "Aprender preferências só com consentimento explícito (desligado por padrão), com fonte, conflito pendente de confirmação, esquecer e explicar de onde sabe; skills criadas, validadas e testadas em modo seco."),
+     "en": ("Consent-based learning", "Learn preferences only with explicit consent (off by default), with source, conflicts pending confirmation, forget and explain where it learned; skills created, validated and dry-run tested."), "requires": None},
+    {"id": "multiagent", "pt": ("Multiagentes locais", "Papéis de pesquisa, código, desktop e revisão com dependências, timeline única e pausa/cancelamento; sem executor, nada é fingido."),
+     "en": ("Local multi-agents", "Research, code, desktop and review roles with dependencies, a single timeline and pause/cancel; without an executor, nothing is faked."), "requires": None},
+    {"id": "proactive", "pt": ("Monitoramento proativo com limites", "Monitores de preço/site/lembrete com intervalo mínimo, teto diário de notificações e pausa global; só avisa quando muda."),
+     "en": ("Proactive monitoring with limits", "Price/site/reminder monitors with a minimum interval, a daily notification cap and a global pause; only alerts on change."), "requires": None},
+    {"id": "home-assistant", "pt": ("Casa inteligente (Home Assistant)", "Conectar a sua instância Home Assistant com token local; fechaduras e alarmes exigem confirmação."),
+     "en": ("Smart home (Home Assistant)", "Connect your own Home Assistant instance with a local token; locks and alarms require confirmation."), "requires": "home-assistant"},
+    {"id": "context-consent", "pt": ("Contexto com permissão", "Tela, reunião, documentos e microfone só com permissão ativa e expirável concedida por você."),
+     "en": ("Permission-based context", "Screen, meeting, documents and microphone only with active, expiring permission granted by you."), "requires": None},
+    {"id": "support", "pt": ("Suporte pelo GitHub", "Diagnóstico gerado localmente, sem segredos, para você rever e abrir issue; nada é enviado automaticamente."),
+     "en": ("GitHub support", "Locally generated, secret-free diagnostics for you to review and open an issue; nothing is sent automatically."), "requires": None},
     {"id": "data-control", "pt": ("Controle dos próprios dados", "Exportar e apagar (reset) os próprios dados locais; memória e histórico começam vazios para cada usuário."),
      "en": ("Control of your own data", "Export and erase (reset) your own local data; memory and history start empty for each user."), "requires": None},
 )
@@ -94,6 +108,7 @@ _REQUIRES_TEXT = {
     "telegram": ("requer o bot e os chat IDs do próprio usuário", "requires the user's own bot and chat IDs"),
     "remote-token": ("requer token remoto configurado pelo usuário", "requires a remote token set by the user"),
     "network": ("requer rede para consultar o GitHub", "requires network access to check GitHub"),
+    "home-assistant": ("requer a instância e o token do próprio usuário", "requires the user's own instance and token"),
 }
 
 

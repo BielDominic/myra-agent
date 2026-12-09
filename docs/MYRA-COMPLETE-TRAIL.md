@@ -12,7 +12,7 @@
 > Última atualização: 2026-12-09 · Versão da Myra: **0.2.0**
 > (`tasks/version.py` é a fonte única da versão) · Branch de trabalho:
 > `novas-funcoes` · Fase 0 mergeada na `main` via PR #9 (`cf785d5`);
-> continuação mergeada via PR #10 (`00ac9248`).
+> continuação mergeada via PR #10 (`00ac9248`) e PR #11 (`d1b507e`).
 
 ## Legenda de estado
 
@@ -93,7 +93,14 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 | Backup/restauração sem segredos; exportar/apagar dados (reset) | ✅ | `/backup/export\|import`; memória/histórico começam vazios por utilizador |
 | Multi-modelo local (estado, latência, falhas, baixar modelos Ollama) | ✅ | `/models/status\|record`, `/ollama/models\|pull` |
 | Servidor MCP local com escopos e confirmação | ✅ | `python -m tasks.mcp_server`; execução/PC exigem flags + confirmação |
-| Evals de referência | ✅ | `python evals/run_evals.py --dry-run` |
+| Evals de referência | ✅ | `python evals/run_evals.py --dry-run` (6 tarefas; indentação corrigida) |
+| Objetivos persistentes multi-dia (checkpoints com evidência, bloqueios, relatórios, conclusão só com evidência) | ✅ testado | `tasks/goals.py`, rotas `/goals*`, painel Objetivos no widget |
+| Aprendizado com consentimento (off por padrão, conflito pendente, esquecer/explicar) + skills validadas/testadas em modo seco | ✅ testado | `tasks/learning.py`, rotas `/learning*` e `/skills*` |
+| Multiagentes locais (pesquisa/código/desktop/revisão, dependências, timeline única) | ✅ testado / 🧪 executor real | `tasks/multiagent.py`; sem executor, `aguardando_executor` honesto |
+| Monitoramento proativo com limites (intervalo mínimo, teto diário, pausa global) | ✅ testado | `tasks/proactive.py`, rotas `/proactive/*` |
+| Home Assistant (instância/token do utilizador, sensíveis com confirmação) | ✅ testado / 🧪 instância real | `tasks/home_assistant.py`, rotas `/home-assistant/*` |
+| Contexto tela/reunião/documentos/microfone só com permissão expirável | ✅ testado | `tasks/context_sources.py`, rotas `/context/*` |
+| Diagnóstico de suporte sem segredos + modelos de issue | ✅ testado | `tasks/support.py`, `/support/diagnostic`, `.github/ISSUE_TEMPLATE/` |
 
 ### 3.2 Navegador, web e YouTube
 
@@ -318,10 +325,10 @@ usando só o GitHub.
 | Necessidade | Mecanismo | Estado |
 |---|---|---|
 | Distribuir versões | GitHub Releases (+ botão de atualização na app) | 🧪 canal real por validar |
-| Receber diagnóstico | Issue no GitHub **só com autorização do utilizador**; diagnóstico exportado pela app, revisto pelo utilizador antes de enviar, **sem segredos** (tokens, e-mails, dados pessoais removidos) | 📋 fluxo guiado na app por concluir |
+| Receber diagnóstico | Issue no GitHub **só com autorização do utilizador**; diagnóstico exportado pela app, revisto pelo utilizador antes de enviar, **sem segredos** (tokens, e-mails, dados pessoais removidos) | ✅ `/support/diagnostic` + painel Objetivos; nada enviado automaticamente |
 | Acompanhar instalações/versões | Contagem de downloads das releases do GitHub (agregada, sem telemetria escondida) | 📋 quando houver releases públicas |
 | Entregar correções a todos | Nova release + botão de atualização com rollback | ✅ mecanismo / 🧪 canal |
-| Pedidos de função / bugs | Issues com modelo: comportamento esperado, atual, passos, logs sem segredos, ambiente | 📋 modelos de issue por criar |
+| Pedidos de função / bugs | Issues com modelo: comportamento esperado, atual, passos, logs sem segredos, ambiente | ✅ `.github/ISSUE_TEMPLATE/` (bug/feature) |
 | Segurança | `docs/SECURITY.md` + secret scanning em CI | ✅ |
 
 Regras: nunca pedir nem aceitar segredos em issues; nunca telemetria sem
@@ -332,7 +339,9 @@ nos Termos).
 
 Ordem sujeita a repriorização; cada item só sai daqui com evidência.
 
-### Autonomia de longo prazo 📋
+### Autonomia de longo prazo 📋/✅ parcial
+- ✅ Objetivos persistentes multi-dia com checkpoints/relatórios (ver §3.1);
+  falta ligar o ciclo autónomo a objetivos e validar horas reais.
 - **Tarefas muito complexas por longas horas sem intervenção** (ex.: montar
   uma loja local completa, sem publicar na internet): interpretar o pedido,
   planear muitas ações, executar sozinha com verificações e testes pelo
@@ -340,7 +349,6 @@ Ordem sujeita a repriorização; cada item só sai daqui com evidência.
   ações possíveis antes de declarar pronto. Steering e consciência de
   interrupção (✅ testados, §3.1) são a base; falta a validação de longa
   duração em tarefas reais.
-- Objetivos persistentes multi-dia com checkpoints e relatórios.
 - Observação com screenshot no ciclo autónomo (hoje a observação é
   textual + ferramentas de visão separadas) e validação end-to-end com
   navegador real.
@@ -352,17 +360,17 @@ Ordem sujeita a repriorização; cada item só sai daqui com evidência.
   como padrão, mantendo Web Speech como reserva; validar latência/
   qualidade e humanização nas máquinas reais.
 
-### Aprendizado e memória 📋
-- Memória de longo prazo com consolidação, esquecimento controlado pelo
-  utilizador e explicação de fontes ("porque sabes isto?").
-- Preferências aprendidas só com consentimento e reversíveis.
+### Aprendizado e memória ✅ parcial/📋
+- ✅ Preferências só com consentimento, conflito pendente, esquecer e
+  explicar fontes; skills criadas/validadas/testadas em modo seco.
+- 📋 Consolidação automática de memória de longo prazo.
 
-### Multiagentes 📋
-- Subagentes especializados (pesquisa, código, desktop) orquestrados pelo
-  planner, com os mesmos escopos/aprovações e timeline única.
+### Multiagentes ✅ parcial/📋
+- ✅ Orquestração determinística com papéis, dependências e timeline única.
+- 📋 Ligar executor real do planner por papel, com escopos/aprovações.
 
 ### Casa, telemóvel e mídia 📋
-- Casa inteligente (ex.: Home Assistant, conta do utilizador) via plugin.
+- ✅ Home Assistant código testado (instância/token do utilizador); 🧪 validar instância real.
 - Telemóvel: iOS validado em aparelho; Android 📋.
 - Mídia: vídeo/foto mais profundos (plugin já no catálogo), monitores de
   preço/voo com alertas.
@@ -467,3 +475,9 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
    implementação + teste, e atualizar **este** documento com evidência.
 4. Nunca commitar segredos/dados pessoais; nunca remover funções
    existentes sem paridade; nunca prometer o que não está testado.
+
+- [x] Fases seguintes (pós-PR #11): objetivos persistentes, aprendizado
+  com consentimento + skills, multiagentes, monitoramento proativo com
+  limites, Home Assistant, contexto com permissão, suporte/diagnóstico
+  sem segredos e modelos de issue; painel Objetivos no widget; evals
+  corrigidos. Suíte **1248 passed, 0 failed** (15 skipped, 60 xfailed).

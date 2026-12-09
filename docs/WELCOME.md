@@ -37,6 +37,13 @@ Eu sou a Myra (versão 0.2.0), uma agente pessoal local-first que roda no seu pr
 - **Interface multilíngue** (`i18n`): Interface em português (Brasil) e inglês, com troca rápida que fica salva.
 - **Primeira execução guiada** (`first-run`): Assistente inicial: idioma, modelo local, permissões, conectores opcionais e privacidade; pode pular e usar só local.
 - **Atualização pela interface** (`self-update`): Verificar, baixar e aplicar atualizações do GitHub preservando dados e configurações, com rollback se falhar. (requer rede para consultar o GitHub)
+- **Objetivos de longo prazo** (`goals`): Objetivos persistentes multi-dia com critérios de sucesso, checkpoints com evidência, bloqueios, relatórios de progresso e conclusão só com evidência.
+- **Aprendizado com consentimento** (`learning`): Aprender preferências só com consentimento explícito (desligado por padrão), com fonte, conflito pendente de confirmação, esquecer e explicar de onde sabe; skills criadas, validadas e testadas em modo seco.
+- **Multiagentes locais** (`multiagent`): Papéis de pesquisa, código, desktop e revisão com dependências, timeline única e pausa/cancelamento; sem executor, nada é fingido.
+- **Monitoramento proativo com limites** (`proactive`): Monitores de preço/site/lembrete com intervalo mínimo, teto diário de notificações e pausa global; só avisa quando muda.
+- **Casa inteligente (Home Assistant)** (`home-assistant`): Conectar a sua instância Home Assistant com token local; fechaduras e alarmes exigem confirmação. (requer a instância e o token do próprio usuário)
+- **Contexto com permissão** (`context-consent`): Tela, reunião, documentos e microfone só com permissão ativa e expirável concedida por você.
+- **Suporte pelo GitHub** (`support`): Diagnóstico gerado localmente, sem segredos, para você rever e abrir issue; nada é enviado automaticamente.
 - **Controle dos próprios dados** (`data-control`): Exportar e apagar (reset) os próprios dados locais; memória e histórico começam vazios para cada usuário.
 
 ## Limites e privacidade
@@ -57,6 +64,16 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## [Unreleased]
 
+### Objetivos, aprendizado, multiagentes, casa, contexto e suporte
+- **Objetivos de longo prazo** (`tasks/goals.py`, rotas `/goals*`, painel Objetivos no widget): objetivos persistentes multi-dia com critérios de sucesso, checkpoints com evidência e próximo passo, bloqueios, pausa/retomada/cancelamento, relatórios pt-BR/en e conclusão só com evidência.
+- **Aprendizado com consentimento** (`tasks/learning.py`, rotas `/learning*`, `/skills*`): desligado por padrão; aprender exige opt-in, conflitos ficam pendentes de confirmação, esquecer/explicar fonte; skills criadas/validadas/testadas em modo seco sem executar nada.
+- **Multiagentes locais** (`tasks/multiagent.py`, `/multiagent/plans*`): papéis pesquisa/código/desktop/revisão, dependências, timeline única, pausar/continuar/cancelar; sem executor registado, estado honesto `aguardando_executor`.
+- **Monitoramento proativo com limites** (`tasks/proactive.py`, `/proactive/*`): intervalo mínimo 60s, teto diário de notificações, pausa global, só avisa em mudança.
+- **Home Assistant** (`tasks/home_assistant.py`, `/home-assistant/*`): instância/token do próprio utilizador (local 0600, nunca devolvido), desconectado honesto, fechaduras/alarmes exigem confirmação.
+- **Contexto com permissão** (`tasks/context_sources.py`, `/context/*`): tela/reunião/documentos/microfone só com permissão ativa expirável (máx. 24h).
+- **Suporte GitHub** (`tasks/support.py`, `/support/diagnostic`, modelos de issue): diagnóstico local sem segredos para rever; nada enviado automaticamente.
+- Evals: corrigido erro de indentação pré-existente em `evals/run_evals.py`; novas tarefas de referência (objetivo longo, consentimento, multiagentes). Suíte: **1248 passed, 15 skipped, 60 xfailed, 0 failed**.
+
 ### Trilha completa única, README profissional e bibliotecas/licenças
 - Novo `docs/MYRA-COMPLETE-TRAIL.md`: roadmap único e canónico (objetivo, capacidades reais com estado funciona-testado/validar-na-máquina/planeado, arquitetura, segurança/permissões, interfaces, plugins/conectores, instalação/atualização sem licença Apple, suporte via GitHub sem custo, fases futuras e concluídos com evidência). `docs/ROADMAP.md` passa a ser só um ponteiro para a trilha (histórico no Git), sem duplicação divergente.
 - README reescrito em pt-BR: identidade preto/branco com a logo, instalação Windows/macOS/Linux, primeira execução, Hey Myra, plugins um-clique, Telegram do próprio utilizador, widget/mascote, segurança, termos/boas-vindas, versão/atualização com rollback e suporte via GitHub — sem promessas não validadas nem dados pessoais.
@@ -65,10 +82,4 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 ### Telegram por usuário, plugins um-clique, execução ao vivo e identidade P&B
 - Boas-vindas em pop-up na primeira vez e a cada atualização (versão e funções do registro real, pt-BR/en; fechar não repete até a próxima), com Termos de Uso e Consentimento completos em linguagem simples (uso local, privacidade, permissões, automação/aprovações, conectores, plugins/licenças, modelos, limites sem garantia, atualização/rollback, exportar/apagar), aceite registrado por versão e novo aceite se os termos mudarem.
 - Telegram por usuário: assistente guiado em Conectores (criar o próprio bot no @BotFather, colar o token — guardado só na pasta local, 0600, nunca no repo nem devolvido pela API —, código de pareamento de uso único para só a conta do dono entrar na allowlist, teste de conexão e revogar/trocar token). Terceiros são ignorados por padrão.
-- Plugins para leigo: um clique detecta, baixa e configura dependências (pacotes Python, Ollama + modelo, Docker, ffmpeg, pasta de notas), guia em linguagem simples quando precisa da conta do usuário (Instagram/Home Assistant), testa de verdade e só marca pronto quando funciona; falha mostra erro claro, corrigir/tentar de novo e rollback. Catálogo ganha transcrição do YouTube, autopostagem no Instagram (API oficial), vídeo/foto e monitores de preço/voo.
-- Widget/execução reestruturados: fonte única de eventos no backend (tasks/execution.py) com fases reais, origem (chat/Telegram/voz/widget/remoto/rotina), timestamps, várias tarefas, SSE com replay e reconciliação por polling; o widget nunca finaliza sozinho e a barra só chega a 100% em conclusão real. Controles reais no widget: aprovar/recusar, pausar, continuar, parar/cancelar, responder pendente, desfazer, copiar e repetir — só os válidos, com confirmação destrutiva.
-- Identidade premium preto/branco baseada na logo M prateado sobre preto (widget, chat, painéis, ícones/favicons, boas-vindas e docs), fontes locais Michroma (marca/títulos) + Sora (corpo), claro/escuro coerentes.
-- Novo Orb: motor vetorial open-mascot-studio (MIT, Copyright © 2026 0oooh; vendorizado em src/vendor/open-mascot com licença) como presença principal, substituindo o Orb WebGL restaurado (que fica no repo, sem carregar, para reversão). 15 expressões/11 movimentos mapeados aos estados reais (ociosa, ouvindo, pensando, executando, aguardando aprovação, pausada, sucesso, erro, dormindo), piscar/micro-movimentos, olhos seguindo o cursor global (Windows e macOS), personalização com prévia ao vivo (forma, cores, olhos, expressão padrão, tamanho, sons), clique com boing, duplo clique/clique direito com ações rápidas, widget always-on-top sem roubar foco.
-
-### Leitura de arquivos + instalador macOS
-- Leitura real de arquivos (tasks/file_reader.py): PDF (texto por página, tabelas prováveis, OCR local de escaneado quando disponível), DOCX/PPTX/XLSX via OOXML sem dependência, CSV/TSV, TXT/MD/JSON/código, imagens
+- Plugins para leigo: um clique detecta, baixa e configura dependências (pacotes Python, Ollama + modelo, Docker, ffmpeg, pasta de notas), guia em linguagem simples quando precisa da conta do usuário (Instagram/Home Assistant), testa de verdade e só marca pronto quando funciona; falha mostra erro claro, corrigir/tent

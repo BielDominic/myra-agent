@@ -23,5 +23,5 @@ def main():
             ok=task['esperado_contem'].lower() in detail.lower()
         results.append({'id':task['id'],'ok':None if args.dry_run else ok,'segundos':round(time.time()-start,3),'passos':steps,'detalhe':detail[:200]})
     print(json.dumps({'dry_run':args.dry_run,'total':len(results),'sucessos':sum(1 for r in results if r['ok']),'resultados':results},ensure_ascii=False,indent=2))
-if __name__=='__main__': main()
     if not args.dry_run and any(not r['ok'] for r in results): sys.exit(1)
+if __name__=='__main__': main()
