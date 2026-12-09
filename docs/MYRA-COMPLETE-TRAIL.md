@@ -1,0 +1,449 @@
+# Myra — Trilha Completa (roadmap único e canónico)
+
+> **Este é o documento canónico do projeto.** Objetivo, capacidades reais,
+> estado de cada item, arquitetura, segurança, instalação, suporte e fases
+> futuras vivem aqui — e só aqui. `docs/ROADMAP.md` apenas aponta para este
+> ficheiro. Qualquer outro documento que divirja deste está desatualizado.
+>
+> **Regra de manutenção:** sempre que uma atividade terminar, marcar aqui
+> como concluída **com evidência** (commit, PR ou teste). Nunca declarar
+> "funciona" sem teste ou validação real.
+>
+> Última atualização: 2026-12-09 · Versão da Myra: **0.2.0**
+> (`tasks/version.py` é a fonte única da versão) · Branch de trabalho:
+> `novas-funcoes` · Fase 0 mergeada na `main` via PR #9 (`cf785d5`).
+
+## Legenda de estado
+
+| Estado | Significado |
+|---|---|
+| ✅ **Funciona — testado** | Implementado e coberto por testes automatizados (ou validação real registada). |
+| 🧪 **Validar na máquina** | Implementado e testado em ambiente de desenvolvimento; falta validação real no Windows/macOS do utilizador (hardware, permissões, contas reais). |
+| 📋 **Planeado** | Desenhado/decidido, ainda não implementado. |
+| ⛔ **Não agora** | Explicitamente fora do âmbito atual por decisão do dono do projeto. |
+
+---
+
+## 1. Objetivo
+
+A **Myra** é uma agente pessoal de IA **local-first, autónoma e livre** que
+corre no computador do próprio utilizador:
+
+- conversa e executa tarefas reais em vários passos (navegador, ficheiros,
+  código, e-mail, YouTube, rotinas, desktop);
+- tem **controlo de teclado e rato e visão da tela** quando o utilizador
+  concede essas permissões;
+- usa **modelos locais via Ollama** por padrão — dados, memória e histórico
+  ficam na máquina do utilizador;
+- cada utilizador novo começa **do zero**: sem chaves, dados ou contas de
+  outra pessoa; conectores só funcionam com as credenciais do próprio;
+- o utilizador continua **no controlo**: ações sensíveis/destrutivas pedem
+  aprovação, tudo pode ser pausado/cancelado/desfeito quando reversível, e
+  os dados podem ser exportados ou apagados;
+- é **honesta sobre limites**: se uma função precisa de configuração
+  (modelo, microfone, conta), diz isso em vez de fingir;
+- distribui-se pelo **GitHub**, sem depender de lojas nem de licenças pagas
+  (nomeadamente sem licença Apple — ver §9).
+
+**O que a Myra não é:** não é um serviço cloud, não tem capacidade ilimitada,
+não age em contas que o utilizador não configurou, e não remove as próprias
+salvaguardas. Modelos locais podem errar; por isso o ciclo verifica
+resultados antes de declarar sucesso.
+
+## 2. Identidade
+
+- Nome: **Myra**. O botão de chamada de voz chama-se **"Hey Myra"**
+  (não "Remira" — nome antigo, substituído).
+- Identidade visual **preto e branco premium**, baseada na logo "M"
+  prateado sobre preto (`docs/assets/myra-logo.png` / `.svg`); identidade
+  roxa antiga removida do repositório.
+- Fontes locais: **Michroma** (marca/títulos) + **Sora** (corpo), ambas
+  SIL OFL 1.1 (ver [LIBRARIES.md](LIBRARIES.md)), coerentes em modo
+  claro/escuro.
+- Identidade canónica única em `tasks/identity.py` (nome, propósito,
+  capacidades reais do registo, limites, privacidade, personalidade),
+  usada em chat, planner, voz, Telegram, overlay e primeira execução, em
+  pt-BR e en, com respostas determinísticas para "quem é você?" /
+  "o que você sabe fazer?". ✅ (commit `cb9c642`)
+- Interface multilíngue **pt-BR/en** com troca rápida persistente. ✅
+  (commit `4f0f4c5`)
+
+## 3. Capacidades reais hoje
+
+O registo canónico de capacidades é o de `tasks/identity.py`, do qual
+`docs/WELCOME.md`/`docs/WELCOME.en.md` são **gerados automaticamente**
+(teste falha se uma função registada não aparecer nas boas-vindas).
+
+### 3.1 Conversa, tarefas autónomas e execução
+
+| Capacidade | Estado | Evidência / notas |
+|---|---|---|
+| Conversa com modelo local (Ollama), pt-BR/en | ✅ | `/v1/chat/completions`, roteamento central |
+| Planner adaptativo multi-passo (observar → agir → verificar → recuperar) | ✅ | `tasks/simple_task.py`, `tasks/autonomy.py`; sucesso só com evidência |
+| Persistência de tarefas (SQLite), pausa/retomada, retomada após crash | ✅ | `tasks/task_store.py`; validação com Ollama real em 2026-10-15 |
+| Timeline/auditoria por tarefa | ✅ | `GET /task_timeline/{task_id}`, `/task_detalhe/{id}` |
+| Fonte única de eventos de execução (fases reais, origem, SSE com replay, polling de reconciliação) | ✅ | `tasks/execution.py` (commit `d6e8738`); barra só chega a 100% em conclusão real |
+| Controlos reais no widget: aprovar/recusar, pausar, continuar, cancelar, responder pendente, desfazer, copiar, repetir | ✅ | Só controlos válidos para o estado; confirmação em ações destrutivas |
+| **Steering em tempo real**: orientar/corrigir durante a execução sem parar a tarefa | ✅ testado / 🧪 validar uso real | `tasks/steering.py` (commit `f439568`, `tests/test_steering_autonomia.py`); orientação entra no próximo ponto seguro como diretriz obrigatória |
+| **Consciência de interrupção**: regista motivo/origem e retoma reconhecendo o que aconteceu, sem fingir | ✅ testado / 🧪 validar uso real | commit `f439568` |
+| Memória estruturada local (preferência/projeto/decisão/tarefa/nota) com fonte e datas | ✅ | `/memory/remember`, `/memory/search`; consultada por planner e voz |
+| Rotinas/lembretes recorrentes, notificações, resumo do dia | ✅ | `/routines`, `/notifications`, `/daily_summary` |
+| Caixa de aprovações + undo de operações reversíveis | ✅ | `/approvals`, `/undo` |
+| Backup/restauração sem segredos; exportar/apagar dados (reset) | ✅ | `/backup/export\|import`; memória/histórico começam vazios por utilizador |
+| Multi-modelo local (estado, latência, falhas, baixar modelos Ollama) | ✅ | `/models/status\|record`, `/ollama/models\|pull` |
+| Servidor MCP local com escopos e confirmação | ✅ | `python -m tasks.mcp_server`; execução/PC exigem flags + confirmação |
+| Evals de referência | ✅ | `python evals/run_evals.py --dry-run` |
+
+### 3.2 Navegador, web e YouTube
+
+| Capacidade | Estado | Notas |
+|---|---|---|
+| Pesquisa web e leitura de páginas (Playwright isolado no planner) | ✅ | Ferramentas `browser_*` preservadas |
+| Extensão Chrome MV3 + Browser Bridge (fila SQLite, token próprio) | 🧪 | Rotas próprias fora do fluxo do modelo; validar com Chrome real |
+| YouTube: buscar, transcrever, resumir, perguntar, guardar transcrições | ✅ | `yt-dlp` + `youtube-transcript-api`; plugin de transcrição um-clique (ver §7) |
+| Conectores gratuitos sem chave: RSS, Wikipedia, OpenStreetMap, GitHub público, Ollama | ✅ | `/connectors/status\|rss\|wikipedia\|osm` |
+
+### 3.3 Desktop: teclado, rato e visão da tela
+
+| Capacidade | Estado | Notas |
+|---|---|---|
+| Mover/clicar rato, duplo clique, clique direito, scroll | 🧪 | `computer/controller.py` (PyAutoGUI); requer display |
+| Digitar, teclas, hotkeys | 🧪 | idem; `keyboard` só Windows |
+| Screenshot e análise de tela (visão local `llm-eyes`, porta 8081) | 🧪 | `/screenshot`, `/see` |
+| Listar/focar janelas, janela ativa | 🧪 | `computer/windows.py`; `PyGetWindow` só Windows |
+| Localização visual por descrição (`vision_locate/click/type`, fuzzy + fallback LLM, OCR) | 🧪 | FASE 25; não é garantia universal — validar coordenadas em runtime; problemas conhecidos no CHANGELOG |
+| Contexto de tela sob demanda, só após confirmação explícita a cada pedido | ✅ | `/screen_context` |
+| Overlay visual (FASE 27) | ✅ testado / 🧪 validar uso real | Janela transparente, estados, SSE `/task_events` |
+| Controlo de PC no macOS (acessibilidade/gravação de tela) | 🧪 | Permissões do macOS necessárias; ver `docs/MACOS.md` (frente própria) |
+
+> Historicamente a Myra já teve controlo de teclado/rato e visão da tela na
+> máquina do dono; o estado 🧪 significa que cada nova versão precisa de
+> revalidação na máquina real antes de ser declarada pronta para outros.
+
+### 3.4 Ficheiros, documentos e código
+
+| Capacidade | Estado | Notas |
+|---|---|---|
+| Workspace: listar/ler/escrever/mover/apagar/criar pastas/pesquisar | ✅ | Contenção de caminhos testada (`caminho_no_workspace`, 20 testes) |
+| Leitura real de PDF (páginas, tabelas prováveis, OCR de digitalizado), DOCX/PPTX/XLSX (OOXML sem dependência), CSV/TSV, TXT/MD/JSON/código, imagens (OCR/visão), áudio (transcrição local) | ✅ | `tasks/file_reader.py` (commit `ede746d`); `/files/read\|upload\|ask\|formats`; resumo e perguntas **com fontes** (página/slide/planilha/trecho) |
+| Busca em documentos locais com fontes | ✅ | `/knowledge/search` |
+| Código: gerar/explicar/revisar/refatorar/testar/documentar, SQL/regex, lint, métricas, executar Python | ✅ | `tools/codeagent.py`; código gerado é não confiável até revisão |
+| Tabelas/gráficos/timelines (texto/HTML) | ✅ | `tools/visuals_core.py` |
+| Notas de reunião (transcrição → resumo + ações) | ✅ | `/meeting/notes` |
+| Área de transferência inteligente (resumir/corrigir/traduzir/virar tarefa) | ✅ | `/clipboard/transform` |
+
+### 3.5 Voz — "Hey Myra"
+
+| Capacidade | Estado | Notas |
+|---|---|---|
+| Botão de chamada **Hey Myra**: conversa por voz em tempo real, transcrição ao vivo, envio automático após silêncio, barge-in (interromper falando) | 🧪 | Web Speech API (STT) + `speechSynthesis` (TTS), gratuitos e sem chave; validar microfone/voz pt-BR no Windows e no macOS |
+| Pedidos de ação por voz usam as ferramentas reais | ✅ testado / 🧪 | `POST /remira/stream` (SSE) — rota interna mantém nome antigo; `/remira/turn` disponível |
+| STT/TTS 100% locais (faster-whisper/whisper.cpp + Piper) | 📋 | faster-whisper já é dependência opcional de transcrição de áudio; Piper ainda não integrado. Modelos gratuitos, download único, depois offline |
+
+### 3.6 E-mail, Telegram e remoto
+
+| Capacidade | Estado | Notas |
+|---|---|---|
+| Gmail IMAP/SMTP: listar/ler/buscar/enviar/responder/marcar/mover/apagar | 🧪 | Credenciais do próprio utilizador (senha de app); confirmar antes de enviar/apagar |
+| **Telegram por utilizador**: cada um cria o **seu** bot no @BotFather, cola o token (guardado só localmente, `0600`, nunca devolvido pela API), pareia só a sua conta com código de uso único; terceiros ignorados; revogar/trocar token | ✅ testado / 🧪 bot real | Commit `d6e8738`; ninguém usa o bot de outra pessoa |
+| API remota autenticada + app iOS (status/tarefa/cancelar) | 🧪 | Token remoto do utilizador; validação em aparelho pendente |
+| Google Calendar/Drive | 📋/🧪 | Exigem OAuth do utilizador; aparecem desconectados até configurar — estado nunca fingido |
+
+### 3.7 Interface: chat, widget e mascote
+
+| Capacidade | Estado | Notas |
+|---|---|---|
+| Chat (Open WebUI/Docker ou interface própria) com identidade P&B | 🧪 | Proxy local; ver arquitetura §5 |
+| Widget Tauri (`src/` + `src-tauri/`), always-on-top sem roubar foco | 🧪 | Modos minimizado (mascote + engrenagens) e expandido |
+| **Mascote/Orb novo**: motor vetorial **open-mascot-studio (MIT)** vendorizado em `src/vendor/open-mascot` com licença; 15 expressões/11 movimentos mapeados a estados reais (ociosa, ouvindo, pensando, executando, aguardando aprovação, pausada, sucesso, erro, dormindo); olhos seguem o cursor global (Windows/macOS); personalização com prévia ao vivo; clique/duplo clique/clique direito com ações rápidas | ✅ testado / 🧪 validar na máquina | Commit `4df6805`; Orb WebGL antigo fica no repo sem carregar, para reversão |
+| Pílula do widget com transparência total ao redor (sem retângulo visível) | 🧪 | Visual aprovado; garantir transparência real no Windows/macOS |
+| Falar/digitar com a Myra no próprio widget; avisos no mascote (aprovação/fim/erro); arrastar ficheiro sobre o mascote; histórico curto com desfazer | 🧪 | Aprovado e implementado na frente do widget; validar UX real |
+| Painéis de funções ligados a rotas reais (Biblioteca, Conectores, Aprovações, Notificações, Memória, Saúde, Documentos) | ✅ | Sem funções fictícias: painel sem backend não existe |
+| Responsividade (telemóvel/TV/Mac/Windows, várias resoluções, claro/escuro, contraste) | 🧪 | Verificação contínua; validar em dispositivos reais |
+| Código na conversa com preview ao vivo (estilo Codex/Manus) e aba Mira ampliada | 📋 | Pedido registado; ainda não implementado |
+
+### 3.8 Primeira execução, boas-vindas e termos
+
+| Capacidade | Estado | Notas |
+|---|---|---|
+| Assistente de primeira execução (idioma, modelo local, permissões, conectores opcionais, privacidade; pode saltar e usar só local) | ✅ | Commit `38db519` |
+| Boas-vindas em **pop-up** na primeira vez e a cada atualização (versão + funções do registo real, pt-BR/en; fechar não repete até à próxima) | ✅ | Commit `4df6805`; `docs/WELCOME.md` gerado do registo |
+| **Termos de Uso e Consentimento** completos em linguagem simples (uso local, privacidade, permissões, automação/aprovações, conectores, plugins/licenças, modelos, limites sem garantia, atualização/rollback, exportar/apagar); aceite registado por versão; novo aceite se os termos mudarem | ✅ testado / 🧪 rever texto final | `tests/test_terms_welcome.py` |
+| Botão de atualização na interface (ver §9) | ✅ testado / 🧪 canal real | Commit `38db519` |
+
+## 4. Segurança e permissões
+
+Detalhe em [SECURITY.md](SECURITY.md). Resumo canónico:
+
+- **Autenticação local obrigatória por padrão**: `MYRA_AUTH_MODE=enforce`,
+  bind `127.0.0.1:8000`, CORS só para origens locais/Tauri conhecidas.
+  Token gerado **fora do repositório** (`%LOCALAPPDATA%\Myra\local_token`
+  no Windows, `~/.local/share/myra/local_token` no Linux/macOS equivalente),
+  nunca em docs/issues/chats. ✅ (commits `9da449f`, `d8e7454`)
+- **Escopos de token**: leitura/escrita/execução/PC
+  (`MYRA_READ_TOKEN` etc.); nenhum substitui o token principal. Bridge e
+  `/remote/v1/*` têm autenticação própria.
+- Bind não-loopback com autenticação desligada é **recusado** na arranque.
+  Open WebUI em Docker exige `MYRA_BIND_HOST=0.0.0.0` **só** com
+  `enforce` + token no ambiente do container.
+- **Segredos fora da árvore**: scanning no GitHub
+  (`.github/workflows/secret-scanning.yml`); segredo que entrou no Git é
+  considerado comprometido — rotacionar primeiro. ✅ (commit `d866965`)
+- Ações sensíveis/destrutivas pedem **aprovação**; operações reversíveis
+  têm **undo**; contexto de tela exige confirmação a cada pedido.
+- Plugins declaram **escopos antes de instalar**; importação de pasta/zip
+  não executa código; hash SHA-256 verificado (ver §7).
+- MCP: leitura liberada; execução e PC exigem flags explícitas +
+  confirmação.
+- Paridade funcional é regra: nenhuma função existente pode ser perdida em
+  refatorações de segurança/organização.
+
+## 5. Arquitetura
+
+Detalhe em [ARCHITECTURE.md](ARCHITECTURE.md); inventário de ferramentas em
+[TOOLS.md](TOOLS.md).
+
+```text
+Utilizador ── chat / widget + mascote / voz Hey Myra / Telegram próprio / iOS
+                    │
+        FastAPI backend (agent.py, 127.0.0.1:8000, token local)
+          ├── planner (tasks/simple_task.py) ── Ollama (11434, modelo local)
+          ├── execução/eventos (tasks/execution.py, steering.py, task_store.py)
+          ├── ferramentas: navegador (Playwright + extensão MV3/bridge),
+          │   desktop (computer/: rato/teclado/screenshot/janelas/visão),
+          │   ficheiros/documentos, código, e-mail, YouTube, conectores
+          ├── plugins (catálogo, instalação um-clique, rollback)
+          └── visão local llm-eyes (127.0.0.1:8081)
+Persistência: SQLite (tarefas, bridge) + JSON na pasta de dados do utilizador
+```
+
+| Componente | Responsabilidade |
+|---|---|
+| `agent.py` | App FastAPI e rotas (monolítico por decisão: extração em routers adiada por risco; paridade de rotas travada por teste) |
+| `tasks/` | Planner, autonomia, execução/steering, memória, plugins, conectores, identidade, versão |
+| `computer/` | Controlo de desktop, screenshot, janelas, localização visual |
+| `src/` + `src-tauri/` | Widget oficial Tauri + mascote open-mascot |
+| `clients/` | Extensão Chrome MV3, iOS, Open WebUI, widgets antigos (mantidos até cobertura provada) |
+| `tools/` | Ferramentas Open WebUI (browser/code/visuals) |
+| `requirements/` | Dependências por grupo/plataforma (ver [LIBRARIES.md](LIBRARIES.md)) |
+| `tests/` + `evals/` | Testes automatizados e tarefas de referência |
+
+Portas padrão: backend **8000**, visão **8081**, Ollama **11434**,
+Open WebUI/proxy **8082** (ou mapeamento configurado). Não expor à rede
+pública.
+
+## 6. Interfaces
+
+- **Chat** — conversa, tarefas, código e resultados; identidade P&B,
+  pt-BR/en.
+- **Widget + mascote** — presença sempre visível, estado real da execução,
+  controlos, aprovações, Hey Myra/digitar rápido, configurações completas
+  (Biblioteca, Conectores, Aprovações, Notificações, Memória, Saúde,
+  Documentos, atualização, termos).
+- **Voz (Hey Myra)** — chamada em tempo real com transcrição e interrupção.
+- **Telegram** — bot **do próprio utilizador** (ver §3.6).
+- **API local** — rotas autenticadas + `/v1/chat/completions`
+  (compatível OpenAI) + MCP local.
+- **iOS/remoto** — API remota autenticada (🧪 validar em aparelho).
+
+## 7. Plugins e conectores
+
+- **Biblioteca real de plugins gratuitos** (`/plugins/catalog|install|import`,
+  desinstalar/rollback, SHA-256, escopos antes de instalar). ✅
+  (commits `b5ecb84`, `7b36aa1`; `tests/test_plugin_library.py`)
+- **Instalação um-clique para leigos**: deteta, baixa e configura
+  dependências (pacotes Python, Ollama + modelo, Docker, ffmpeg, pasta de
+  notas), guia em linguagem simples quando precisa da conta do utilizador
+  (ex.: Instagram/Home Assistant), **testa de verdade** e só marca pronto
+  quando funciona; falha mostra erro claro, corrigir/tentar de novo e
+  rollback. ✅ testado / 🧪 validar instalações reais
+- Catálogo inclui: transcrição do YouTube, autopostagem no Instagram
+  (API oficial, conta do utilizador), vídeo/foto, monitores de preço/voo.
+- **Conectores**: gratuitos sem chave (RSS, Wikipedia, OpenStreetMap,
+  GitHub público, Ollama) ✅; com conta do utilizador (Gmail, Telegram
+  próprio, Google via OAuth) 🧪 — começam desconectados, com motivo claro.
+- Nenhum plugin/conector fictício: sem backend real, não aparece como
+  funcional.
+
+## 8. Instalação
+
+### Windows
+`.\setup.ps1` (opção `-Vision` para o grupo de visão) e scripts de arranque
+em `scripts/`; dependências completas em `requirements.txt` (Python 3.14
+verificado). Ollama + um modelo local para conversa/voz/tarefas.
+
+### macOS / Linux
+`./setup.sh` depois `./start.sh`; diagnóstico com
+`.venv/bin/python scripts/doctor.py`; dados em
+`~/Library/Application Support/MYRA` (macOS). Guias: `docs/MACOS.md` /
+`docs/MACOS.en.md` (frente própria — permissões, Gatekeeper/quarentena).
+Backend arranca fora do Windows (imports preguiçosos e guardas de
+plataforma). ✅ testado / 🧪 validar instalador no Mac real
+(commits `aec39e7`, `9539cfd`).
+
+### Instaladores de verdade (Mac/Windows, todas as dependências, um clique)
+📋 Em curso: o objetivo é um utilizador leigo instalar sem terminal.
+Estado honesto: hoje a instalação é por scripts de setup; o instalador
+empacotado final ainda precisa de validação nas máquinas reais.
+
+## 9. Atualização e distribuição sem licença Apple
+
+- Distribuição pelo **GitHub** (releases/branch), precisamente para não
+  depender de licença paga da Apple nem de lojas.
+- **Botão de atualização na interface**: mostra versão atual, consulta o
+  GitHub, mostra novidades, aplica preservando dados/configurações,
+  verifica integridade, mostra progresso, erro claro, reinício orientado
+  e **rollback se falhar**; sem canal válido, estado honesto. ✅ testado /
+  🧪 validar contra canal real (commit `38db519`)
+- Repositório/canal configurável por `MYRA_UPDATE_REPO` /
+  branch, sem alterar código (`tasks/version.py`).
+- macOS sem assinatura Apple: o utilizador pode precisar de autorizar a
+  app no Gatekeeper (clique direito → Abrir / Definições → Privacidade);
+  o guia macOS explica o passo a passo. Isto é uma limitação da
+  distribuição sem assinatura, dita com clareza — nunca contornada com
+  promessas falsas.
+- Boas-vindas em pop-up reaparecem a cada atualização com as novidades;
+  termos novos pedem novo aceite.
+
+## 10. Suporte e manutenção via GitHub (sem custo)
+
+Modelo aprovado: **sem cobrar dos utilizadores e sem custo para o dono**,
+usando só o GitHub.
+
+| Necessidade | Mecanismo | Estado |
+|---|---|---|
+| Distribuir versões | GitHub Releases (+ botão de atualização na app) | 🧪 canal real por validar |
+| Receber diagnóstico | Issue no GitHub **só com autorização do utilizador**; diagnóstico exportado pela app, revisto pelo utilizador antes de enviar, **sem segredos** (tokens, e-mails, dados pessoais removidos) | 📋 fluxo guiado na app por concluir |
+| Acompanhar instalações/versões | Contagem de downloads das releases do GitHub (agregada, sem telemetria escondida) | 📋 quando houver releases públicas |
+| Entregar correções a todos | Nova release + botão de atualização com rollback | ✅ mecanismo / 🧪 canal |
+| Pedidos de função / bugs | Issues com modelo: comportamento esperado, atual, passos, logs sem segredos, ambiente | 📋 modelos de issue por criar |
+| Segurança | `docs/SECURITY.md` + secret scanning em CI | ✅ |
+
+Regras: nunca pedir nem aceitar segredos em issues; nunca telemetria sem
+consentimento explícito; suporte é melhor-esforço, sem garantia (consta
+nos Termos).
+
+## 11. Fases futuras
+
+Ordem sujeita a repriorização; cada item só sai daqui com evidência.
+
+### Autonomia de longo prazo 📋
+- **Tarefas muito complexas por longas horas sem intervenção** (ex.: montar
+  uma loja local completa, sem publicar na internet): interpretar o pedido,
+  planear muitas ações, executar sozinha com verificações e testes pelo
+  caminho, e entregar resultado correto. Exige testes com o máximo de
+  ações possíveis antes de declarar pronto. Steering e consciência de
+  interrupção (✅ testados, §3.1) são a base; falta a validação de longa
+  duração em tarefas reais.
+- Objetivos persistentes multi-dia com checkpoints e relatórios.
+- Observação com screenshot no ciclo autónomo (hoje a observação é
+  textual + ferramentas de visão separadas) e validação end-to-end com
+  navegador real.
+- Scheduler proativo (rotinas já existem; falta iniciativa com limites e
+  aprovações claras).
+
+### Voz local 📋
+- STT local (faster-whisper/whisper.cpp) e TTS local (Piper, voz pt-BR)
+  como padrão, mantendo Web Speech como reserva; validar latência/
+  qualidade e humanização nas máquinas reais.
+
+### Aprendizado e memória 📋
+- Memória de longo prazo com consolidação, esquecimento controlado pelo
+  utilizador e explicação de fontes ("porque sabes isto?").
+- Preferências aprendidas só com consentimento e reversíveis.
+
+### Multiagentes 📋
+- Subagentes especializados (pesquisa, código, desktop) orquestrados pelo
+  planner, com os mesmos escopos/aprovações e timeline única.
+
+### Casa, telemóvel e mídia 📋
+- Casa inteligente (ex.: Home Assistant, conta do utilizador) via plugin.
+- Telemóvel: iOS validado em aparelho; Android 📋.
+- Mídia: vídeo/foto mais profundos (plugin já no catálogo), monitores de
+  preço/voo com alertas.
+- **Player de música**: Spotify com a conta que o próprio utilizador
+  conectar (aceitando os termos do Spotify, ex.: Premium para controlo;
+  sem custo para o projeto), Deezer se possível, projeto open source
+  gratuito do ecossistema Spotify, ouvir música do YouTube dentro da
+  plataforma sem sair, e avaliar player também no widget. 📋
+
+### Interface 📋
+- Código montado na própria conversa com preview ao vivo e edição no Mira;
+  aba Mira ampliada.
+- Screenshots oficiais dos modos do widget (minimizado/expandido) na
+  documentação, após validação visual.
+
+### Qualidade e distribuição 📋/🧪
+- Testes severos de todas as ferramentas (contratos, argumentos inválidos,
+  limites, unicode, path traversal) — em curso; triagem dos `xfail`.
+- Instaladores empacotados Mac/Windows validados por leigos.
+- CI Windows + macOS a verde como porta de release.
+
+### Monetização ⛔ não agora
+Decisão expressa do dono: **não** colocar monetização no projeto neste
+momento. Fica registado apenas como possibilidade futura (ex.: serviços
+opcionais), sem qualquer código, preço ou promessa hoje.
+
+## 12. Concluído (com evidência)
+
+Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
+`main` com a Fase 0 mergeada via PR #9 `cf785d5`):
+
+- [x] Segurança: autenticação local obrigatória com escopos (`9da449f`),
+  remoção de segredos da árvore + scanning (`d866965`), contratos de auth
+  nos testes (`d8e7454`).
+- [x] Organização da raiz em `clients/docs/scripts/requirements`
+  (`c675764`, `f04240a`) sem remover funções.
+- [x] Evolução: voz, memória, timeline, MCP (`b4a8edd`); auditoria
+  funcional pt-BR e planner (`f23633b`).
+- [x] Novas funções reais: rotinas, aprovações/undo, conhecimento local,
+  notificações/resumo, backup, plugins com escopos, reunião, clipboard,
+  contexto de tela, multi-modelo; biblioteca de plugins e conectores
+  gratuitos (`b5ecb84`).
+- [x] Painéis do widget ligados a rotas reais; UX/acessibilidade
+  (`974d11e`, `ebe7cf3`, `8c8d716`, `b46d2e3`).
+- [x] Fase 0: identidade canónica + boas-vindas geradas do registo
+  (`cb9c642`), usuário novo do zero + primeira execução + atualização com
+  rollback (`38db519`), i18n pt-BR/en (`4f0f4c5`) — mergeada na `main`
+  (PR #9, `cf785d5`).
+- [x] Backend fora do Windows (`aec39e7`); leitura real de
+  PDF/Office/texto/imagem/áudio com fontes (`ede746d`); setup/start/
+  doctor macOS e requirements por plataforma (`9539cfd`).
+- [x] Execução ao vivo: fonte única de eventos, controlos reais, Telegram
+  por utilizador (`d6e8738`).
+- [x] Plugins um-clique com dependências, teste e rollback (`7b36aa1`).
+- [x] Widget: mascote open-mascot (MIT), identidade P&B, modos, termos e
+  boas-vindas em pop-up (`4df6805`).
+- [x] Steering em tempo real e consciência de interrupção com retomada
+  honesta (`f439568`).
+- [x] Trilha completa única + README profissional + inventário de
+  bibliotecas/licenças (este documento, `README.md`, `docs/LIBRARIES.md`).
+
+## 13. Pendências de validação na máquina real (🧪)
+
+1. Instalador/arranque no Mac real (Gatekeeper, permissões de microfone/
+   acessibilidade/gravação de tela) e no Windows real.
+2. Hey Myra: microfone, voz pt-BR, interrupção e encerramento.
+3. Telegram com bot real de um utilizador novo (pareamento, allowlist).
+4. Plugins um-clique instalando dependências reais (Ollama/Docker/ffmpeg)
+   e rollback em falha real.
+5. Mascote/widget: cursor global, always-on-top, modos, personalização,
+   screenshots dos dois modos.
+6. Atualização pelo botão contra o canal GitHub real + rollback.
+7. Extensão Chrome/bridge e visão (`vision_locate`) em uso real;
+   observação com screenshot no ciclo autónomo.
+8. iOS em aparelho; responsividade em telemóvel/TV.
+9. Revisão final do texto dos Termos antes de distribuição pública.
+
+## 14. Como retomar (outro programador ou modelo de IA)
+
+1. Ler este documento, depois [ARCHITECTURE.md](ARCHITECTURE.md),
+   [TOOLS.md](TOOLS.md), [SECURITY.md](SECURITY.md),
+   [CHANGELOG.md](CHANGELOG.md) e [LIBRARIES.md](LIBRARIES.md).
+2. Confirmar branch/commit e correr os testes:
+   `python -m pytest -q` (ver `docs/baseline-tests.md` para a linha de
+   base e limitações por plataforma).
+3. Não considerar função concluída por estar listada: confirmar
+   implementação + teste, e atualizar **este** documento com evidência.
+4. Nunca commitar segredos/dados pessoais; nunca remover funções
+   existentes sem paridade; nunca prometer o que não está testado.

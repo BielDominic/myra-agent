@@ -86,7 +86,7 @@ def controles_validos(task: dict) -> list[str]:
     if fase == AGUARDANDO_RESPOSTA:
         controles += ["responder"]
     if fase in (RECEBIDA, PLANEJANDO, EXECUTANDO):
-        controles += ["pausar", "parar", "cancelar"]
+        controles += ["orientar", "pausar", "parar", "cancelar"]
     if fase in (AGUARDANDO_APROVACAO, AGUARDANDO_RESPOSTA):
         # aguardando a pessoa: decidir/responder ou cancelar; pausar aqui
         # esconderia a pendência, então não é um controle válido.
@@ -211,6 +211,7 @@ class ExecutionHub:
                 "cancelamento_solicitado": False, "pausa_solicitada": False,
                 "computer_activity": False, "overlay": None,
                 "target_x": None, "target_y": None, "target_label": None,
+                "orientacoes": [], "interrupcoes": [],
                 "criado_em": agora, "iniciado_em": None,
                 "atualizado_em": agora, "terminado_em": None,
                 "revisao": 0, "ultimo_seq": 0,
@@ -269,6 +270,46 @@ class ExecutionHub:
             task["revisao"] += 1
             self._emit(task, tipo or fase or "atualizada", detalhe)
             return self._public(task)
+
+    def orientar(self, task_id, mensagem, origem="chat") -> dict | None:
+        """Steering: orientação em tempo real sem parar a tarefa."""
+        from tasks import steering as _steering
+        item = _steering.orientar(task_id, mensagem, origem)
+        if item is None:
+            return None
+        with self._lock:
+            task = self._tasks.get(str(task_id))
+            if task is None or task["fase"] in FASES_TERMINAIS:
+                return None
+            task.setdefault("orientacoes", []).append(item)
+        return self.atualizar(task_id, tipo="orientacao_recebida",
+                              detalhe=item["mensagem"][:200])
+
+    def registrar_interrupcao(self, task_id, motivo,
+                              origem="sistema") -> dict | None:
+        """Consciência de interrupção: regista, pausa e avisa o motivo."""
+        from tasks import steering as _steering
+        item = _steering.registrar_interrupcao(task_id, motivo, origem)
+        with self._lock:
+            task = self._tasks.get(str(task_id))
+            if task is None:
+                return None
+            task.setdefault("interrupcoes", []).append(item)
+            fase = task["fase"]
+        aviso = f"Fui interrompida ({item['motivo']})."
+        if fase in (EXECUTANDO, PLANEJANDO, RECEBIDA):
+            return self.atualizar(task_id, fase=PAUSADA,
+                                  tipo="interrompida", detalhe=aviso,
+                                  pausa_solicitada=True)
+        return self.atualizar(task_id, tipo="interrompida", detalhe=aviso)
+
+    def retomar_apos_interrupcao(self, task_id) -> dict | None:
+        from tasks import steering as _steering
+        aviso = _steering.reconhecer_e_retomar(task_id)
+        return self.atualizar(task_id, fase=EXECUTANDO,
+                              tipo="retomada_apos_interrupcao",
+                              detalhe=aviso or "retomada",
+                              pausa_solicitada=False)
 
     def dispensar(self, task_id=None) -> dict | None:
         """Fecha o cartão de uma tarefa terminal (não cancela nada)."""

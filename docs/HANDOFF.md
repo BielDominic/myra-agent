@@ -1,5 +1,8 @@
 # MYRA — Handoff de Contexto
 
+> **Documento subordinado:** o roadmap/trilha canónico é [MYRA-COMPLETE-TRAIL.md](MYRA-COMPLETE-TRAIL.md). Em caso de divergência, vale a trilha.
+
+
 - **Última atualização:** 2026-12-09 (sprint de segurança/organização em branch; ver `docs/SECURITY.md`)
 - **Progresso declarado no roadmap:** ~72%
 - **Branch de referência:** `main`

@@ -1,590 +1,329 @@
-# MYRA — Local AI Computer Agent
+<p align="center"><img src="docs/assets/myra-logo.png" alt="MYRA" width="140"></p>
 
-<p align="center"><img src="docs/assets/myra-logo.png" alt="MYRA" width="128"></p>
+<h1 align="center">MYRA</h1>
 
+<p align="center"><strong>Agente pessoal de IA local-first que trabalha no seu computador —<br>
+conversa, usa ferramentas reais e executa tarefas em vários passos,<br>
+com você no controlo.</strong></p>
+
+<p align="center">
+[![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.2.0-111111?style=flat-square)](docs/CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.14-111111?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-111111?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Ollama](https://img.shields.io/badge/LLM-Ollama-111111?style=flat-square&logo=ollama&logoColor=white)](https://ollama.com/)
-[![Chrome](https://img.shields.io/badge/Browser-Chrome%20MV3-111111?style=flat-square&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/)
-[![Docker](https://img.shields.io/badge/UI-Open%20WebUI-111111?style=flat-square&logo=docker&logoColor=white)](https://docs.openwebui.com/)
-[![Platform](https://img.shields.io/badge/Platform-Windows-111111?style=flat-square&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
-[![Status](https://img.shields.io/badge/Status-Active%20development-111111?style=flat-square)]()
-[![Repository](https://img.shields.io/badge/Repository-Public-111111?style=flat-square)]()
+[![Ollama](https://img.shields.io/badge/LLM-Ollama_local-111111?style=flat-square&logo=ollama&logoColor=white)](https://ollama.com/)
+[![Plataformas](https://img.shields.io/badge/Windows_%7C_macOS_%7C_Linux-111111?style=flat-square)]()
+[![Idiomas](https://img.shields.io/badge/pt--BR_%7C_en-111111?style=flat-square)]()
+[![Estado](https://img.shields.io/badge/Estado-desenvolvimento_ativo-111111?style=flat-square)]()
+</p>
 
-**MYRA is a local-first personal AI agent designed to do more than answer questions: it can use tools to interact with a browser and desktop, work with files, handle email, assist with code, and carry out multi-step tasks.**
+A Myra roda **na sua máquina**, com **modelos locais via
+[Ollama](https://ollama.com/)** por padrão: os seus dados, memória e
+histórico ficam no seu computador. Ela não se limita a responder perguntas —
+planeia tarefas em vários passos, observa os resultados, verifica se o
+objetivo foi atingido e recupera de falhas, usando ferramentas reais de
+navegador, ficheiros, documentos, código, e-mail, YouTube, rotinas e, com a
+sua permissão, **teclado, rato e visão da tela**.
 
-The project combines a locally hosted language model with a FastAPI backend, browser automation, desktop controls, a vision service, and an Open WebUI-based chat interface. The goal is to build a practical computer-use agent whose capabilities can be inspected, developed, and run on a Windows machine.
+> **Estado do projeto:** desenvolvimento ativo, versão **0.2.0**. O estado
+> honesto de cada função — o que está testado, o que falta validar na
+> máquina real e o que está planeado — está na
+> **[trilha completa](docs/MYRA-COMPLETE-TRAIL.md)**, o roadmap único do
+> projeto. Este README não promete o que ainda não foi validado.
 
-> **Project status:** experimental and under active development. Capabilities, setup steps, and safety boundaries may change. This README describes the documented architecture; not every feature has the same level of testing or polish.
+**Local-first não é "sempre offline":** conversa e tarefas com modelo local
+funcionam sem rede; pesquisa web, YouTube, clima e e-mail precisam de
+internet quando usados.
 
-## Contents
+## Índice
 
-- [Highlights](#highlights)
-- [Capabilities](#capabilities)
-- [Architecture](#architecture)
-- [Technology stack](#technology-stack)
-- [Services and local endpoints](#services-and-local-endpoints)
-- [Requirements](#requirements)
-- [Getting started](#getting-started)
-- [Using the agent](#using-the-agent)
-- [Available tool groups](#available-tool-groups)
-- [Repository layout](#repository-layout)
-- [Roadmap](#roadmap)
-- [Security and privacy](#security-and-privacy)
-- [Development workflow](#development-workflow)
-- [Troubleshooting](#troubleshooting)
-- [Contributing and project status](#contributing-and-project-status)
-- [License](#license)
-- [Acknowledgements](#acknowledgements)
+- [O que a Myra faz](#o-que-a-myra-faz)
+- [Instalação](#instalação)
+- [Primeira execução](#primeira-execução)
+- [Usar a Myra](#usar-a-myra)
+- [Plugins e conectores](#plugins-e-conectores)
+- [Telegram: o seu próprio bot](#telegram-o-seu-próprio-bot)
+- [Widget e mascote](#widget-e-mascote)
+- [Segurança e privacidade](#segurança-e-privacidade)
+- [Termos e boas-vindas](#termos-e-boas-vindas)
+- [Versão e atualização](#versão-e-atualização)
+- [Suporte](#suporte)
+- [Arquitetura](#arquitetura)
+- [Desenvolvimento](#desenvolvimento)
+- [Bibliotecas e licenças](#bibliotecas-e-licenças)
+- [Licença](#licença)
 
-## Highlights
+## O que a Myra faz
 
-- **Multi-step task planning:** the model can choose a tool, review its result, and decide what to do next.
-- **Local language model:** inference is provided through [Ollama](https://ollama.com/).
-- **Browser automation:** interact with pages, search the web, read page content, and use a dedicated Chrome profile.
-- **Desktop control:** mouse, keyboard, window management, and screenshots on Windows.
-- **Vision service:** a locally hosted vision model can analyse screenshots and describe visible content.
-- **Email and files:** Gmail IMAP/SMTP operations and workspace-focused file tools.
-- **Coding assistance:** tools for generating, reviewing, testing, documenting, and analysing code.
-- **YouTube workflows:** transcript retrieval, summaries, questions, and saved transcripts.
-- **Extensible backend:** FastAPI routes and separate tool modules organise capabilities.
+- **Tarefas autónomas verificadas** — planner multi-passo
+  (observar → agir → verificar → recuperar); sucesso só é declarado com
+  evidência. Pausar, continuar, cancelar, aprovar/recusar e desfazer são
+  controlos reais, com timeline e auditoria por tarefa. Pode
+  **orientar/corrigir durante a execução** (steering) sem parar a tarefa;
+  se for interrompida, ela regista o que aconteceu e retoma reconhecendo a
+  interrupção.
+- **"Hey Myra" — chamada de voz** — conversa por voz em tempo real com
+  transcrição ao vivo, envio automático e interrupção falando por cima
+  (barge-in). Pedidos de ação usam as ferramentas reais. Requer microfone
+  e modelo local.
+- **Navegador e web** — pesquisar, abrir/ler páginas, clicar e digitar
+  (Playwright e extensão Chrome MV3 com bridge local).
+- **Desktop e visão da tela** — mover/clicar o rato, digitar, hotkeys,
+  screenshot, listar/focar janelas e localizar elementos na tela por
+  descrição (OCR + visão local). Contexto de tela só após confirmação
+  explícita, a cada pedido.
+- **Documentos de verdade** — arrastar/anexar PDF, DOCX, PPTX, XLSX/CSV,
+  TXT/MD/JSON/código, imagens e áudio: resumo e perguntas **com fontes**
+  (página/slide/planilha/trecho), OCR local de digitalizados e transcrição
+  local de áudio.
+- **Código** — gerar, explicar, revisar, refatorar, testar, documentar,
+  analisar e executar Python.
+- **E-mail (Gmail)** — listar, ler, buscar, enviar, responder, marcar,
+  mover e apagar, com a conta e a senha de app do próprio utilizador.
+- **YouTube** — buscar, transcrever, resumir, perguntar e guardar
+  transcrições.
+- **Memória, rotinas e organização** — memória estruturada local com
+  fontes, rotinas/lembretes recorrentes, notificações, resumo do dia,
+  notas de reunião, área de transferência inteligente, backup sem
+  segredos.
+- **Plugins um-clique e conectores** — ver abaixo.
+- **Interface pt-BR/en** com troca rápida, identidade preto/branco e modos
+  claro/escuro.
 
-**MYRA is local-first, not universally offline.** Model inference and several services can run locally, but web search, browsing, weather, YouTube, and email require network access when used. External sites and providers remain subject to their own availability and policies.
+Limites honestos: modelos locais podem errar; visão de tela não é garantia
+universal; funções com conta só funcionam com as credenciais do próprio
+utilizador. Detalhe e estado por função:
+[docs/MYRA-COMPLETE-TRAIL.md](docs/MYRA-COMPLETE-TRAIL.md) ·
+ferramentas: [docs/TOOLS.md](docs/TOOLS.md).
 
-## Capabilities
+## Instalação
 
-### Autonomous task loop
+Pré-requisitos: Python, Git e [Ollama](https://ollama.com/) com um modelo
+local (ex.: `ollama pull qwen2.5:7b`) para conversa/voz/tarefas. Chrome é
+necessário apenas para a extensão do navegador; Docker apenas para a
+interface Open WebUI opcional.
 
-The task planner receives an objective, chooses an available tool, observes the returned result, and continues until it can respond or reaches its step limit. Structured tools are designed to make results easier for the planner to interpret.
-
-The loop implements an observe → act → verify → recover cycle: after each state-changing action an observation is produced, the goal is verified against that evidence (success is not declared without it), failures produce a new-strategy directive with the failed action blocked, and every step is persisted to SQLite so tasks can be paused, resumed, or recovered after a crash. See [ROADMAP.md](ROADMAP.md) for the current status of this work.
-
-Example objectives:
-- Search for a topic, open a relevant result, and summarise the page.
-- Find a YouTube channel's latest video and report its title.
-- Retrieve a video transcript and summarise the main points.
-- Check the current time or retrieve weather information.
-
-The planner is experimental. Multi-step execution can fail, choose a suboptimal tool, or require a clearer objective.
-
-### Browser automation
-
-The project includes browser automation and a Chrome extension bridge. Depending on the active implementation and configuration, browser tools can:
-- Open URLs and navigate between pages.
-- Search Google or DuckDuckGo.
-- Read the active tab or page content.
-- Inspect structured page data such as links, buttons, and form fields.
-- Click elements and enter text.
-- Open and close tabs, scroll, wait, and capture screenshots.
-- Reuse a dedicated browser profile and its sessions.
-
-Browser actions may affect authenticated sessions. Use a dedicated profile and supervise sensitive workflows.
-
-### Desktop control and vision
-
-Desktop tools provide mouse and keyboard actions, window inspection/focus, and screenshots. The separate vision service can analyse screenshots using a locally hosted multimodal model.
-
-Vision-based interpretation is still evolving; it does not guarantee that an element was identified correctly or that an action succeeded.
-
-### Email
-
-Gmail access is implemented through IMAP/SMTP. Documented operations include listing, reading, searching, sending, replying, marking read/unread, moving, and deleting messages. Some destructive operations are designed to require confirmation.
-
-Email actions can have real-world consequences. Verify recipients and message contents before sending, and review the configured confirmation behaviour before enabling destructive operations.
-
-### Files and coding
-
-File tools support workspace operations such as listing, reading, writing, creating, moving, deleting, and searching files. Coding tools cover generation, explanation, analysis, review, refactoring, optimisation, conversion, tests, documentation, SQL, regular expressions, dependency inspection, linting, metrics, and Python execution.
-
-Treat generated code as untrusted until reviewed. Do not give the agent access to sensitive directories or credentials unless the relevant boundaries are understood.
-
-### YouTube and structured search
-
-The project documents YouTube transcript retrieval, summarisation, question answering, saving and reading transcripts, language selection, and structured search. Other utilities include current time, weather, persistent notes, chart generation, and chat management where enabled.
-
-## Architecture
-
-~~~text
-                         User
-                          |
-                          v
-              Open WebUI / MYRA interface
-                          |
-                          v
-                FastAPI backend (8000)
-                 /        |         \
-                /         |          \
-               v          v           v
-          Task planner  Tool modules  Task / event APIs
-               |          |
-               v          +-------------------------------+
-        Local LLM via     |               |               |
-           Ollama         v               v               v
-                       Browser         Desktop          Email/files
-                    Chrome bridge    mouse/keyboard    workspace/Gmail
-                          |
-                          v
-                    Chrome session
-
-        Vision service (8081) <--- screenshots
-        Ollama service (11434) <--- local model inference
-        Open WebUI / proxy (configured locally)
-~~~
-
-### Main components
-
-| Component | Responsibility |
-|---|---|
-| **agent.py** | FastAPI application and API routes |
-| **tasks/simple_task.py** | Adaptive planner and multi-step task loop |
-| **tasks/structured_tools.py** | Structured search and discovery tools |
-| **tasks/browser_bridge.py** | Browser bridge command queue and API routes |
-| **tasks/cancel_state.py** | Shared task-cancellation state |
-| **computer/controller.py** | Mouse and keyboard automation |
-| **computer/screen.py** | Screenshot capture |
-| **computer/windows.py** | Window listing and focus operations |
-| **clients/browser-extension/** | Chrome Manifest V3 extension and offscreen bridge |
-| **tools/browseragent.py** | Open WebUI tool integration for browser/agent capabilities |
-| **tools/codeagent.py** | Coding assistant tools |
-| **tools/visuals_core.py** | Charts and visualisations |
-| **llm-eyes/** | Local vision service and model assets |
-| **src/ + src-tauri/** | Official Tauri widget and overlay |
-| **widget/ + clients/widget-tauri/** | Legacy widgets kept until functional coverage is proven |
-| **workspace/** | Working area for supported file operations |
-
-## Technology stack
-
-| Area | Technology |
-|---|---|
-| Language | Python |
-| API | FastAPI, Uvicorn |
-| Local model runtime | Ollama |
-| Vision inference | llama.cpp / llama-server |
-| Chat interface | Open WebUI, optionally behind a local proxy |
-| Browser integration | Chrome Extension Manifest V3 and browser automation |
-| Desktop automation | PyAutoGUI, MSS, window-management libraries |
-| Persistence | SQLite and JSON files in relevant modules |
-| Containerisation | Docker Desktop |
-| Optional desktop UI | Tauri and Rust |
-
-Exact versions and model choices may differ between machines. Use the dependency files and setup scripts in your current checkout as the source of truth.
-
-## Services and local endpoints
-
-The following are documented defaults. A service may be disabled or mapped to a different port in local configuration.
-
-| Service | Default port | Purpose |
-|---|---:|---|
-| MYRA FastAPI backend | **8000** | Agent and tool API |
-| Vision server | **8081** | Local screenshot/vision inference |
-| Ollama | **11434** | Local LLM inference |
-| Open WebUI / local proxy | **8082 and/or configured container port** | Chat interface |
-
-The backend requires a local bearer token by default, binds to `127.0.0.1:8000`, and restricts CORS to known local/Tauri origins. See [docs/SECURITY.md](docs/SECURITY.md) for the Docker/Open WebUI profile and scoped tokens. Do not expose these services to a public network.
-
-## Requirements
-
-The documented development environment is Windows 10/11. A typical setup may require:
-
-- Windows 10 or 11.
-- Python and a project virtual environment.
-- Ollama and at least one compatible model pulled locally.
-- Docker Desktop for Open WebUI, if using the container-based interface.
-- Google Chrome for the browser extension.
-- Git for source control.
-- Rust and the Tauri toolchain only if developing the optional Tauri widget.
-- Sufficient RAM, disk space, and GPU memory for the selected models.
-
-Model performance depends on quantisation, context length, available VRAM, and concurrent services. Choose a model that fits your hardware rather than assuming every listed model can run simultaneously.
-
-## Getting started
-
-MYRA is under active development, and setup details can change. Follow the scripts and configuration files present in your current branch. The commands below are a starting point for the documented Windows layout.
-
-**macOS/Linux:** run `./setup.sh` then `./start.sh` — full guide in
-[docs/MACOS.md](docs/MACOS.md) (pt-BR) / [docs/MACOS.en.md](docs/MACOS.en.md),
-including Gatekeeper/quarantine and macOS permissions (microphone,
-accessibility, screen recording, automation). Diagnostics:
-`.venv/bin/python scripts/doctor.py`.
-
-### 1. Obtain the project and prepare the environment
-
-If you have not already cloned the repository:
-
-~~~powershell
+```bash
 git clone https://github.com/BielDominic/myra-agent.git
 cd myra-agent
-~~~
-
-Activate the virtual environment in your own clone:
-
-~~~powershell
-cd myra-agent
-.\venv\Scripts\Activate.ps1
-~~~
-
-Install dependencies using the project's dependency manifest, if present:
-
-~~~powershell
-python -m pip install -r requirements.txt
-~~~
-
-### 2. Prepare Ollama
-
-Install and start [Ollama](https://ollama.com/), then pull the model configured for your installation. The project documentation identifies **qwen2.5:7b** as a primary model in one configuration:
-
-~~~powershell
-ollama pull qwen2.5:7b
-ollama list
-~~~
-
-The model configured in Open WebUI and the model used by the task planner must match your actual setup. Check the local configuration before troubleshooting tool calling.
-
-### 3. Configure secrets and integrations
-
-Configure required values using your local environment or the project's existing configuration mechanism. **Do not commit API keys, bridge tokens, passwords, session cookies, or other secrets.**
-
-The browser bridge uses a shared token in configurations that enable it. Configure the intended token on both the backend and extension. Keep it private and do not expose the bridge to untrusted networks.
-
-For Gmail, configure the supported IMAP/SMTP credentials and authentication method for your account. Prefer provider-supported app passwords or OAuth-based methods where available; never put credentials in the README or source control.
-
-### 4. Start the backend and optional services
-
-Use the scripts that exist in your checkout. The project documentation has included these Windows scripts:
-
-~~~powershell
-# Main agent, if this script exists in your checkout
-.\scripts\iniciar_myra.ps1
-
-# Optional vision service
-.\scripts\iniciar_visao.ps1
-~~~
-
-If you run services manually, start the FastAPI backend from the project environment:
-
-~~~powershell
-python agent.py
-~~~
-
-Start Open WebUI using the Docker container name configured on your machine. For example, if your container is named **open-webui-custom**:
-
-~~~powershell
-docker start open-webui-custom
-~~~
-
-### 5. Load the Chrome extension
-
-1. Open **chrome://extensions** in Chrome.
-2. Enable **Developer mode**.
-3. Choose **Load unpacked**.
-4. Select the repository's **browser-extension** directory.
-5. Open the extension popup/settings and configure the local API URL and bridge token as required by that version.
-6. Check the extension service-worker and offscreen-document consoles if the bridge does not connect.
-
-Extension files and options may change as the browser bridge evolves. Use the manifest and current extension UI as the definitive reference.
-
-### 6. Open the chat interface
-
-Open the local Open WebUI or MYRA proxy address configured for your installation. Select the intended Ollama model and enable the relevant MYRA tool integration. The exact port can differ between the direct container mapping and the local proxy.
-
-## Using the agent
-
-### Example objectives
-
-Use clear, outcome-focused requests. For example:
-
-- “What time is it now?”
-- “Search for three reputable sources about local AI agents and summarise the differences.”
-- “Find the latest video on this YouTube channel and tell me its title.”
-- “Retrieve the transcript of this video and summarise the main points.”
-
-### Call the task API directly
-
-The task route documented by the project is **/task_simple**. Confirm the route and request schema in your current checkout before integrating against it.
-
-~~~powershell
-$body = @{
-    objetivo = "pesquise três fontes sobre agentes de IA locais"
-    max_passos = 15
-} | ConvertTo-Json
-
-Invoke-RestMethod `
-    -Uri "http://127.0.0.1:8000/task_simple" `
-    -Method Post `
-    -Body $body `
-    -ContentType "application/json"
-~~~
-
-Example YouTube transcript request (verify the expected payload in your current API implementation):
-
-~~~powershell
-$body = @{ url = "https://www.youtube.com/watch?v=VIDEO_ID" } | ConvertTo-Json
-
-Invoke-RestMethod `
-    -Uri "http://127.0.0.1:8000/youtube_transcript" `
-    -Method Post `
-    -Body $body `
-    -ContentType "application/json"
-~~~
-
-### Pause, inspect and resume a task
-
-Tasks are persisted in SQLite (`%LOCALAPPDATA%\MYRA\myra_tasks.sqlite3`, override with `MYRA_TASK_DB`), so a task can be paused and later resumed without losing the goal, history, observations or recovery attempts. If the process is killed, tasks left `em_execucao` are marked `interrompido` on the next startup and can still be resumed.
-
-~~~powershell
-# Pausa a task em execucao (o loop para no proximo ponto seguro)
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/task_pause" -Method Post
-
-# Lista tasks retomaveis (pausadas / interrompidas / em execucao)
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/task_pendentes" -Method Get
-
-# Retoma uma task persistida, em background
-$body = @{ task_id = "task-1234-abcd1234" } | ConvertTo-Json
-Invoke-RestMethod `
-    -Uri "http://127.0.0.1:8000/task_resume" `
-    -Method Post `
-    -Body $body `
-    -ContentType "application/json"
-
-# Historico + eventos de auditoria de uma task
-Invoke-RestMethod -Uri "http://127.0.0.1:8000/task_detalhe/task-1234-abcd1234" -Method Get
-~~~
-
-Task responses from `/task_simple` include `task_id` and `motivo_encerramento`; `status` can be `ok`, `pausado`, `cancelado`, `falhou` or `erro`.
-
-## Available tool groups
-
-The following names are documented by the project. Availability depends on which tool modules are installed, registered, and enabled in your current environment.
-
-<details>
-<summary><strong>Browser and structured web tools</strong></summary>
-
-- **browser_get_tabs**
-- **browser_read_active_tab**
-- **browser_read_page**
-- **browser_navigate_active_tab**
-- **browser_new_tab**
-- **browser_close_tab**
-- **browser_type_text**
-- **browser_click_text**
-- **browser_scroll**
-- **browser_wait**
-- **browser_search_google**
-- **browser_search_google_visivel**
-- **search_google_structured**
-- **web_search_structured**
-- **youtube_search**
-- **youtube_channel_latest**
-- **get_current_url**
-- **read_page_structured**
-
-</details>
-
-<details>
-<summary><strong>Desktop</strong></summary>
-
-- **pc_move_mouse**
-- **pc_click**
-- **pc_double_click**
-- **pc_right_click**
-- **pc_type_text**
-- **pc_press_key**
-- **pc_hotkey**
-- **pc_scroll**
-- **pc_screenshot**
-- **pc_get_windows**
-- **pc_get_active_window**
-- **pc_focus_window**
-
-</details>
-
-<details>
-<summary><strong>Email</strong></summary>
-
-- **email_list**, **email_read**, **email_send**, **email_reply**
-- **email_mark_read**, **email_mark_unread**, **email_move**, **email_delete**
-- **email_search**, **email_delete_by_search**
-
-</details>
-
-<details>
-<summary><strong>Code assistant</strong></summary>
-
-- **code_generate**, **code_explain**, **code_analyze**, **code_review**
-- **code_refactor**, **code_optimize**, **code_convert**, **code_test**
-- **code_document**, **code_diff**, **code_sql**, **code_regex**
-- **code_scaffold**, **code_run**, **code_run_file**, **code_benchmark**
-- **code_dependencies**, **code_snippet**, **code_readme**, **code_metrics**, **code_lint**
-
-</details>
-
-<details>
-<summary><strong>Files, YouTube, and utilities</strong></summary>
-
-**Files**
-- **list_dir**, **read_file**, **write_file**, **delete_file**
-- **create_dir**, **move_file**, **search_in_files**
-
-**YouTube**
-- **youtube_transcript**, **youtube_summarize**, **youtube_ask**
-- **youtube_save**, **youtube_list**, **youtube_read**
-
-**Utilities**
-- **get_current_time**, **get_weather**, **save_note**, **read_notes**
-- Confirmation and cancellation tools where registered
-- Vision endpoints such as **/see** and screenshot routes where enabled
-
-</details>
-
-Tool names and counts are not a guarantee: registrations can differ by branch, tool version, and local configuration.
-
-## Repository layout
-
-The following is a conceptual overview; individual files may differ by branch.
-
-~~~text
-myra-agent/
-├── agent.py                  # FastAPI backend
-├── requirements.txt          # Python dependencies, if present
-├── tasks/
-│   ├── simple_task.py        # Task planner and execution loop (observe/verify/recover)
-│   ├── autonomy.py           # Goal verification and failure recovery
-│   ├── task_store.py         # Task persistence in SQLite (pause/resume/crash)
-│   ├── structured_tools.py   # Structured search and discovery
-│   ├── browser_bridge.py     # Browser bridge queue/API
-│   └── cancel_state.py       # Shared cancellation and pause state
-├── computer/
-│   ├── controller.py         # Mouse and keyboard
-│   ├── screen.py             # Screenshots
-│   ├── observer.py           # Post-action observation (tool result + local LLM)
-│   └── windows.py            # Window operations
-├── tests/                    # unittest suite for the autonomous loop and task store
-├── clients/browser-extension/        # Chrome MV3 extension
-├── tools/
-│   ├── browseragent.py       # Open WebUI integration
-│   ├── codeagent.py          # Coding tools
-│   └── visuals_core.py       # Visualisation tools
-├── llm-eyes/                 # Vision service and model assets
-├── clients/widget-tauri/             # Optional desktop widget, if present
-├── workspace/                # Working files for supported file tools
-├── ROADMAP.md                # Planned work and project status
-└── README.md
-~~~
-
-## Roadmap
-
-The roadmap is maintained in [ROADMAP.md](ROADMAP.md). Documented priorities include:
-
-- Improving the planner's direct responses and tool selection.
-- Better recovery from tool errors and repeated-action loops.
-- Expanding visual observation and verification of completed actions.
-- Persisting task state and history.
-- Developing a clearer desktop experience and notifications.
-- Voice interaction, additional document formats, and broader integrations.
-- More comprehensive automated tests, logging, and security controls.
-
-Roadmap entries are plans, not promises or claims that a feature is already implemented. Check the roadmap and commit history for the latest state.
-
-## Security and privacy
-
-MYRA can interact with authenticated browser sessions, files, email, and desktop applications. Treat it as privileged automation software.
-
-- **Keep it local by default.** Do not expose the API, bridge, or vision endpoints to public networks without an explicit security review.
-- **Protect tokens and credentials.** Keep secrets in local configuration/environment variables and ensure they are excluded from Git.
-- **Use a dedicated browser profile.** This reduces the chance of interfering with personal browsing sessions, but does not remove all risk.
-- **Review destructive actions.** Deleting files or email, moving messages, and sending communications can have irreversible consequences.
-- **Limit file access.** Keep the workspace boundary enabled and avoid granting access to directories containing sensitive data.
-- **Review generated code.** Code execution should be limited to trusted workspaces and reviewed before running.
-- **Assume external services receive requests when used.** Websites, search, weather services, YouTube, and email providers may process data needed for those operations.
-- **Do not rely solely on model judgement.** Models can misunderstand page content, choose the wrong tool, or report success incorrectly.
-
-Safety controls are still evolving. Verify actual behaviour in your checked-out version before relying on a safeguard.
-
-## Development workflow
-
-Use a feature branch for changes and keep each commit focused. The active development branch documented for this work is **feature/chrome-extension-bridge**; do not assume changes should go directly to **main**.
-
-Before changing code:
-
-1. Inspect the current file and repository status.
-2. Back up important files before editing.
-3. Preserve UTF-8 encoding without a BOM where required.
-4. Run relevant syntax checks and tests after editing.
-5. Test runtime behaviour locally before describing it as working.
-6. Commit one coherent change at a time.
-
-Useful checks:
-
-~~~powershell
-# Python syntax
-python -m py_compile .\agent.py
-
-# Autonomous loop / task store test suite (no LLM or network required)
-python -m unittest discover -s tests -t .
-
-# JavaScript syntax for the Chrome extension
-node --check .\browser-extension\offscreen.js
-
-# Git state
-git status
-git branch --show-current
-~~~
-
-Run checks only for files that exist and were changed. A syntax check does not replace an end-to-end test.
-
-## Troubleshooting
-
-| Symptom | Checks |
-|---|---|
-| Chat cannot reach MYRA | Confirm the backend is running, the configured URL/port is correct, and the local proxy/container is healthy. |
-| Model does not call tools | Confirm the correct model is selected, tool integration is enabled, and the model supports the expected tool-calling format. |
-| Browser bridge does not respond | Verify the extension is enabled, API URL and token match, backend is reachable, and service-worker/offscreen console logs show no errors. |
-| Vision requests fail | Confirm the vision server is running and the configured model files and endpoint are correct. |
-| YouTube transcript fails | Try a valid video URL and check network availability, caption availability, and transcript-service errors. |
-| Email operations fail | Verify provider settings, authentication, network access, and account security restrictions. |
-| GPU memory errors | Close competing model processes, reduce model/context size, or use a model that fits available VRAM. |
-
-When reporting a bug, include the relevant error, the step that triggered it, the current branch, and versions/configuration involved. Remove tokens, email contents, personal information, and other secrets from logs first.
-
-## Contributing and project status
-
-MYRA is currently a private project in active development. The repository may not accept external contributions yet. For local development, prefer small, reviewable changes with a clear test plan.
-
-Feature requests and bug reports should describe:
-- Expected behaviour.
-- Actual behaviour.
-- Reproduction steps.
-- Relevant logs with secrets removed.
-- Environment details where relevant.
-
-## License
-
-**No public open-source license has been declared.** The repository is private and licensing terms are to be defined by the project owner. Unless and until a license is added, do not assume permission to redistribute or reuse the code.
-
-## Acknowledgements
-
-MYRA builds on open-source and community tools, including:
-
-- [FastAPI](https://fastapi.tiangolo.com/)
-- [Ollama](https://ollama.com/)
-- [Open WebUI](https://github.com/open-webui/open-webui)
-- [Playwright](https://playwright.dev/)
-- [yt-dlp](https://github.com/yt-dlp/yt-dlp)
-- [PyAutoGUI](https://pyautogui.readthedocs.io/)
-- [MSS](https://github.com/BoboTiG/python-mss)
-- [Tauri](https://tauri.app/), where used
+```
+
+### Windows
+
+```powershell
+.\setup.ps1          # ambiente + dependências (opção -Vision p/ visão/OCR)
+```
+
+Scripts de arranque/paragem e diagnóstico ficam em `scripts/`. O ambiente
+Windows verificado usa Python 3.14 e `requirements.txt`.
+
+### macOS / Linux
+
+```bash
+./setup.sh           # .venv com núcleo + documentos
+./start.sh
+.venv/bin/python scripts/doctor.py   # diagnóstico
+```
+
+Guia completo do Mac (permissões de microfone/acessibilidade/gravação de
+tela, Gatekeeper/quarentena): [docs/MACOS.md](docs/MACOS.md) ·
+[docs/MACOS.en.md](docs/MACOS.en.md). Os dados ficam em
+`~/Library/Application Support/MYRA`.
+
+> **Sem licença Apple, de propósito:** a Myra distribui-se pelo GitHub, sem
+> assinatura paga da Apple. No macOS pode ser preciso autorizar a app no
+> Gatekeeper (clique direito → Abrir, ou Definições → Privacidade e
+> Segurança). O guia explica o passo a passo; nada é contornado às
+> escondidas.
+
+O instalador empacotado final (um clique, todas as dependências, para
+utilizadores leigos) está em curso — hoje a instalação é pelos scripts
+acima. Estado: [trilha completa §8](docs/MYRA-COMPLETE-TRAIL.md).
+
+## Primeira execução
+
+Cada utilizador novo começa **do zero**: memória e histórico vazios,
+conectores desconectados, nenhuma chave ou dado de outra pessoa.
+
+1. Abra a Myra e aceite os **Termos de Uso e Consentimento** (linguagem
+   simples; aceite registado por versão).
+2. Siga o **assistente de primeira execução**: idioma, modelo local
+   (Ollama), permissões, conectores opcionais com as suas próprias
+   credenciais e privacidade — ou salte e use só local.
+3. Veja o pop-up de **boas-vindas** com a versão e as funções reais
+   (também em [docs/WELCOME.md](docs/WELCOME.md) /
+   [docs/WELCOME.en.md](docs/WELCOME.en.md)).
+4. Experimente: *"Que horas são?"*, *"Pesquisa três fontes sobre agentes
+   de IA locais e resume"*, ou arraste um PDF para o painel Documentos e
+   pergunte sobre ele.
+
+## Usar a Myra
+
+- **Chat** — conversa e tarefas; peça objetivos claros e verificáveis.
+- **Hey Myra** — toque no botão de chamada e fale; a transcrição aparece
+  ao vivo e envia sozinha; fale por cima para interromper.
+- **Widget** — estado real da execução, aprovações, pausar/continuar/
+  cancelar, desfazer e configurações (ver abaixo).
+- **API local** — backend FastAPI em `127.0.0.1:8000`, autenticado por
+  token local; `/v1/chat/completions` compatível com OpenAI; servidor MCP
+  local com escopos (`python -m tasks.mcp_server`).
+
+## Plugins e conectores
+
+A **biblioteca de plugins é real e gratuita**: um clique deteta, baixa e
+configura as dependências (pacotes Python, Ollama + modelo, Docker,
+ffmpeg…), guia em linguagem simples quando precisa da sua conta, **testa
+de verdade** e só marca pronto quando funciona. Se falhar, mostra o erro
+em linguagem simples, permite corrigir/tentar de novo e faz **rollback**.
+Os escopos/permissões são mostrados antes de instalar; importar pasta/zip
+não executa código.
+
+Catálogo inclui, entre outros: transcrição do YouTube, autopostagem no
+Instagram (API oficial, a sua conta), vídeo/foto e monitores de
+preço/voo.
+
+**Conectores** gratuitos sem chave: RSS, Wikipedia, OpenStreetMap, GitHub
+público e Ollama local. Conectores com conta (Gmail, Telegram, Google)
+começam desconectados e só funcionam com as credenciais do próprio
+utilizador — estado nunca fingido.
+
+## Telegram: o seu próprio bot
+
+Ninguém usa o bot de outra pessoa. Em **Configurações → Conectores →
+Telegram**, o assistente guia cada utilizador a:
+
+1. criar o **seu** bot no [@BotFather](https://t.me/BotFather);
+2. colar o token — guardado só na pasta local (`0600`), nunca no
+   repositório nem devolvido pela API;
+3. parear **só a sua conta** com um código de uso único (terceiros são
+   ignorados por padrão);
+4. testar a conexão; revogar/trocar o token quando quiser.
+
+## Widget e mascote
+
+O widget desktop (Tauri, `src/` + `src-tauri/`) fica sempre visível sem
+roubar foco, em modo **minimizado** (mascote + engrenagens) ou
+**expandido** (execução ao vivo, aprovações, histórico curto com desfazer,
+configurações completas).
+
+O mascote usa o motor vetorial **open-mascot-studio (MIT)**, com
+expressões/movimentos ligados aos estados reais (ociosa, ouvindo,
+pensando, executando, aguardando aprovação, pausada, sucesso, erro,
+dormindo), olhos que seguem o cursor e personalização com prévia ao vivo.
+Dá para falar/digitar com a Myra no próprio widget, receber avisos no
+mascote (aprovação, fim, erro) e arrastar um ficheiro sobre ele.
+
+## Segurança e privacidade
+
+Resumo — detalhe em [docs/SECURITY.md](docs/SECURITY.md):
+
+- **Autenticação local obrigatória** por padrão, bind em `127.0.0.1`,
+  CORS só para origens locais/Tauri; token gerado **fora do repositório**.
+  Escopos separados de leitura/escrita/execução/PC.
+- Ações sensíveis ou destrutivas pedem **aprovação**; operações
+  reversíveis têm **desfazer**; tela só é descrita após confirmação.
+- Segredos nunca entram no Git (scanning em CI); credenciais de
+  conectores ficam só na máquina do utilizador.
+- Por padrão nada sai da máquina: só sai o que um conector ativado por si
+  enviar (ex.: Gmail/Telegram com as suas credenciais) ou uma pesquisa
+  web que pedir.
+- Exporte ou apague os seus dados quando quiser, pela interface.
+
+Não exponha os serviços locais à rede pública. Reveja destinatários e
+conteúdo antes de enviar e-mails e trate código gerado como não confiável
+até ser revisto.
+
+## Termos e boas-vindas
+
+- **Boas-vindas** em pop-up na primeira utilização e a cada atualização,
+  geradas do registo real de capacidades + versão + changelog.
+- **Termos de Uso e Consentimento** completos em linguagem simples: uso
+  local, privacidade, permissões, automação/aprovações, conectores,
+  plugins/licenças, modelos, limites sem garantia, atualização/rollback e
+  exportar/apagar. O aceite é registado por versão; se os termos mudarem,
+  pede-se novo aceite.
+
+## Versão e atualização
+
+- Versão atual: **0.2.0** (fonte única: `tasks/version.py`); histórico em
+  [docs/CHANGELOG.md](docs/CHANGELOG.md).
+- **Botão de atualização na interface**: procura a versão mais recente no
+  GitHub, mostra as novidades, aplica preservando dados e configurações,
+  verifica integridade e faz **rollback se falhar** — sem precisar de
+  voltar ao GitHub manualmente.
+- Depois de atualizar, o pop-up de boas-vindas mostra o que mudou.
+
+## Suporte
+
+Suporte e manutenção **sem custo, pelo GitHub** (modelo completo na
+[trilha §10](docs/MYRA-COMPLETE-TRAIL.md)):
+
+- **Versões e correções:** GitHub Releases + botão de atualização na app.
+- **Bugs e pedidos:** abra uma *issue* com comportamento esperado/atual,
+  passos para reproduzir, ambiente e logs **sem segredos** (remova
+  tokens, e-mails e dados pessoais antes de enviar).
+- **Diagnóstico:** só é enviado com a sua autorização e depois de você o
+  rever; não há telemetria escondida. Instalações/versões acompanham-se
+  pela contagem agregada de downloads das releases.
+- Suporte é melhor-esforço, sem garantia — como consta nos Termos.
+
+## Arquitetura
+
+```text
+Utilizador ── chat / widget + mascote / voz Hey Myra / Telegram próprio / iOS
+                    │
+        FastAPI backend (agent.py, 127.0.0.1:8000, token local)
+          ├── planner multi-passo ── Ollama (11434, modelo local)
+          ├── execução/eventos/steering, tarefas em SQLite
+          ├── ferramentas: navegador, desktop (rato/teclado/visão),
+          │   documentos, código, e-mail, YouTube, conectores
+          ├── plugins um-clique com teste e rollback
+          └── visão local (127.0.0.1:8081)
+```
+
+Detalhe: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
+[docs/TOOLS.md](docs/TOOLS.md) ·
+**[docs/MYRA-COMPLETE-TRAIL.md](docs/MYRA-COMPLETE-TRAIL.md)** (roadmap
+único; [docs/ROADMAP.md](docs/ROADMAP.md) apenas aponta para lá).
+
+```text
+agent.py, tasks/, computer/   backend, planner, execução, desktop/visão
+src/, src-tauri/              widget oficial + mascote open-mascot
+clients/                      extensão Chrome MV3, iOS, Open WebUI, legados
+tools/                        ferramentas Open WebUI (browser/code/visuals)
+docs/                         trilha, arquitetura, segurança, guias, licenças
+requirements/, requirements.txt  dependências por grupo/plataforma
+scripts/                      arranque, setup, diagnóstico, atualização
+tests/, evals/                testes automatizados e tarefas de referência
+```
+
+## Desenvolvimento
+
+```bash
+python -m pytest -q
+```
+
+Linha de base e limitações por plataforma:
+[docs/baseline-tests.md](docs/baseline-tests.md). Regras do projeto:
+paridade funcional total (nenhuma função existente se perde), mudanças
+pequenas e testadas, nunca commitar segredos/dados pessoais, e atualizar a
+[trilha completa](docs/MYRA-COMPLETE-TRAIL.md) com evidência quando algo
+terminar.
+
+## Bibliotecas e licenças
+
+Inventário completo de dependências e licenças (Python por grupo,
+Rust/Tauri, mascote open-mascot MIT, fontes Michroma/Sora OFL 1.1):
+**[docs/LIBRARIES.md](docs/LIBRARIES.md)**. Atenção aos componentes
+copyleft assinalados lá (Ultralytics AGPL-3.0, PyGetWindow GPL-3.0) antes
+de qualquer distribuição.
+
+## Licença
+
+**Ainda não foi declarada uma licença pública** para o código da Myra.
+Até isso acontecer, não assuma permissão para redistribuir ou reutilizar
+o código. As bibliotecas de terceiros mantêm as suas próprias licenças
+(ver [docs/LIBRARIES.md](docs/LIBRARIES.md)).
 
 ---
 
-**MYRA — local models, computer-use tools, and an evolving path toward a more capable personal agent.**
-
-## Estrutura do repositório
-
-- `agent.py`, `tasks/`, `computer/` — backend e planner
-- `src/`, `src-tauri/` — widget atual (Tauri) e Remira
-- `clients/` — extensão do navegador, iOS, Open WebUI e widgets antigos
-- `tools/` — ferramentas para Open WebUI
-- `docs/` — arquitetura, roadmap, changelog, segurança e guias
-- `scripts/` — iniciar/parar/diagnóstico (`start.ps1` e `setup.ps1` ficam na raiz)
-- `tests/`, `evals/` — testes e tarefas de referência
-- `requirements.txt`, `requirements/` — dependências
+<p align="center"><em>Myra — modelos locais, ferramentas reais e você no controlo.</em></p>

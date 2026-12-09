@@ -41,7 +41,7 @@ class FakeHTTP:
             ]})
         return FakeResponse({"ok": True, "result": []})
 
-    def request(self, method, url, json=None, timeout=None):
+    def request(self, method, url, json=None, headers=None, timeout=None):
         self.calls.append((method, url, json, None, None))
         if url.endswith("/task_status"):
             return FakeResponse({"state": "idle", "objetivo": None, "passo_atual": None})
