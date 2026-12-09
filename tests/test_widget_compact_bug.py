@@ -56,3 +56,14 @@ class CompactBugTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SettingsScopeTest(unittest.TestCase):
+    def test_widget_scope_only_widget(self):
+        self.assertIn('data-settings-scope="widget"', HTML)
+        self.assertIn('data-settings-scope="plataforma"', HTML)
+        # Biblioteca/Conectores (Wikipedia, Telegram, mapa) na plataforma
+        funcoes = HTML.index('id="funcoes"')
+        self.assertIn('data-scope="plataforma"', HTML[funcoes - 60:funcoes + 60])
+        self.assertIn("myraOpenPlatform", FEATURES)
+        self.assertIn("myraSettingsScope('widget')", FEATURES)

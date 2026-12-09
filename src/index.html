@@ -70,12 +70,16 @@
                 <button class="btn-back" id="btn-back-settings" title="Voltar (Esc)" aria-label="Voltar">&#8592;</button>
                 <div class="settings-heading">
                     <span class="label brand"><img class="brand-logo" src="assets/myra-logo.svg" alt="MYRA">Prefer&ecirc;ncias</span>
-                    <span class="settings-subtitle">Personalize o widget</span>
+                    <span class="settings-subtitle" id="settings-subtitle">Só o widget: mascote, tamanho e sons</span>
                 </div>
                 <button class="btn-close" id="btn-close-widget" title="Fechar widget" aria-label="Fechar">&#10005;</button>
             </div>
-            <div class="content settings-content">
-                <section class="set-section">
+            <nav class="settings-scope-nav" role="tablist" aria-label="Configurações do widget ou da plataforma">
+                <button type="button" class="settings-scope active" role="tab" data-settings-scope="widget" aria-selected="true">Widget</button>
+                <button type="button" class="settings-scope" role="tab" data-settings-scope="plataforma" aria-selected="false">Plataforma</button>
+            </nav>
+            <div class="content settings-content" data-settings-scope="widget">
+                <section class="set-section" data-scope="widget">
                     <div class="set-title">Apar&ecirc;ncia</div>
                     <div class="set-panel">
                         <div class="set-control-row">
@@ -113,7 +117,7 @@
                         <div class="set-control-row"><span class="set-copy"><span class="set-name">Motor do mascote</span><span class="set-description">open-mascot-studio (MIT) — preto/branco da logo, claro e escuro.</span></span></div>
                     </div>
                 </section>
-                <section class="set-section">
+                <section class="set-section" data-scope="widget">
                     <div class="set-title">Comportamento</div>
                     <div class="set-panel">
                         <div class="set-control-row">
@@ -132,7 +136,7 @@
                         </div>
                     </div>
                 </section>
-                <section class="set-section">
+                <section class="set-section" data-scope="plataforma">
                     <div class="set-title">Desempenho</div>
                     <div class="set-panel">
                         <div class="set-control-row">
@@ -141,14 +145,14 @@
                         </div>
                     </div>
                 </section>
-                <section class="set-section">
+                <section class="set-section" data-scope="widget">
                     <div class="set-title set-title-inline"><label for="opacity">Transpar&ecirc;ncia</label><span id="opacity-value">100%</span></div>
                     <div class="set-panel opacity-panel">
                         <input type="range" id="opacity" min="30" max="100" value="100" aria-label="Transpar&ecirc;ncia do widget">
                         <div class="range-labels"><span>Mais transparente</span><span>Mais s&oacute;lido</span></div>
                     </div>
                 </section>
-                <section class="set-section">
+                <section class="set-section" data-scope="plataforma">
                     <div class="set-title">Hey Myra — chamada de voz</div>
                     <div class="set-panel">
                         <div class="set-control-row">
@@ -158,7 +162,7 @@
                     </div>
                 </section>
 
-                <section class="set-section" id="idioma-primeiros-passos">
+                <section class="set-section" id="idioma-primeiros-passos" data-scope="plataforma">
                     <div class="set-title">Idioma</div>
                     <div class="set-panel">
                         <div class="set-control-row">
@@ -167,7 +171,7 @@
                         </div>
                     </div>
                 </section>
-                <section class="set-section" id="primeira-execucao">
+                <section class="set-section" id="primeira-execucao" data-scope="plataforma">
                     <div class="set-title">Primeiros passos</div>
                     <div class="set-panel">
                         <p class="panel-help" id="onboarding-intro">A Myra roda no seu computador, com modelos locais por padrão. Nenhuma conta é necessária para começar.</p>
@@ -190,7 +194,7 @@
                         </div>
                     </div>
                 </section>
-                <section class="set-section" id="boas-vindas">
+                <section class="set-section" id="boas-vindas" data-scope="plataforma">
                     <div class="set-title">Boas-vindas</div>
                     <div class="set-panel">
                         <button type="button" class="set-btn panel-primary" id="btn-welcome">Ver boas-vindas</button>
@@ -198,7 +202,7 @@
                         <div class="panel-result" id="result-welcome" hidden></div>
                     </div>
                 </section>
-                <section class="set-section" id="atualizacao-dados">
+                <section class="set-section" id="atualizacao-dados" data-scope="plataforma">
                     <div class="set-title">Atualização</div>
                     <div class="set-panel">
                         <div class="set-control-row">
@@ -219,7 +223,7 @@
                     </div>
                 </section>
 
-                <section class="set-section" id="execucao">
+                <section class="set-section" id="execucao" data-scope="plataforma">
                     <div class="set-title">Execução agora</div>
                     <div class="set-panel">
                         <div class="exec-head"><span id="exec-connection" data-state="reconectando" role="status" aria-live="polite">Ligando…</span></div>
@@ -241,7 +245,7 @@
                         <div id="exec-recent" class="exec-recent"></div>
                     </div>
                 </section>
-                <section class="set-section" id="funcoes">
+                <section class="set-section" id="funcoes" data-scope="plataforma">
                     <div class="set-title">Funções da Myra</div>
                     <nav class="panel-nav" role="tablist" aria-label="Funções da Myra">
                         <button type="button" class="panel-tab" role="tab" data-panel="resumo" aria-selected="true" aria-controls="panel-resumo">Resumo</button>
@@ -554,7 +558,7 @@
 
                     </div>
                 </section>
-                <section class="set-section">
+                <section class="set-section" data-scope="plataforma">
                     <div class="set-title">Histórico</div>
                     <div class="set-panel">
                         <div class="set-control-row">

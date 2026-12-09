@@ -1170,3 +1170,10 @@ body[data-compact="on"][data-music-playing="on"] .music-miniplayer iframe,
 body[data-compact="on"][data-music-playing="on"] .music-miniplayer .music-state,
 body[data-compact="on"][data-music-playing="on"] .music-miniplayer button[data-music="youtube"],
 body[data-compact="on"][data-music-playing="on"] .music-miniplayer button[data-music="anterior"]{display:none!important}
+
+/* Configurações: widget x plataforma (Gabriel) */
+.settings-scope-nav{display:flex;gap:6px;padding:8px 14px 0}
+.settings-scope{flex:1;border:1px solid var(--border-accent-soft);background:var(--ui-softer);color:var(--text-main);border-radius:999px;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer}
+.settings-scope.active{background:var(--ui-accent);color:var(--bg-island);font-weight:700}
+.settings-content[data-settings-scope="widget"] .set-section[data-scope="plataforma"],
+.settings-content[data-settings-scope="plataforma"] .set-section[data-scope="widget"]{display:none!important}

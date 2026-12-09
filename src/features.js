@@ -231,6 +231,27 @@ window.myraOnError = function() {
 };
 
 // ---------- Abrir/fechar settings ----------
+function myraSettingsScope(scope, panel) {
+    const content = document.querySelector('.settings-content');
+    if (!content) return;
+    content.dataset.settingsScope = scope;
+    document.querySelectorAll('.settings-scope').forEach((b) => {
+        const active = b.dataset.settingsScope === scope;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', String(active));
+    });
+    const sub = document.getElementById('settings-subtitle');
+    if (sub) sub.textContent = scope === 'widget'
+        ? 'Só o widget: mascote, tamanho e sons'
+        : 'Plataforma: plugins, conectores, voz, dados e mais';
+    try { localStorage.setItem('myra-settings-scope', scope); } catch (_) {}
+    if (scope === 'plataforma' && panel && window.myraShowPanel) window.myraShowPanel(panel);
+}
+window.myraSettingsScope = myraSettingsScope;
+window.myraOpenPlatform = (panel) => { openSettings(); myraSettingsScope('plataforma', panel || 'biblioteca'); };
+document.querySelectorAll('.settings-scope').forEach((b) =>
+    b.addEventListener('click', (e) => { e.stopPropagation(); myraSettingsScope(b.dataset.settingsScope); }));
+
 function openSettings() {
     const island = document.getElementById('island');
     if (!island) return;
@@ -243,6 +264,7 @@ function openSettings() {
     const v = document.querySelector('.view-settings');
     if (v) v.classList.add('active');
     applyWindowSize('settings');
+    myraSettingsScope('widget');
     playSound('pop');
 }
 
