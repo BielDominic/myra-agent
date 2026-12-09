@@ -21,13 +21,15 @@ import urllib.parse
 import urllib.error
 import re as _re
 import yt_dlp
-from tasks.simple_task import executar_task, registrar_ferramenta
+from tasks.simple_task import executar_task, listar_tasks_pendentes, registrar_ferramenta
 from tasks import structured_tools as st
 from tasks import browser_bridge as browser_bridge
 from tasks import rea_tools as rea_tools
 from tasks import remote_access as remote_access
 from tasks.telegram_bot import criar_bot_do_ambiente
 from tasks.remote_api_auth import validar_token_remoto
+from tasks.local_auth import LocalAuthMiddleware, auth_headers, auth_mode
+from tasks import intent_router as _intent_router
 from email.message import EmailMessage
 from email.header import decode_header
 import email as email_lib
@@ -45,13 +47,33 @@ app = FastAPI()
 telegram_bot = criar_bot_do_ambiente()
 app.include_router(browser_bridge.router)
 
-# CORS ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â permite o widget (pywebview) acessar a API
+# Autenticação local obrigatória por padrão. Bridge e remote/v1 mantêm os
+# esquemas próprios. MYRA_AUTH_MODE=warn/off existe apenas para transição e
+# rollback controlado; o padrão seguro é enforce.
+app.add_middleware(LocalAuthMiddleware)
+
+# CORS restrito às origens locais reais. Clientes não-navegador não dependem
+# de CORS. MYRA_CORS_ORIGINS aceita lista separada por vírgulas para ajustes.
+_default_cors_origins = [
+    "http://127.0.0.1:8080",
+    "http://localhost:8080",
+    "http://127.0.0.1:3000",
+    "http://localhost:3000",
+    "tauri://localhost",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+]
+_cors_origins = [
+    origin.strip()
+    for origin in os.environ.get("MYRA_CORS_ORIGINS", "").split(",")
+    if origin.strip()
+] or _default_cors_origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],
+    allow_origins=_cors_origins,
     allow_credentials=False,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type"],
 )
 
 browser = None
@@ -1516,10 +1538,13 @@ def confirm_and_execute():
         pending_confirmation = None
         return {"status": "erro", "result": "Confirmacao expirada."}
 
-    acao = pending_confirmation.get("acao_pendente", "")
+    if not pending_confirmation.get("confirmada"):
+        return {"status": "erro", "result": "Acao ainda nao confirmada pelo usuario."}
+    acao = pending_confirmation.get("acao_pendente", "") or pending_confirmation.get("acao", "")
     params = pending_confirmation.get("parametros", {})
 
     if not acao:
+        pending_confirmation = None
         return {"status": "erro", "result": "Nenhuma acao pendente configurada."}
 
     print(f"[CONFIRM_AND_EXECUTE] Executando {acao} com {params}")
@@ -1536,6 +1561,7 @@ def confirm_and_execute():
         elif acao == "email_send":
             resultado = email_send(EmailSend(**params))
         else:
+            pending_confirmation = None
             return {"status": "erro", "result": f"Acao desconhecida: {acao}"}
 
         pending_confirmation = None
@@ -3966,19 +3992,7 @@ def _myra_memory_turn(key, role, content):
             print(f"[CHAT-MEMORY] nao foi possivel salvar historico: {type(exc).__name__}")
 
 
-def _myra_explicit_action(text):
-    value = str(text or "").strip().lower()
-    if value.endswith("?") or _re.match(
-        r"^(como|o que|quem|qual|quais|por que|porque|quando|onde|how|what|who|which|why|when|where|can you explain|could you explain)\b",
-        value,
-    ):
-        return False
-    patterns = (
-        r"^(por favor,?\s*)?(abra|abrir|abre|acessa|acesse|acessar|entre no|entra no|vai para|vá para|visite|navegue para|clique|clica|clicar|digite|digita|pesquise no google|pesquisa no google|pesquisar no google|pesquise (?:no )?youtube|pesquisa (?:no )?youtube|pesquisar (?:no )?youtube|busque (?:no )?youtube|buscar (?:no )?youtube|pesquise na web|pesquisa na web|pesquisar na web|procure no google|procura no google|procure na internet|busque na web|busca na web)\b",
-        r"^(please\s+)?(open|launch|visit|go to|navigate to|click|type into|search google for|search the web for|look this up online)\b",
-    )
-    return any(_re.search(pattern, value) for pattern in patterns)
-
+_myra_explicit_action = _intent_router.is_explicit_action
 
 def _myra_control_intent(text):
     value = str(text or "").strip().lower()
@@ -3988,7 +4002,9 @@ def _myra_control_intent(text):
         return "cancel"
     if _re.match(r"^(por favor,?\s*)?(pause|pausar|pausa|suspenda|suspender)\b.*\b(tarefa|task|execução|execucao)\b", value):
         return "pause"
-    if _re.match(r"^(por favor,?\s*)?(retome|retomar|resume|continue a tarefa|retomar tarefa)\b", value):
+    if _re.match(r"^(por favor,?\s*)?(retome|retomar|continue a tarefa|retomar tarefa)\b", value) or (
+        _re.match(r"^resume\b", value) and "http" not in value
+        and not _re.search(r"\b(video|youtube|texto|artigo)\b", value)):
         match = _re.search(r"\b([A-Za-z0-9_.:-]{6,160})\b$", str(text).strip())
         return "resume:" + match.group(1) if match else "resume"
     return None
@@ -3997,7 +4013,7 @@ def _myra_control_intent(text):
 def _myra_http_json(path, payload=None, timeout=30):
     url = "http://127.0.0.1:8000" + path
     body = None if payload is None else json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"},
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json", **auth_headers()},
                                  method="GET" if payload is None else "POST")
     with urllib.request.urlopen(req, timeout=timeout) as response:
         result = json.loads(response.read().decode("utf-8"))
@@ -4070,6 +4086,9 @@ async def _myra_route_message(data, messages, user_msg, model):
             answer = str(result.get("result") or result.get("hora") or "A ferramenta de horário não retornou um resultado.")
         except Exception as exc:
             answer = f"Não consegui consultar o horário atual ({type(exc).__name__})."
+    elif _intent_router.is_capability_query(user_msg):
+        # Nunca negar função existente: responde com o catálogo real.
+        answer = _intent_router.CAPABILITIES
     elif _myra_explicit_action(user_msg):
         try:
             current = await asyncio.to_thread(_myra_http_json, "/task_status")
@@ -4105,7 +4124,12 @@ async def _myra_route_message(data, messages, user_msg, model):
         system = (
             "Você é MYRA, assistente pessoal local. Responda no idioma do usuário, de forma direta e natural. "
             "Use o histórico recente para entender referências como 'isso', 'continue' e perguntas de acompanhamento. "
-            "Não afirme que executou ações sem confirmação real. Não invente fatos."
+            "Não afirme que executou ações sem confirmação real. Não invente fatos. "
+            "Você TEM ferramentas reais: e-mail, arquivos/notas, navegador e pesquisa web, "
+            "controle de PC e visão da tela, código, YouTube, clima/hora, memória, Telegram "
+            "e tarefas autônomas. Nunca diga que não tem uma dessas funções; se o pedido "
+            "exigir uma delas, responda que vai executar pela tarefa e peça o dado que falta, "
+            "se faltar algum."
         )
         prompt_messages = [{"role": "system", "content": system}] + history[-24:]
         payload = {
@@ -4144,6 +4168,456 @@ async def openai_list_models():
         "data": [{"id": "myra-agent", "object": "model", "created": int(time.time()), "owned_by": "myra"}]
     }
 
+
+# ============================================================
+# EVOLUÇÃO — timeline, memória estruturada e Remira (voz)
+# ============================================================
+from tasks.task_timeline import timeline as _task_timeline
+from tasks import structured_memory as _structured_memory
+
+
+@app.get("/task_timeline/{task_id}")
+def task_timeline(task_id: str):
+    result = _task_timeline(task_id)
+    if result is None:
+        return JSONResponse({"status": "erro", "result": "tarefa não encontrada"}, status_code=404)
+    return {"status": "ok", "timeline": result}
+
+
+@app.post("/memory/search")
+def memory_search(payload: dict):
+    try:
+        limit = max(1, min(int(payload.get("limit") or 20), 100))
+    except (TypeError, ValueError):
+        return JSONResponse({"status": "erro", "result": "limit deve ser um número inteiro"}, status_code=422)
+    return {"status": "ok", "memories": _structured_memory.search(
+        str(payload.get("query") or ""), payload.get("kind"), limit)}
+
+
+@app.post("/memory/remember")
+def memory_remember(payload: dict):
+    try:
+        item = _structured_memory.remember(
+            payload.get("kind") or "nota", payload.get("title") or "",
+            payload.get("content") or "", payload.get("source") or "manual")
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
+    return {"status": "ok", "memory": item}
+
+
+
+# ============================================================
+# NOVAS FUNÇÕES — rotinas, aprovações/undo, conhecimento,
+# notificações, backup, plugins, reunião, clipboard, modelos
+# ============================================================
+from tasks import new_features as _features
+
+
+def _feature_error(exc):
+    return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
+
+
+@app.get("/routines")
+def routines_list():
+    return {"status": "ok", "routines": _features.list_routines(),
+            "due": _features.due_routines()}
+
+
+@app.post("/routines")
+def routines_create(payload: dict):
+    try:
+        return {"status": "ok", "routine": _features.create_routine(
+            payload.get("title"), payload.get("objective"), payload.get("schedule"))}
+    except ValueError as exc:
+        return _feature_error(exc)
+
+
+@app.post("/routines/{routine_id}/complete")
+def routines_complete(routine_id: int):
+    routine = _features.complete_routine(routine_id)
+    if not routine:
+        return JSONResponse({"status": "erro", "result": "rotina não encontrada"}, status_code=404)
+    _features.notify("Rotina concluída", routine["title"])
+    return {"status": "ok", "routine": routine}
+
+
+@app.post("/routines/{routine_id}/enabled")
+def routines_enabled(routine_id: int, payload: dict):
+    return {"status": "ok", "routine": _features.set_routine_enabled(
+        routine_id, bool(payload.get("enabled")))}
+
+
+@app.post("/routines/{routine_id}/delete")
+def routines_delete(routine_id: int):
+    _features.delete_routine(routine_id)
+    return {"status": "ok"}
+
+
+@app.get("/approvals")
+def approvals_list():
+    return {"status": "ok", "approvals": _features.list_approvals()}
+
+
+@app.post("/approvals")
+def approvals_create(payload: dict):
+    return {"status": "ok", "approval": _features.request_approval(
+        payload.get("title") or "Aprovação", payload.get("payload") or {})}
+
+
+@app.post("/approvals/{approval_id}/decide")
+def approvals_decide(approval_id: int, payload: dict):
+    return {"status": "ok", "approval": _features.decide_approval(
+        approval_id, bool(payload.get("approved")))}
+
+
+@app.get("/undo")
+def undo_list():
+    return {"status": "ok", "undo": _features.list_undo()}
+
+
+@app.post("/undo")
+def undo_execute():
+    return _features.undo_last(WORKSPACE_DIR)
+
+
+@app.post("/knowledge/search")
+def knowledge_search(payload: dict):
+    return {"status": "ok", "results": _features.knowledge_search(
+        payload.get("query") or "", WORKSPACE_DIR, payload.get("limit") or 10)}
+
+
+@app.get("/notifications")
+def notifications_list():
+    return {"status": "ok", "notifications": _features.list_notifications()}
+
+
+@app.post("/notifications/read")
+def notifications_read():
+    _features.mark_notifications_read()
+    return {"status": "ok"}
+
+
+@app.post("/daily_summary")
+def daily_summary(payload: dict = None):
+    pending = 0
+    try:
+        pending = len(listar_tasks_pendentes(50))
+    except Exception:
+        pass
+    return {"status": "ok", "result": _features.daily_summary(pending)}
+
+
+@app.post("/backup/export")
+def backup_export(payload: dict = None):
+    settings = {k: v for k, v in os.environ.items() if k.startswith("MYRA_")}
+    return {"status": "ok", "backup": _features.export_backup(
+        settings, _structured_memory.search("", limit=100))}
+
+
+@app.post("/backup/import")
+def backup_import(payload: dict):
+    try:
+        return {"status": "ok", "imported": _features.import_backup(
+            payload.get("backup") or payload)}
+    except ValueError as exc:
+        return _feature_error(exc)
+
+
+@app.get("/plugins")
+def plugins_list():
+    return {"status": "ok", "plugins": _features.list_plugins()}
+
+
+@app.post("/plugins")
+def plugins_register(payload: dict):
+    try:
+        return {"status": "ok", "plugin": _features.register_plugin(payload)}
+    except ValueError as exc:
+        return _feature_error(exc)
+
+
+@app.post("/plugins/{name}/enabled")
+def plugins_enabled(name: str, payload: dict):
+    try:
+        result = _features.set_plugin_enabled(
+            name, bool(payload.get("enabled")), payload.get("granted_scopes") or [])
+    except PermissionError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=403)
+    if not result:
+        return JSONResponse({"status": "erro", "result": "plugin não encontrado"}, status_code=404)
+    return {"status": "ok", "plugin": result}
+
+
+@app.post("/meeting/notes")
+def meeting_notes(payload: dict):
+    notes = _features.meeting_notes(payload.get("transcript") or "")
+    if payload.get("save"):
+        _structured_memory.remember("nota", "Reunião", notes["resumo"], "meeting")
+    return {"status": "ok", **notes}
+
+
+@app.post("/clipboard/transform")
+def clipboard_transform(payload: dict):
+    def _llm(prompt):
+        result = _llm_generate(prompt)
+        if result.get("status") != "ok":
+            raise RuntimeError(result.get("result") or "modelo indisponível")
+        return result["result"]
+    try:
+        return {"status": "ok", **_features.clipboard_transform(
+            payload.get("text") or "", payload.get("action") or "resumir", llm=_llm)}
+    except (ValueError, RuntimeError) as exc:
+        return _feature_error(exc)
+
+
+@app.post("/screen_context")
+def screen_context(payload: dict):
+    # Privacidade: só olha a tela com confirmação explícita do pedido.
+    if payload.get("confirm") is not True:
+        return JSONResponse(
+            {"status": "erro", "result": "confirme com confirm=true para eu olhar a tela"},
+            status_code=403)
+    return see(SeeImage(pergunta=payload.get("pergunta") or
+                        "Descreva em português o que estou vendo, em 2 frases."))
+
+
+@app.post("/models/status")
+def models_status(payload: dict = None):
+    return {"status": "ok", **_features.model_status()}
+
+
+@app.post("/models/record")
+def models_record(payload: dict):
+    return {"status": "ok", **_features.record_model_result(
+        payload.get("model") or "", payload.get("latency") or 0,
+        payload.get("quality") or 0, payload.get("ok", True))}
+
+
+
+from tasks import plugin_library as _plugin_library
+from tasks import connectors_free as _connectors
+
+
+@app.get("/plugins/catalog")
+def plugins_catalog(q: str = "", category: str = ""):
+    return {"status": "ok", "catalog": _plugin_library.catalog(q, category or None)}
+
+
+@app.post("/plugins/install")
+def plugins_install(payload: dict):
+    try:
+        return {"status": "ok", "plugin": _plugin_library.install(
+            payload.get("name") or "", payload.get("granted_scopes") or [])}
+    except PermissionError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=403)
+    except ValueError as exc:
+        return _feature_error(exc)
+
+
+@app.post("/plugins/{name}/uninstall")
+def plugins_uninstall(name: str):
+    return {"status": "ok", "plugin": _plugin_library.uninstall(name)}
+
+
+@app.post("/plugins/import")
+def plugins_import(payload: dict):
+    try:
+        return {"status": "ok", "plugin": _plugin_library.import_local(
+            payload.get("path") or "", payload.get("granted_scopes") or [])}
+    except PermissionError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=403)
+    except (ValueError, OSError) as exc:
+        return _feature_error(exc)
+
+
+@app.post("/plugins/{name}/rollback")
+def plugins_rollback(name: str):
+    return _plugin_library.rollback(name)
+
+
+@app.get("/connectors/status")
+def connectors_status():
+    return {"status": "ok", "connectors": _connectors.connectors_status()}
+
+
+@app.post("/connectors/rss")
+def connectors_rss(payload: dict):
+    try:
+        return {"status": "ok", "items": _connectors.rss_read(
+            payload.get("url") or "", payload.get("limit") or 10)}
+    except Exception as exc:
+        return JSONResponse({"status": "erro", "result": f"{type(exc).__name__}: {exc}"},
+                            status_code=502)
+
+
+@app.post("/connectors/wikipedia")
+def connectors_wikipedia(payload: dict):
+    try:
+        return {"status": "ok", **_connectors.wikipedia_summary(
+            payload.get("title") or "", payload.get("lang") or "pt")}
+    except Exception as exc:
+        return JSONResponse({"status": "erro", "result": f"{type(exc).__name__}: {exc}"},
+                            status_code=502)
+
+
+@app.post("/connectors/osm")
+def connectors_osm(payload: dict):
+    try:
+        return {"status": "ok", "results": _connectors.osm_geocode(payload.get("query") or "")}
+    except Exception as exc:
+        return JSONResponse({"status": "erro", "result": f"{type(exc).__name__}: {exc}"},
+                            status_code=502)
+
+
+@app.get("/ollama/models")
+def ollama_models():
+    try:
+        return {"status": "ok", "models": _connectors.ollama_models()}
+    except Exception as exc:
+        return JSONResponse({"status": "erro", "result": f"Ollama indisponível ({type(exc).__name__})"},
+                            status_code=503)
+
+
+@app.post("/ollama/pull")
+def ollama_pull(payload: dict):
+    try:
+        return {"status": "ok", **_connectors.ollama_pull(payload.get("model") or "")}
+    except Exception as exc:
+        return JSONResponse({"status": "erro", "result": f"{type(exc).__name__}: {exc}"},
+                            status_code=502)
+
+
+@app.get("/remira/status")
+def remira_status():
+    return {
+        "status": "ok",
+        "remira": True,
+        "model": os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M")),
+        "stt": "web_speech_api_no_widget",
+        "tts": "speech_synthesis_no_widget",
+        "fallback": "Se STT/TTS não estiverem disponíveis no WebView, o widget mostra o erro e mantém o chat por texto/tarefa existente.",
+    }
+
+
+async def _remira_tool_reply(text, history):
+    """Pedidos de ação na voz usam o mesmo roteamento/ferramentas do chat.
+
+    Sem isso, a Remira era só um modelo de conversa e dizia não ter
+    funções que a Myra tem (e-mail, tela, clima, arquivos...).
+    Retorna None para conversa comum (segue o fluxo de voz normal).
+    """
+    if not (_myra_explicit_action(text) or _myra_control_intent(text)):
+        return None
+    messages = [
+        {"role": item["role"], "content": str(item["content"])[:2000]}
+        for item in (history or [])[-12:]
+        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content")
+    ]
+    messages.append({"role": "user", "content": text[:4000]})
+    reply = await _myra_route_message({}, messages, text, "myra-agent")
+    return str(reply or "").strip()[:2000] or None
+
+
+@app.post("/remira/turn")
+async def remira_turn(payload: dict):
+    """Um turno da chamada Remira: texto transcrito -> resposta curta falável."""
+    text = str(payload.get("text") or "").strip()
+    if not text:
+        return JSONResponse({"status": "erro", "result": "transcrição vazia"}, status_code=422)
+    history = payload.get("history") if isinstance(payload.get("history"), list) else []
+    tool_reply = await _remira_tool_reply(text, history)
+    if tool_reply:
+        return {"status": "ok", "reply": tool_reply, "model": "myra-tools"}
+    messages = [{"role": "system", "content": "Você é a Myra em uma chamada de voz em tempo real. Responda em português do Brasil, de forma curta, natural e falável. Não use markdown. Você tem ferramentas reais (e-mail, arquivos, navegador, PC/visão, código, YouTube, clima/hora, memória, Telegram); nunca diga que não tem uma dessas funções."}]
+    for item in history[-12:]:
+        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
+            messages.append({"role": item["role"], "content": str(item["content"])[:2000]})
+    memories = _structured_memory.context_for(text, limit=3)
+    if memories:
+        messages.append({"role": "system", "content": "Memórias relevantes: " + "; ".join(
+            f"{m['title']}: {m['content']}" for m in memories)})
+    messages.append({"role": "user", "content": text[:4000]})
+    model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
+    ollama_url = os.environ.get("MYRA_OLLAMA_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")).rstrip("/")
+    body = json.dumps({"model": model, "messages": messages, "stream": False}).encode("utf-8")
+    request = urllib.request.Request(
+        ollama_url + "/api/chat", data=body,
+        headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        result = await asyncio.to_thread(_myra_ollama_call, request)
+        reply = str((result.get("message") or {}).get("content") or "").strip()
+    except Exception as exc:
+        return JSONResponse({
+            "status": "erro",
+            "result": "Não consegui falar com o modelo local agora. Verifique se o Ollama está rodando e se o modelo da Remira está instalado.",
+            "detail": type(exc).__name__,
+        }, status_code=503)
+    if not reply:
+        return JSONResponse({"status": "erro", "result": "O modelo não retornou resposta."}, status_code=503)
+    return {"status": "ok", "reply": reply, "model": model}
+
+
+
+
+@app.post("/remira/stream")
+async def remira_stream(payload: dict):
+    """Remira em streaming: SSE com tokens do Ollama para fala por frases."""
+    from fastapi.responses import StreamingResponse
+    text = str(payload.get("text") or "").strip()
+    if not text:
+        return JSONResponse({"status": "erro", "result": "transcrição vazia"}, status_code=422)
+    history = payload.get("history") if isinstance(payload.get("history"), list) else []
+    tool_reply = await _remira_tool_reply(text, history)
+    if tool_reply:
+        from fastapi.responses import StreamingResponse as _SR
+        def _gen_tool():
+            yield "data: " + json.dumps({"token": tool_reply}, ensure_ascii=False) + "\n\n"
+            yield "data: [DONE]\n\n"
+        return _SR(_gen_tool(), media_type="text/event-stream")
+    messages = [{"role": "system", "content": "Você é a Myra em uma chamada de voz em tempo real. Responda em português do Brasil, curto, natural e falável, sem markdown. Você tem ferramentas reais (e-mail, arquivos, navegador, PC/visão, código, YouTube, clima/hora, memória, Telegram); nunca diga que não tem uma dessas funções."}]
+    for item in history[-12:]:
+        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
+            messages.append({"role": item["role"], "content": str(item["content"])[:2000]})
+    memories = _structured_memory.context_for(text, limit=3)
+    if memories:
+        messages.append({"role": "system", "content": "Memórias relevantes: " + "; ".join(
+            f"{m['title']}: {m['content']}" for m in memories)})
+    messages.append({"role": "user", "content": text[:4000]})
+    model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
+    ollama_url = os.environ.get("MYRA_OLLAMA_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")).rstrip("/")
+    body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
+
+    def generate():
+        request = urllib.request.Request(ollama_url + "/api/chat", data=body,
+            headers={"Content-Type": "application/json"}, method="POST")
+        try:
+            with urllib.request.urlopen(request, timeout=120) as response:
+                for line in response:
+                    if not line.strip():
+                        continue
+                    chunk = json.loads(line.decode("utf-8"))
+                    token = str((chunk.get("message") or {}).get("content") or "")
+                    if token:
+                        yield "data: " + json.dumps({"token": token}, ensure_ascii=False) + "\n\n"
+                    if chunk.get("done"):
+                        break
+        except Exception as exc:
+            yield "data: " + json.dumps({"error": "Ollama indisponível: " + type(exc).__name__}, ensure_ascii=False) + "\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(generate(), media_type="text/event-stream")
+
+
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=8000, workers=1)
+
+    bind_host = os.environ.get("MYRA_BIND_HOST", "127.0.0.1").strip() or "127.0.0.1"
+    bind_port = int(os.environ.get("MYRA_BIND_PORT", "8000"))
+    loopback_hosts = {"127.0.0.1", "localhost", "::1"}
+    if bind_host not in loopback_hosts and auth_mode() != "enforce":
+        raise SystemExit(
+            "MYRA_BIND_HOST não-loopback exige MYRA_AUTH_MODE=enforce. "
+            "Para Open WebUI em Docker, mantenha enforce e configure "
+            "MYRA_LOCAL_TOKEN no container."
+        )
+    uvicorn.run(app, host=bind_host, port=bind_port, workers=1)
