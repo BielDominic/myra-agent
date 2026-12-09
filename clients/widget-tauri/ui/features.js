@@ -13,7 +13,7 @@ const state = {
     compact: localStorage.getItem('myra-compact') === 'on',
     dnd:     localStorage.getItem('myra-dnd')     === 'on',
     onTop:   localStorage.getItem('myra-ontop')   !== 'off',
-    color:   localStorage.getItem('myra-color')   || '#6366f1',
+    color:   localStorage.getItem('myra-color')   || '#111111',
 };
 
 // ---------- Tamanhos ----------
@@ -111,7 +111,7 @@ function fireConfetti() {
     if (state.dnd) return;
     const layer = document.getElementById('confetti-layer');
     if (!layer) return;
-    const colors = [state.color, '#8b5cf6', '#10b981', '#f59e0b', '#ef4444', '#06b6d4'];
+    const colors = [state.color, '#525252', '#10b981', '#f59e0b', '#ef4444', '#06b6d4'];
     for (let i = 0; i < 40; i++) {
         const p = document.createElement('div');
         p.className = 'confetti-piece';

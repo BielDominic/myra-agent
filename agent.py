@@ -14,6 +14,8 @@ import datetime
 import time
 import threading
 from tasks.cancel_state import marcar_cancelada, marcar_pausada, resetar, resetar_pausa
+from tasks import execution as _execution
+from tasks import task_store as _task_store
 import json
 import hashlib
 import urllib.request
@@ -133,22 +135,29 @@ CHAT_CACHE_TTL = 5
 # WIDGET ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Sistema de status em tempo real
 # ============================================================
 
-_widget_status = {
-    "state": "idle",           # idle | running | done | error | question
-    "computer_activity": False,
-    "task_id": None,
-    "objetivo": None,
-    "passo_atual": None,
-    "passo_num": 0,
-    "passo_total": 0,
-    "iniciado_em": None,
-    "terminado_em": None,
-    "resultado": None,
-    "erro": None,
-    "historico": [],
-}
+# Fonte única de execução (tasks/execution.py): várias tarefas, fases
+# reais, origem, eventos numerados e controles válidos. _widget_set é o
+# adaptador legado: traduz as chamadas antigas para o hub, sem quebrar
+# Tauri/overlay/chat que leem os campos clássicos do snapshot.
+_hub = _execution.ExecutionHub(store=_task_store)
+_widget_listeners = []  # legado; assinantes reais vivem no hub
 
-_widget_listeners = []
+
+def _widget_snapshot():
+    return _hub.snapshot()
+
+
+class _WidgetStatusView(dict):
+    """Leitura legada de _widget_status sempre a partir do hub."""
+
+    def get(self, chave, padrao=None):
+        return _hub.snapshot().get(chave, padrao)
+
+    def __getitem__(self, chave):
+        return _hub.snapshot()[chave]
+
+
+_widget_status = _WidgetStatusView()
 
 # FASE 26 - executor serializado das tasks (uma task por vez). Usado pelas
 # rotas que rodam em background, como /task_resume.
@@ -165,28 +174,57 @@ def _get_task_pool():
     return _task_pool
 
 
-def _widget_notify():
-    """Publica imediatamente o snapshot atual para cada listener SSE."""
-    snapshot = dict(_widget_status)
-    for listener in list(_widget_listeners):
-        try:
-            loop, event_queue = listener
-            if loop.is_closed():
-                continue
-            # _widget_set tambem pode ser chamado por threads do executor.
-            loop.call_soon_threadsafe(event_queue.put_nowait, snapshot)
-        except Exception:
-            pass
-
-
 def _widget_set(**kwargs):
-    """Atualiza o status do widget e notifica os listeners."""
-    global _widget_status
-    if kwargs.get("state") in ("idle", "done", "error"):
-        kwargs.setdefault("computer_activity", False)
-    for k, v in kwargs.items():
-        _widget_status[k] = v
-    _widget_notify()
+    """Adaptador legado -> hub de execução (fonte única)."""
+    task_id = kwargs.pop("task_id", None)
+    state = kwargs.pop("state", None)
+    fase = kwargs.pop("fase", None)
+    objetivo = kwargs.get("objetivo")
+    origem = kwargs.pop("origem", None)
+    if kwargs.get("passo_atual") and "PAUSADO" not in str(kwargs["passo_atual"]):
+        kwargs.setdefault("ferramenta", kwargs["passo_atual"])
+    kwargs.pop("passo_atual", None)
+    campos = {k: v for k, v in kwargs.items() if k in {
+        "objetivo", "ferramenta", "passo_num", "passo_total", "historico",
+        "resultado", "erro", "pergunta", "computer_activity", "overlay",
+        "target_x", "target_y", "target_label", "iniciado_em",
+        "terminado_em", "pode_desfazer", "approval_id", "confirmacao"}}
+    ativa = _hub.ativa()
+    if task_id and _hub.obter(task_id) is None:
+        _hub.registrar(objetivo or "Tarefa", origem=origem or "sistema",
+                       task_id=str(task_id),
+                       passo_total=campos.get("passo_total") or 0)
+    elif not task_id and objetivo and state == "running" and (
+            ativa is None or ativa["fase"] in _execution.FASES_TERMINAIS):
+        nova = _hub.registrar(objetivo, origem=origem or "sistema",
+                              passo_total=campos.get("passo_total") or 0)
+        task_id = nova["task_id"]
+    if fase is None and state:
+        atual = _hub.obter(task_id) if task_id else (
+            _hub._public(ativa) if ativa else None)
+        fase_atual = (atual or {}).get("fase")
+        if state == "running":
+            fase = fase_atual if fase_atual in (
+                _execution.AGUARDANDO_APROVACAO,
+                _execution.AGUARDANDO_RESPOSTA, _execution.PAUSADA,
+                _execution.PLANEJANDO) else _execution.EXECUTANDO
+        elif state == "done":
+            fase = _execution.CONCLUIDA
+        elif state == "error":
+            fase = _execution.FALHOU
+        elif state == "question":
+            fase = _execution.AGUARDANDO_APROVACAO
+        elif state == "idle":
+            # Fechar cartão terminal dispensa; nunca cancela/finaliza aqui.
+            _hub.dispensar(task_id)
+            return _hub.snapshot()
+    if fase in _execution.FASES_TERMINAIS:
+        campos.setdefault("computer_activity", False)
+    resultado = _hub.atualizar(task_id, fase=fase, **campos)
+    if resultado is None and task_id:
+        # Transição recusada (ex.: já terminal): mantém a verdade do hub.
+        return _hub.snapshot()
+    return _hub.snapshot()
 
 
 class OpenURL(BaseModel):
@@ -221,6 +259,8 @@ class Confirmation(BaseModel):
     detalhes: str = ""
     acao_pendente: str = ""
     parametros: dict = {}
+    origem: str = "chat"
+    task_id: str | None = None
 
 
 class EmailList(BaseModel):
@@ -494,6 +534,8 @@ class YouTubeRead(BaseModel):
 class TaskSimple(BaseModel):
     objetivo: str
     max_passos: int = 15
+    origem: str = "sistema"
+    task_id: str | None = None
 
 class RemoteTaskRequest(BaseModel):
     objetivo: str = Field(min_length=1, max_length=1200)
@@ -1120,42 +1162,196 @@ def read_page():
 
 @app.get("/task_status")
 def task_status():
-    """
-    Retorna o status atual da task (pro widget).
-    Sem auto-reset: o widget decide quando voltar pra idle.
-    """
-    return _widget_status
+    """Snapshot da fonte única de execução (campos legados + fase/origem)."""
+    return _hub.snapshot()
+
+
+@app.get("/tasks/snapshot")
+def tasks_snapshot():
+    return {"status": "ok", "snapshot": _hub.snapshot()}
+
+
+@app.get("/tasks/history")
+def tasks_history(limite: int = 30):
+    return {"status": "ok", "tarefas": _hub.historico(limite)}
+
+
+def _controlar_tarefa(task_id, acao, payload=None):
+    """Aplica um controle real validado pelo hub. Devolve (dict, http)."""
+    payload = payload or {}
+    task = _hub.obter(task_id) if task_id else (
+        _hub._public(_hub.ativa()) if _hub.ativa() else None)
+    if task is None:
+        return {"status": "erro", "result": "nenhuma tarefa para controlar"}, 404
+    tid = task["task_id"]
+    acao = str(acao or "").strip().lower()
+    aliases = {"approve": "aprovar", "reject": "recusar", "pause": "pausar",
+               "resume": "continuar", "continue": "continuar",
+               "stop": "parar", "cancel": "cancelar", "answer": "responder",
+               "undo": "desfazer", "repeat": "repetir",
+               "dismiss": "dispensar", "copy": "copiar"}
+    acao = aliases.get(acao, acao)
+    validos = _execution.controles_validos(task)
+    if acao not in validos:
+        return {"status": "erro",
+                "result": f"controle '{acao}' não é válido agora "
+                          f"(fase: {task['fase']})",
+                "controles_validos": validos,
+                "snapshot": _hub.snapshot()}, 409
+    if acao == "copiar":
+        return {"status": "ok", "texto": task.get("resultado")
+                or task.get("erro") or "", "snapshot": _hub.snapshot()}, 200
+    if acao == "dispensar":
+        _hub.dispensar(tid)
+        return {"status": "ok", "result": "Cartão fechado.",
+                "snapshot": _hub.snapshot()}, 200
+    if acao in ("aprovar", "recusar"):
+        aprovado = acao == "aprovar"
+        if task.get("approval_id"):
+            try:
+                _features.decide_approval(task["approval_id"], aprovado)
+            except Exception:
+                pass
+        if task.get("confirmacao") or pending_confirmation is not None:
+            if aprovado:
+                confirm_action()
+                resultado = confirm_and_execute()
+                ok = isinstance(resultado, dict) and resultado.get("status") == "ok"
+                _hub.atualizar(
+                    tid, fase=_execution.CONCLUIDA if ok else _execution.FALHOU,
+                    tipo="aprovada" if ok else "falhou",
+                    resultado=str((resultado or {}).get("result") or "") if ok else None,
+                    erro=None if ok else str((resultado or {}).get("result") or "falha ao executar"),
+                    pergunta=None, confirmacao=None, approval_id=None)
+                return {"status": "ok" if ok else "erro",
+                        "result": (resultado or {}).get("result"),
+                        "snapshot": _hub.snapshot()}, 200 if ok else 422
+            cancel_confirmation()
+            _hub.atualizar(tid, fase=_execution.CANCELADA, tipo="recusada",
+                           pergunta=None, confirmacao=None, approval_id=None)
+            return {"status": "ok", "result": "Recusado. Nada foi executado.",
+                    "snapshot": _hub.snapshot()}, 200
+        _hub.atualizar(tid, fase=_execution.EXECUTANDO if aprovado
+                       else _execution.CANCELADA,
+                       tipo="aprovada" if aprovado else "recusada",
+                       pergunta=None, approval_id=None)
+        return {"status": "ok",
+                "result": "Aprovado." if aprovado else "Recusado.",
+                "snapshot": _hub.snapshot()}, 200
+    if acao == "responder":
+        resposta = str(payload.get("resposta") or "").strip()
+        if not resposta:
+            return {"status": "erro", "result": "resposta vazia"}, 422
+        _hub.responder(tid, resposta)
+        return {"status": "ok", "result": "Resposta enviada.",
+                "snapshot": _hub.snapshot()}, 200
+    if acao == "pausar":
+        marcar_pausada(tid)
+        _hub.atualizar(tid, fase=_execution.PAUSADA, tipo="pausa_solicitada",
+                       detalhe="pausa no próximo ponto seguro",
+                       pausa_solicitada=True)
+        return {"status": "ok", "result": "Pausa solicitada.",
+                "task_id": tid, "snapshot": _hub.snapshot()}, 200
+    if acao == "continuar":
+        resetar(tid)
+        resetar_pausa(tid)
+        registo = None
+        try:
+            registo = _task_store.carregar_task(tid)
+        except Exception:
+            pass
+        if registo and registo.get("estado") in _task_store.ESTADOS_RETOMAVEIS:
+            resultado = task_resume(TaskResumeRequest(task_id=tid))
+            return {"status": resultado.get("status", "ok"),
+                    "result": resultado.get("result"),
+                    "task_id": tid, "snapshot": _hub.snapshot()}, 200
+        _hub.atualizar(tid, fase=_execution.EXECUTANDO, tipo="retomada",
+                       pausa_solicitada=False)
+        return {"status": "ok", "result": "Tarefa retomada.",
+                "task_id": tid, "snapshot": _hub.snapshot()}, 200
+    if acao in ("parar", "cancelar"):
+        marcar_cancelada(tid)
+        resetar_pausa(tid)
+        if task["fase"] in (_execution.RECEBIDA, _execution.PAUSADA,
+                            _execution.AGUARDANDO_APROVACAO,
+                            _execution.AGUARDANDO_RESPOSTA):
+            # Nada executando: cancela já, de verdade.
+            try:
+                _task_store.salvar_task(
+                    tid, estado=_task_store.ESTADO_CANCELADO, terminado=True)
+            except Exception:
+                pass
+            _hub.atualizar(tid, fase=_execution.CANCELADA, tipo="cancelada",
+                           pergunta=None, cancelamento_solicitado=True)
+            return {"status": "ok", "result": "Tarefa cancelada.",
+                    "task_id": tid, "snapshot": _hub.snapshot()}, 200
+        # Executando: efeito imediato na flag; o loop confirma no ponto
+        # seguro. O widget mostra "cancelando…" sem inventar o fim.
+        _hub.atualizar(tid, tipo="cancelamento_solicitado",
+                       detalhe="cancelamento solicitado",
+                       cancelamento_solicitado=True)
+        return {"status": "ok", "result": "Cancelamento solicitado.",
+                "task_id": tid, "snapshot": _hub.snapshot()}, 200
+    if acao == "desfazer":
+        resultado = _features.undo_last(WORKSPACE_DIR)
+        if resultado.get("status") == "ok":
+            _hub.atualizar(tid, tipo="desfeito", pode_desfazer=False)
+        return {**resultado, "snapshot": _hub.snapshot()}, \
+            200 if resultado.get("status") == "ok" else 422
+    if acao == "repetir":
+        objetivo = task.get("objetivo") or ""
+        if not objetivo:
+            return {"status": "erro", "result": "sem objetivo para repetir"}, 422
+        origem = _execution.normalizar_origem(
+            payload.get("origem") or "widget")
+        _get_task_pool().submit(
+            lambda: task_simple(TaskSimple(objetivo=objetivo, origem=origem)))
+        return {"status": "ok", "result": "Tarefa repetida.",
+                "snapshot": _hub.snapshot()}, 200
+    return {"status": "erro", "result": f"controle desconhecido: {acao}"}, 422
+
+
+@app.post("/tasks/{task_id}/control")
+def tasks_control(task_id: str, payload: dict = None):
+    from fastapi.responses import JSONResponse as _JR
+    resultado, http = _controlar_tarefa(
+        task_id, (payload or {}).get("acao") or (payload or {}).get("action"),
+        payload)
+    return _JR(resultado, status_code=http)
+
+
+@app.post("/tasks/{task_id}/question")
+def tasks_question(task_id: str, payload: dict = None):
+    """Registra pergunta pendente da tarefa (aguardando_resposta)."""
+    pergunta = str((payload or {}).get("pergunta") or "").strip()
+    if not pergunta:
+        return {"status": "erro", "result": "pergunta vazia"}
+    task = _hub.perguntar(task_id, pergunta)
+    if task is None:
+        return {"status": "erro", "result": "tarefa não encontrada ou fase inválida"}
+    return {"status": "ok", "snapshot": _hub.snapshot()}
 
 
 @app.post("/task_cancel")
-def task_cancel():
-    from tasks.cancel_state import marcar_cancelada
-    marcar_cancelada()
-    resetar_pausa()  # cancelar tambem limpa uma pausa pendente
-    print("[CANCEL] flag de cancelamento setada")
+def task_cancel(payload: dict = None):
+    """Cancela a tarefa ativa (ou a indicada). Cartão terminal: dispensa.
 
+    Nunca finge idle: quem confirma o fim é o backend/loop.
     """
-    Cancela a task em execuÃƒÆ’Ã‚Â§ÃƒÆ’Ã‚Â£o OU volta pra idle se jÃƒÆ’Ã‚Â¡ terminou.
-    Chamado quando o usuÃƒÆ’Ã‚Â¡rio clica em OK, X ou Cancelar.
-    """
-    global _widget_status
-
-    # Reseta SEMPRE (mesmo se estiver em done/error) ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â permite fechar o card
-    _widget_set(
-        state="idle",
-        task_id=None,
-        objetivo=None,
-        passo_atual=None,
-        passo_num=0,
-        passo_total=0,
-        iniciado_em=None,
-        terminado_em=None,
-        resultado=None,
-        erro=None,
-        historico=[],
-    )
-    print("[WIDGET] Task resetada pra idle")
-    return {"status": "ok", "result": "Task resetada."}
+    task_id = (payload or {}).get("task_id")
+    task = _hub.obter(task_id) if task_id else (
+        _hub._public(_hub.ativa()) if _hub.ativa() else None)
+    if task is None:
+        marcar_cancelada()
+        resetar_pausa()
+        return {"status": "ok", "result": "Nenhuma tarefa ativa.",
+                "snapshot": _hub.snapshot()}
+    if task["fase"] in _execution.FASES_TERMINAIS:
+        _hub.dispensar(task["task_id"])
+        return {"status": "ok", "result": "Cartão fechado.",
+                "snapshot": _hub.snapshot()}
+    resultado, _http = _controlar_tarefa(task["task_id"], "cancelar", payload)
+    return resultado
 
 
 # ============================================================
@@ -1168,18 +1364,16 @@ class TaskResumeRequest(BaseModel):
 
 
 @app.post("/task_pause")
-def task_pause():
-    """Pausa a task em execucao.
-
-    O loop para no proximo ponto seguro e o estado (objetivo, passo atual,
-    historico, verificacoes e recuperacoes) fica persistido em SQLite, pronto
-    para /task_resume continuar sem perder contexto.
-    """
-    marcar_pausada()
-    print("[PAUSE] flag de pausa setada")
-    task_id = _widget_status.get("task_id")
-    _widget_set(passo_atual="PAUSADO (retome com /task_resume)")
-    return {"status": "ok", "result": "Pausa solicitada.", "task_id": task_id}
+def task_pause(payload: dict = None):
+    """Pausa a tarefa ativa/indicada no próximo ponto seguro."""
+    task_id = (payload or {}).get("task_id")
+    task = _hub.obter(task_id) if task_id else (
+        _hub._public(_hub.ativa()) if _hub.ativa() else None)
+    if task is None:
+        marcar_pausada()
+        return {"status": "ok", "result": "Pausa solicitada.", "task_id": None}
+    resultado, _http = _controlar_tarefa(task["task_id"], "pausar", payload)
+    return resultado
 
 
 @app.get("/task_pendentes")
@@ -1193,81 +1387,66 @@ def task_pendentes(limite: int = 20):
 
 @app.post("/task_resume")
 def task_resume(data: TaskResumeRequest):
-    """Retoma uma task persistida (pausa, reinicio do MYRA ou crash).
-
-    Roda em background no executor serializado e atualiza o widget durante a
-    execucao. Responda 200 e acompanhe por /task_status ou /task_events.
-    """
+    """Retoma uma task persistida (pausa, reinicio do MYRA ou crash)."""
     try:
         registo = _simple_task_module.task_store.carregar_task(data.task_id)
     except Exception as e:
         return {"status": "erro", "result": f"erro ao carregar task: {e}"}
-
     if not registo:
         return {"status": "erro", "result": f"task nao encontrada: {data.task_id}"}
-
     if registo.get("estado") not in _simple_task_module.task_store.ESTADOS_RETOMAVEIS:
         return {
             "status": "erro",
             "result": f"task nao pode ser retomada (estado={registo.get('estado')})",
         }
-
-    resetar()        # limpa cancelamento anterior
-    resetar_pausa()  # limpa pausa anterior
-
+    resetar(data.task_id)
+    resetar_pausa(data.task_id)
     historico_anterior = registo.get("historico") or []
-    _widget_set(
-        state="running",
-        computer_activity=False,
-        task_id=data.task_id,
+    if _hub.obter(data.task_id) is None:
+        _hub.registrar(registo.get("objetivo") or "Tarefa",
+                       origem=registo.get("origem") or "sistema",
+                       task_id=data.task_id,
+                       passo_total=registo.get("max_passos") or 15)
+    _hub.atualizar(
+        data.task_id, fase=_execution.PLANEJANDO, tipo="retomada",
         objetivo=registo.get("objetivo"),
-        passo_atual=None,
         passo_num=len(historico_anterior),
         passo_total=registo.get("max_passos") or 15,
         iniciado_em=registo.get("criado_em") or time.time(),
-        terminado_em=None,
-        resultado=None,
-        erro=None,
-        historico=[{"ferramenta": h.get("ferramenta")} for h in historico_anterior],
-    )
+        resultado=None, erro=None, pausa_solicitada=False,
+        cancelamento_solicitado=False,
+        historico=[{"ferramenta": h.get("ferramenta"), "ok": h.get("ok")}
+                   for h in historico_anterior])
 
     def _rodar():
         try:
             resultado = _simple_task_module.retomar_task(
-                data.task_id, max_passos=data.max_passos
-            )
+                data.task_id, max_passos=data.max_passos)
             historico = [
-                {"ferramenta": h.get("ferramenta")}
+                {"ferramenta": h.get("ferramenta"), "ok": h.get("ok")}
                 for h in (resultado.get("historico") or [])
             ]
             status = resultado.get("status")
             if status == "ok":
-                _widget_set(
-                    state="done",
-                    terminado_em=time.time(),
-                    resultado=resultado.get("resultado_final"),
-                    erro=None,
-                    historico=historico,
-                )
+                _hub.atualizar(data.task_id, fase=_execution.CONCLUIDA,
+                               tipo="concluida",
+                               resultado=resultado.get("resultado_final"),
+                               erro=None, historico=historico)
             elif status == "pausado":
-                _widget_set(
-                    passo_atual="PAUSADO (retome com /task_resume)",
-                    historico=historico,
-                )
+                _hub.atualizar(data.task_id, fase=_execution.PAUSADA,
+                               tipo="pausada", historico=historico)
             elif status == "cancelado":
-                _widget_set(state="idle", terminado_em=time.time(), historico=historico)
+                _hub.atualizar(data.task_id, fase=_execution.CANCELADA,
+                               tipo="cancelada", historico=historico)
             else:
-                _widget_set(
-                    state="error",
-                    terminado_em=time.time(),
+                _hub.atualizar(
+                    data.task_id, fase=_execution.FALHOU, tipo="falhou",
                     erro=resultado.get("erro") or "falha ao retomar a task",
-                    historico=historico,
-                )
+                    historico=historico)
         except Exception as e:
             print(f"[TASK_RESUME] ERRO: {e}")
-            _widget_set(
-                state="error", terminado_em=time.time(), erro=f"{type(e).__name__}: {e}"
-            )
+            _hub.atualizar(data.task_id, fase=_execution.FALHOU,
+                           tipo="falhou", erro=f"{type(e).__name__}: {e}")
 
     _get_task_pool().submit(_rodar)
     return {"status": "ok", "result": "Task retomada.", "task_id": data.task_id}
@@ -1281,6 +1460,7 @@ def task_detalhe(task_id: str):
         if not registo:
             return {"status": "erro", "result": f"task nao encontrada: {task_id}"}
         registo["eventos"] = _simple_task_module.task_store.listar_eventos(task_id)
+        registo["execucao"] = _hub.obter(task_id)
         return {"status": "ok", "task": registo}
     except Exception as e:
         return {"status": "erro", "result": f"{type(e).__name__}: {e}"}
@@ -1288,29 +1468,43 @@ def task_detalhe(task_id: str):
 
 @app.get("/task_events")
 async def task_events(request: Request):
-    """SSE: envia atualizacoes assim que o estado do widget muda."""
+    """SSE da fonte única: snapshot inicial, replay por Last-Event-ID e
+    eventos ao vivo com seq. Reconectar sincroniza sem inventar estado."""
     from fastapi.responses import StreamingResponse
-    import asyncio
     import json as _json
+
+    ultimo = request.headers.get("last-event-id") or \
+        request.query_params.get("desde") or "0"
+    try:
+        desde = int(ultimo)
+    except (TypeError, ValueError):
+        desde = 0
 
     async def event_generator():
         loop = asyncio.get_running_loop()
         event_queue = asyncio.Queue()
-        listener = (loop, event_queue)
-        _widget_listeners.append(listener)
+        _hub.subscribe(loop, event_queue)
         try:
-            yield f"data: {_json.dumps(dict(_widget_status), ensure_ascii=False)}\n\n"
+            snapshot = _hub.snapshot()
+            yield (f"id: {snapshot['seq']}\n"
+                   f"event: snapshot\n"
+                   f"data: {_json.dumps(snapshot, ensure_ascii=False)}\n\n")
+            for evento in _hub.eventos_desde(desde):
+                yield (f"id: {evento.get('seq')}\n"
+                       f"event: tarefa\n"
+                       f"data: {_json.dumps({'evento': evento, 'snapshot': snapshot}, ensure_ascii=False)}\n\n")
             while not await request.is_disconnected():
                 try:
-                    snapshot = await asyncio.wait_for(event_queue.get(), timeout=15)
-                    yield f"data: {_json.dumps(snapshot, ensure_ascii=False)}\n\n"
+                    mensagem = await asyncio.wait_for(event_queue.get(), timeout=15)
+                    seq = (mensagem.get("evento") or {}).get("seq") or \
+                        mensagem["snapshot"]["seq"]
+                    yield (f"id: {seq}\n"
+                           f"event: tarefa\n"
+                           f"data: {_json.dumps(mensagem, ensure_ascii=False)}\n\n")
                 except asyncio.TimeoutError:
                     yield ": ping\n\n"
         finally:
-            try:
-                _widget_listeners.remove(listener)
-            except ValueError:
-                pass
+            _hub.unsubscribe(loop, event_queue)
 
     return StreamingResponse(
         event_generator(),
@@ -1321,7 +1515,6 @@ async def task_events(request: Request):
             "Connection": "keep-alive",
         },
     )
-
 
 
 
@@ -1502,6 +1695,25 @@ def request_confirmation(data: Confirmation):
         "acao_pendente": data.acao_pendente,
         "parametros": data.parametros,
     }
+
+    # Fonte única: a tarefa entra em aguardando_aprovacao e o widget
+    # mostra Aprovar/Recusar com efeito real (confirm_and_execute).
+    _ativa = _hub.ativa()
+    if data.task_id and _hub.obter(data.task_id):
+        _hub.perguntar(data.task_id, f"{data.acao} {data.detalhes}".strip(),
+                       confirmacao={"acao": data.acao})
+        pending_confirmation["task_id"] = data.task_id
+    elif _ativa is not None and _ativa["fase"] in _execution.FASES_ATIVAS:
+        _hub.perguntar(_ativa["task_id"],
+                       f"{data.acao} {data.detalhes}".strip(),
+                       confirmacao={"acao": data.acao})
+        pending_confirmation["task_id"] = _ativa["task_id"]
+    else:
+        _nova = _hub.registrar(data.acao, origem=data.origem)
+        _hub.perguntar(_nova["task_id"],
+                       f"{data.acao} {data.detalhes}".strip(),
+                       confirmacao={"acao": data.acao})
+        pending_confirmation["task_id"] = _nova["task_id"]
 
     msg = f"CONFIRMACAO NECESSARIA: {data.acao}"
     if data.detalhes:
@@ -3652,78 +3864,67 @@ except Exception as _e:
 
 @app.post("/task_simple")
 def task_simple(data: TaskSimple):
-    """Executa uma task simples: planeja -> executa -> sintetiza."""
-    print(f"[TASK_SIMPLE] objetivo={data.objetivo!r} max_passos={data.max_passos}")
+    """Executa uma task: recebida -> planejando -> passos -> terminal real.
 
-    resetar()        # limpa cancelamento anterior
-    resetar_pausa()  # limpa pausa anterior
-
-    # Atualiza o widget: task comeÃƒÆ’Ã‚Â§ou
-    _widget_set(
-        state="running",
-        computer_activity=False,
-        task_id=str(int(time.time())),
-        objetivo=data.objetivo,
-        passo_atual=None,
-        passo_num=0,
-        passo_total=0,
-        iniciado_em=time.time(),
-        terminado_em=None,
-        resultado=None,
-        erro=None,
-        historico=[],
-    )
-
+    A tarefa nasce registrada na fonte única (com origem) antes de rodar,
+    então widget/chat/Telegram/voz veem a mesma coisa desde o início.
+    """
+    origem = _execution.normalizar_origem(data.origem)
+    print(f"[TASK_SIMPLE] objetivo={data.objetivo!r} origem={origem}")
+    registo = _task_store.criar_task(data.objetivo, max_passos=data.max_passos,
+                                     task_id=data.task_id, origem=origem)
+    task_id = registo["task_id"]
+    resetar(task_id)
+    resetar_pausa(task_id)
+    if _hub.obter(task_id) is None:
+        _hub.registrar(data.objetivo, origem=origem, task_id=task_id,
+                       passo_total=data.max_passos)
+    _hub.atualizar(task_id, fase=_execution.PLANEJANDO, tipo="planejando",
+                   objetivo=data.objetivo, passo_num=0,
+                   passo_total=data.max_passos, historico=[],
+                   resultado=None, erro=None)
     try:
-        resultado = executar_task(data.objetivo, max_passos=data.max_passos)
-
-        # Atualiza o widget: task terminou
-        if resultado.get("status") == "ok":
-            _widget_set(
-                state="done",
-                terminado_em=time.time(),
-                resultado=resultado.get("resultado_final"),
-                erro=None,
-                historico=[
-                    {"ferramenta": p.get("ferramenta"), "args": p.get("args")}
-                    for p in resultado.get("plano", [])
-                ],
-            )
-        elif resultado.get("status") == "pausado":
-            # FASE 26 - task pausada: estado persistido, retomavel por /task_resume
-            _widget_set(
-                state="running",
-                passo_atual="PAUSADO (retome com /task_resume)",
-                historico=[
-                    {"ferramenta": h.get("ferramenta"), "args": h.get("args")}
-                    for h in resultado.get("historico", [])
-                ],
-            )
+        resultado = executar_task(data.objetivo, max_passos=data.max_passos,
+                                  task_id=task_id, origem=origem)
+        historico = [{"ferramenta": h.get("ferramenta"), "ok": h.get("ok")}
+                     for h in resultado.get("historico", [])]
+        status = resultado.get("status")
+        try:
+            pode_desfazer = bool(_features.list_undo())
+        except Exception:
+            pode_desfazer = False
+        if status == "ok":
+            _hub.atualizar(task_id, fase=_execution.CONCLUIDA, tipo="concluida",
+                           resultado=resultado.get("resultado_final"),
+                           erro=None, historico=historico,
+                           pode_desfazer=pode_desfazer)
+        elif status == "pausado":
+            _hub.atualizar(task_id, fase=_execution.PAUSADA, tipo="pausada",
+                           historico=historico)
+        elif status == "cancelado":
+            _hub.atualizar(task_id, fase=_execution.CANCELADA, tipo="cancelada",
+                           historico=historico)
         else:
-            _widget_set(
-                state="error",
-                terminado_em=time.time(),
-                resultado=None,
-                erro=resultado.get("erro") or resultado.get("result"),
-            )
-
+            _hub.atualizar(task_id, fase=_execution.FALHOU, tipo="falhou",
+                           erro=resultado.get("erro") or resultado.get("result"),
+                           historico=historico, pode_desfazer=pode_desfazer)
+        resultado.setdefault("task_id", task_id)
+        resultado["origem"] = origem
         return resultado
     except Exception as e:
         print(f"[TASK_SIMPLE] ERRO: {e}")
-        _widget_set(
-            state="error",
-            terminado_em=time.time(),
-            erro=f"{type(e).__name__}: {e}",
-        )
+        _hub.atualizar(task_id, fase=_execution.FALHOU, tipo="falhou",
+                       erro=f"{type(e).__name__}: {e}")
         return {
             "status": "erro",
             "objetivo": data.objetivo,
+            "task_id": task_id,
+            "origem": origem,
             "plano": [],
             "historico": [],
             "resultado_final": None,
             "erro": f"{type(e).__name__}: {e}",
         }
-
 
 
 
@@ -3746,7 +3947,7 @@ def _run_remote_task(data: TaskSimple):
 
 @app.get("/remote/v1/status")
 def remote_v1_status(_authorized: bool = Depends(_require_remote_api)):
-    status = _widget_status if isinstance(_widget_status, dict) else {}
+    status = _hub.snapshot()
     return {
         "state": status.get("state", "idle"),
         "task_id": status.get("task_id"),
@@ -3764,10 +3965,10 @@ def remote_v1_start_task(data: RemoteTaskRequest, background_tasks: BackgroundTa
     if not data.objetivo.strip():
         raise HTTPException(status_code=422, detail="Informe um objetivo de tarefa nao vazio.")
     with _remote_task_lock:
-        if _remote_task_scheduled or _widget_status.get("state") == "running":
+        if _remote_task_scheduled or _hub.snapshot().get("ativas"):
             raise HTTPException(status_code=409, detail="Ja existe uma tarefa em execucao.")
         _remote_task_scheduled = True
-        background_tasks.add_task(_run_remote_task, TaskSimple(objetivo=data.objetivo.strip(), max_passos=data.max_passos))
+        background_tasks.add_task(_run_remote_task, TaskSimple(objetivo=data.objetivo.strip(), max_passos=data.max_passos, origem="remoto"))
     return {"status": "accepted", "result": "Tarefa recebida pela MYRA."}
 
 @app.post("/remote/v1/cancel")
@@ -3799,10 +4000,56 @@ def telegram_stop():
     return telegram_bot.stop()
 
 
+# Telegram por usuário: assistente guiado (BotFather -> token local ->
+# código de pareamento só da conta do dono). Token nunca sai daqui.
+@app.get("/telegram/setup")
+def telegram_setup_status():
+    from tasks import telegram_setup
+    return {**telegram_setup.status(), "running": telegram_bot.running}
+
+
+@app.post("/telegram/setup/token")
+def telegram_setup_token(payload: dict = None):
+    from tasks import telegram_setup
+    resultado = telegram_setup.salvar_token(
+        (payload or {}).get("token"), telegram_bot.test_connection)
+    if resultado.get("status") == "ok":
+        cfg = telegram_setup.config()
+        telegram_bot.configure(cfg["token"], cfg["allowed_chat_ids"])
+        telegram_bot.start()  # escuta o código de pareamento
+    return resultado
+
+
+@app.post("/telegram/setup/pair-code")
+def telegram_setup_pair_code():
+    from tasks import telegram_setup
+    return telegram_setup.novo_codigo_pareamento()
+
+
+@app.post("/telegram/setup/test")
+def telegram_setup_test():
+    try:
+        username = telegram_bot.test_connection()
+        return {"status": "ok", "bot_username": username,
+                "pareado": bool(telegram_bot.allowed_chat_ids)}
+    except Exception:
+        return {"status": "erro",
+                "erro_pt": "Não consegui falar com o Telegram. Confira token e internet.",
+                "erro_en": "Could not reach Telegram. Check token and connection."}
+
+
+@app.post("/telegram/setup/revoke")
+def telegram_setup_revoke():
+    from tasks import telegram_setup
+    telegram_bot.configure("", set())
+    return telegram_setup.revogar()
+
+
 @app.on_event("startup")
 def _telegram_startup():
-    # Nunca habilita o bot sem token e chat IDs explicitamente autorizados.
-    if telegram_bot.configured:
+    # Bot do próprio usuário: com token local, escuta (pareamento/allowlist
+    # decidem quem pode usar; terceiros são ignorados).
+    if telegram_bot.token:
         resultado = telegram_bot.start()
         print("[TELEGRAM] bot habilitado por configuracao de ambiente" if resultado.get("status") == "ok"
               else "[TELEGRAM] configuracao encontrada, mas o bot nao iniciou")
@@ -4043,7 +4290,7 @@ def _myra_ollama_call(request):
         return json.loads(response.read().decode("utf-8"))
 
 
-async def _myra_route_message(data, messages, user_msg, model):
+async def _myra_route_message(data, messages, user_msg, model, origem="chat"):
     key = _myra_chat_key(data, messages)
     incoming = []
     for item in messages[-24:]:
@@ -4075,7 +4322,8 @@ async def _myra_route_message(data, messages, user_msg, model):
             if control == "status":
                 result = await asyncio.to_thread(_myra_http_json, "/task_status")
                 answer = "\n".join([
-                    f"Estado: {result.get('state', 'desconhecido')}",
+                    f"Estado: {result.get('fase') or result.get('state', 'desconhecido')}"
+                    + (f" (origem: {result.get('origem')})" if result.get("origem") else ""),
                     f"Objetivo: {result.get('objetivo') or '—'}",
                     f"Passo: {result.get('passo_atual') or '—'}",
                     *([f"Erro: {result['erro']}"] if result.get("erro") else []),
@@ -4129,7 +4377,7 @@ async def _myra_route_message(data, messages, user_msg, model):
                 # Usa a rota central já existente para manter um único ciclo de task,
                 # estado, cancelamento, histórico e eventos do widget.
                 result = await asyncio.to_thread(
-                    _myra_http_json, "/task_simple", {"objetivo": objective, "max_passos": 15}, 1800
+                    _myra_http_json, "/task_simple", {"objetivo": objective, "max_passos": 15, "origem": origem}, 1800
                 )
                 status = result.get("status", "desconhecido")
                 if status == "ok":
@@ -4142,7 +4390,7 @@ async def _myra_route_message(data, messages, user_msg, model):
                     answer = f"Tarefa {status}: {result.get('erro') or result.get('result') or 'sem detalhes'}"
         except Exception as exc:
             answer = f"Falha ao executar a ação ({type(exc).__name__}: {str(exc)[:300]})."
-            _widget_set(state="error", terminado_em=time.time(), erro=answer)
+            _hub.atualizar(fase=_execution.FALHOU, tipo="falhou", erro=answer)
     else:
         system = _identity.system_prompt(_identity.detect_language(user_msg), "chat")
         prompt_messages = [{"role": "system", "content": system}] + history[-24:]
@@ -4274,14 +4522,31 @@ def approvals_list():
 
 @app.post("/approvals")
 def approvals_create(payload: dict):
-    return {"status": "ok", "approval": _features.request_approval(
-        payload.get("title") or "Aprovação", payload.get("payload") or {})}
+    approval = _features.request_approval(
+        payload.get("title") or "Aprovação", payload.get("payload") or {})
+    task_id = payload.get("task_id") or (payload.get("payload") or {}).get("task_id")
+    if task_id and _hub.obter(task_id):
+        _hub.perguntar(task_id, payload.get("title") or "Aprovação",
+                       approval_id=approval["id"])
+    return {"status": "ok", "approval": approval,
+            "snapshot": _hub.snapshot()}
 
 
 @app.post("/approvals/{approval_id}/decide")
 def approvals_decide(approval_id: int, payload: dict):
-    return {"status": "ok", "approval": _features.decide_approval(
-        approval_id, bool(payload.get("approved")))}
+    approval = _features.decide_approval(
+        approval_id, bool(payload.get("approved")))
+    for task in _hub.snapshot().get("tarefas") or []:
+        if task.get("approval_id") == approval_id and \
+                task["fase"] == _execution.AGUARDANDO_APROVACAO:
+            _hub.atualizar(
+                task["task_id"],
+                fase=_execution.EXECUTANDO if payload.get("approved")
+                else _execution.CANCELADA,
+                tipo="aprovada" if payload.get("approved") else "recusada",
+                pergunta=None, approval_id=None)
+    return {"status": "ok", "approval": approval,
+            "snapshot": _hub.snapshot()}
 
 
 @app.get("/undo")
@@ -4510,6 +4775,7 @@ def models_record(payload: dict):
 
 
 from tasks import plugin_library as _plugin_library
+from tasks import plugin_installer as _plugin_installer
 from tasks import connectors_free as _connectors
 
 
@@ -4518,15 +4784,129 @@ def plugins_catalog(q: str = "", category: str = ""):
     return {"status": "ok", "catalog": _plugin_library.catalog(q, category or None)}
 
 
+def _plugin_entry(name):
+    return next((e for e in _plugin_library.CATALOG
+                 if e["name"] == name), None)
+
+
 @app.post("/plugins/install")
 def plugins_install(payload: dict):
+    """Um clique: detecta, baixa/configura, testa; só pronto se funcionar."""
+    entry = _plugin_entry(payload.get("name") or "")
+    if entry is None:
+        return _feature_error(ValueError(
+            f"plugin não está no catálogo: {payload.get('name')}"))
+    job = _plugin_installer.instalar(
+        entry, payload.get("granted_scopes") or [],
+        config=payload.get("config") or {}, hub=_hub,
+        origem=payload.get("origem") or "widget")
+    if job["estado"] != "pronto":
+        return JSONResponse(
+            {"status": "erro", "result": (job.get("erro") or {}).get("pt"),
+             "job": job}, status_code=422)
+    return {"status": "ok", "job": job, "plugin": {
+        "name": entry["name"], "installed": True, "enabled": True,
+        "pronto": True}}
+
+
+@app.post("/plugins/{name}/install-oneclick")
+def plugins_install_oneclick(name: str, payload: dict = None):
+    """Instalação em segundo plano com progresso (widget acompanha)."""
+    entry = _plugin_entry(name)
+    if entry is None:
+        return JSONResponse({"status": "erro",
+                             "result": f"plugin não está no catálogo: {name}"},
+                            status_code=404)
+    payload = payload or {}
+    job = _plugin_installer.instalar_async(
+        entry, payload.get("granted_scopes") or entry.get("scopes") or [],
+        config=payload.get("config") or {}, hub=_hub,
+        origem=payload.get("origem") or "widget")
+    return {"status": "ok", "job": job}
+
+
+@app.get("/plugins/install-jobs/{job_id}")
+def plugins_install_job(job_id: str):
+    job = _plugin_installer.job_status(job_id)
+    if job is None:
+        return JSONResponse({"status": "erro", "result": "instalação não encontrada"},
+                            status_code=404)
+    return {"status": "ok", "job": job}
+
+
+@app.get("/plugins/{name}/health")
+def plugins_health(name: str):
+    entry = _plugin_entry(name)
+    if entry is None:
+        return JSONResponse({"status": "erro", "result": "plugin não encontrado"},
+                            status_code=404)
+    return {"status": "ok", "health": _plugin_installer.healthcheck(entry)}
+
+
+@app.post("/plugins/youtube-transcricao/transcrever")
+def plugins_youtube(payload: dict):
     try:
-        return {"status": "ok", "plugin": _plugin_library.install(
-            payload.get("name") or "", payload.get("granted_scopes") or [])}
-    except PermissionError as exc:
-        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=403)
+        return {"status": "ok", **_connectors.youtube_transcript(
+            payload.get("url") or "", payload.get("lang") or "pt")}
+    except Exception as exc:
+        return JSONResponse({"status": "erro",
+                             "result": f"{type(exc).__name__}: {exc}"},
+                            status_code=422)
+
+
+@app.post("/plugins/video-foto/processar")
+def plugins_media(payload: dict):
+    try:
+        caminho = caminho_no_workspace(payload.get("caminho") or "")
+        return {"status": "ok", **_connectors.media_process(
+            caminho, payload.get("acao") or "miniatura",
+            payload.get("largura") or 640)}
+    except Exception as exc:
+        return JSONResponse({"status": "erro",
+                             "result": f"{type(exc).__name__}: {exc}"},
+                            status_code=422)
+
+
+@app.get("/monitors")
+def monitors_list():
+    return {"status": "ok", "monitores": _connectors.monitor_list()}
+
+
+@app.post("/monitors")
+def monitors_create(payload: dict):
+    try:
+        return {"status": "ok", "monitor": _connectors.monitor_create(
+            payload.get("tipo") or "preco", payload.get("titulo") or "",
+            payload.get("url") or "", payload.get("preco_alvo"))}
     except ValueError as exc:
         return _feature_error(exc)
+
+
+@app.post("/monitors/check")
+def monitors_check(payload: dict = None):
+    try:
+        resultados = _connectors.monitor_check((payload or {}).get("id"))
+        for item in resultados:
+            if item.get("atingiu_alvo"):
+                _features.notify(
+                    "Preço atingiu o alvo",
+                    f"{item['titulo']}: {item['ultimo_preco']}")
+        return {"status": "ok", "monitores": resultados}
+    except Exception as exc:
+        return JSONResponse({"status": "erro",
+                             "result": f"{type(exc).__name__}: {exc}"},
+                            status_code=502)
+
+
+@app.post("/plugins/instagram-autopost/publicar")
+def plugins_instagram_publish(payload: dict):
+    try:
+        return {"status": "ok", **_connectors.instagram_publish(
+            payload.get("image_url") or "", payload.get("legenda") or "")}
+    except Exception as exc:
+        return JSONResponse({"status": "erro",
+                             "result": f"{type(exc).__name__}: {exc}"},
+                            status_code=422)
 
 
 @app.post("/plugins/{name}/uninstall")
@@ -4638,6 +5018,30 @@ def settings_save(payload: dict = None):
     return {"status": "ok", "settings": _user_data.save_settings(payload or {})}
 
 
+@app.get("/welcome/popup")
+def welcome_popup(lang: str = "pt-BR"):
+    from tasks import terms as _terms
+    return _terms.welcome_popup(lang)
+
+
+@app.post("/welcome/popup/seen")
+def welcome_popup_seen():
+    from tasks import terms as _terms
+    return _terms.mark_welcome_seen()
+
+
+@app.get("/terms")
+def terms_text(lang: str = "pt-BR"):
+    from tasks import terms as _terms
+    return {"status": "ok", **_terms.terms(lang), **_terms.consent_status()}
+
+
+@app.post("/terms/accept")
+def terms_accept(payload: dict = None):
+    from tasks import terms as _terms
+    return _terms.accept_terms((payload or {}).get("version"))
+
+
 @app.get("/onboarding/status")
 def onboarding_status():
     return {"status": "ok", **_user_data.onboarding_status(),
@@ -4717,7 +5121,7 @@ async def _remira_tool_reply(text, history):
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content")
     ]
     messages.append({"role": "user", "content": text[:4000]})
-    reply = await _myra_route_message({}, messages, text, "myra-agent")
+    reply = await _myra_route_message({}, messages, text, "myra-agent", origem="voz")
     return str(reply or "").strip()[:2000] or None
 
 

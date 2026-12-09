@@ -1,13 +1,15 @@
 # MYRA — Local AI Computer Agent
 
-[![Python](https://img.shields.io/badge/Python-3.14-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+<p align="center"><img src="docs/assets/myra-logo.png" alt="MYRA" width="128"></p>
+
+[![Python](https://img.shields.io/badge/Python-3.14-111111?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI-111111?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama-111111?style=flat-square&logo=ollama&logoColor=white)](https://ollama.com/)
-[![Chrome](https://img.shields.io/badge/Browser-Chrome%20MV3-4285F4?style=flat-square&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/)
-[![Docker](https://img.shields.io/badge/UI-Open%20WebUI-2496ED?style=flat-square&logo=docker&logoColor=white)](https://docs.openwebui.com/)
-[![Platform](https://img.shields.io/badge/Platform-Windows-0078D4?style=flat-square&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
-[![Status](https://img.shields.io/badge/Status-Active%20development-orange?style=flat-square)]()
-[![Repository](https://img.shields.io/badge/Repository-Public-lightgrey?style=flat-square)]()
+[![Chrome](https://img.shields.io/badge/Browser-Chrome%20MV3-111111?style=flat-square&logo=googlechrome&logoColor=white)](https://developer.chrome.com/docs/extensions/)
+[![Docker](https://img.shields.io/badge/UI-Open%20WebUI-111111?style=flat-square&logo=docker&logoColor=white)](https://docs.openwebui.com/)
+[![Platform](https://img.shields.io/badge/Platform-Windows-111111?style=flat-square&logo=windows&logoColor=white)](https://www.microsoft.com/windows)
+[![Status](https://img.shields.io/badge/Status-Active%20development-111111?style=flat-square)]()
+[![Repository](https://img.shields.io/badge/Repository-Public-111111?style=flat-square)]()
 
 **MYRA is a local-first personal AI agent designed to do more than answer questions: it can use tools to interact with a browser and desktop, work with files, handle email, assist with code, and carry out multi-step tasks.**
 
