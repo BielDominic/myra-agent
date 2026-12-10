@@ -194,7 +194,7 @@ class ExecutionHub:
 
     # ---------------------------------------------------------- tarefas
     def registrar(self, objetivo, origem="sistema", task_id=None,
-                  passo_total=0) -> dict:
+                  passo_total=0, conversa=False) -> dict:
         agora = time.time()
         tid = task_id or f"task-{int(agora)}-{uuid.uuid4().hex[:8]}"
         with self._lock:
@@ -204,6 +204,7 @@ class ExecutionHub:
             task = {
                 "task_id": tid, "objetivo": str(objetivo or ""),
                 "origem": normalizar_origem(origem), "fase": RECEBIDA,
+                "conversa": bool(conversa),
                 "ferramenta": None, "passo_num": 0,
                 "passo_total": int(passo_total or 0), "historico": [],
                 "resultado": None, "erro": None, "pergunta": None,

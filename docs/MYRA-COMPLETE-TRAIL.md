@@ -586,6 +586,10 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   expandido controles à direita; mascote dança ocioso com música
   (trabalho prioridade, reduzir movimento). Validação Windows
   (escala real) pendente.
+- [x] 0.26.26 Clipe grande acima dos botões; fim da faixa mantém
+  player/faixa com replay; update sem api.github.com (raw/ls-remote/
+  codeload, sem HTTPError de limite); imagem anexada roteia p/ modelo
+  de visão instalado; home mais calma. Validação Windows pendente.
 - [x] 0.26.25 Miniplayer com mascote real à esquerda (sem M de
   fallback) e capa só da faixa; página principal limpa (uma marca,
   sugestões discretas, cards sem corte); embedding classificado como

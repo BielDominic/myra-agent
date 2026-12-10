@@ -231,3 +231,9 @@ body[data-theme="light"] #view-chat .suggestion:hover{background:#00000006!impor
 }
 .sidebar{overflow-y:auto;scrollbar-width:none}
 .sidebar::-webkit-scrollbar{display:none}
+
+/* Home ainda mais calma (0.26.26): menos ruído lateral/composer */
+.sidebar .nav-group-label{opacity:.55;font-size:9px!important;letter-spacing:.14em}
+.sidebar .history-search{opacity:.75}
+#view-chat .composer-wrap{max-width:880px!important;margin-inline:auto!important}
+#view-chat .welcome>p{opacity:.75}
