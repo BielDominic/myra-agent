@@ -98,18 +98,18 @@
     <section class="view page-view" id="view-music"><div class="page-heading"><div><div class="eyebrow"><span></span> PLAYER</div><h1>Música</h1><p>Busque por nome ou artista. Spotify, Deezer e YouTube separados; a fonte predominante fica salva.</p></div><span class="page-tag">MUSIC</span></div><article class="surface"><div class="music-tabs" role="tablist" aria-label="Fonte da música"><button type="button" class="music-source-tab" data-music-source="spotify">Spotify</button><button type="button" class="music-source-tab" data-music-source="deezer">Deezer</button><button type="button" class="music-source-tab" data-music-source="youtube">YouTube</button></div><div class="music-connect" id="music-connect">
 <div class="music-connect-card" data-service="spotify"><strong>Spotify</strong> <span class="plugin-state" id="spotify-state">Não conectado</span>
 <div class="music-connect-actions"><button class="primary-button" data-music-connect="spotify" type="button">Conectar Spotify</button><button class="soft-button" data-music-test="spotify" type="button">Testar</button><button class="soft-button" data-music-disconnect="spotify" type="button">Desconectar</button></div>
-<details class="music-connect-guide"><summary>Primeira vez? Passo a passo (2 minutos, grátis)</summary>
-<ol><li>Abra <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a> e crie um app gratuito.</li>
+<p class="muted-note">Entre só com a sua conta Spotify. Não precisa criar app de desenvolvedor.</p><details class="music-connect-guide"><summary>Sou o proprietário da Myra (configurar uma vez)</summary>
+<ol><li>Crie o app do projeto Myra uma única vez em <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noreferrer">developer.spotify.com/dashboard</a>. Usuários comuns nunca fazem isto.</li>
 <li>No app, em Redirect URIs, cole: <code>http://127.0.0.1:8000/music/spotify/callback</code></li>
-<li>Cole o Client ID aqui e salve. Depois toque em Conectar Spotify e autorize a sua conta.</li></ol>
-<label>Client ID do seu app Spotify <input id="spotify-client-id" type="text" autocomplete="off" placeholder="Cole o Client ID"></label>
+<li>Cole o Client ID do app da Myra aqui (ou em config/oauth_apps.json) e salve. É público e usa PKCE, sem segredo. Em modo de desenvolvimento o Spotify só aceita contas liberadas pelo proprietário (allowlist/quota); para abrir a todos é preciso quota estendida aprovada pelo Spotify.</li></ol>
+<label>Client ID do app Myra no Spotify <input id="spotify-client-id" type="text" autocomplete="off" placeholder="Cole o Client ID"></label>
 <button class="soft-button" data-music-config="spotify" type="button">Salvar Client ID</button></details></div>
 <div class="music-connect-card" data-service="deezer"><strong>Deezer</strong> <span class="plugin-state" id="deezer-state">Não conectado</span>
 <div class="music-connect-actions"><button class="primary-button" data-music-connect="deezer" type="button">Conectar Deezer</button><button class="soft-button" data-music-test="deezer" type="button">Testar</button><button class="soft-button" data-music-disconnect="deezer" type="button">Desconectar</button></div>
-<details class="music-connect-guide"><summary>Primeira vez? Passo a passo (2 minutos, grátis)</summary>
-<ol><li>Abra <a href="https://developers.deezer.com/myapps" target="_blank" rel="noreferrer">developers.deezer.com/myapps</a> e crie um app gratuito.</li>
+<p class="muted-note">Entre só com a sua conta Deezer. Não precisa criar app de desenvolvedor.</p><details class="music-connect-guide"><summary>Sou o proprietário da Myra (configurar uma vez)</summary>
+<ol><li>Crie o app do projeto Myra uma única vez em <a href="https://developers.deezer.com/myapps" target="_blank" rel="noreferrer">developers.deezer.com/myapps</a>. Usuários comuns nunca fazem isto.</li>
 <li>Em Redirect URL / domínio, use <code>127.0.0.1</code> (retorno: <code>http://127.0.0.1:8000/music/deezer/callback</code>).</li>
-<li>Cole o App ID e o segredo aqui e salve. Depois toque em Conectar Deezer e autorize a sua conta.</li></ol>
+<li>Cole o App ID e o segredo do app da Myra aqui e salve. O segredo fica só neste computador e nunca vai no código distribuído.</li></ol>
 <label>App ID <input id="deezer-app-id" type="text" autocomplete="off" placeholder="Cole o App ID"></label>
 <label>Segredo do app <input id="deezer-secret" type="password" autocomplete="off" placeholder="Cole o segredo"></label>
 <button class="soft-button" data-music-config="deezer" type="button">Salvar app Deezer</button></details></div>
