@@ -119,3 +119,22 @@ body[data-theme="light"] .update-footer-button{border-color:#6b7280;color:#11182
 body[data-theme="light"] .update-footer-button:hover:not(:disabled){background:#e5e7eb}
 body[data-theme="light"] .update-footer-apply{background:#111827;color:#fff;border-color:#111827}
 @media(max-width:760px){.update-footer-status{display:none}.update-footer-status[data-state="update_available"],.update-footer-status[data-state="checking"],.update-footer-status[data-state="applying"]{display:inline}}
+
+/* Modal da Myra (sem alert/confirm nativos) */
+.myra-modal-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.myra-modal{width:min(420px,100%);border-radius:22px;padding:20px;background:#0b0b0d;color:#f5f5f7;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px rgba(0,0,0,.5);font-family:inherit}
+body[data-theme="light"] .myra-modal,html[data-theme="light"] .myra-modal{background:#fafafa;color:#0a0a0a;border-color:rgba(0,0,0,.14)}
+.myra-modal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.myra-modal-head img{width:30px;height:30px;border-radius:9px}
+.myra-modal-head strong{font-size:15px;letter-spacing:.02em}
+.myra-modal-msg{margin:0;font-size:13.5px;line-height:1.55;white-space:pre-line;opacity:.92}
+.myra-modal-detalhes{margin:12px 0 0;padding:12px 14px 12px 30px;border-radius:14px;background:rgba(127,127,127,.14);font-size:12.5px;line-height:1.6}
+.myra-modal-input{width:100%;box-sizing:border-box;margin-top:12px;padding:11px 13px;border-radius:12px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font:inherit}
+.myra-modal-progress{height:8px;border-radius:999px;background:rgba(127,127,127,.25);margin-top:14px;overflow:hidden}
+.myra-modal-progress i{display:block;height:100%;width:12%;border-radius:999px;background:currentColor;transition:width .3s ease}
+.myra-modal-progress-label{font-size:12px;opacity:.75;margin:8px 0 0}
+.myra-modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.myra-modal-btn{min-height:40px;padding:9px 20px;border-radius:999px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.myra-modal-btn.primary{background:#f5f5f7;color:#0a0a0a;border-color:#f5f5f7}
+body[data-theme="light"] .myra-modal-btn.primary,html[data-theme="light"] .myra-modal-btn.primary{background:#0a0a0a;color:#fafafa;border-color:#0a0a0a}
+.myra-modal-btn:disabled{opacity:.5;cursor:wait}

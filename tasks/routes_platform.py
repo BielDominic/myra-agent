@@ -229,14 +229,27 @@ def _ollama_models():
 
 @router.get("/models/local")
 def models_local():
+    # Detecção automática: Ollama (inicia o serviço se instalado),
+    # LM Studio e arquivos GGUF — sem cadastro manual.
+    from tasks import local_models
     settings = _user_data.load_settings()
-    models = _ollama_models()
-    return {"status": "ok", "models": models,
-            "ollama_available": bool(models),
-            "message": "" if models else
-            "Nenhum modelo local localizado. Abra o Ollama ou "
-            "instale um modelo em Primeiros passos e atualize.",
-            "selected": settings.get("chat_model") or ""}
+    data = local_models.detect()
+    selected = settings.get("chat_model") or ""
+    disponiveis = [m["name"] for m in data["models"] if m.get("disponivel")]
+    if disponiveis and selected not in disponiveis:
+        selected = disponiveis[0]
+        _user_data.save_settings({"chat_model": selected})
+    data["selected"] = selected
+    return data
+
+
+@router.post("/models/test")
+def models_test(payload: dict):
+    from tasks import local_models
+    payload = payload or {}
+    return local_models.test_model(payload.get("model"),
+                                   payload.get("fonte") or "ollama",
+                                   payload.get("caminho") or "")
 
 
 @router.post("/models/chat")

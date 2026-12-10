@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.26.19 — Widget estável, miniplayer, modal Myra, modelos e ícone
+
+- Widget nunca fecha sozinho: minimizar a plataforma, X, Alt+F4, foco
+  e timeout não ocultam; só o toggle da interface oculta/ativa.
+  Sem X no widget; OK da resposta volta ao compacto.
+- Miniplayer compacto 308x44: mascote, engrenagem, faixa, anterior,
+  play/pause, próxima e volume para Spotify/Deezer/YouTube; embed
+  oficial continua tocando oculto e restaurar não reinicia a faixa.
+- Todos os alert/confirm/prompt nativos viraram modal Myra premium
+  PT/EN; instalar plugin mostra permissões em linguagem simples,
+  progresso, resultado e como corrigir.
+- Modelos locais reconhecidos automaticamente: Ollama (inicia o
+  serviço se instalado), LM Studio e arquivos GGUF; seleção com
+  teste real e atualização periódica após download.
+- Ícone oficial M prateado/preto gerado localmente em todos os
+  tamanhos (PNG/ICO/ICNS) antes de compilar — executável, instalador,
+  atalhos e barra de tarefas sem a identidade antiga colorida.
+- Rodapé sempre MYRA vX.Y.Z + verificar atualização, todas as abas.
+
+## 0.26.18 — Página de resposta do widget redesenhada
+
+- Concluído/Erro premium preto/branco com logo: estado em pílula no
+  topo, resposta como superfície legível, Copiar/Repetir com ícones
+  SVG e confirmação primária (Entendido), claro/escuro e PT/EN.
+- Altura da janela pelo conteúdo da resposta (210–340px), sem
+  janela grande vazia; texto longo rola dentro do balão.
+- Mascote e modo compacto intocados.
+
 ## 0.26.17 — Pílula do widget vazia/cortada corrigida
 
 - Ilha sempre opaca (variáveis padrão + tema "darker" tratado),

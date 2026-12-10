@@ -26,6 +26,7 @@ $WorkDir = Split-Path $ExePath -Parent
 # project_root() do app procura agent.py subindo pastas; se o exe estiver em
 # target\release, a pasta de trabalho correcta e a raiz do projeto.
 if (Test-Path (Join-Path $Root "agent.py")) { $WorkDir = $Root }
+python (Join-Path $Root "scripts\gerar_icones.py")
 $Icon = Join-Path $Root "src-tauri\icons\icon.ico"
 if (-not (Test-Path $Icon)) { $Icon = "$ExePath,0" }
 

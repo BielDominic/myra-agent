@@ -28,9 +28,23 @@
   let tocandoFonte = '';
   let donoAtual = '';       // 'widget' | 'plataforma' | 'backend'
   let faixaAtual = null;
+  let fila = [], filaIndice = -1; // resultados p/ anterior/próxima local
+  const rotuloFaixa = box.querySelector('.music-track-label');
+  const pintarFaixa = () => {
+    const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
+    document.body.dataset.musicTrack = tem ? 'on' : 'off';
+    if (rotuloFaixa) rotuloFaixa.textContent = tem
+      ? ((faixaAtual.titulo || 'Música') +
+         (faixaAtual.artista ? ' — ' + faixaAtual.artista : '') +
+         ' · ' + (ROTULO[tocandoFonte] || tocandoFonte || ''))
+      : '';
+    const btn = box.querySelector('.music-compact-bar [data-music="pause"]');
+    if (btn) btn.innerHTML = document.body.dataset.musicPlaying === 'on'
+      ? '&#10073;&#10073;' : '&#9654;';
+  };
   let cmdSeq = 0, estadoSeq = -1;
   const reportar = (item, playing, fonte) => {
-    donoAtual = 'widget'; faixaAtual = item || faixaAtual;
+    donoAtual = 'widget'; faixaAtual = item || faixaAtual; pintarFaixa();
     return api('/music/state', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ playing, fonte: fonte || item?.fonte || tocandoFonte,
@@ -43,6 +57,7 @@
 
   const setPlaying = (on) => {
     document.body.dataset.musicPlaying = on ? 'on' : 'off';
+    pintarFaixa();
     window.dispatchEvent(new CustomEvent('myra-music-playing',
       { detail: { playing: !!on } }));
   };
@@ -149,7 +164,7 @@
         'Nenhum resultado. Tente outro nome ou artista.';
       return;
     }
-    itens.forEach((item) => {
+    fila = itens; itens.forEach((item, idx) => {
       const li = document.createElement('li');
       const btn = document.createElement('button');
       btn.type = 'button';
@@ -169,7 +184,7 @@
         ROTULO[item.fonte] || item.fonte].filter(Boolean).join(' · ');
       texto.append(titulo, detalhe);
       btn.appendChild(texto);
-      btn.addEventListener('click', () => tocarResultado(item));
+      btn.addEventListener('click', () => { filaIndice = idx; tocarResultado(item); });
       li.appendChild(btn);
       results.appendChild(li);
     });
@@ -233,6 +248,21 @@
     if (acao === 'pause' && document.body.dataset.musicPlaying !== 'on' && donoAtual) acao = 'play';
     if (!acao || acao === 'buscar') return;
     if (acao === 'fechar') { expandir(false); return; }
+    if (acao === 'expandir') {
+      // Restaurar o player sem tocar no iframe: a faixa não reinicia.
+      document.body.dataset.compact = 'off';
+      localStorage.setItem('myra-compact', 'off');
+      expandir(true); return;
+    }
+    if ((acao === 'proxima' || acao === 'anterior') &&
+        (tocandoFonte === 'youtube' || tocandoFonte === 'deezer')) {
+      const prox = filaIndice + (acao === 'proxima' ? 1 : -1);
+      if (fila[prox]) { filaIndice = prox; tocarResultado(fila[prox]); }
+      else state.textContent = acao === 'proxima'
+        ? 'Fim da fila desta busca. Busque outra música.'
+        : 'Início da fila desta busca.';
+      return;
+    }
     if (acao === 'youtube-link') {
       const url = box.querySelector('#music-link-input').value.trim();
       if (url) tocarYouTube(url);
@@ -270,10 +300,16 @@
     }
     controleSpotify(acao);
   });
-  box.querySelector('input[type=range]').addEventListener('change', (ev) => {
-    audio.volume = Number(ev.target.value) / 100;
-    controleSpotify('volume', { volume: Number(ev.target.value) });
-  });
+  box.querySelectorAll('input[type=range]').forEach((slider) =>
+    slider.addEventListener('change', (ev) => {
+      const vol = Number(ev.target.value);
+      audio.volume = vol / 100; // Deezer preview
+      frame.contentWindow?.postMessage(JSON.stringify(
+        {event: 'command', func: 'setVolume', args: [vol]}), '*'); // YouTube
+      if (tocandoFonte === 'spotify')
+        controleSpotify('volume', { volume: vol });
+      box.querySelectorAll('input[type=range]').forEach((o) => { o.value = vol; });
+    }));
 
   if (select) select.value = predominante;
   marcarAbas();
@@ -320,7 +356,7 @@
       fonteAtiva = tocandoFonte; marcarAbas();
       faixaAtual = { titulo: st.titulo, artista: st.artista,
                      fonte: st.fonte, uri: st.uri, video_id: st.video_id };
-      setPlaying(!!st.playing);
+      faixaAtual = faixaAtual; setPlaying(!!st.playing); pintarFaixa();
       state.textContent = (st.playing ? '▶ ' : '⏸ ') +
         (st.titulo || 'Música') +
         (st.artista ? ' — ' + st.artista : '') +

@@ -295,12 +295,7 @@ function bindButtons() {
         closeSettings();
     });
 
-    // Fechar o widget fecha a janela; a tarefa continua no backend
-    // (cancelar é um controle próprio, com confirmação).
-    document.getElementById('btn-close-widget')?.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        try { await _invoke('set_widget_visible', { visible: false }); } catch (_) { window.__TAURI__.window.getCurrentWindow().hide(); }
-    });
+    // Sem fechar pelo widget: só o toggle da plataforma oculta/ativa.
 
     // Tema
     document.getElementById('btn-theme')?.addEventListener('click', (e) => {
@@ -349,11 +344,6 @@ function bindButtons() {
                 method: 'POST', headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ widget_autostart: on }) });
         } catch (_) { /* backend desligado: vale o localStorage */ }
-    });
-    document.getElementById('btn-widget-hide')?.addEventListener('click', async (e) => {
-        e.stopPropagation();
-        try { await _invoke('set_widget_visible', { visible: false }); }
-        catch (_) { window.__TAURI__.window.getCurrentWindow().hide(); }
     });
 
     // Monitor de GPU

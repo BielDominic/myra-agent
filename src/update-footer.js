@@ -30,6 +30,7 @@
   var hosts = [];
   var last = null;
   var busy = false;
+  var lastCheckAt = 0;
 
   function latestLabel(data) {
     var latest = data.latest || {};
@@ -70,8 +71,11 @@
       h.status.dataset.state = busy || (last && last.state) || "";
       h.check.textContent = L("Verificar atualização", "Check for updates");
       h.check.disabled = !!busy;
-      h.apply.textContent = L("Atualizar agora", "Update now");
-      h.apply.hidden = !(last && last.update_available) || !!busy;
+      var reiniciar = last && (last.state === "applied" || last.restart_required);
+      h.apply.textContent = reiniciar
+        ? L("Reiniciar agora", "Restart now")
+        : L("Atualizar agora", "Update now");
+      h.apply.hidden = !(last && (last.update_available || reiniciar)) || !!busy;
       h.apply.disabled = !!busy;
     });
   }
@@ -85,13 +89,24 @@
   async function check() {
     if (busy) return;
     busy = "checking"; render();
+    lastCheckAt = Date.now();
     try { last = await post("/update/check"); }
     catch (_) { last = Object.assign({}, last || {}, { state: "unavailable" }); }
     busy = false; render();
   }
   async function apply() {
     if (busy) return;
-    if (!window.confirm(L(
+    if (last && (last.state === "applied" || last.restart_required)) {
+      // Reinicia o MESMO app instalado (sem duplicar, dados preservados).
+      try {
+        await window.__TAURI__.core.invoke("restart_app");
+      } catch (_) {
+        await myraAlert(L("Feche e abra a Myra para concluir a atualização.",
+                          "Close and reopen Myra to finish the update."));
+      }
+      return;
+    }
+    if (!await myraConfirm(L(
       "Baixar e aplicar a atualização agora? Seus dados, configurações e chaves são preservados; se falhar, a Myra faz rollback e continua na versão atual.",
       "Download and apply the update now? Your data, settings and keys are preserved; if it fails, Myra rolls back and stays on the current version."))) return;
     busy = "applying"; render();
@@ -125,7 +140,13 @@
     document.querySelectorAll("[data-myra-update-footer]").forEach(build);
     if (!hosts.length) return;
     render();
-    refresh();
+    // Identifica sozinha ao abrir e periodicamente (30 min/foco),
+    // sem sair da plataforma nem ir ao GitHub manualmente.
+    refresh().then(check);
+    setInterval(check, 30 * 60 * 1000);
+    window.addEventListener("focus", function () {
+      if (Date.now() - lastCheckAt > 5 * 60 * 1000) check();
+    });
     document.addEventListener("myra-language", render);
     window.addEventListener("storage", function (e) {
       if (e.key === "myra-lang") render();

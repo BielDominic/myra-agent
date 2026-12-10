@@ -54,7 +54,7 @@
         remove.className = "soft-button danger-button";
         remove.textContent = "Excluir";
         remove.addEventListener("click", async () => {
-          if (!confirm("Excluir esta credencial do cofre local?")) return;
+          if (!await myraConfirm("Excluir esta credencial do cofre local?")) return;
           remove.disabled = true;
           try {
             const result = await fetch(API + "/credentials/" +
@@ -64,7 +64,7 @@
             await refresh();
           } catch (error) {
             remove.disabled = false;
-            alert(error.message);
+            myraAlert(error.message);
           }
         });
         row.append(info, remove);
