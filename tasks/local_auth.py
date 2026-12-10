@@ -195,6 +195,30 @@ class LocalAuthMiddleware:
         scopes = _scopes_for(_bearer_token(scope.get("headers") or []))
         needed = required_scope(method, path)
         if scopes is not None and needed in scopes:
+            # Login local: bloqueado trava a API (logout), menos as
+            # rotas de desbloqueio e saude.
+            if not path.startswith("/lock/") and path != "/health":
+                try:
+                    from tasks import local_lock as _ll
+                    if _ll.is_locked():
+                        body = json.dumps(
+                            {"status": "bloqueado",
+                             "result": "Myra bloqueada; desbloqueie com "
+                                       "PIN, senha ou biometria"},
+                            ensure_ascii=False).encode("utf-8")
+                        await send({
+                            "type": "http.response.start", "status": 423,
+                            "headers": [
+                                (b"content-type",
+                                 b"application/json; charset=utf-8"),
+                                (b"content-length",
+                                 str(len(body)).encode("ascii"))]})
+                        await send({"type": "http.response.body",
+                                    "body": body})
+                        return
+                    _ll.touch()
+                except Exception:
+                    pass
             await self.app(scope, receive, send)
             return
         if mode == "warn":

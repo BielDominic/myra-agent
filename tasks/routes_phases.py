@@ -591,6 +591,73 @@ def _save_mascot(cfg):
     return cfg
 
 
+# --- Login local: bloqueio PIN/senha, logout, biometria opcional ---
+@router.get("/lock/status")
+def lock_status():
+    from tasks import local_lock
+    return local_lock.status()
+
+
+@router.post("/lock/setup")
+def lock_setup(payload: dict = None):
+    from tasks import local_lock
+    p = payload or {}
+    try:
+        return local_lock.setup(
+            p.get("kind") or "pin", p.get("secret") or "",
+            current=p.get("current") or "",
+            auto_lock_minutes=p.get("auto_lock_minutes") or 0,
+            biometric_enabled=bool(p.get("biometric_enabled")))
+    except (ValueError, PermissionError) as exc:
+        return _erro(exc)
+
+
+@router.post("/lock/unlock")
+def lock_unlock(payload: dict = None):
+    from tasks import local_lock
+    try:
+        return local_lock.unlock((payload or {}).get("secret") or "")
+    except PermissionError as exc:
+        return _erro(exc)
+
+
+@router.post("/lock/unlock-biometric")
+def lock_unlock_biometric():
+    from tasks import local_lock
+    try:
+        return local_lock.unlock_biometric()
+    except PermissionError as exc:
+        return _erro(exc)
+
+
+@router.post("/lock/lock")
+def lock_lock():
+    from tasks import local_lock
+    return local_lock.lock()
+
+
+@router.post("/lock/remove")
+def lock_remove(payload: dict = None):
+    from tasks import local_lock
+    try:
+        return local_lock.remove((payload or {}).get("current") or "")
+    except PermissionError as exc:
+        return _erro(exc)
+
+
+@router.post("/lock/settings")
+def lock_settings(payload: dict = None):
+    from tasks import local_lock
+    p = payload or {}
+    try:
+        return local_lock.update_settings(
+            p.get("current") or "",
+            auto_lock_minutes=p.get("auto_lock_minutes"),
+            biometric_enabled=p.get("biometric_enabled"))
+    except (ValueError, PermissionError) as exc:
+        return _erro(exc)
+
+
 @router.get("/widget/preferences")
 def widget_preferences():
     """Widget abre ao iniciar a Myra por padrão; configurável.

@@ -13,21 +13,21 @@
                                    : fetch(API + path, opts);
     return req.then(function (r) { return r.json(); });
   }
-  var host = document.querySelector("[data-settings-panel='general']") ||
-             document.getElementById("widget-extras") ||
-             document.getElementById("island");
+  // Vida diaria/mascote: SOMENTE configuracoes do widget.
+  var host = document.querySelector(".settings-content[data-settings-scope='widget']") ||
+             document.getElementById("widget-extras");
   if (!host) return;
   var box = document.createElement("section");
-  box.id = "extras-vida";
+  box.id = "extras-vida"; box.className = "set-section ev-panel"; box.dataset.scope = "widget";
   box.innerHTML =
-    "<h3>Vida diária</h3>" +
+    "<div class='set-title'>Vida diária e aprendizagem</div><p class='ev-help'>Comportamento do mascote e do widget, num só lugar.</p>" +
     "<div class='ev-grid'>" +
-    "<button type='button' id='ev-hold'>🎙 Segurar para falar</button>" +
-    "<button type='button' id='ev-retorno'>↩ Retorno de ausência</button>" +
-    "<button type='button' id='ev-reuniao'>🤫 Modo reunião</button>" +
-    "<button type='button' id='ev-clipboard'>📋 Clipboard inteligente</button>" +
-    "<button type='button' id='ev-dormir'>🌙 Dormir / resumo do dia</button>" +
-    "<button type='button' id='ev-contexto'>👀 Reagir ao contexto</button>" +
+    "<button type='button' id='ev-hold'>Segurar para falar</button>" +
+    "<button type='button' id='ev-retorno'>Retorno de ausência</button>" +
+    "<button type='button' id='ev-reuniao'>Modo reunião</button>" +
+    "<button type='button' id='ev-clipboard'>Clipboard inteligente</button>" +
+    "<button type='button' id='ev-dormir'>Dormir / resumo do dia</button>" +
+    "<button type='button' id='ev-contexto'>Reagir ao contexto</button>" +
     "</div>" +
     "<label>Personalidade <select id='ev-personalidade'>" +
     ["equilibrada","direta","calorosa","engracada","formal","coach"]
@@ -48,11 +48,11 @@
       if (d.status !== "ok") { show("Backend offline."); return; }
       box.querySelector("#ev-personalidade").value = d.personalidade;
       box.querySelector("#ev-reuniao").textContent =
-        d.reuniao.ativo ? "🤫 Reunião ligada (toque p/ desligar)"
-                        : "🤫 Modo reunião";
+        d.reuniao.ativo ? "Reunião ligada (toque para desligar)"
+                        : "Modo reunião";
       box.querySelector("#ev-clipboard").textContent =
-        d.clipboard_ativo ? "📋 Clipboard ligado (" + d.clipboard_total + ")"
-                          : "📋 Clipboard inteligente";
+        d.clipboard_ativo ? "Clipboard ligado (" + d.clipboard_total + ")"
+                          : "Clipboard inteligente";
       var ligado = !!(d.aprendizagem && d.aprendizagem.consentimento);
       box.querySelector("#ev-consentimento").textContent =
         "Consentimento: " + (ligado
@@ -105,13 +105,13 @@
       show("Ouvindo: " + transcript);
     };
     recognition.start();
-    hold.textContent = "🎙 Ouvindo… solte para enviar";
+    hold.textContent = "Ouvindo… solte para enviar";
   });
   ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
     hold.addEventListener(ev, function () {
       if (!recognition) return;
       recognition.stop(); recognition = null;
-      hold.textContent = "🎙 Segurar para falar";
+      hold.textContent = "Segurar para falar";
       var text = transcript.trim();
       if (!text) { show("Nada ouvido."); return; }
       var input = document.getElementById("message-input") ||

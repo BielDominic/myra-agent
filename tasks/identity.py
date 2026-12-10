@@ -259,6 +259,11 @@ def system_prompt(lang="pt-BR", surface="chat") -> str:
         )
         if voice:
             base += " This is a real-time voice call: keep replies short, natural and speakable, no markdown."
+        try:
+            from tasks.user_data import personalization_prompt
+            extra = personalization_prompt("en")
+            if extra: base += " " + extra
+        except Exception: pass
         return base
     base = (
         "Você é a Myra, uma agente pessoal local-first que roda no computador do próprio "
@@ -280,6 +285,11 @@ def system_prompt(lang="pt-BR", surface="chat") -> str:
     if voice:
         base += (" Esta é uma chamada de voz em tempo real: respostas curtas, naturais e "
                  "faláveis, sem markdown.")
+    try:
+        from tasks.user_data import personalization_prompt
+        extra = personalization_prompt("pt-BR")
+        if extra: base += " " + extra
+    except Exception: pass
     return base
 
 
@@ -306,6 +316,39 @@ _MODEL = re.compile(
     r"\b(qual (modelo|llm) voce (usa|e)|voce e (o|um) (gpt|chatgpt|llama|qwen)|"
     r"what model are you|which model do you use|are you (chatgpt|gpt|llama|qwen))\b")
 
+
+_USER_WHO = re.compile(r"\b(quem sou eu|o que voce sabe sobre mim|o que sabe de mim|meu nome|quantos anos eu tenho|minha idade|who am i|what do you know about me|my name|how old am i)\b")
+def user_profile_answer(text, lang=None):
+    """Nome/idade/memórias locais: nunca 'não tenho informações' se há perfil."""
+    if not _USER_WHO.search(_norm(text)):
+        return None
+    lang = normalize_lang(lang) if lang else detect_language(text)
+    en = lang == "en"
+    try:
+        from tasks.user_data import profile
+        prof = profile()
+    except Exception:
+        prof = {}
+    name, age = prof.get("user_name"), prof.get("user_age")
+    memories = []
+    try:
+        from tasks import structured_memory
+        memories = structured_memory.search("", limit=5)
+    except Exception:
+        pass
+    if not name and not memories:
+        return ("I don't have your name saved yet. Tell me what to call you and your age in setup or Settings > Profile, and I'll remember locally."
+                if en else "Ainda não tenho seu nome salvo. Diga como quer ser chamado e sua idade no setup ou em Configurações > Perfil, e eu guardo localmente.")
+    parts = []
+    if name:
+        parts.append(f"You're {name}" + (f", {age} years old" if age else "") + "." if en
+                     else f"Você é {name}" + (f", {age} anos" if age else "") + ".")
+    if memories:
+        items = "; ".join(f"{m['title']}: {m['content']}" for m in memories)
+        parts.append(("Saved locally: " if en else "Salvo localmente: ") + items)
+    parts.append("You can view, correct or erase this in Settings." if en
+                 else "Você pode ver, corrigir ou apagar isso nas Configurações.")
+    return " ".join(parts)
 
 def identity_answer(text, lang=None):
     """Resposta determinística para perguntas de identidade, ou None.

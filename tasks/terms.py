@@ -16,7 +16,83 @@ from tasks.identity import CAPABILITY_REGISTRY, normalize_lang
 from tasks.user_data import data_dir
 from tasks.version import VERSION
 
-TERMS_VERSION = "1.0"
+TERMS_VERSION = "2.0"
+
+OWNERSHIP_EN = """MYRA — FOUNDER, DEVELOPER & INTELLECTUAL PROPERTY OWNERSHIP
+
+Founder, Original Developer & Intellectual Property Rights Holder
+
+GABRIEL ENRIQUE S.C.
+
+GABRIEL ENRIQUE S.C. is identified as the founder and original developer of the MYRA project and claims ownership of the intellectual property rights in the original work created by him for the MYRA platform, subject to applicable law, third-party rights, contributor agreements and valid open-source licences.
+
+The MYRA project includes, but is not limited to:
+* Software architecture and original system design.
+* Original source code and software components.
+* MYRA Desktop and associated interfaces.
+* Original AI agent implementations and workflows.
+* Original automation systems and integrations.
+* Original documentation and technical materials.
+* Original branding, visual identity and product concepts.
+* Subsequent original developments and improvements created by or legally assigned to the rights holder.
+
+No person or entity is authorised to reproduce, distribute, commercially exploit, claim ownership of, or otherwise use protected MYRA intellectual property without the appropriate authorisation or licence.
+
+All rights are reserved to the extent permitted by applicable law.
+
+Founder: GABRIEL ENRIQUE S.C.
+Role: Founder, Original Developer & Intellectual Property Rights Holder
+Project: MYRA
+Copyright notice: © 2026 GABRIEL ENRIQUE S.C. — All rights reserved, subject to applicable third-party licences and rights."""
+
+OWNERSHIP_PT = """MYRA — FUNDADOR, DESENVOLVEDOR E TITULARIDADE DA PROPRIEDADE INTELECTUAL
+
+Fundador, Desenvolvedor Original e Titular dos Direitos de Propriedade Intelectual
+
+GABRIEL ENRIQUE S.C.
+
+GABRIEL ENRIQUE S.C. é identificado como o fundador e desenvolvedor original do projeto MYRA e reivindica a titularidade dos direitos de propriedade intelectual sobre a obra original criada por ele para a plataforma MYRA, observados a legislação aplicável, os direitos de terceiros, os acordos com colaboradores e as licenças válidas de código aberto.
+
+O projeto MYRA inclui, entre outros:
+* Arquitetura de software e design original do sistema.
+* Código-fonte original e componentes de software.
+* MYRA Desktop e interfaces associadas.
+* Implementações e fluxos originais do agente de IA.
+* Sistemas e integrações originais de automação.
+* Documentação original e materiais técnicos.
+* Marca original, identidade visual e conceitos do produto.
+* Desenvolvimentos e melhorias originais posteriores criados pelo titular dos direitos ou legalmente cedidos a ele.
+
+Nenhuma pessoa ou entidade está autorizada a reproduzir, distribuir, explorar comercialmente, reivindicar a titularidade ou utilizar de outra forma a propriedade intelectual protegida da MYRA sem a autorização ou licença adequada.
+
+Todos os direitos são reservados na medida permitida pela legislação aplicável.
+
+Fundador: GABRIEL ENRIQUE S.C.
+Função: Fundador, Desenvolvedor Original e Titular dos Direitos de Propriedade Intelectual
+Projeto: MYRA
+Aviso de direitos autorais: © 2026 GABRIEL ENRIQUE S.C. — Todos os direitos reservados, observadas as licenças e os direitos aplicáveis de terceiros."""
+
+CONSENTS = [
+    {"id": "terms", "required": True,
+     "pt": "Li e aceito os Termos de Uso desta versão.",
+     "en": "I have read and accept this version of the Terms of Use."},
+    {"id": "ownership", "required": True,
+     "pt": "Reconheço o aviso de fundação, desenvolvimento e titularidade da propriedade intelectual da MYRA acima.",
+     "en": "I acknowledge the MYRA founder, development and intellectual-property ownership notice above."},
+    {"id": "local_data", "required": True,
+     "pt": "Entendo que meus dados ficam neste computador por padrão e que conectores/modelos externos só são usados se eu os ativar.",
+     "en": "I understand my data stays on this computer by default and external connectors/models are only used if I enable them."},
+    {"id": "responsibility", "required": True,
+     "pt": "Entendo que devo revisar e aprovar ações sensíveis e que sou responsável pelo uso da Myra nas minhas contas e neste computador.",
+     "en": "I understand I must review and approve sensitive actions and that I am responsible for using Myra with my accounts and on this computer."},
+    {"id": "learning", "required": False,
+     "pt": "Opcional: permitir aprendizagem local de preferências para personalizar a Myra. Posso desligar e apagar depois.",
+     "en": "Optional: allow local preference learning to personalize Myra. I can turn it off and erase it later."},
+    {"id": "diagnostics", "required": False,
+     "pt": "Opcional: permitir preparar diagnósticos de suporte. Nada é enviado sem minha confirmação.",
+     "en": "Optional: allow preparing support diagnostics. Nothing is sent without my confirmation."},
+]
+
 
 _SECTIONS = [
     ("1. O que é a Myra",
@@ -192,6 +268,9 @@ def terms(lang="pt-BR") -> dict:
         "app_version": VERSION,
         "titulo": "Terms of Use and Consent" if en else
                   "Termos de Uso e Consentimento",
+        "ownership": OWNERSHIP_EN if en else OWNERSHIP_PT,
+        "consents": [{"id": c["id"], "required": c["required"],
+                      "label": c["en" if en else "pt"]} for c in CONSENTS],
         "secoes": [{"titulo": s[2] if en else s[0],
                     "texto": s[3] if en else s[1]} for s in _SECTIONS],
     }
@@ -226,17 +305,27 @@ def consent_status() -> dict:
         "accepted_at": state.get("accepted_at"),
         "needs_acceptance": state.get("accepted_terms_version") != TERMS_VERSION,
         "seen_app_version": state.get("seen_app_version"),
+        "accepted_language": state.get("accepted_language"),
+        "consents": state.get("consents") or {},
     }
 
 
-def accept_terms(version: str) -> dict:
+def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
+    en = normalize_lang(lang) == "en"
     if str(version) != TERMS_VERSION:
-        return {"status": "erro",
+        return {"status": "erro", "result": "Outdated terms version. Reload and read the current version." if en else "Versão dos termos desatualizada. Recarregue e leia a versão atual.",
                 "erro_pt": "Versão dos termos desatualizada. Recarregue e leia a versão atual.",
                 "erro_en": "Outdated terms version. Reload and read the current version."}
+    given = consents if isinstance(consents, dict) else {}
+    missing = [c["id"] for c in CONSENTS if c["required"] and given.get(c["id"]) is not True]
+    if missing:
+        return {"status": "erro", "missing_consents": missing,
+                "result": "Mark every required consent to continue." if en else "Marque todos os consentimentos obrigatórios para continuar."}
     state = _read_state()
     state["accepted_terms_version"] = TERMS_VERSION
     state["accepted_at"] = time.time()
+    state["accepted_language"] = "en" if en else "pt-BR"
+    state["consents"] = {c["id"]: bool(given.get(c["id"])) for c in CONSENTS}
     state["seen_app_version"] = VERSION
     _write_state(state)
     return {"status": "ok", **consent_status()}

@@ -29,6 +29,7 @@
   let donoAtual = '';       // 'widget' | 'plataforma' | 'backend'
   let faixaAtual = null;
   let clipeAberto = false;
+  let playerOculto = localStorage.getItem('myra-music-player-hidden')==='1';
   let fila = [], filaIndice = -1; // resultados p/ anterior/próxima local
   const rotuloFaixa = box.querySelector('.music-track-label');
   const tituloFaixa = box.querySelector('.music-track-title');
@@ -40,8 +41,11 @@
   const pintarVisibilidadeCompacto = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
     const tocando = document.body.dataset.musicPlaying === 'on';
-    const visivel = tem && (compactoModo === 'sempre' ||
+    const visivel = tem && !playerOculto && (compactoModo === 'sempre' ||
       (compactoModo === 'tocando' && tocando));
+    document.body.dataset.musicPlayerHidden = playerOculto ? 'on' : 'off';
+    const mostrar=document.getElementById('music-show-player');
+    if(mostrar) mostrar.hidden=!(playerOculto&&tem);
     document.body.dataset.musicPlayerVisible = visivel ? 'on' : 'off';
     document.body.dataset.musicCompactMode = compactoModo;
     if (selectCompacto) selectCompacto.value = compactoModo;
@@ -137,6 +141,9 @@
   const expandir = (on) => {
     clipeAberto = !!on;
     document.body.dataset.musicOpen = on ? 'on' : 'off';
+    document.body.dataset.musicClip = on && tocandoFonte==='youtube' && frame.src ? 'on':'off';
+    const wrap=box.querySelector('.music-clip-wrap');
+    if(wrap) wrap.hidden=!(on&&tocandoFonte==='youtube'&&frame.src);
     window.dispatchEvent(new CustomEvent('myra-music-open',
       { detail: { open: !!on } }));
   };
@@ -329,7 +336,8 @@
   }));
   if (select) select.addEventListener('change', () =>
     definirPredominante(select.value, true));
-  box.addEventListener('click', (ev) => {
+  document.addEventListener('click', (ev) => {
+    if(!box.contains(ev.target)&&ev.target.closest?.('#music-show-player')==null)return;
     // closest: clique no SVG do olho (ou no titulo/marquee) cai no
     // filho, nao no botao — sem isto esconder player nao funcionava.
     const botao = ev.target.closest && ev.target.closest('[data-music]');
@@ -346,18 +354,19 @@
       setTimeout(() => input.focus(), 60);
       return;
     }
-    if (acao === 'fechar') { expandir(false); return; }
-    if (acao === 'esconder-compacto') {
-      // Só mascote+engrenagem no compacto; a música NÃO para.
-      definirCompactoModo('nunca');
-      state.textContent = 'Player escondido no compacto — só o mascote. ' +
-        'Reative em Configurações do widget > Música ou no player expandido.';
+    if (acao === 'fechar' || acao === 'fechar-clipe') { expandir(false); return; }
+    if (acao === 'ocultar-player') {
+      playerOculto=true;localStorage.setItem('myra-music-player-hidden','1');
+      expandir(false);pintarVisibilidadeCompacto();
+      document.body.dataset.compact='on';localStorage.setItem('myra-compact','on');
+      if(window.myraSetCompact)window.myraSetCompact(true);
+      state.textContent='Player oculto — música continua. Use Mostrar player para voltar.';
       return;
     }
-    if (acao === 'mostrar-compacto') {
-      definirCompactoModo('sempre');
-      state.textContent = 'Player volta a aparecer no compacto.';
-      return;
+    if (acao === 'mostrar-player' || acao === 'mostrar-compacto') {
+      playerOculto=false;localStorage.removeItem('myra-music-player-hidden');
+      definirCompactoModo('sempre');pintarVisibilidadeCompacto();
+      state.textContent='Player visível.';return;
     }
     if (acao === 'encerrar') {
       if (donoAtual && donoAtual !== 'widget' && tocandoFonte !== 'spotify') {
@@ -368,7 +377,7 @@
       if (tocandoFonte === 'spotify') controleSpotify('pause');
       audio.pause(); audio.removeAttribute('src');
       frame.hidden = true; frame.removeAttribute('src');
-      faixaAtual = null; fila = []; filaIndice = -1; donoAtual = '';
+      faixaAtual = null; fila = []; filaIndice = -1; donoAtual = ''; playerOculto=false;localStorage.removeItem('myra-music-player-hidden');
       setPlaying(false); expandir(false); pintarFaixa();
       api('/music/state', { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -388,6 +397,7 @@
         state.textContent = 'Abrindo o clipe na plataforma…';
         return;
       }
+      if(acao==='assistir'&&!(tocandoFonte==='youtube'&&frame.src)){state.textContent='Clipe disponível quando uma faixa do YouTube estiver tocando.';return;}
       document.body.dataset.compact = 'off';
       localStorage.setItem('myra-compact', 'off');
       clipeAberto = true;

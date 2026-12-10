@@ -206,10 +206,8 @@ def aprender_comportamento(titulo: str, conteudo: str) -> dict:
 
 def corrigir_comportamento(memory_id, titulo: str, conteudo: str) -> dict:
     from tasks import learning
-    learning.esquecer(memory_id)
-    return learning.aprender(titulo, conteudo,
-                             fonte="comportamento-diario-corrigido",
-                             confianca=1.0)
+    return learning.corrigir(memory_id, titulo, conteudo,
+                             fonte="comportamento-diario-corrigido")
 
 
 def esquecer_comportamento(memory_id) -> dict:

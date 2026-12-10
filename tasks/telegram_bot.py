@@ -17,6 +17,8 @@ import requests
 
 from tasks.local_auth import auth_headers
 from tasks import identity as _identity
+from tasks import conversation_context as _conv_ctx
+from tasks import structured_memory as _structured_memory
 
 
 DEFAULT_AGENT_URL = "http://127.0.0.1:8000"
@@ -45,7 +47,7 @@ for _new, _old in ((CHAT_MODEL_STATE_FILE, _LEGACY_FILES["telegram_chat_model"])
     except OSError:
         pass
 MAX_MESSAGE_LENGTH = 3900
-MAX_CHAT_HISTORY_TURNS = 12
+MAX_CHAT_HISTORY_TURNS = 96
 MAX_TASK_LENGTH = 1200
 FAST_CHAT_MODEL = "qwen2.5:3b-instruct-q5_K_M"
 MAX_CHAT_TOKENS = 350
@@ -451,8 +453,15 @@ class TelegramBot:
                 self._first_user_message[key] = clean_text.strip()[:MAX_MESSAGE_LENGTH]
                 self._persist_first_user_messages_locked()
 
-            transcript = []
-            for turn in history[-12:]:
+            _summary, _recent = _conv_ctx.compact(history, after=24, keep=12)
+            try:
+                _memories = _structured_memory.context_for(clean_text, limit=3)
+            except Exception:
+                _memories = []
+            _ctx = "\n".join(m["content"] for m in _conv_ctx.context_messages(
+                _summary, _memories, _identity.detect_language(clean_text)))
+            transcript = ([_ctx] if _ctx else [])
+            for turn in _recent:
                 role = "Usuário" if turn["role"] == "user" else "MYRA"
                 transcript.append(f"{role}: {turn['content']}")
             transcript.append(f"Usuário: {clean_text}")

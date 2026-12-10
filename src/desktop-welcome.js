@@ -58,11 +58,7 @@
     }
     const fechar = async (aceitar) => {
       try {
-        if (aceitar && data.needs_acceptance) {
-          await fetchApi('/terms/accept', { method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ version: data.terms_version }) });
-        } else if (!data.needs_acceptance) {
+        if (!data.needs_acceptance) {
           await fetchApi('/welcome/popup/seen', { method: 'POST',
             headers: { 'Content-Type': 'application/json' }, body: '{}' });
         }

@@ -201,7 +201,7 @@
     $("btn-welcome-accept")?.addEventListener("click", async function () {
       try {
         if (welcomeData && welcomeData.needs_acceptance) {
-          await post("/terms/accept", { version: welcomeData.terms_version });
+          setStatus("welcome-popup-status", "error", L("Aceite os termos com os consentimentos na plataforma grande.", "Accept the terms with the consents in the main platform.")); return;
         } else {
           await post("/welcome/popup/seen", {});
         }

@@ -136,7 +136,7 @@ class TestCleanInstall(unittest.TestCase):
                 self.assertFalse(status["completed"])
                 self.assertEqual(user_data.load_settings(), {})
                 done = user_data.complete_onboarding(
-                    {"skip": True, "language": "en", "api_key": "should-not-save"})
+                    {"skip": True, "language": "en", "user_name": "Alex", "user_age": 30, "api_key": "should-not-save"})
                 self.assertTrue(done["completed"] and done["skipped"])
                 self.assertEqual(done["language"], "en")
                 self.assertNotIn("api_key", user_data.load_settings())
