@@ -141,7 +141,8 @@ $logBackend = Join-Path $logDir "backend.log"
 # copia do pythonw do venv como MyraBackend.exe, refrescada a cada update.
 $backendExe = Join-Path (Split-Path $python -Parent) "MyraBackend.exe"
 $pythonw = Join-Path (Split-Path $python -Parent) "pythonw.exe"
-if (Test-Path $pythonw) { Copy-Item $pythonw $backendExe -Force } else { Falha "pythonw.exe nao encontrado: sem ele o backend abriria um terminal visivel." }
+if ((Test-Path $pythonw) -and -not (Test-Path $backendExe)) { Copy-Item $pythonw $backendExe -Force }
+if (Test-Path $backendExe) { & $pythonw (Join-Path $Root "scripts\embed_icon.py") $backendExe (Join-Path $Root "src-tauri\icons\icon.ico") | Out-Null } else { Falha "pythonw.exe nao encontrado: sem ele o backend abriria um terminal visivel." }
 Start-Process $backendExe -ArgumentList "agent.py" -WorkingDirectory $root `
     -WindowStyle Hidden -RedirectStandardOutput $logBackend `
     -RedirectStandardError (Join-Path $logDir "backend-erro.log")
