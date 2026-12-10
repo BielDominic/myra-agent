@@ -12,6 +12,11 @@
   }
   function L(pt, en) { return lang() === "en" ? en : pt; }
   async function api(path, options) {
+    options = options || {};
+    if (!options.signal && window.AbortSignal && AbortSignal.timeout) {
+      options.signal = AbortSignal.timeout(options.timeoutMs || 30000);
+    }
+    delete options.timeoutMs;
     var response;
     if (window.myraAuthFetch) response = await window.myraAuthFetch(API + path, options || {});
     else response = await fetch(API + path, options || {});
@@ -53,7 +58,7 @@
     switch (data.state) {
       case "update_available": return latestLabel(data);
       case "applied": return L("Atualização aplicada — reinicie a Myra", "Update applied — restart Myra");
-      case "error": return L("Não foi possível atualizar (revertido)", "Update failed (rolled back)");
+      case "error": return data.message || L("Não foi possível atualizar (revertido) — toque em Tentar de novo", "Update failed (rolled back) — tap Try again");
       case "unavailable": return data.message || L("Não consegui consultar o GitHub", "Could not reach GitHub");
       case "no_release": return L("Nenhuma versão publicada encontrada", "No published version found");
       case "not_configured": return L("Atualização não configurada", "Updates not configured");
@@ -74,8 +79,12 @@
       var reiniciar = last && (last.state === "applied" || last.restart_required);
       h.apply.textContent = reiniciar
         ? L("Reiniciar agora", "Restart now")
-        : L("Atualizar agora", "Update now");
-      h.apply.hidden = !(last && (last.update_available || reiniciar)) || !!busy;
+        : (last && last.state === "error")
+          ? L("Tentar de novo", "Try again")
+          : L("Atualizar agora", "Update now");
+      // Erro nunca deixa o botão morto: retry sempre visível/ativo.
+      h.apply.hidden = !(last && (last.update_available || reiniciar ||
+                                  last.state === "error")) || !!busy;
       h.apply.disabled = !!busy;
     });
   }
@@ -157,10 +166,20 @@
       "Download and apply the update now? Your data, settings and keys are preserved; if it fails, Myra rolls back and stays on the current version."))) return;
     busy = "applying"; render();
     var poll = setInterval(refresh, 1500);
-    try { last = await post("/update/apply", { confirm: true }); }
-    catch (_) { last = Object.assign({}, last || {}, { state: "error" }); }
-    clearInterval(poll);
-    busy = false; render();
+    try { last = await api("/update/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: true }), timeoutMs: 600000 }); }
+    catch (err) {
+      // Backend pode ter reiniciado no meio: confirma pelo status real
+      // antes de declarar erro; botão nunca fica desativado.
+      try { last = remember(await api("/update/status")); } catch (_) {}
+      if (!last || (last.state !== "applied" && !last.restart_required)) {
+        last = Object.assign({}, last || {}, { state: "error", update_available: true,
+          message: L("Não foi possível atualizar (" + err.message + "). Toque em Tentar de novo.",
+                     "Update failed (" + err.message + "). Tap Try again.") });
+      }
+    } finally {
+      clearInterval(poll);
+      busy = false; render();
+    }
   }
   function build(host) {
     host.textContent = "";

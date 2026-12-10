@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.26.35 — Botão de atualização ponta a ponta
+
+- Causa do "não foi possível atualizar (revertido)": ícones gerados/
+  Cargo.lock sujavam arquivos rastreados e o updater abortava. Agora
+  preserva alterações locais em stash nomeado + patch e aplica.
+- Divergiu/sem git: cai para o zip oficial com backup/rollback.
+- Erro mostra o motivo real e botão "Tentar de novo" sempre ativo;
+  timeout e confirmação pelo status se o backend reiniciar no meio.
+- 8 extras: segurar para falar, retorno de ausência, modo reunião,
+  clipboard inteligente (opt-in, desligar apaga), dormir/resumo do
+  dia, reagir ao contexto, personalidade e posição por tela.
+- Aprendizagem de comportamento diário com consentimento visível,
+  corrigir/esquecer por item, no widget e na plataforma.
+- Ícone Python na barra de tarefas: scripts não recopiam mais o
+  pythonw por cima do ícone oficial embutido no MyraBackend.exe.
+
 ## 0.26.34 — Compacto só mascote, balão, histórico e cards sincronizados
 
 - Compacto sem player: só o mascote (corpo mostra o estado); hover

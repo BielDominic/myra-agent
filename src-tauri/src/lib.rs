@@ -289,24 +289,23 @@ fn ensure_backend() -> Result<bool, String> {
         let myra_backend = venv_py.with_file_name("MyraBackend.exe");
         // Só copia se faltar/estiver velho: recopiar sempre trazia de
         // volta o ícone embutido do Python por cima do oficial.
-        let precisa_copiar = match (std::fs::metadata(&myra_backend),
-                                    std::fs::metadata(&venv_py)) {
-            (Ok(a), Ok(b)) => a.len() != b.len(),
-            _ => true,
-        };
-        if precisa_copiar {
+        // Só copia se faltar: o tamanho muda ao embutir o ícone, e
+        // comparar tamanhos recopiar pythonw (ícone Python) por cima
+        // do oficial a cada arranque.
+        if !myra_backend.exists() {
             let _ = std::fs::copy(&venv_py, &myra_backend);
-            // Embute o ícone oficial M no MyraBackend.exe.
-            let ico = root.join("src-tauri/icons/icon.ico");
-            let script = root.join("scripts/embed_icon.py");
-            if ico.exists() && script.exists() {
-                let mut c = std::process::Command::new(&venv_py);
-                c.args([script.to_string_lossy().as_ref(),
-                        myra_backend.to_string_lossy().as_ref(),
-                        ico.to_string_lossy().as_ref()]);
-                hide_console(&mut c);
-                let _ = c.status();
-            }
+        }
+        // Embute/repara o ícone oficial antes de arrancar (backend
+        // parado aqui; se falhar, tenta no próximo arranque).
+        let ico = root.join("src-tauri/icons/icon.ico");
+        let script = root.join("scripts/embed_icon.py");
+        if myra_backend.exists() && ico.exists() && script.exists() {
+            let mut c = std::process::Command::new(&venv_py);
+            c.args([script.to_string_lossy().as_ref(),
+                    myra_backend.to_string_lossy().as_ref(),
+                    ico.to_string_lossy().as_ref()]);
+            hide_console(&mut c);
+            let _ = c.status();
         }
         if myra_backend.exists() { myra_backend } else { venv_py }
     } else if venv_py.exists() { venv_py } else if venv_py2.exists() { venv_py2 }

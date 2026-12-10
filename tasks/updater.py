@@ -338,6 +338,66 @@ def _apply_zip(zip_path: Path, root: Path) -> None:
     shutil.rmtree(staging, ignore_errors=True)
 
 
+def _git(root, *args, timeout=60):
+    return subprocess.run(["git", "-C", str(root), *args],
+                          capture_output=True, text=True, timeout=timeout)
+
+
+def _preserve_dirty(root: Path):
+    """Alterações locais rastreadas (ícones gerados, Cargo.lock, ajustes
+    do outro agente) NÃO podem bloquear a atualização — era a causa do
+    "não foi possível atualizar (revertido)" na 0.26.24: a árvore do
+    Windows está sempre suja depois de compilar/gerar ícones.
+    Salva patch + stash nomeado (nada é apagado) e limpa p/ o ff."""
+    estado = _git(root, "status", "--porcelain", "--untracked-files=no",
+                  timeout=30)
+    if estado.returncode != 0:
+        raise RuntimeError("não consegui verificar o estado do "
+                           "repositório local; nada foi aplicado")
+    if not estado.stdout.strip():
+        return None
+    nome = "myra-update-backup-" + time.strftime("%Y%m%d-%H%M%S")
+    patch = data_dir() / (nome + ".patch")
+    try:
+        patch.parent.mkdir(parents=True, exist_ok=True)
+        diff = subprocess.run(["git", "-C", str(root), "diff", "--binary",
+                               "HEAD"], capture_output=True, timeout=60)
+        patch.write_bytes(diff.stdout or b"")
+    except OSError:
+        patch = None
+    stash = _git(root, "stash", "push", "-m", nome, timeout=120)
+    if stash.returncode != 0:
+        raise RuntimeError("não consegui preservar as alterações locais "
+                           "antes de atualizar; nada foi aplicado: " +
+                           (stash.stderr or "")[:200])
+    return {"stash": nome, "patch": str(patch) if patch else None,
+            "files": [l[3:] for l in estado.stdout.splitlines()]}
+
+
+def _installed_version(root: Path):
+    try:
+        text = (root / "tasks" / "version.py").read_text(encoding="utf-8")
+    except OSError:
+        return None
+    m = re.search(r'^VERSION\s*=\s*["\']([^"\']+)["\']', text, re.M)
+    return m.group(1) if m else None
+
+
+def _apply_zip_url(url, root, download, info):
+    dest = data_dir() / "update-download.zip"
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    (download or _download)(url, dest)
+    _save_state({**info, "state": "applying", "progress": 60,
+                 "message": "Pacote baixado; fazendo backup e aplicando…"})
+    backup = _backup_code(root)
+    try:
+        _apply_zip(dest, root)
+    except Exception:
+        _restore_code(root, backup)
+        raise
+    return backup
+
+
 def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = None,
           runner=None) -> dict:
     if confirm is not True:
@@ -369,23 +429,9 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
         elif latest["kind"] == "branch":
             run = runner or (lambda cmd: subprocess.run(
                 cmd, capture_output=True, text=True, timeout=600))
-            # Rollback usa reset --hard: com alterações locais rastreadas
-            # ele as apagaria se o merge falhasse. Árvore suja aborta
-            # antes, sem tocar em nada (untracked não é apagado pelo
-            # reset e não bloqueia).
-            estado = subprocess.run(
-                ["git", "-C", str(root), "status", "--porcelain",
-                 "--untracked-files=no"],
-                capture_output=True, text=True, timeout=30)
-            if estado.returncode != 0:
-                raise RuntimeError("não consegui verificar o estado do "
-                                   "repositório local; nada foi aplicado")
-            if estado.stdout.strip():
-                raise RuntimeError(
-                    "há alterações locais não commitadas no código da "
-                    "Myra; atualização pela branch abortada sem tocar "
-                    "nos seus arquivos (faça commit ou stash e tente "
-                    "de novo)")
+            preserved = _preserve_dirty(root)
+            if preserved:
+                info = {**info, "preserved_local_changes": preserved}
             before = _local_commit(root)
             fetched = run(["git", "-C", str(root), "fetch", "origin", latest["branch"]])
             if getattr(fetched, "returncode", 1) != 0:
@@ -393,17 +439,26 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
                                f"https://github.com/{_repo()}.git",
                                latest["branch"] + ":refs/remotes/origin/" + latest["branch"]])
             if getattr(fetched, "returncode", 1) != 0:
-                raise RuntimeError("não consegui baixar a atualização do GitHub; "
-                                   "verifique a internet e tente de novo")
-            _save_state({**info, "state": "applying", "progress": 60,
-                         "message": "Aplicando commits (fast-forward)…"})
-            pulled = run(["git", "-C", str(root), "merge", "--ff-only",
-                          f"origin/{latest['branch']}"])
-            if getattr(pulled, "returncode", 1) != 0:
-                if before:
-                    run(["git", "-C", str(root), "reset", "--hard", before])
-                raise RuntimeError("merge fast-forward falhou; rollback feito. " +
-                                   str(getattr(pulled, "stderr", ""))[:300])
+                # Sem git alcançável: zip da branch com backup/rollback.
+                if not latest.get("zipball_url"):
+                    raise RuntimeError("não consegui baixar a atualização do GitHub; "
+                                       "verifique a internet e tente de novo")
+                _apply_zip_url(latest["zipball_url"], root, download, info)
+            else:
+                _save_state({**info, "state": "applying", "progress": 60,
+                             "message": "Aplicando commits (fast-forward)…"})
+                pulled = run(["git", "-C", str(root), "merge", "--ff-only",
+                              f"origin/{latest['branch']}"])
+                if getattr(pulled, "returncode", 1) != 0:
+                    # Divergiu (commits locais): não desiste — aplica o
+                    # zip oficial por cima com backup/rollback. O
+                    # histórico local continua no .git/stash preservado.
+                    if before:
+                        run(["git", "-C", str(root), "reset", "--hard", before])
+                    if not latest.get("zipball_url"):
+                        raise RuntimeError("merge fast-forward falhou; rollback feito. " +
+                                           str(getattr(pulled, "stderr", ""))[:300])
+                    _apply_zip_url(latest["zipball_url"], root, download, info)
         else:
             assets = [a for a in latest.get("assets") or []
                       if str(a.get("name") or "").endswith(".zip") and a.get("url")]
@@ -426,13 +481,31 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
                 raise
     except Exception as exc:
         return _save_state({**info, "state": "error", "progress": None,
+                            "update_available": True,
                             "message": f"Atualização falhou e foi revertida: {exc}"})
+    # Prova ponta a ponta: a versão no disco tem de ser a nova. Se não
+    # for, é erro honesto (não "aplicado" falso) e o botão volta a
+    # oferecer tentar de novo.
+    esperada = (info.get("latest") or {}).get("version")
+    instalada = _installed_version(root)
+    if esperada and instalada and _version_tuple(instalada) < _version_tuple(esperada):
+        return _save_state({**info, "state": "error", "progress": None,
+                            "update_available": True,
+                            "message": (f"Baixei a atualização mas o disco continua na "
+                                        f"{instalada} (esperado {esperada}). Toque em "
+                                        f"Tentar de novo; se repetir, rode "
+                                        f"ATUALIZAR-E-ABRIR.bat uma vez.")})
     # Identidade após atualizar: regenera ícones oficiais, embute no
     # backend e repara atalhos/AppUserModelID/cache — senão o ícone
     # volta a ser o do Python/genérico depois do update.
     try:
         import sys as _sys
-        subprocess.run([_sys.executable, str(root / "scripts" / "gerar_icones.py")],
+        _py = next((str(c) for c in (root / "venv" / "Scripts" / "pythonw.exe",
+                                     root / ".venv" / "Scripts" / "pythonw.exe",
+                                     root / "venv" / "bin" / "python",
+                                     root / ".venv" / "bin" / "python")
+                    if c.exists()), _sys.executable)
+        subprocess.run([_py, str(root / "scripts" / "gerar_icones.py")],
                        capture_output=True, timeout=120)
         if os.name == "nt":
             subprocess.run(
@@ -445,4 +518,7 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
                         "update_available": False, "restart_required": True,
                         "message": ("Atualização aplicada preservando dados e configurações. "
                                     "Reinicie a Myra (feche e abra o backend/widget) para "
-                                    "usar a nova versão.")})
+                                    "usar a nova versão."
+                                    + (f" Alterações locais preservadas no stash "
+                                       f"{info['preserved_local_changes']['stash']}."
+                                       if info.get("preserved_local_changes") else ""))})

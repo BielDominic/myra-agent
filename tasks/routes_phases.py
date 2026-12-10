@@ -627,3 +627,52 @@ def widget_preferences_save(payload: dict = None):
     return {"status": "ok",
             "widget_autostart": settings.get("widget_autostart", True),
             "mascot": mascot}
+
+
+# --- Extras de vida diária + aprendizagem de comportamento ---
+@router.get("/daily-life/status")
+def daily_life_status():
+    from tasks import daily_life
+    return {"status": "ok", **daily_life.status()}
+
+
+@router.post("/daily-life/{acao}")
+def daily_life_acao(acao: str, payload: dict = None):
+    from tasks import daily_life as dl
+    p = payload or {}
+    try:
+        if acao == "personalidade":
+            result = dl.definir_personalidade(p.get("nome"))
+        elif acao == "reuniao":
+            result = dl.modo_reuniao(bool(p.get("ativo")))
+        elif acao == "clipboard":
+            result = (dl.clipboard_definir(bool(p.get("ativo")))
+                      if "ativo" in p else
+                      dl.clipboard_registrar(p.get("texto", "")))
+        elif acao == "posicao":
+            result = dl.posicao_tela(p.get("tela"), p.get("x"), p.get("y"))
+        elif acao == "retorno":
+            result = dl.retorno_ausencia(p.get("ausente_desde"))
+        elif acao == "dormir":
+            result = dl.dormir_resumo()
+        elif acao == "acordar":
+            result = dl.acordar()
+        elif acao == "contexto":
+            result = dl.reagir_contexto(p.get("contexto", ""))
+        elif acao == "evento":
+            result = dl.registrar_evento(p.get("tipo", "geral"),
+                                         p.get("texto", ""))
+        elif acao == "aprender":
+            result = dl.aprender_comportamento(p.get("titulo"),
+                                               p.get("conteudo"))
+        elif acao == "corrigir":
+            result = dl.corrigir_comportamento(p.get("memory_id"),
+                                               p.get("titulo"),
+                                               p.get("conteudo"))
+        elif acao == "esquecer":
+            result = dl.esquecer_comportamento(p.get("memory_id"))
+        else:
+            raise ValueError("ação desconhecida: " + acao)
+        return {"status": "ok", "result": result}
+    except (ValueError, LookupError, PermissionError) as exc:
+        return _erro(exc)
