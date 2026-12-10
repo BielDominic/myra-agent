@@ -800,7 +800,14 @@
     try{
       const response=await fetch(API+"/confirmation_status",{cache:"no-store",signal:AbortSignal.timeout(2500)});
       if(!response.ok)return;
-      const approval=await response.json();if(!approval.pending)return;
+      const approval=await response.json();
+      const host0=$("messages");
+      if(!approval.pending){
+        // Resolvido no widget: card some da interface também.
+        host0?.querySelectorAll("[data-approval-key]:not([data-approval-complete])")
+          .forEach(card=>card.remove());
+        return;
+      }
       const host=$("messages");if(!host)return;
       const key=String(approval.timestamp||"")+"|"+String(approval.acao||"");
       const existing=host.querySelector(`[data-approval-key="${CSS.escape(key)}"]`);
@@ -824,6 +831,57 @@
       controls.append(approve,cancel);card.append(heading,action,detail,expiry,controls,status);host.append(card);$("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
     }catch(_){}
   }
+  async function refreshPendingCard(){
+    // Card de aprovação/pergunta do hub: mesmo nos dois lados.
+    // Responder aqui ou no widget some dos dois (snapshot é a verdade).
+    try{
+      const r=await fetch(API+"/tasks/snapshot",{cache:"no-store",signal:AbortSignal.timeout(2500)});
+      if(!r.ok)return;
+      const snap=(await r.json()).snapshot||{};
+      const task=(snap.tarefas||[]).find(t=>t.task_id===snap.task_id)||snap;
+      const pending=["aguardando_aprovacao","aguardando_resposta"].includes(task.fase);
+      const host=$("messages");if(!host)return;
+      const existing=host.querySelector("[data-pending-key]");
+      if(!pending){existing?.remove();return}
+      const key=task.task_id+"|"+task.fase;
+      if(existing&&existing.dataset.pendingKey===key)return;
+      existing?.remove();
+      const card=document.createElement("article");
+      card.className="tool-approval-card";card.dataset.pendingKey=key;
+      const heading=document.createElement("strong");
+      heading.textContent=task.fase==="aguardando_aprovacao"?"Ação requer sua aprovação":"A MYRA tem uma pergunta";
+      const detail=document.createElement("p");
+      detail.textContent=task.pergunta||task.objetivo||"A MYRA aguarda você.";
+      const controls=document.createElement("div");controls.className="tool-approval-actions";
+      const status=document.createElement("p");status.className="tool-approval-status";status.setAttribute("role","status");
+      const control=async(acao,extra={})=>{
+        status.textContent="Enviando…";
+        const res=await fetch(API+"/tasks/"+encodeURIComponent(task.task_id)+"/control",
+          {method:"POST",headers:{"Content-Type":"application/json"},
+           body:JSON.stringify({acao,origem:"chat",...extra})});
+        const d=await res.json().catch(()=>({}));
+        if(!res.ok||d.status==="erro")throw new Error(d.result||"Falha ao enviar");
+        card.remove();refreshPendingCard();
+      };
+      if(task.fase==="aguardando_aprovacao"){
+        const approve=document.createElement("button");approve.type="button";approve.className="primary-button";approve.textContent="Aprovar";
+        const reject=document.createElement("button");reject.type="button";reject.className="soft-button";reject.textContent="Recusar";
+        approve.addEventListener("click",()=>control("aprovar").catch(e=>status.textContent=e.message));
+        reject.addEventListener("click",()=>control("recusar").catch(e=>status.textContent=e.message));
+        controls.append(approve,reject);
+      }else{
+        const input=document.createElement("input");input.type="text";input.placeholder="Sua resposta…";input.setAttribute("aria-label","Sua resposta");
+        const send=document.createElement("button");send.type="button";send.className="primary-button";send.textContent="Responder";
+        const submit=()=>{const v=input.value.trim();if(v)control("responder",{resposta:v}).catch(e=>status.textContent=e.message)};
+        send.addEventListener("click",submit);
+        input.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();submit()}});
+        controls.append(input,send);
+      }
+      card.append(heading,detail,controls,status);host.append(card);
+      $("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
+    }catch(_){}
+  }
+  setInterval(()=>{refreshPendingCard();refreshToolApproval()},2000);
   async function waitForTaskCompletion(){
     const started=Date.now();
     while(Date.now()-started<30*60*1000){

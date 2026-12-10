@@ -16,7 +16,7 @@ def test_opcao_e_botao_esconder():
     assert "compactoModo === 'tocando' && tocando" in js
 
 def test_janela_encolhe_sem_player():
-    assert 'musicPlayerVisible === "on" ? "compact-playing" : "compact"' in rd("src/main.js")
+    assert 'musicPlayerVisible === "on" ? "compact-playing"' in rd("src/main.js")
     assert "musicPlayerVisible === 'on'" in rd("src/features.js")
     css = rd("src/style.css")
     assert '[data-music-player-visible="off"] .music-miniplayer{display:none!important}' in css
@@ -58,3 +58,25 @@ def test_conversa_paralela_nao_bloqueia_tarefa():
     assert "const parallel=busy&&!item.taskMode" in js
     assert "parallel_chat:true" in js
     assert "converse aqui, ações vão para a fila" in js
+
+def test_compacto_so_mascote_balao_hover():
+    html, js, css = rd("src/index.html"), rd("src/main.js"), rd("src/style.css")
+    assert 'id="mascot-balloon"' in html
+    assert "setupMascotBalloon" in js and "mouseenter" in js
+    assert "compact-hover" in js and "compact-hover" in rd("src-tauri/src/lib.rs")
+    assert '[data-music-player-visible="off"] #btn-open-settings{display:none}' in css
+    assert "Preciso da sua aprovação" in js
+
+def test_historico_pedidos_expandido():
+    html, js = rd("src/index.html"), rd("src/main.js")
+    assert 'id="request-history"' in html and "Pedidos recentes" in html
+    assert "myra-request-history" in js and "recordRequest(objetivo)" in js
+    assert 'body:not([data-compact="on"]) .request-history{display:block' in rd("src/style.css")
+
+def test_cards_sincronizados_widget_interface():
+    widget, desk = rd("src/execution.js"), rd("src/desktop.js")
+    assert "running-answer-form" in rd("src/index.html")
+    assert '["exec-answer-form", "running-answer-form"]' in widget
+    assert "refreshPendingCard" in desk and "/tasks/snapshot" in desk
+    assert "existing?.remove()" in desk  # some ao resolver no outro lado
+    assert 'control("aprovar")' in desk and 'control("responder"' in desk

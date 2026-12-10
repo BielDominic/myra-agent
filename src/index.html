@@ -39,6 +39,7 @@
             <div class="mascot idle" id="mascot" title="Arraste um arquivo, imagem ou texto para cá"><myra-orb data-state="idle" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb><button id="mascot-notice" type="button" hidden aria-label="Ver aviso"></button></div>
             <span class="label" data-tauri-drag-region>MYRA</span>
             <span class="status-dot"></span>
+            <div id="mascot-balloon" class="mascot-balloon" role="status" hidden><span id="mascot-balloon-text">Myra pronta</span></div>
             <button id="btn-remira" type="button" data-state="off" aria-pressed="false" title="Hey Myra — chamada de voz com a Myra" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
             <button id="btn-quick" title="Funções rápidas" aria-label="Abrir funções rápidas">&#10022;</button>
             <button id="btn-minimize" title="Minimizar (só mascote e engrenagem)" aria-label="Minimizar widget">&#8722;</button>
@@ -50,6 +51,10 @@
                 <button type="submit" aria-label="Enviar pedido">&#8593;</button>
             </form>
             <div id="drop-actions" class="drop-actions" hidden></div>
+            <section id="request-history" class="request-history" aria-label="Pedidos recentes" hidden>
+                <div class="request-history-head"><span>Pedidos recentes</span><button type="button" id="request-history-clear">Limpar</button></div>
+                <ul id="request-history-list"></ul>
+            </section>
             <section id="music-miniplayer" class="music-miniplayer" aria-label="Player de música">
                 <form class="music-row" id="music-search-form">
                     <input type="text" id="music-search-input" placeholder="Buscar música ou artista…" aria-label="Buscar música ou artista" autocomplete="off">
@@ -672,6 +677,10 @@
                 </div>
                 <div id="running-pending" hidden>
                     <p class="exec-question" id="running-question"></p>
+                    <form id="running-answer-form" hidden>
+                        <input id="running-answer" type="text" autocomplete="off" placeholder="Sua resposta…" aria-label="Sua resposta">
+                        <button type="submit">Responder</button>
+                    </form>
                     <div class="exec-controls" id="running-controls"></div>
                 </div>
                 <div class="task-timeline" id="task-timeline" aria-label="Etapas recentes"></div>
