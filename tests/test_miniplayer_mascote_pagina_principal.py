@@ -28,7 +28,9 @@ def test_pagina_principal_uma_marca_so():
     assert "welcome-logo-official" not in h
     assert 'class="avatar"><img' not in h
     # a única logo visível da página é a da sidebar
-    assert h.count('src="assets/myra-logo.svg"') == 1
+    # Identidade oficial: PNG derivado da fonte unica, uma marca so.
+    assert h.count('src="assets/myra-logo.png"') == 1
+    assert 'src="assets/myra-logo.svg"' not in h
     assert "#view-chat .welcome::before{content:none!important" in css
     # hierarquia calma + sugestões discretas + cards sem corte
     assert "#view-chat .suggestion{min-height:0!important" in css

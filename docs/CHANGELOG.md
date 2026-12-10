@@ -20,8 +20,17 @@
 - Clipe vira o player principal: ao abrir, o vídeo escolhido
   ocupa a área principal do widget com um único conjunto de
   controles e o miniplayer some; fechar volta ao miniplayer sem
-  reiniciar. Busca/resultados respeitam a fonte predominante
-  escolhida nas configurações do widget.
+  reiniciar.
+- Música só pelo YouTube por hora (decisão do usuário): abas,
+  conectar e fonte predominante Spotify/Deezer saíram da
+  experiência; busca sempre no YouTube, sem conta. Código e
+  dados/tokens existentes ficam dormentes para reativar depois.
+- Identidade visual definitiva: fonte unica oficial versionada
+  (assets/brand/, imagem enviada por Gabriel + manifesto/hash);
+  gerador central deriva PNG/ICO/ICNS/favicon/logo so dela, sem
+  redesenho; build/update/instalador/CI falham claro se a fonte
+  estiver ausente ou o hash divergir — nunca placeholder, Tauri,
+  Python ou identidade antiga. Mascote continua no widget.
 - Atualização automática (toggle nas Configurações > Geral e no
   rodapé): ligada verifica, baixa, aplica e reinicia sozinha
   preservando dados/configurações/alterações locais, com

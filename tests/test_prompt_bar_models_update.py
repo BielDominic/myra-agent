@@ -67,7 +67,7 @@ class ModelsTest(unittest.TestCase):
             self.assertTrue({"qwen2.5:3b", "llama3.1", "gemma3:4b"} <= names)
 
     def test_plugins_route_exists(self):
-        self.assertIn('@router.get("/plugins")', read("tasks/routes_plugins.py"))
+        self.assertIn('@app.get("/plugins")', read("agent.py"))  # rota unica, sem duplicar no router
 
 
 class UpdaterTest(unittest.TestCase):

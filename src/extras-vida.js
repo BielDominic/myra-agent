@@ -71,8 +71,8 @@
                            (item.conteudo || item.resumo || "");
         var corrigir = document.createElement("button");
         corrigir.type = "button"; corrigir.textContent = "Corrigir";
-        corrigir.addEventListener("click", function () {
-          var novo = window.prompt("Corrigir para:", item.conteudo || "");
+        corrigir.addEventListener("click", async function () {
+          var novo = await window.myraPrompt("Corrigir para:", item.conteudo || "");
           if (!novo) return;
           api("/daily-life/corrigir", { memory_id: item.memory_id || item.id,
             titulo: item.titulo, conteudo: novo }).then(refresh);

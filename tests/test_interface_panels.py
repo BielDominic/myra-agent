@@ -127,7 +127,7 @@ class TestPanelMatrix(unittest.TestCase):
                        "Importar este backup", "Desinstalar", "Baixar o modelo",
                        "concedendo os escopos"):
             self.assertIn(needle, PANELS_JS)
-        self.assertGreaterEqual(PANELS_JS.count("confirm("), 8)
+        self.assertGreaterEqual(PANELS_JS.count("myraConfirm("), 8)  # modal proprio, nunca confirm nativo
 
     def test_screen_context_requires_explicit_confirmation(self):
         self.assertIn('id="screen-confirm"', HTML)

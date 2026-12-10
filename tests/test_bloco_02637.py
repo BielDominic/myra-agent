@@ -46,7 +46,11 @@ def test_perfil_nome_idade_persistencia_e_adequacao():
 
 def test_player_clipe_ocultar_sem_sobreposicao():
     html=rd('src/index.html'); js=rd('src/music.js'); css=rd('src/style.css')
-    assert 'music-player-actions' in html and 'music-clip-wrap' in html
+    # 0.26.38: barra unica de controles; a antiga fileira duplicada
+    # (music-player-actions) foi removida de proposito.
+    assert 'music-player-actions' not in html and 'music-clip-wrap' in html
+    for acao in ('anterior','pause','proxima','assistir','ocultar-player','encerrar'):
+        assert html.count(f'data-music="{acao}"') == 1, acao
     assert 'data-music="ocultar-player"' in html and 'id="music-show-player"' in html
     assert 'Mostrar no compacto' not in html and 'Minimizar compacto' not in html
     assert "playerOculto" in js and "fechar-clipe" in js

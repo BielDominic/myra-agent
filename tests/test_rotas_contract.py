@@ -76,7 +76,7 @@ CHAVES_WIDGET = {
     "target_y", "target_label", "approval_id", "confirmacao",
     "pode_desfazer", "dispensada", "cancelamento_solicitado",
     "pausa_solicitada", "criado_em", "atualizado_em", "revisao",
-    "ultimo_seq", "terminal", "orientacoes", "interrupcoes",
+    "ultimo_seq", "terminal", "orientacoes", "interrupcoes", "conversa",
 }
 
 DIAS_SEMANA = ("segunda", "terca", "quarta", "quinta", "sexta", "sabado", "domingo")
@@ -166,7 +166,7 @@ class BaseRotas(helpers.CasoBase):
         # 2) Credenciais ausentes: email/chat tem de cair no caminho de erro.
         self._env_patch = mock.patch.dict(
             os.environ,
-            {"GMAIL_USER": "", "GMAIL_APP_PASSWORD": "": ""},
+            {"GMAIL_USER": "", "GMAIL_APP_PASSWORD": ""},
         )
         self._env_patch.start()
         self.addCleanup(self._env_patch.stop)

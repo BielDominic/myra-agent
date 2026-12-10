@@ -64,7 +64,7 @@ fi
 if [ "$PRECISA" -eq 1 ]; then
   command -v cargo >/dev/null \
     || falha "cargo (Rust) não encontrado e o widget precisa recompilar. Instale em https://rustup.rs. Sem isso, o binário antigo mostraria a interface VELHA."
-  python3 scripts/gerar_icones.py || true
+  python3 scripts/gerar_icones.py || falha "geracao dos icones oficiais falhou; nao abrir com identidade antiga."
   (cd src-tauri && cargo build) || falha "cargo build falhou; widget antigo NÃO foi aberto."
   [ -x "$WIDGET" ] || falha "build terminou mas $WIDGET não existe."
   echo "  Widget recompilado com a interface atual."

@@ -2,7 +2,7 @@
 # instalacao): area de trabalho, Menu Iniciar e barra de tarefas passam a
 # abrir directamente o executavel GUI actual, com o icone oficial.
 # Uso: powershell -ExecutionPolicy Bypass -File scripts\reparar-atalhos-windows.ps1
-#      [-ExePath C:\computer-agent\src-tauri\target\release\myra-widget.exe]
+#      [-ExePath C:\caminho\do\projeto\src-tauri\target\release\myra-widget.exe]
 #      [-LimparCacheIcones]
 param(
   [string]$ExePath = "",
@@ -103,8 +103,8 @@ foreach ($dir in $places) {
   Get-ChildItem $dir -Filter "*.lnk" -ErrorAction SilentlyContinue | ForEach-Object {
     $lnk = $shell.CreateShortcut($_.FullName)
     $isMyra = ($_.BaseName -match '^(MYRA|Myra)( Desktop)?$') -or
-              ($lnk.TargetPath -match 'myra|computer-agent') -or
-              ($lnk.Arguments -match 'myra|computer-agent')
+              ($lnk.TargetPath -match 'myra') -or
+              ($lnk.Arguments -match 'myra')
     if (-not $isMyra) { return }
     if ($seen.ContainsKey($ExePath)) {
       Remove-Item $_.FullName -Force  # duplicado do mesmo app

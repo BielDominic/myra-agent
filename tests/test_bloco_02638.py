@@ -76,6 +76,11 @@ def test_clipe_vira_player_principal_e_predominante_manda():
     assert "Fechar clipe" in js and "expandir(false); return;" in js
     fechar = js.split("acao === 'assistir' && clipeAberto")[1][:200]
     assert "frame.src" not in fechar and "removeAttribute" not in fechar
-    # Fonte predominante (config. widget) manda na busca inicial.
-    assert "abaManual ? fonteAtiva : 'auto'" in js
-    assert "music-fonte-predominante" in read("src/index.html")
+    # Só YouTube por hora: busca forcada, sem abas/conectar/predominante
+    # Spotify/Deezer visiveis (backend dormente, dados preservados).
+    assert "const fonte = 'youtube'" in js
+    for f in ("src/index.html", "src/desktop.html"):
+        html = read(f)
+        assert "Spotify" not in html and "Deezer" not in html, f
+        assert "music-fonte-predominante" not in html
+        assert "data-music-connect" not in html

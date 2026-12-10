@@ -47,7 +47,7 @@ let __ultimoResizePedido = "";
 // Altura do expandido medida do conteudo REAL (cabecalho+pergunta+
 // busca+player unico+estado, ou +abas/resultados/clipe quando aberto)
 // com margem segura. Fim da altura fixa que cortava a ultima fileira
-// (foto Gabriel 0.26.37) em qualquer DPI/escala (unidades logicas).
+// (foto do usuário, 0.26.37) em qualquer DPI/escala (unidades logicas).
 function alturaIdle() {
     const view = document.querySelector(".view-idle");
     if (!view) return 196;

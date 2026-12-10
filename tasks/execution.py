@@ -213,7 +213,7 @@ class ExecutionHub:
                 "cancelamento_solicitado": False, "pausa_solicitada": False,
                 "computer_activity": False, "overlay": None,
                 "target_x": None, "target_y": None, "target_label": None,
-                "orientacoes": [], "interrupcoes": [],
+                "orientacoes": [], "interrupcoes": [], "conversa": None,
                 "criado_em": agora, "iniciado_em": None,
                 "atualizado_em": agora, "terminado_em": None,
                 "revisao": 0, "ultimo_seq": 0,
@@ -403,7 +403,7 @@ class ExecutionHub:
                     "dispensada": False, "cancelamento_solicitado": False,
                     "pausa_solicitada": False, "revisao": 0,
                     "ultimo_seq": self._seq, "terminal": False,
-                    "orientacoes": [], "interrupcoes": [],
+                    "orientacoes": [], "interrupcoes": [], "conversa": None,
                 })
                 return base
             pub = self._public(destaque)

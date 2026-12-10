@@ -19,8 +19,8 @@
   const tabs = [...box.querySelectorAll('.music-tab')];
   const select = document.getElementById('music-fonte-predominante');
   const selectStatus = document.getElementById('music-fonte-status');
-  const FONTES = ['spotify', 'deezer', 'youtube'];
-  const ROTULO = { spotify: 'Spotify', deezer: 'Deezer', youtube: 'YouTube' };
+  const FONTES = ['youtube']; // por hora só YouTube (decisão do usuário); backend Spotify/Deezer dormente
+  const ROTULO = { youtube: 'YouTube' };
   let predominante = localStorage.getItem('myra-music-fonte-predominante');
   if (!FONTES.includes(predominante)) predominante = 'youtube';
   let fonteAtiva = predominante;
@@ -300,7 +300,7 @@
       return;
     }
     expandir(true);
-    const fonte = abaManual ? fonteAtiva : 'auto';
+    const fonte = 'youtube'; // só YouTube por hora
     state.textContent = 'Buscando “' + q + '”' +
       (fonte === 'auto'
         ? ' no ' + ROTULO[predominante] + ' (fonte predominante)…'
@@ -530,11 +530,7 @@
   api('/music/status').then((s) => {
     if (s && s.spotify) {
       marcarAbas(s);
-      if (!faixaAtual) state.textContent = 'Busque pelo nome — predominante: ' +
-        ROTULO[predominante] + ' · Spotify ' +
-        (s.spotify.conectado ? 'conectado' : 'desconectado') +
-        ' · Deezer ' + (s.deezer.conectado ? 'conectado' : 'desconectado') +
-        ' · YouTube pronto';
+      if (!faixaAtual) state.textContent = 'Busque pelo nome — YouTube pronto, sem conta.';
     }
   });
 

@@ -25,7 +25,7 @@
       'justify-content:center;font-family:system-ui,sans-serif';
     overlay.innerHTML =
       '<div style="width:min(360px,92vw);text-align:center">' +
-      '<img src="assets/myra-logo.svg" alt="MYRA" style="width:72px;height:72px">' +
+      '<img src="assets/myra-logo.png" onerror="this.onerror=null;this.src='assets/myra-logo.svg'" alt="MYRA" style="width:72px;height:72px">' +
       '<h1 style="font-size:22px;margin:14px 0 6px">Myra bloqueada</h1>' +
       '<p style="opacity:.75;margin:0 0 18px">Digite seu ' +
       (st.kind === 'password' ? 'senha' : 'PIN') + ' para continuar.</p>' +

@@ -48,7 +48,7 @@ Eu sou a Myra (versão 0.26.38), uma agente pessoal local-first que roda no seu 
 - **Planejador geral de tarefas complexas** (`general-planner`): Decompõe um objetivo livre em passos verificáveis com ferramentas reais, checkpoints, orientação no meio, pausar (retomável), cancelar (terminal), interrupção reconhecida, retomada sem repetir e aprovação para ações sensíveis; controlável pelo painel, chat, voz e Telegram; conclui só com evidência de cada passo.
 - **Documentos locais com preview** (`local-documents`): Cria apresentações PPTX, planilhas XLSX, documentos DOCX e PDF binário reais localmente (só biblioteca padrão, sem dependência nova), com tabelas e imagens locais confinadas ao workspace, além de HTML/CSV/Markdown, com preview direto na conversa.
 - **Plataforma MYRA Desktop** (`desktop-platform`): Janela completa com Chat, Atividades, Projetos, Code Studio com código ao vivo na conversa, Multiagentes, Música, Biblioteca de plugins e configurações da plataforma, junto do widget flutuante com mascote.
-- **Player de música por busca** (`music`): Buscar por nome/artista e tocar com Spotify, Deezer e YouTube separados, fonte predominante configurável e estado conectado honesto.
+- **Player de música por busca** (`music`): Buscar por nome/artista e tocar pelo YouTube, sem conta nem link; clipe vira o player principal no widget.
 - **Controle dos próprios dados** (`data-control`): Exportar e apagar (reset) os próprios dados locais; memória e histórico começam vazios para cada usuário.
 
 ## Limites e privacidade

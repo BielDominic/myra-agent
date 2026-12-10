@@ -53,7 +53,7 @@ class ResizeSincronizadoTest(unittest.TestCase):
             "sincronizarJanelaComIlha)", MAIN)
 
     def test_tamanhos_janela_batem_com_ilha(self):
-        for size, wh in [("idle", "[320, 144]"), ("compact", "[56, 56]"),
+        for size, wh in [("idle", "[380, 196]"), ("compact", "[56, 56]"),
                          ("compact-playing", "[484, 56]"),
                          ("pill", "[252, 44]"), ("running", "[340, 340]")]:
             self.assertIn(f"{size}: {wh}" if "-" not in size
@@ -118,8 +118,8 @@ class ContrasteMascoteTest(unittest.TestCase):
 
     def test_guarda_de_contraste_aplicada(self):
         self.assertIn("ensureContrast(", ORB)
-        self.assertIn("islandBg", ORB)
-        self.assertIn("eyeColor = ensureContrast", ORB)
+        self.assertIn('light ? "#111111" : "#f5f5f4"', ORB)
+        self.assertIn('light ? "#ffffff" : "#0a0a0a"', ORB)
 
     @unittest.skipUnless(shutil.which("node"), "node indisponível")
     def test_ensure_contrast_todas_as_cores(self):

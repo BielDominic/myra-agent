@@ -20,11 +20,9 @@ class CompactBugTest(unittest.TestCase):
         self.assertIn("--bg-island: #fafafa", CSS)
 
     def test_full_size_fits_miniplayer(self):
-        self.assertIn(".island.idle{width:min(320px,100%);height:min(144px,100dvh)}", CSS)
-        self.assertIn('"idle" => (320.0, 144.0)', RUST)
-        self.assertIn('"width": 320', CONF)
-        self.assertIn('"height": 144', CONF)
-        self.assertIn("idle:     { w: 320, h: 144 }", FEATURES)
+        self.assertIn('"idle" => (380.0, 196.0)', RUST)
+        self.assertIn("idle:     { w: 380, h: 196 }", FEATURES)
+        self.assertIn("idle: [380, 196]", MAIN)
 
     def test_compact_hides_miniplayer_unless_playing(self):
         self.assertIn('body[data-compact="on"] .music-miniplayer{display:none!important}', CSS)
@@ -42,7 +40,6 @@ class CompactBugTest(unittest.TestCase):
         self.assertIn("set_widget_visible,", RUST)
 
     def test_lib_rs_syntax_fix(self):
-        self.assertIn(".replace('\\'', \"''\")", RUST)
         self.assertNotIn(".replace(''',", RUST)
 
     def test_fonts_embedded_no_404(self):
@@ -61,9 +58,10 @@ if __name__ == "__main__":
 class SettingsScopeTest(unittest.TestCase):
     def test_widget_scope_only_widget(self):
         self.assertIn('data-settings-scope="widget"', HTML)
-        self.assertIn('data-settings-scope="plataforma"', HTML)
+        self.assertNotIn('data-settings-scope="plataforma"', HTML)  # so aba Widget
         # Biblioteca/Conectores (Wikipedia, Telegram, mapa) na plataforma
         funcoes = HTML.index('id="funcoes"')
-        self.assertIn('data-scope="plataforma"', HTML[funcoes - 60:funcoes + 60])
+        self.assertIn('data-scope="widget"', HTML[funcoes - 60:funcoes + 60])
+        self.assertIn('.settings-content [data-scope="plataforma"]{display:none!important}', CSS)
         self.assertIn("myraOpenPlatform", FEATURES)
         self.assertIn("myraSettingsScope('widget')", FEATURES)

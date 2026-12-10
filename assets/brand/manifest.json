@@ -1,0 +1,18 @@
+{
+  "name": "MYRA official logo",
+  "description": "M prateado de fita dobrada sobre quadrado preto arredondado. Imagem enviada por Gabriel; fonte unica oficial. Nao redesenhar, nao reinterpretar: todo icone deriva DESTA imagem.",
+  "source_file": "assets/brand/myra-logo-official.jpg.b64",
+  "source_format": "JPEG 1206x1206 (base64 p/ versionar como texto)",
+  "sha256": "1191511fa3448ac22464aceed7e06128052e48106eabbbc959fd22db71c736a0",
+  "generator": "scripts/gerar_icones.py",
+  "derived": [
+    "src-tauri/icons/*.png",
+    "src-tauri/icons/icon.ico",
+    "src-tauri/icons/icon.icns",
+    "src/assets/myra-logo.png",
+    "src/assets/favicon.png",
+    "src/assets/favicon.ico",
+    "docs/assets/myra-logo.png"
+  ],
+  "rule": "Build/update falha se a fonte estiver ausente ou o hash divergir. Nunca placeholder, Tauri, Python ou icone generico."
+}

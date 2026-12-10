@@ -84,7 +84,10 @@ def test_widget_abre_junto_e_dentro_da_tela():
     assert "orb-fallback-mascot" in idx  # orb nunca some: fallback é mascote, não M
 
 
-def test_musica_conectar_visivel_acima_da_busca():
+def test_musica_so_youtube_sem_conectar():
+    # Decisao do usuario: por hora so YouTube; nada de conectar
+    # Spotify/Deezer visivel (backend dormente, dados preservados).
     html = (ROOT / "src/desktop.html").read_text(encoding="utf-8")
-    assert html.index('id="music-connect"') < html.index("music-toolbar")
-    assert "Conectar Spotify" in html and "Conectar Deezer" in html
+    assert 'id="music-connect"' not in html
+    assert "Spotify" not in html and "Deezer" not in html
+    assert "music-toolbar" in html and "YouTube" in html
