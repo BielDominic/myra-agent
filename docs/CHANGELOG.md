@@ -1,6 +1,22 @@
 # Changelog
 
-## [Unreleased] — 0.26.41 local (não publicado, aguardando aprovação)
+## [Unreleased] — 0.26.42 local (não publicado, aguardando aprovação)
+
+- Índice por modelo local baixado na lista de modelos: nota geral
+  transparente (metadados reais — parâmetros, quantização, tamanho,
+  contexto reportado, visão detetada — mais o benchmark local guardado
+  quando existir; sem dados, "sem dados", nunca número inventado),
+  habilidades conversa/código/visão/ferramentas/contexto/velocidade/
+  memória, forças e fraquezas em PT/EN e selo de recomendado por tarefa
+  (geral, conversa, código, visão, ferramentas, contexto longo, rápido,
+  pouca memória). Um modelo com menos contexto pode vencer em código.
+- Fallback automático: se o modelo em uso não responder (erro, timeout
+  ou resposta vazia) no chat, na leitura de imagem ou na voz, a Myra
+  tenta o próximo modelo compatível e informa o utilizador da troca.
+  Só geração de texto entra no fallback — nenhuma ação/ferramenta é
+  repetida.
+
+## 0.26.41 — sugestões de resposta + campo livre + auditoria
 
 - Sugestões de resposta clicáveis na plataforma e no widget expandido,
   derivadas da última fala da Myra: opções explícitas, escolha entre

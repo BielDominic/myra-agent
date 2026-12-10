@@ -3,7 +3,7 @@
  var API='http://127.0.0.1:8000';
  function lang(){return localStorage.getItem('myra-lang')==='en'?'en':'pt-BR';}
  function api(p,o){var r=window.myraAuthFetch?window.myraAuthFetch(API+p,o):fetch(API+p,o);return r.then(function(x){return x.json();});}
- function greet(name){var h=document.querySelector('#welcome h1');if(h&&name)h.textContent=lang()==='en'?('What shall we create today, '+name+'?'):('O que vamos criar hoje, '+name+'?');}
+ function greet(name){var h=document.querySelector('#welcome h1'),sub=document.getElementById('welcome-subtitle');if(h)h.textContent=lang()==='en'?'What shall we create today?':'O que vamos criar hoje?';if(sub)sub.textContent=lang()==='en'?('Your local agent'+(name?', '+name:'')+'.'):('A tua agente local'+(name?', '+name:'')+'.');}
  function mount(){
   var panel=document.querySelector('[data-settings-panel="general"]');if(!panel||document.getElementById('profile-settings'))return;
   var en=lang()==='en',box=document.createElement('div');box.id='profile-settings';box.className='setting-row';

@@ -53,8 +53,8 @@ class ResizeSincronizadoTest(unittest.TestCase):
             "sincronizarJanelaComIlha)", MAIN)
 
     def test_tamanhos_janela_batem_com_ilha(self):
-        for size, wh in [("idle", "[380, 196]"), ("compact", "[56, 56]"),
-                         ("compact-playing", "[484, 56]"),
+        for size, wh in [("idle", "[540, 210]"), ("compact", "[264, 64]"),
+                         ("compact-playing", "[540, 64]"),
                          ("pill", "[252, 44]"), ("running", "[340, 340]")]:
             self.assertIn(f"{size}: {wh}" if "-" not in size
                           else f'"{size}": {wh}', MAIN)
@@ -82,18 +82,19 @@ class OrcamentoLayoutTest(unittest.TestCase):
             self.assertIn(f'value="{size}"', HTML)
 
     def test_compacto_cabe_mascote_e_engrenagem(self):
-        # 84px: padding 8+8 + mascote (base 30, teto 36) + gap 8 + engrenagem 22.
-        self.assertIn("max-width:36px!important", CSS)
+        # Compacto 56x56 só mascote; com balão 252x56 + engrenagem.
+        # Teto 44: grande (40.5) aplica de verdade e cabe na altura.
+        self.assertIn("max-width:44px!important", CSS)
         for scale in SIZES.values():
-            mascot = min(30 * scale, 36)
-            self.assertLessEqual(16 + mascot + 8 + 22, 84)
-            self.assertLessEqual(mascot, 44)
+            mascot = min(30 * scale, 44)
+            self.assertLessEqual(mascot, 56)
+            self.assertLessEqual(16 + mascot + 8 + 22, 252)
 
     def test_compacto_tocando_cabe_miniplayer(self):
         # 152px: + gap 8 + pause/próxima (26+4+26).
         for scale in SIZES.values():
-            mascot = min(30 * scale, 36)
-            self.assertLessEqual(16 + mascot + 8 + 22 + 8 + 56, 484)
+            mascot = min(30 * scale, 44)
+            self.assertLessEqual(16 + mascot + 8 + 22 + 8 + 56, 540)
 
     def test_completo_altura_fechada(self):
         # 144px: padding 8+8 + linha (mascote/botões) + gap 7 +
@@ -174,7 +175,27 @@ class TestExpressaoNaturalETamanho(unittest.TestCase):
 
     def test_mascote_padrao_maior_sem_estourar(self):
         self.assertIn("calc(30px * var(--mascot-scale", CSS)
-        self.assertIn("36px", CSS)  # teto compacto 84x44
+        # Teto compacto 44px: grande (40.5px) aplica e cabe nos 56px.
+        self.assertIn("44px", CSS)
+
+    def test_tamanho_aplica_em_todas_as_superficies(self):
+        # Medido headless antes da correção: prévia das configurações
+        # ficava 68px nos 3 tamanhos, resposta 30px nos 3 e compacto
+        # grande cortado em 36px — parecia que o tamanho não aplicava.
+        self.assertIn(
+            ".avatar-settings-preview{width:calc(68px * "
+            "var(--mascot-scale,1))", CSS)
+        self.assertIn(
+            ".result-header .mascot{width:calc(30px * "
+            "var(--mascot-scale,1))", CSS)
+        self.assertIn(
+            ".fundo-preview myra-orb{width:calc(44px * "
+            "var(--mascot-scale,1))", CSS)
+        # Cabeçalho das configurações é fixo de propósito.
+        self.assertIn(".settings-mascot{display:inline-flex;"
+                      "width:26px!important", CSS)
+        # Escalas reais pequeno/normal/grande no Orb.
+        self.assertIn("{ pequeno: 0.8, normal: 1, grande: 1.35 }", ORB)
 
 
 if __name__ == "__main__":

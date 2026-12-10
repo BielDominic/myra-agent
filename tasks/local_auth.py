@@ -42,7 +42,7 @@ _EXECUTE_POSTS = frozenset({
     "/integrations/apis/test",
     # Laboratório: executar código/presets, corrigir instalação,
     # importar/ativar skills e correr benchmarks são execução.
-    "/lab/presets/run", "/lab/doctor/fix", "/lab/benchmarks/run",
+    "/lab/presets/run", "/lab/doctor/fix", "/lab/benchmarks/run", "/models/benchmark-all",
     "/lab/skills/import", "/lab/skills/enable", "/lab/optimize/run",
 })
 

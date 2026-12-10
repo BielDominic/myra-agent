@@ -42,6 +42,7 @@ def test_mascote_danca_ocioso_musica_trabalho_prioridade():
     assert 'prefers-reduced-motion: reduce' in css.split('myra-danca')[-1]
 
 def test_logo_real_fita_dobrada():
-    svg = rd('src/assets/myra-logo.svg')
-    assert 'M21 31 50 47 79 31v35l-9-5V42L50 57 30 42v19l-9 5z' in svg
+    # Logo oficial do Gabriel: PNG gerado da fonte, nunca SVG redesenhado.
+    assert 'myra-logo.svg' not in rd('src/desktop.html')
+    assert 'assets/myra-logo.png' in rd('src/desktop.html')
     assert 'myra-logo-official' in rd('assets/brand/manifest.json')

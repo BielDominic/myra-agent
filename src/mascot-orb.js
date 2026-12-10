@@ -109,12 +109,19 @@ function myraDefinition(theme, settings = readMascotSettings()) {
     : (light ? "#111111" : "#f5f5f4");
   const eyeColor = personalizada ? (settings.eyeColor || "#0a0a0a")
     : (light ? "#ffffff" : "#0a0a0a");
+  // Preserva a proporcao de cada forma (antes width/height 360/360
+  // apagavam a diferenca entre formas e o mascote "sumia"/virava
+  // circulo generico): escala o preset p/ caber em 340 no palco.
+  const PRESETS = { round:[220,220], soft:[220,270], compact:[188,220],
+    drop:[202,236], wide:[252,210], tall:[196,286], large:[250,300] };
+  const [pw, ph] = PRESETS[settings.shape] || PRESETS.round;
+  const escala = 340 / Math.max(pw, ph);
   const definition = createDefinition({
     name: "MYRA",
     shape: settings.shape || "round",
     renderMode: "projected-3d",
-    width: 360,
-    height: 360,
+    width: Math.round(pw * escala),
+    height: Math.round(ph * escala),
     color: blobColor,
     eyeColor,
     eyeShape: settings.eyeShape || "capsule",
@@ -131,10 +138,12 @@ function myraDefinition(theme, settings = readMascotSettings()) {
     { expression: "soft-gaze", holdMs: 3800, transitionMs: 720, easing: "gentle" },
     { expression: "neutral", holdMs: 5100, transitionMs: 720, easing: "gentle" },
   ];
-  definition.face.eyeWidth = 34;
-  definition.face.eyeHeight = 84;
-  definition.face.eyeGap = 64;
-  definition.face.eyeY = -14;
+  // Olhos mais largos/curtos: os antigos (34x84) liam como icone
+  // de pausa "||" no tamanho pequeno do widget (foto Gabriel).
+  definition.face.eyeWidth = 44;
+  definition.face.eyeHeight = 56;
+  definition.face.eyeGap = 60;
+  definition.face.eyeY = -24;
   // Micro-movimentos contínuos por expressão (piscar vem do movimento).
   definition.expressions.focused.motion = { body: "none", eyes: "micro-saccades" };
   definition.expressions.curious.motion = { body: "slow-drift", eyes: "micro-saccades" };
@@ -178,7 +187,7 @@ class MyraOrb extends HTMLElement {
     // Configuração aplicada neste Orb (salva ou prévia em rascunho):
     // tema/tamanho/sons usam sempre esta, nunca relêem o localStorage
     // por cima de uma prévia ainda não salva.
-    this._settings = readMascotSettings();
+    this._settings = this._withOverrides(readMascotSettings());
     this._mascot = createMascot(this, {
       definition: myraDefinition(this._theme, this._settings),
       animation: MYRA_MASCOT_STATES[this._state] || "idle",
@@ -215,9 +224,9 @@ class MyraOrb extends HTMLElement {
       // Prévia/salvo vêm no detail (rascunho não está no localStorage);
       // sem detail, relê o salvo. Vale p/ todos os Orbs: compacto,
       // completo, executando, concluída, erro e prévia das config.
-      this._settings = event?.detail?.settings
+      this._settings = this._withOverrides(event?.detail?.settings
         ? sanitizeMascotSettings(event.detail.settings)
-        : readMascotSettings();
+        : readMascotSettings());
       this._theme = document.body?.dataset.theme || this._theme;
       this._mascot?.setDefinition(myraDefinition(this._theme, this._settings));
       this._transparentStage();
@@ -250,6 +259,16 @@ class MyraOrb extends HTMLElement {
       window.dispatchEvent(new CustomEvent("myra-orb-quick-actions",
         { detail: { via: "contextmenu", x: event.clientX, y: event.clientY } }));
     });
+  }
+
+  _withOverrides(settings) {
+    // Overrides por elemento (previa/matriz): data-shape/data-size/
+    // data-eye-shape vencem o salvo so neste Orb.
+    const out = { ...settings };
+    if (this.dataset.shape) out.shape = this.dataset.shape;
+    if (this.dataset.size) out.size = this.dataset.size;
+    if (this.dataset.eyeShape) out.eyeShape = this.dataset.eyeShape;
+    return sanitizeMascotSettings(out);
   }
 
   _applySize() {

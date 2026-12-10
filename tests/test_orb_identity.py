@@ -95,7 +95,7 @@ class TestIdentidadePB(unittest.TestCase):
                 os.path.join(ROOT, "src", "assets", "fonts", fonte)), fonte)
 
     def test_logo_e_favicons(self):
-        for caminho in (("src", "assets", "myra-logo.svg"),
+        for caminho in (("src", "assets", "myra-logo.png"),
                         ("assets", "brand", "manifest.json"),
                         ("assets", "brand", "myra-logo-official.jpg.b64"),
                         ("src-tauri", "icons", "icon.ico"),

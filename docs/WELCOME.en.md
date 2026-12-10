@@ -1,10 +1,10 @@
-# Welcome to Myra 0.26.41
+# Welcome to Myra 0.26.42
 
-![MYRA](assets/myra-logo.svg)
+![MYRA](assets/myra-logo.png)
 
 <!-- Generated automatically from the capability registry (tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->
 
-I'm Myra (version 0.26.41), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
+I'm Myra (version 0.26.42), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
 
 ## What Myra can do
 
@@ -68,22 +68,18 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 ## What's new (changelog excerpt)
 
-## [Unreleased] — 0.26.41 local (não publicado, aguardando aprovação)
+## [Unreleased] — 0.26.42 local (não publicado, aguardando aprovação)
 
-- Sugestões de resposta clicáveis na plataforma e no widget expandido,
-  derivadas da última fala da Myra: opções explícitas, escolha entre
-  alternativas, sim/não, aprovação, erro e próximo passo evidente.
-  Sem pergunta nem próximo passo claro, nenhuma sugestão aparece.
-  Clique envia; resposta incompleta (nome, idade) só preenche o campo.
-- Campo de comentário livre sempre junto às sugestões (plataforma e widget
-  expandido), placeholder PT/EN e envio pelo caminho real. Escrever não
-  esconde os chips: clicar num chip com texto escrito combina sugestão +
-  comentário para rever antes de enviar. Na pergunta pendente do widget o
-  campo livre já existente é reutilizado, sem duplicar.
-  PT/EN, acessível por teclado e leitor de ecrã.
-- Auditoria pré-publicação (evitar versões seguidas): corrigida sintaxe
-  JS quebrada em modal, bloqueio local, fluxo de instalação e
-  boas-vindas (aspas no fallback da logo); versão sincronizada em
-  README/changelog/roadmap/trilha/boas-vindas e testes sem versão
-  hardcoded; callbacks/auth OAuth de música exigem escopo write;
-  release notes e boas-vindas só com a secção da versão atual.
+- Índice por modelo local baixado na lista de modelos: nota geral
+  transparente (metadados reais — parâmetros, quantização, tamanho,
+  contexto reportado, visão detetada — mais o benchmark local guardado
+  quando existir; sem dados, "sem dados", nunca número inventado),
+  habilidades conversa/código/visão/ferramentas/contexto/velocidade/
+  memória, forças e fraquezas em PT/EN e selo de recomendado por tarefa
+  (geral, conversa, código, visão, ferramentas, contexto longo, rápido,
+  pouca memória). Um modelo com menos contexto pode vencer em código.
+- Fallback automático: se o modelo em uso não responder (erro, timeout
+  ou resposta vazia) no chat, na leitura de imagem ou na voz, a Myra
+  tenta o próximo modelo compatível e informa o utilizador da troca.
+  Só geração de texto entra no fallback — nenhuma ação/ferramenta é
+  repetida.

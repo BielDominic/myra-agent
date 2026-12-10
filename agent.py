@@ -3818,6 +3818,50 @@ def _myra_resolve_models():
         return _MYRA_CHAT_MODEL, None
 
 
+def _myra_chat_with_fallback(messages, task="conversa", lang="pt",
+                             options=None, images=None, preferred=""):
+    """Conversa real com roteamento por tarefa + fallback com aviso.
+
+    Escolhe o modelo pelo índice (código/visão/conversa), modo
+    qualidade/equilíbrio/velocidade e RAM; se não responder, tenta o
+    próximo compatível, regista no histórico e avisa o utilizador.
+    Só gera texto — nenhuma ação é repetida noutro modelo.
+    """
+    from tasks import engines as _engines
+    from tasks import local_models as _lm
+    from tasks import model_index as _mi
+    from tasks import user_data as _ud
+    settings = _ud.load_settings() or {}
+    models = _lm.detect(start_service=False)["models"]
+    try:
+        from tasks import benchmarks as _bench
+        _mi.enrich(models, _bench.latest_by_model())
+    except Exception:
+        _mi.enrich(models, {})
+    selected = preferred or settings.get("chat_model") or ""
+    last_user = next((str(m.get("content") or "") for m in reversed(messages or [])
+                      if isinstance(m, dict) and m.get("role") == "user"), "")
+    routed = _mi.route(models, last_user, has_image=bool(images),
+                       mode=settings.get("model_mode") or "equilibrio",
+                       selected=selected,
+                       auto=settings.get("model_routing_auto", True))
+    chain = routed["cadeia"] or ([selected] if selected else [])
+    by_name = {m["name"]: m for m in models}
+    msgs = [dict(m) for m in (messages or [])]
+    if images and msgs:
+        msgs[-1] = {**msgs[-1], "images": list(images)}
+
+    def call(model):
+        fonte = (by_name.get(model) or {}).get("fonte") or "ollama"
+        engine = {"ollama": "ollama", "lmstudio": "lmstudio",
+                  "gguf": "llamacpp"}.get(fonte, "ollama")
+        return _engines.chat(engine, model, msgs, timeout=120,
+                             config=options or {})["text"]
+
+    return _mi.call_with_fallback(call, chain, lang, task=routed["tarefa"],
+                                  mode=routed["modo"])
+
+
 def _myra_message_text(content):
     if isinstance(content, str):
         return content.strip()
@@ -4040,26 +4084,17 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
         images = _myra_message_images(messages)
         chat_model, vision_model = await asyncio.to_thread(_myra_resolve_models)
         if vision_model:
-            payload = {"model": vision_model, "stream": False,
-                       "messages": [
-                           {"role": "system", "content": _identity.system_prompt(
-                               _identity.detect_language(user_msg), "chat")},
-                           {"role": "user",
-                            "content": user_msg or "Descreva esta imagem em detalhe, incluindo todo o texto visível.",
-                            "images": images}],
-                       "options": {"temperature": 0.2, "num_predict": 700}}
-            request = urllib.request.Request(
-                "http://127.0.0.1:11434/api/chat",
-                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-                headers={"Content-Type": "application/json"}, method="POST")
-            try:
-                llm_result = await asyncio.to_thread(_myra_ollama_call, request)
-                answer = str((llm_result.get("message") or {}).get("content") or "").strip() \
-                    or "O modelo de visão retornou uma resposta vazia."
-            except Exception as exc:
-                answer = (f"Não consegui ler a imagem com o modelo de visão "
-                          f"{vision_model} ({type(exc).__name__}). Verifique se o "
-                          "Ollama está aberto e tente de novo.")
+            _lang_v = _identity.detect_language(user_msg)
+            _msgs_v = [{"role": "system", "content": _identity.system_prompt(_lang_v, "chat")},
+                       {"role": "user", "content": user_msg or "Descreva esta imagem em detalhe, incluindo todo o texto visível."}]
+            answer, _used_v, _notices_v = await asyncio.to_thread(
+                _myra_chat_with_fallback, _msgs_v, "visao", _lang_v,
+                {"temperature": 0.2, "num_predict": 700}, images, vision_model)
+            if answer and _notices_v:
+                answer = _notices_v[0] + "\n\n" + answer
+            if not answer:
+                answer = ("Não consegui ler a imagem: nenhum modelo de visão "
+                          "respondeu. Verifique se o Ollama está aberto e tente de novo.")
         else:
             answer = ("Recebi sua imagem, mas nenhum modelo de visão está "
                       "instalado neste computador, então não consigo enxergá-la "
@@ -4117,26 +4152,14 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
         prompt_messages = ([{"role": "system", "content": system}]
                            + _conv_ctx.context_messages(persisted_summary, _memories, _lang)
                            + history[-24:])
-        chat_model, _vision = await asyncio.to_thread(_myra_resolve_models)
-        payload = {
-            "model": chat_model,
-            "messages": prompt_messages,
-            "stream": False,
-            "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 700},
-        }
-        request = urllib.request.Request(
-            "http://127.0.0.1:11434/api/chat",
-            data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            llm_result = await asyncio.to_thread(_myra_ollama_call, request)
-            answer = str((llm_result.get("message") or {}).get("content") or "").strip()
-            if not answer:
-                answer = "O modelo local retornou uma resposta vazia."
-        except Exception as exc:
-            answer = f"Não consegui consultar o modelo local {chat_model} ({type(exc).__name__})."
+        answer, _used, _notices = await asyncio.to_thread(
+            _myra_chat_with_fallback, prompt_messages, "conversa", _lang,
+            {"temperature": 0.2, "num_ctx": 4096, "num_predict": 700})
+        if answer and _notices:
+            answer = _notices[0] + "\n\n" + answer
+        if not answer:
+            answer = ("Nenhum modelo local respondeu. Verifique se o Ollama "
+                      "está aberto com um modelo baixado e tente de novo.")
 
     if key:
         # Persiste somente o turno atual, sem duplicar o histórico que o cliente enviou.
@@ -4668,20 +4691,17 @@ async def remira_turn(payload: dict):
         _summary, memories, _identity.detect_language(text)))
     messages.append({"role": "user", "content": text[:4000]})
     model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
-    ollama_url = os.environ.get("MYRA_OLLAMA_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")).rstrip("/")
-    body = json.dumps({"model": model, "messages": messages, "stream": False}).encode("utf-8")
-    request = urllib.request.Request(
-        ollama_url + "/api/chat", data=body,
-        headers={"Content-Type": "application/json"}, method="POST")
-    try:
-        result = await asyncio.to_thread(_myra_ollama_call, request)
-        reply = str((result.get("message") or {}).get("content") or "").strip()
-    except Exception as exc:
+    reply, _used_r, _notices_r = await asyncio.to_thread(
+        _myra_chat_with_fallback, messages, "conversa",
+        _identity.detect_language(text), None, None, model)
+    if reply and _notices_r:
+        reply = _notices_r[0] + " " + reply
+    if not reply:
         return JSONResponse({
             "status": "erro",
-            "result": "Não consegui falar com o modelo local agora. Verifique se o Ollama está rodando e se o modelo da Remira está instalado.",
-            "detail": type(exc).__name__,
+            "result": "Não consegui falar com nenhum modelo local agora. Verifique se o Ollama está rodando e se há um modelo instalado.",
         }, status_code=503)
+    model = _used_r or model
     if reply:
         _myra_memory_turn("local-user:principal", "user", text)
         _myra_memory_turn("local-user:principal", "assistant", reply)

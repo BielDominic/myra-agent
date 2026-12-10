@@ -16,7 +16,7 @@ async function myraAuthFetch(url, options = {}) {
 window.myraAuthFetch = myraAuthFetch;
 const IDLE_W = 220, IDLE_H = 44;
 const CARD_W = 440, CARD_H = 340;
-const SETTINGS_W = 380, SETTINGS_H = 550;
+const SETTINGS_W = 540, SETTINGS_H = 700;
 
 let lastState = null;
 let resetting = false;
@@ -37,11 +37,11 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [380, 196], "idle-history": [380, 300], compact: [56, 56], "compact-hover": [252, 56], "compact-playing": [484, 56],
+    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 64], "compact-playing": [540, 64],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
-    music: [380, 480],
+    music: [540, 640],
 };
 let __ultimoResizePedido = "";
 // Altura do expandido medida do conteudo REAL (cabecalho+pergunta+
@@ -51,25 +51,37 @@ let __ultimoResizePedido = "";
 function alturaIdle() {
     const view = document.querySelector(".view-idle");
     if (!view) return 196;
-    let total = 10 + 12 + 6, visiveis = 0;
+    // Mede padding/gap REAIS da view (widget-design.css usa 14/16px e
+    // gap 10px): a conta antiga (10+12+6, gap 7, piso 160) deixava a
+    // ilha/janela mais alta que o conteudo = fundo preto vazio abaixo
+    // do ultimo elemento (foto Gabriel). Sem piso artificial: a
+    // altura e exatamente a do conteudo visivel.
+    const vs = getComputedStyle(view);
+    let total = (parseFloat(vs.paddingTop) || 0) + (parseFloat(vs.paddingBottom) || 0);
+    const gap = parseFloat(vs.rowGap) || 0;
+    let visiveis = 0;
     for (const parte of view.children) {
         const cs = getComputedStyle(parte);
         if (cs.display === "none" || parte.hidden) continue;
+        if (cs.position === "absolute" || cs.position === "fixed") continue;
         const h = parte.getBoundingClientRect().height;
         if (!h) continue;
-        total += Math.ceil(h); visiveis++;
+        total += Math.ceil(h) + (parseFloat(cs.marginTop) || 0)
+            + (parseFloat(cs.marginBottom) || 0);
+        visiveis++;
     }
-    if (visiveis > 1) total += 7 * (visiveis - 1);
+    if (visiveis > 1) total += gap * (visiveis - 1);
+    total = Math.ceil(total);
     const island = document.getElementById("island");
     if (island) island.style.setProperty("--idle-h", total + "px");
-    return Math.max(150, Math.min(640, total));
+    return Math.min(760, total);
 }
 window.myraSyncWidgetSize = () => pedirResizeJanela(tamanhoJanelaAtual());
 async function pedirResizeJanela(size) {
     const alvo = (size === "done" || size === "error")
         ? [340, alturaResposta()]
         : (size === "idle" || size === "idle-history" || size === "music")
-            ? [380, alturaIdle()] : WIDGET_WINDOW_SIZES[size];
+            ? [540, alturaIdle()] : WIDGET_WINDOW_SIZES[size];
     if (!alvo) return;
     if (window.innerWidth === alvo[0] && window.innerHeight === alvo[1]) return;
     const chaveResize = size + ":" + alvo.join("x");
@@ -125,7 +137,8 @@ function tamanhoJanelaAtual() {
     if (island?.classList.contains("error")) return "error";
     if (compact)
         return document.body.dataset.musicPlayerVisible === "on" ? "compact-playing"
-            : document.body.dataset.balloon === "on" ? "compact-hover" : "compact";
+            : document.body.dataset.timer === "on" ? "compact-timer"
+            : document.body.dataset.showClock === "off" ? "compact-no-clock" : "compact";
     if (document.body.dataset.musicOpen === "on") return "music";
     return document.body.dataset.history === "on" ? "idle-history" : "idle";
 }
@@ -160,7 +173,7 @@ document.addEventListener("visibilitychange", () => {
             .observe(document.body, { attributes: true,
                 attributeFilter: ["data-compact", "data-music-playing", "data-music-track", "data-music-player-visible",
                                   "data-music-open", "data-music-clip", "data-music-player-hidden",
-                                  "data-running-mode", "data-balloon", "data-history"] });
+                                  "data-running-mode", "data-balloon", "data-history", "data-show-clock", "data-timer"] });
         if (window.ResizeObserver) {
             const ro = new ResizeObserver(() =>
                 requestAnimationFrame(sincronizarJanelaComIlha));
@@ -303,7 +316,14 @@ function renderExecucao(snapshot, destaque) {
     }
     renderRecentActions(snapshot);
     const tool = document.getElementById("tool-name");
-    if (tool) tool.textContent = task.ferramenta || task.passo_atual || "—";
+    const actKind = window.myraActivityReflect ? window.myraActivityReflect(task) : null;
+    if (tool) {
+        const act = actKind && window.myraActivity?.labels?.[actKind];
+        tool.textContent = act ? act.icon + " " + act.label +
+            (task.ferramenta ? " · " + task.ferramenta : "")
+            : task.ferramenta || task.passo_atual || "—";
+        tool.style.color = act ? act.cor : "";
+    }
     const tempo = document.getElementById("meta-tempo");
     if (tempo && task.iniciado_em) {
         const fim = task.terminado_em || Date.now() / 1000;
@@ -1563,6 +1583,9 @@ function remiraSetState(state, transcript) {
             String(state !== "off" && state !== "error"));
         callBtn.title = aria;
     }
+    document.body.dataset.call =
+        (state === "listening" || state === "thinking" || state === "speaking")
+            ? "on" : "off";
     const settingsBtn = document.getElementById("btn-remira-settings");
     if (settingsBtn) {
         settingsBtn.dataset.state = state;
@@ -1603,6 +1626,19 @@ async function remiraTurn(text) {
     if (remira._lastTurnText === text && now - (remira._lastTurnAt || 0) < 3000) return;
     if (remira.state === "thinking") return;
     remira._lastTurnText = text; remira._lastTurnAt = now;
+    // Comando local do timer por voz (criar/pausar/reiniciar/cancelar).
+    if (window.myraMusicCommand?.(text)) {
+        remiraSetState("speaking", "Tocando no widget.");
+        await remiraSpeak("Tocando no widget.");
+        if (remira.active) remiraListen();
+        return;
+    }
+    if (window.myraTimer?.command?.(text)) {
+        remiraSetState("speaking", "Pronto.");
+        await remiraSpeak("Pronto.");
+        if (remira.active) remiraListen();
+        return;
+    }
     remiraSetState("thinking", "Você: " + text);
     const priorHistory = remira.history.slice(-12);
     remira.history.push({role:"user",content:text});

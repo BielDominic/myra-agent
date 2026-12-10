@@ -159,7 +159,7 @@ class TestPanelMatrix(unittest.TestCase):
         # Identidade premium P&B (logo M prateado); Orb WebGL restaurado.
         self.assertIn("--ui-accent: #f5f5f4", CSS)
         self.assertIn("--ui-accent: #0a0a0a", CSS)
-        self.assertIn("myra-logo.svg", HTML)
+        self.assertIn("myra-logo.png", HTML)
         self.assertIn("<myra-orb", HTML)
         self.assertIn(">MYRA<", HTML)
         self.assertNotIn("#6366f1", CSS)

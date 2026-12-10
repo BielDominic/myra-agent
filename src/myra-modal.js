@@ -22,7 +22,7 @@
       overlay.className = 'myra-modal-overlay';
       overlay.innerHTML =
         '<div class="myra-modal" role="dialog" aria-modal="true">' +
-        '<div class="myra-modal-head"><img src="assets/myra-logo.png" onerror="this.onerror=null;this.src=\'assets/myra-logo.svg\'" alt="MYRA">' +
+        '<div class="myra-modal-head"><img src="assets/myra-logo.png" alt="MYRA">' +
         '<strong></strong></div><p class="myra-modal-msg"></p>' +
         '<ul class="myra-modal-detalhes" hidden></ul>' +
         (entrada ? '<input class="myra-modal-input" type="text">' : '') +

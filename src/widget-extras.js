@@ -68,6 +68,7 @@
 
   let timerId = null, pomodoroId = null;
   const agendar = (minutos, rotulo, fim) => {
+    if (window.myraTimer) { window.myraTimer.start(minutos * 60, rotulo, fim); status.textContent = rotulo + ' no relógio do widget.'; return; }
     const alvo = Date.now() + minutos * 60000;
     localStorage.setItem('myra-timer', JSON.stringify({ alvo, rotulo }));
     const tick = () => {

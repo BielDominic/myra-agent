@@ -230,7 +230,7 @@ body[data-compact="on"] .view-idle .status-dot { display: none; }
 .mascot:hover{transform:scale(1.03)!important}
 @keyframes pulse-running{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.04) rotate(3deg)}}
 .avatar-preview-row{display:flex;align-items:center;gap:12px;padding:8px 2px 12px;color:var(--text-dim);font-size:11px}
-.avatar-settings-preview{width:68px!important;height:68px!important;min-width:68px}
+.avatar-settings-preview{width:calc(68px * var(--mascot-scale,1))!important;height:calc(68px * var(--mascot-scale,1))!important;min-width:calc(68px * var(--mascot-scale,1))}
 myra-orb{display:block;width:100%;height:100%}
 myra-orb svg{width:100%;height:100%;display:block;overflow:visible}
 myra-orb svg rect{fill:transparent!important}
@@ -1283,7 +1283,10 @@ body[data-compact="on"][data-music-playing="on"] .music-miniplayer button[data-m
 .quick-ask{min-width:0;max-width:100%}
 /* Compacto 84x44 / tocando 152x44: mascote grande tem teto p/ sempre
    caber com a engrenagem (e pause/próxima) dentro da ilha. */
-body[data-compact="on"] .view-idle .mascot{width:min(calc(30px * var(--mascot-scale,1)),36px)!important;height:min(calc(30px * var(--mascot-scale,1)),36px)!important;min-width:min(calc(30px * var(--mascot-scale,1)),36px)!important;min-height:min(calc(30px * var(--mascot-scale,1)),36px)!important;max-width:36px!important;max-height:36px!important;flex-basis:min(calc(30px * var(--mascot-scale,1)),36px)!important}
+/* Teto 44px: grande (30x1.35=40.5) aplica de verdade e ainda cabe
+   na ilha compacta de 56px de altura. Antes o teto de 36px cortava
+   o grande e a diferenca p/ normal quase nao se via. */
+body[data-compact="on"] .view-idle .mascot{width:min(calc(30px * var(--mascot-scale,1)),44px)!important;height:min(calc(30px * var(--mascot-scale,1)),44px)!important;min-width:min(calc(30px * var(--mascot-scale,1)),44px)!important;min-height:min(calc(30px * var(--mascot-scale,1)),44px)!important;max-width:44px!important;max-height:44px!important;flex-basis:min(calc(30px * var(--mascot-scale,1)),44px)!important}
 body[data-compact="on"] .view-idle #btn-open-settings{flex:none}
 body[data-compact="on"][data-music-playing="on"] .music-miniplayer{flex:none}
 .avatar-settings-preview{flex:none}
@@ -1401,7 +1404,7 @@ body[data-compact="on"] .view-idle #btn-open-settings{display:flex!important;vis
 .view-done,.view-error{background:var(--bg-island)}
 .result-header{gap:8px;padding:12px 14px 10px;border-bottom:1px solid var(--border-accent-soft)}
 .result-header .brand-logo{width:26px;height:26px;border-radius:8px}
-.result-header .mascot{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;max-width:30px!important;max-height:30px!important;flex-basis:30px!important}
+.result-header .mascot{width:calc(30px * var(--mascot-scale,1))!important;height:calc(30px * var(--mascot-scale,1))!important;min-width:calc(30px * var(--mascot-scale,1))!important;min-height:calc(30px * var(--mascot-scale,1))!important;max-width:calc(30px * var(--mascot-scale,1))!important;max-height:calc(30px * var(--mascot-scale,1))!important;flex-basis:calc(30px * var(--mascot-scale,1))!important}
 .result-header .label{flex:1}
 .result-state-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--ui-accent);color:var(--ui-on-accent);font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
 .result-state-pill svg{width:12px;height:12px}
@@ -1556,7 +1559,7 @@ body[data-conversa="on"] .view-done .result-text{max-height:none;overflow:visibl
 #extras-mapa i{position:absolute;border:1.5px solid var(--text-main);background:rgba(255,255,255,.14);border-radius:4px}
 body[data-dnd="on"] #mascot-notice{display:none!important}
 .fundo-preview{display:flex;align-items:center;gap:12px;border-radius:16px;padding:14px;margin:8px 0;border:1px solid var(--border-accent-soft);font-size:12px;font-weight:600}
-.fundo-preview myra-orb{width:44px;height:44px;flex:0 0 44px}
+.fundo-preview myra-orb{width:calc(44px * var(--mascot-scale,1));height:calc(44px * var(--mascot-scale,1));flex:0 0 calc(44px * var(--mascot-scale,1))}
 
 .myra-modal,.myra-modal-btn{pointer-events:auto}
 .music-result-sem-capa{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;background:var(--ui-soft);font-size:20px;flex:0 0 44px}
@@ -1570,7 +1573,9 @@ body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-volume{
 body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-track-label{flex:1 1 76px;min-width:64px}
 
 /* Topo do widget: mascote, nunca o M da logo. */
-.settings-mascot{display:inline-flex;width:26px;height:26px;vertical-align:-7px;margin-right:7px}
+/* Cabecalho das configuracoes: mascote fixo de proposito (a regra
+   .mascot escalaria p/ 43px no grande e estourava o titulo). */
+.settings-mascot{display:inline-flex;width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;max-width:26px!important;max-height:26px!important;flex-basis:26px!important;vertical-align:-7px;margin-right:7px}
 .settings-mascot myra-orb{width:26px;height:26px}
 
 body[data-compact="on"][data-music-track="on"] .music-volume-wrap span{display:none}
@@ -1707,7 +1712,7 @@ body[data-theme="dark"] .island{background-color:#070708}
 .music-compact-bar{display:none!important}
 body[data-music-track="on"]:not([data-music-player-hidden="on"]) .music-compact-bar{display:flex!important;align-items:center;gap:6px;width:100%;min-width:0;flex-wrap:nowrap}
 body[data-compact="on"][data-music-player-hidden="on"] .music-compact-bar{display:none!important}
-body:not([data-compact="on"]) .island.idle{width:min(380px,100%);height:min(var(--idle-h,196px),100dvh)}
+body:not([data-compact="on"]) .island.idle{width:min(540px,100%);height:min(var(--idle-h,210px),100dvh)}
 body:not([data-compact="on"]) .view-idle{padding:10px 12px 12px;gap:7px;box-sizing:border-box;overflow:hidden}
 body:not([data-compact="on"]) .music-miniplayer{display:flex;flex-direction:column;gap:7px;width:100%;min-width:0}
 body:not([data-compact="on"]) .music-compact-bar .music-cover{width:36px;height:36px;flex:none;object-fit:cover;border-radius:10px;border:1px solid var(--border-accent-soft)}

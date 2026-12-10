@@ -627,8 +627,7 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   autonomia longa interrupção/retomada/verificação. Testes focados em
   tests/test_bloco_02640_local.py; validação Windows pendente.
 
-- 0.26.41 (bloco local, NÃO publicado, aguardando aprovação de
-  Gabriel): sugestões de resposta clicáveis derivadas da última fala
+- 0.26.41 (publicada, PR #47; validação Windows pendente): sugestões de resposta clicáveis derivadas da última fala
   da Myra + campo de comentário livre combinável (plataforma e widget
   expandido, PT/EN); auditoria pré-publicação corrigiu sintaxe JS
   quebrada em modal/lock/install-flow/welcome, sincronia de versão
@@ -636,3 +635,11 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   callbacks OAuth de música (write, não read). Testes em
   tests/test_reply_suggestions_02641.py e
   tests/test_bloco_02641_audit.py; validação Windows pendente.
+
+- 0.26.42 (bloco local, NÃO publicado, aguardando aprovação de
+  Gabriel): índice transparente por modelo local baixado
+  (tasks/model_index.py — nota/habilidades/forças/fraquezas de
+  metadados reais + benchmark local guardado, "sem dados" quando não
+  há dados), recomendação por tarefa e fallback automático com aviso
+  no chat/visão/voz (só geração de texto, nunca repete ação).
+  Testes em tests/test_model_index_02642.py; validação Windows pendente.

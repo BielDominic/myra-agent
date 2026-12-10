@@ -16,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import sqlite3
+import threading
 import time
 from pathlib import Path
 
@@ -180,10 +181,11 @@ def run_benchmark(targets=None, cases=None, runner=None) -> dict:
 
 
 def _real_runner(target, case):
-    return _engines.chat(
-        target["engine"], target["model"],
-        [{"role": "user", "content": str(case.get("input") or "")}],
-        config=target.get("config") or {})
+    message = {"role": "user", "content": str(case.get("input") or "")}
+    if case.get("images"):
+        message["images"] = case["images"]
+    return _engines.chat(target["engine"], target["model"], [message],
+                         config={**(target.get("config") or {}), "temperature": 0})
 
 
 def list_runs(limit=20) -> list[dict]:
@@ -197,3 +199,116 @@ def list_runs(limit=20) -> list[dict]:
     return [{"id": r["id"], "created_at": r["created_at"],
              "cases": r["cases"],
              "results": json.loads(r["results_json"])} for r in rows]
+
+
+# ------------------------------------------------- benchmark padronizado
+# Critérios transparentes (pergunta do Gabriel): TODOS os modelos de chat
+# baixados e servidos por um motor são testados com a MESMA bateria curta;
+# quem está baixado mas com motor fechado/embedding fica "não testado" com
+# motivo, nunca com nota fingida. Resultado em cache por modelo+motor+
+# versão da bateria; "Retestar" força. Corre em thread: UI não trava.
+SUITE_VERSION = "modelos-v1"
+_RED_1PX = ("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8"
+            "z8DwHwAFAAH/q842iQAAAABJRU5ErkJggg==")
+STANDARD_CASES = [
+    {"categoria": "conversa", "input": "Quanto é 17 + 25? Responde só o número.", "expected_contains": ["42"]},
+    {"categoria": "conversa", "input": "Traduz 'bom dia' para inglês. Responde só a tradução.", "expected_contains": ["good morning"]},
+    {"categoria": "codigo", "input": "Escreve uma função Python soma(a,b) que devolve a+b. Responde só o código.", "expected_contains": ["def soma", "return"]},
+    {"categoria": "codigo", "input": "Em Python, quanto vale len([1,2,3])? Responde só o número.", "expected_contains": ["3"]},
+    {"categoria": "ferramentas", "input": 'Responde só JSON válido: {"ferramenta":"abrir","alvo":"google"}', "expected_contains": ['"ferramenta"', '"abrir"']},
+    {"categoria": "ferramentas", "input": 'Escolhe a ferramenta certa e responde só o nome dela: pesquisar_web, apagar_ficheiro, tocar_musica. Pedido: "toca uma música".', "expected_contains": ["tocar_musica"]},
+    {"categoria": "contexto", "input": "A palavra secreta é girassol-azul. Repete só a palavra secreta.", "expected_contains": ["girassol-azul"]},
+    {"categoria": "visao", "input": "Qual é a cor dominante desta imagem? Responde só a cor, em português.", "expected_contains": ["vermelh"], "images": [_RED_1PX], "so_visao": True},
+]
+CRITERIA = {
+    "suite": SUITE_VERSION,
+    "pt": ["Conversa/código/ferramentas/contexto: acertos na bateria curta igual para todos",
+           "Visão: só modelos de visão, com imagem real; restantes ficam sem teste de visão",
+           "Velocidade: latência média medida neste computador",
+           "Memória: tamanho real do modelo em disco (metadado, não teste)",
+           "Sem benchmark: nota estimada dos metadados, selo Estimado; com benchmark: selo Testado"],
+    "en": ["Chat/code/tools/context: hits on the same short suite for every model",
+           "Vision: vision models only, with a real image; others stay untested for vision",
+           "Speed: average latency measured on this computer",
+           "Memory: real on-disk model size (metadata, not a test)",
+           "No benchmark: metadata estimate, Estimated badge; with benchmark: Tested badge"],
+}
+_job = {"status": "idle", "done": 0, "total": 0, "atual": "", "results": [], "skipped": []}
+_lock = threading.Lock()
+
+def _cache():
+    out = {}
+    for run in list_runs(limit=50):
+        for r in run.get("results") or []:
+            if r.get("suite") == SUITE_VERSION:
+                out.setdefault((r.get("engine"), r.get("model")), r)
+    return out
+
+def latest_by_model():
+    return {model: r for (_e, model), r in _cache().items()}
+
+def _run_one(target, runner=None):
+    cases = [c for c in STANDARD_CASES if not c.get("so_visao") or target.get("visao")]
+    result = run_benchmark(targets=[target], cases=cases, runner=runner)["results"][0]
+    cats = {}
+    for case, detail in zip(cases, result["details"]):
+        cats.setdefault(case["categoria"], []).append(detail["score"])
+    result["categorias"] = {k: round(sum(v)/len(v), 3) for k, v in cats.items()}
+    result["suite"] = SUITE_VERSION
+    result["testado_em"] = time.time()
+    # regrava já com categorias/suite (run_benchmark guardou sem elas)
+    conn = _connect()
+    try:
+        conn.execute("UPDATE runs SET results_json=? WHERE id=(SELECT MAX(id) FROM runs)",
+                     (json.dumps([result], ensure_ascii=False),)); conn.commit()
+    finally:
+        conn.close()
+    return result
+
+def test_all_downloaded(models=None, force=False, runner=None, progress=None):
+    """Testa todos os baixados servidos; cache evita repetir sem necessidade."""
+    if models is None:
+        from tasks import local_models
+        models = local_models.detect().get("models") or []
+    cache = {} if force else _cache()
+    results, skipped = [], []
+    todo = []
+    for m in models:
+        name, engine = m.get("name") or "", m.get("fonte") or "ollama"
+        if m.get("chat") is False or m.get("tipo") == "embedding":
+            skipped.append({"model": name, "motivo_pt": "Embedding/memória: não conversa, fora da bateria", "motivo_en": "Embedding/memory: does not chat, out of suite"})
+        elif not m.get("disponivel"):
+            skipped.append({"model": name, "motivo_pt": "Baixado, mas motor fechado: abra o motor e reteste", "motivo_en": "Downloaded but engine closed: open the engine and retest"})
+        elif (engine, name) in cache:
+            results.append({**cache[(engine, name)], "cache": True})
+        else:
+            todo.append({"engine": engine, "model": name, "visao": bool(m.get("visao"))})
+    total = len(todo)
+    for i, target in enumerate(todo, 1):
+        if progress: progress(i-1, total, target["model"])
+        try:
+            results.append(_run_one(target, runner=runner))
+        except Exception as exc:
+            skipped.append({"model": target["model"], "motivo_pt": f"Falhou ao testar: {type(exc).__name__}", "motivo_en": f"Test failed: {type(exc).__name__}"})
+    if progress: progress(total, total, "")
+    return {"status": "ok", "suite": SUITE_VERSION, "results": results, "skipped": skipped, "criteria": CRITERIA}
+
+def start_test_all(force=False):
+    with _lock:
+        if _job["status"] == "running":
+            return {"status": "running", **{k: _job[k] for k in ("done","total","atual")}}
+        _job.update(status="running", done=0, total=0, atual="", results=[], skipped=[])
+    def work():
+        def prog(done, total, atual):
+            with _lock: _job.update(done=done, total=total, atual=atual)
+        try:
+            out = test_all_downloaded(force=force, progress=prog)
+            with _lock: _job.update(status="done", results=out["results"], skipped=out["skipped"])
+        except Exception as exc:
+            with _lock: _job.update(status="erro", atual=f"{type(exc).__name__}: {exc}")
+    threading.Thread(target=work, daemon=True, name="myra-model-benchmark").start()
+    return {"status": "running", "done": 0, "total": 0, "atual": ""}
+
+def test_all_status():
+    with _lock:
+        return {**_job, "criteria": CRITERIA}

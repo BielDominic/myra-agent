@@ -465,21 +465,34 @@
     controleSpotify(acao);
   });
   let volumeSistema = null, mudoSistema = false, volumeMexendo = false;
+  let volumeTimer = null, volumePendente = null;
   const pintarVolume = () => {
     if (volumeSistema == null) return;
-    box.querySelectorAll('input[type=range]').forEach((o) => {
+    box.querySelectorAll('.music-volume').forEach((o) => {
       if (!volumeMexendo) o.value = mudoSistema ? 0 : volumeSistema;
+      o.title = 'Volume do computador: ' + (mudoSistema ? 'mudo' : volumeSistema + '%');
+      o.setAttribute('aria-label', o.title);
     });
     const icone = box.querySelector('.music-volume-wrap span');
-    if (icone) icone.innerHTML = mudoSistema || volumeSistema === 0
-      ? '&#128263;' : volumeSistema < 50 ? '&#128265;' : '&#128266;';
+    if (icone) { icone.classList.toggle('muted', mudoSistema || volumeSistema === 0);
+      icone.title = mudoSistema ? 'Ativar som do computador' : 'Silenciar o computador'; }
+  };
+  const aplicarVolumeSistema = async (vol) => {
+    audio.volume = 1; audio.muted = false;
+    frame.contentWindow?.postMessage(JSON.stringify(
+      {event: 'command', func: 'setVolume', args: [100]}), '*');
+    const r = await api('/system/volume', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ volume: vol, muted: vol === 0 }) });
+    if (r && r.suportado) { volumeSistema = r.volume; mudoSistema = Boolean(r.muted); }
+    else if (state) state.textContent = 'Não consegui mudar o volume do computador.';
+    pintarVolume();
   };
   const sincronizarVolumeSistema = async () => {
+    if (volumeMexendo) return;
     const r = await api('/system/volume');
     if (r && r.suportado && r.volume != null) {
       volumeSistema = r.volume; mudoSistema = Boolean(r.muted);
-      // Player em 100%: quem manda e o sistema (aplicar nos dois
-      // atenuava 2x e dessincronizava p/ zero/sem som).
       audio.volume = 1; audio.muted = false;
       frame.contentWindow?.postMessage(JSON.stringify(
         {event: 'command', func: 'setVolume', args: [100]}), '*');
@@ -488,18 +501,17 @@
       pintarVolume();
     }
   };
-  box.querySelectorAll('input[type=range]').forEach((slider) => {
-    slider.addEventListener('input', () => { volumeMexendo = true; });
-    slider.addEventListener('change', async (ev) => {
-      const vol = Number(ev.target.value);
-      audio.volume = 1; audio.muted = false;
-      if (tocandoFonte === 'spotify')
-        controleSpotify('volume', { volume: vol });
-      // Volume REAL do sistema (Windows/Mac), não só do player.
-      const r = await api('/system/volume', { method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ volume: vol, muted: vol === 0 }) });
-      if (r && r.suportado) { volumeSistema = r.volume; mudoSistema = r.muted; }
+  box.querySelectorAll('.music-volume').forEach((slider) => {
+    // Aplica o volume REAL enquanto arrasta (não só ao soltar).
+    slider.addEventListener('input', () => {
+      volumeMexendo = true; volumePendente = Number(slider.value);
+      volumeSistema = volumePendente; mudoSistema = volumePendente === 0;
+      clearTimeout(volumeTimer);
+      volumeTimer = setTimeout(() => aplicarVolumeSistema(volumePendente), 90);
+    });
+    slider.addEventListener('change', async () => {
+      clearTimeout(volumeTimer);
+      await aplicarVolumeSistema(Number(slider.value));
       volumeMexendo = false; pintarVolume();
     });
   });
@@ -507,7 +519,7 @@
     const r = await api('/system/volume', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ muted: !mudoSistema }) });
-    if (r && r.suportado) { volumeSistema = r.volume; mudoSistema = r.muted; pintarVolume(); }
+    if (r && r.suportado) { volumeSistema = r.volume; mudoSistema = Boolean(r.muted); pintarVolume(); }
   });
   sincronizarVolumeSistema();
   setInterval(sincronizarVolumeSistema, 1500);
@@ -571,6 +583,66 @@
   sincronizarMusica();
   setInterval(sincronizarMusica, 2000);
   pintarVisibilidadeCompacto();
-  window.MyraMusic = { buscar, tocarYouTube, controleSpotify,
-                       definirPredominante, definirCompactoModo };
+
+  // Pedir musica a Myra (texto no widget ou voz Hey Myra): pesquisa no
+  // YouTube DO WIDGET e toca aqui no miniplayer, sem abrir a plataforma.
+  function parseMusicCommand(texto){
+    const bruto=(texto||'').trim(); if(!bruto) return null;
+    const t=bruto.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+    const temFaixa=!!(faixaAtual&&faixaAtual.titulo);
+    if(/^(pausa|pausar|para|parar) (a )?(musica|som)\b/.test(t)||t==='pausa a musica') return {acao:'pause'};
+    if(/^(continua|continuar|retoma|volta) (a )?(musica|som)\b/.test(t)) return {acao:'play'};
+    if(/^(proxima|seguinte|pula|passa) (a )?(musica|faixa)?\b/.test(t)&&temFaixa) return {acao:'proxima'};
+    if(/^(anterior|volta) (a )?(musica|faixa)\b/.test(t)&&temFaixa) return {acao:'anterior'};
+    if(/^(para|encerr\w*|desliga|fecha) (a )?(musica|som|player)\b/.test(t)) return {acao:'encerrar'};
+    const m=t.match(/^(?:myra[, ]*)?(?:toca|toque|tocar|play|poe|põe|coloca|bota|quero ouvir|ouvir|pesquisa|pesquisar|procura|procurar|busca|buscar)\s+(.+)$/);
+    if(!m) return null;
+    let q=m[1].replace(/^(a musica|uma musica|musica|a cancao|cancao|o som|som)(\s+(de|do|da|dos|das))?\s+/,'')
+      .replace(/\s+(no|na|pelo|pela)\s+(youtube|widget)\s*$/,'')
+      .replace(/[.!?]+$/,'').trim();
+    if(!q||/^(musica|som|youtube)$/.test(q)) return null;
+    if(/^(o |a )?(alarme|campainha|telefone|interfone|despertador)\b/.test(q)) return null;
+    // Nao roubar pedidos que nao sao musica (ex.: "toca o alarme", "busca o arquivo")
+    if(!/(musica|youtube|som|cancao|album|playlist)/.test(t) &&
+       !/^(toca|toque|tocar|play|poe|coloca|bota|quero ouvir|ouvir)\b/.test(t)) return null;
+    return {acao:'tocar',termo:q};
+  }
+  async function pedirMusica(termo){
+    const q=(termo||'').trim(); if(!q) return false;
+    playerOculto=false; localStorage.removeItem('myra-music-player-hidden');
+    expandir(true);
+    state.textContent='Buscando “'+q+'” no YouTube do widget…';
+    const r=await api('/music/search?limit=10&fonte=youtube&q='+encodeURIComponent(q));
+    mostrarResultados(r);
+    const itens=(r&&r.resultados)||[];
+    if(r&&r.status==='ok'&&itens.length){
+      filaIndice=0; tocarResultado(itens[0]);
+      // Toca no miniplayer compacto: mascote dancando, capa e controles,
+      // sem abrir a plataforma nem ocupar a conversa com o clipe.
+      setTimeout(()=>{ expandir(false);
+        document.body.dataset.compact='on'; localStorage.setItem('myra-compact','on');
+        if(window.myraSetCompact) window.myraSetCompact(true);
+        pintarVisibilidadeCompacto();
+      },350);
+    }
+    return true;
+  }
+  function musicCommand(texto){
+    const cmd=parseMusicCommand(texto||''); if(!cmd) return false;
+    if(cmd.acao==='tocar') pedirMusica(cmd.termo);
+    else { const b=box.querySelector('[data-music="'+cmd.acao+'"]');
+      if(b) b.click(); else if(cmd.acao==='pause'&&faixaAtual) pedirMusica(faixaAtual.titulo); }
+    return true;
+  }
+  document.getElementById('quick-ask')?.addEventListener('submit',e=>{
+    const input=document.getElementById('quick-ask-input');
+    if(!musicCommand(input?.value||'')) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if(input) input.value='';
+  },true);
+  window.myraMusicCommand=musicCommand;
+  window.myraMusicParse=parseMusicCommand;
+
+  window.MyraMusic = { buscar, tocarYouTube, controleSpotify, pedirMusica,
+                       musicCommand, definirPredominante, definirCompactoModo };
 })();

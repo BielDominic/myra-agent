@@ -148,7 +148,8 @@ def chat(engine, model, messages, timeout=120, config=None, poster=None) -> dict
         if not base:
             raise ValueError("motor openai-compat não configurado "
                              "(MYRA_OPENAI_COMPAT_HOST)")
-        body = {"model": model, "messages": messages}
+        msgs=[({"role":m.get("role"),"content":[{"type":"text","text":m.get("content") or ""}]+[{"type":"image_url","image_url":{"url":"data:image/png;base64,"+i}} for i in (m.get("images") or [])]} if m.get("images") else m) for m in messages]
+        body = {"model": model, "messages": msgs}
         for key in ("temperature", "max_tokens", "top_p"):
             if key in config:
                 body[key] = config[key]

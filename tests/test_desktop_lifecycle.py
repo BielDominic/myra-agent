@@ -71,10 +71,10 @@ def test_versao_unica():
 
 def test_logo_oficial_sem_generico():
     html = (ROOT / "src/desktop.html").read_text(encoding="utf-8")
-    assert html.count("assets/myra-logo.svg") >= 1  # uma marca só, home limpa
+    assert "myra-logo.svg" not in html  # nunca M generico
     assert '<div class="avatar">M</div>' not in html
-    assert (ROOT / "src/assets/myra-logo.svg").exists()
-    assert (ROOT / "src/assets/myra-logo.png").exists()  # fallback
+    assert not (ROOT / "src/assets/myra-logo.svg").exists()
+    assert (ROOT / "src/assets/myra-logo.png").exists()  # oficial gerado da fonte
 
 
 def test_widget_abre_junto_e_dentro_da_tela():

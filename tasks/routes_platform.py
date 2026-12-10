@@ -297,6 +297,21 @@ def models_local():
         if selected != (settings.get("chat_model") or ""):
             _user_data.save_settings({"chat_model": selected})
     data["selected"] = selected
+    # Índice transparente por modelo (0.26.42): forças/fraquezas/nota a
+    # partir de metadados + benchmark local guardado, sem inventar.
+    try:
+        from tasks import benchmarks as _bench
+        from tasks import model_index as _index
+        latest = _bench.latest_by_model()
+        data.update(_index.enrich(data["models"], latest))
+        data["fallback_ordem"] = _index.fallback_chain(
+            data["models"], "geral", selected)
+        data["modo"] = settings.get("model_mode") or "equilibrio"
+        data["roteamento_automatico"] = settings.get("model_routing_auto", True)
+        data["historico_fallback"] = _index.fallback_history()
+    except Exception:
+        data.setdefault("recomendacoes", {})
+        data.setdefault("fallback_ordem", [])
     return data
 
 
@@ -971,3 +986,27 @@ def cognitive_memory_index_path(payload: dict = None):
         except Exception as exc:
             errors.append(f"{path.name}: {type(exc).__name__}")
     return {"status": "ok", "indexed": indexed, "errors": errors}
+
+
+@router.post("/models/mode")
+def models_mode(payload: dict = None):
+    payload = payload or {}
+    mode = str(payload.get("mode") or "equilibrio")
+    if mode not in ("qualidade", "equilibrio", "velocidade"):
+        return _err("modo inválido")
+    _user_data.save_settings({"model_mode": mode,
+                              "model_routing_auto": bool(payload.get("auto", True))})
+    return {"status": "ok", "mode": mode,
+            "auto": bool(payload.get("auto", True))}
+
+
+@router.post("/models/benchmark-all")
+def models_benchmark_all(payload: dict = None):
+    from tasks import benchmarks as _bench
+    return _bench.start_test_all(force=bool((payload or {}).get("force")))
+
+
+@router.get("/models/benchmark-all")
+def models_benchmark_all_status():
+    from tasks import benchmarks as _bench
+    return _bench.test_all_status()

@@ -85,6 +85,13 @@
     });
   };
   ligar('fundo-tipo', 'tipo');
+  $('fundo-tipo')?.addEventListener('input', () => {
+    if (cfg.tipo === 'glass') {
+      if (!cfg.blur) { cfg.blur = 16; if ($('fundo-blur')) $('fundo-blur').value = 16; }
+      if (cfg.opacidade > 78) { cfg.opacidade = 68; if ($('fundo-opacidade')) $('fundo-opacidade').value = 68; }
+      aplicar();
+    }
+  });
   ligar('fundo-cor1', 'cor1');
   ligar('fundo-cor2', 'cor2');
   ligar('fundo-textura', 'textura');
