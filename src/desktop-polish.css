@@ -195,3 +195,39 @@ body[data-theme="light"] .new-chat:hover{background:#00000008;border-color:#0000
 body:not([data-theme="light"]) .new-chat{color:#e8e8e8}
 body[data-theme="light"] .new-chat{color:#161616}
 .composer-plus{color:inherit}
+
+/* Página principal limpa (0.26.25): uma marca só (sidebar), sem M
+   empilhado no centro, hierarquia calma, sugestões discretas e
+   cards nunca cortados pelo composer. */
+#view-chat .welcome::before{content:none!important;display:none!important}
+#view-chat .welcome{width:min(880px,100%)!important;margin:auto auto 18px!important;padding:0!important}
+#view-chat .welcome h1{font-size:clamp(28px,3.4vw,40px)!important;line-height:1.12!important;letter-spacing:-.02em;margin:0 0 10px!important}
+#view-chat .welcome>p{font-size:14px!important;max-width:560px!important}
+#view-chat .suggestions{max-width:880px!important;gap:8px!important;margin:22px auto 0!important}
+#view-chat .suggestion{min-height:0!important;padding:12px 14px!important;border-radius:12px!important;background:transparent!important;box-shadow:none!important;text-align:left}
+#view-chat .suggestion:hover{background:#ffffff08!important}
+body[data-theme="light"] #view-chat .suggestion:hover{background:#00000006!important}
+#view-chat .suggestion>b{font-size:13px!important}
+#view-chat .suggestion>small{font-size:11px!important}
+#view-chat .suggestion>span{font-size:14px!important;opacity:.7}
+#view-chat .suggestion>i{opacity:.45}
+.topbar .model-quick,.topbar .local-chip,#settings-button{display:none!important}
+#view-chat.view-chat.active>.chat-scroll{padding-bottom:248px!important}
+@media (max-height:760px){
+  #view-chat .welcome{margin-bottom:12px!important}
+  #view-chat .welcome h1{font-size:26px!important}
+  #view-chat .suggestions{margin-top:14px!important}
+  #view-chat .suggestion{padding:9px 12px!important}
+  #view-chat .suggestion>small{display:none!important}
+}
+@media (max-height:620px){
+  #view-chat .chat-scroll:has(#welcome:not([hidden])){justify-content:flex-start!important;overflow-y:auto!important}
+  #view-chat .welcome{margin-top:8px!important}
+  #view-chat .suggestions{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important}
+}
+@media (max-width:700px){
+  #view-chat .suggestions{grid-template-columns:minmax(0,1fr)!important}
+  #view-chat .suggestion>small{display:block!important}
+}
+.sidebar{overflow-y:auto;scrollbar-width:none}
+.sidebar::-webkit-scrollbar{display:none}

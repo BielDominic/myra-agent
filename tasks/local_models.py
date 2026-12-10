@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -36,6 +37,29 @@ def lmstudio_base():
 
 OLLAMA_BASE = ollama_base()
 LMSTUDIO_BASE = lmstudio_base()
+
+# Modelos de embedding servem à memória vetorial, não conversam.
+# Sem classificar, o primeiro da lista (ex.: nomic-embed-text) virava
+# o "modelo de conversa" selecionado e o chat quebrava.
+_EMBEDDING_RE = re.compile(
+    r"(embed|embedding|nomic-embed|mxbai|all-minilm|bge[-_]|e5[-_]|"
+    r"paraphrase|jina-embed|snowflake-arctic-embed|rerank)", re.I)
+
+
+def is_embedding_model(name, details=None):
+    if _EMBEDDING_RE.search(str(name or "")):
+        return True
+    family = str((details or {}).get("family") or "").lower()
+    return family in {"bert", "nomic-bert", "embedding"}
+
+
+def _classify(model, details=None):
+    embedding = is_embedding_model(model.get("name"), details)
+    model["tipo"] = "embedding" if embedding else "chat"
+    model["chat"] = not embedding
+    if embedding:
+        model["nota"] = "Memória (embeddings) — não é modelo de conversa."
+    return model
 
 
 def _get_json(url, timeout=3):
@@ -99,12 +123,12 @@ def _ollama_models(start_service=True):
         if not name:
             continue
         details = item.get("details") or {}
-        models.append({
+        models.append(_classify({
             "name": name, "fonte": "ollama", "disponivel": True,
             "parameter_size": details.get("parameter_size", ""),
             "quantization_level": details.get("quantization_level", ""),
             "tamanho_bytes": item.get("size") or 0,
-        })
+        }, details))
     return models, True, True
 
 
@@ -113,9 +137,9 @@ def _lmstudio_models():
         data = _get_json(lmstudio_base() + "/v1/models")
     except Exception:
         return [], _lmstudio_installed(), False
-    models = [{"name": item.get("id", ""), "fonte": "lmstudio",
+    models = [_classify({"name": item.get("id", ""), "fonte": "lmstudio",
                "disponivel": True, "parameter_size": "LM Studio",
-               "quantization_level": ""}
+               "quantization_level": ""})
               for item in data.get("data") or [] if item.get("id")]
     return models, True, True
 
@@ -155,13 +179,13 @@ def _gguf_models(known_names):
                 size = path.stat().st_size
             except OSError:
                 size = 0
-            models.append({
+            models.append(_classify({
                 "name": path.stem, "fonte": "gguf", "disponivel": False,
                 "parameter_size": "GGUF local", "quantization_level": "",
                 "caminho": str(path), "tamanho_bytes": size,
                 "nota": "Arquivo encontrado; abra no LM Studio/Ollama "
                         "para usar no chat.",
-            })
+            }))
     return models
 
 
@@ -194,10 +218,10 @@ def _ollama_manifest_models():
             if full in seen:
                 continue
             seen.add(full)
-            models.append({"name": full, "fonte": "ollama",
+            models.append(_classify({"name": full, "fonte": "ollama",
                            "disponivel": False, "parameter_size": "",
                            "quantization_level": "",
-                           "nota": "Baixado; abra o Ollama para usar."})
+                           "nota": "Baixado; abra o Ollama para usar."}))
     return sorted(models, key=lambda m: m["name"])
 
 
@@ -210,7 +234,9 @@ def detect(start_service=True):
     lmstudio, lm_installed, lm_running = _lmstudio_models()
     known = {m["name"] for m in ollama + lmstudio}
     gguf = _gguf_models(known)
-    models = ollama + lmstudio + gguf
+    models = sorted(ollama + lmstudio + gguf,
+                    key=lambda m: (not m.get("chat", True),
+                                   not m.get("disponivel")))
     if models:
         message = ""
     elif ollama_installed or lm_installed:

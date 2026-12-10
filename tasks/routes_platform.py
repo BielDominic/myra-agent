@@ -287,10 +287,15 @@ def models_local():
     settings = _user_data.load_settings()
     data = local_models.detect()
     selected = settings.get("chat_model") or ""
-    disponiveis = [m["name"] for m in data["models"] if m.get("disponivel")]
-    if disponiveis and selected not in disponiveis:
-        selected = disponiveis[0]
-        _user_data.save_settings({"chat_model": selected})
+    # Embedding (ex.: nomic-embed-text) nunca é modelo de conversa:
+    # se ficou salvo/selecionado, troca sozinha pelo primeiro de chat.
+    chat = [m["name"] for m in data["models"] if m.get("chat", True)]
+    disponiveis = [m["name"] for m in data["models"]
+                   if m.get("chat", True) and m.get("disponivel")]
+    if selected not in chat:
+        selected = disponiveis[0] if disponiveis else (chat[0] if chat else "")
+        if selected != (settings.get("chat_model") or ""):
+            _user_data.save_settings({"chat_model": selected})
     data["selected"] = selected
     return data
 
@@ -309,6 +314,10 @@ def models_chat(payload: dict):
     model = str((payload or {}).get("model") or "").strip()
     if not model:
         return _err("modelo é obrigatório")
+    from tasks import local_models
+    if local_models.is_embedding_model(model):
+        return _err("Esse é um modelo de memória (embeddings) e não "
+                    "conversa. Escolha um modelo de chat.")
     _user_data.save_settings({"chat_model": model})
     return {"status": "ok", "selected": model}
 

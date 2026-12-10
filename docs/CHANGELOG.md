@@ -1,8 +1,21 @@
 # Changelog
 
+## 0.26.25 — Mascote no miniplayer, página principal limpa, modelo de chat válido
+
+- Miniplayer compacto: à esquerda fica o mascote real dançando (fallback
+  também é mascote com olhos, nunca a logo M) e a capa é sempre a da
+  faixa; sem capa real o espaço some, sem logo como capa falsa.
+- Página principal: uma marca só (sidebar), sem M empilhado no centro
+  nem avatar repetido, hierarquia calma, sugestões discretas e cards
+  sem corte pelo composer em janela baixa/estreita.
+- Modelos de embedding (ex.: nomic-embed-text) são classificados como
+  memória: saem dos seletores de conversa, aparecem marcados na lista
+  e, se estavam selecionados, a Myra troca sozinha por um modelo de
+  chat válido.
+
 ## 0.26.24 — Miniplayer compacto premium
 
-- Pílula compacta redesenhada e equilibrada (440x56 lógicos, escala DPI): mascote dançando, capa da faixa (miniatura oficial do YouTube quando a fonte não manda capa; logo como reserva), título e artista truncados em duas linhas, anterior/play/próxima, volume e engrenagem à direita — sem espaço vazio, sem "X...", sem controles escondidos por regras antigas.
+- Pílula compacta redesenhada e equilibrada (440x56 lógicos, escala DPI): mascote dançando, capa da faixa (miniatura oficial do YouTube quando a fonte não manda capa; sem capa, o espaço some), título e artista truncados em duas linhas, anterior/play/próxima, volume e engrenagem à direita — sem espaço vazio, sem "X...", sem controles escondidos por regras antigas.
 - Sincronização plataforma→widget agora preserva a capa da faixa.
 - Botão **Assistir clipe** expande o vídeo do YouTube sem reiniciar (mesmo iframe, só muda de tamanho; se o vídeo vive na plataforma, ela expande o dela) e **Minimizar** volta ao miniplayer com a música continuando.
 - Conversa simples no widget responde direto pelo modelo, sem exigir ferramenta; pedido de ação sem ferramenta executada encerra como falha honesta, nunca como concluído, com mensagens acentuadas.

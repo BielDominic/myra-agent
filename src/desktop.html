@@ -31,12 +31,11 @@
     <div class="conversation-list" id="conversation-list"></div>
     <div class="sidebar-bottom">
       <div class="service-card" id="service-card" data-state="checking"><span class="service-light" id="service-light"></span><div class="service-text"><strong id="service-title">Verificando a MYRA…</strong><small id="service-subtitle">Backend, modelos e widget</small></div><button type="button" id="service-reconnect" class="service-reconnect" hidden>Reconectar</button></div>
-      <div class="profile"><div class="avatar"><img src="assets/myra-logo.svg" alt="MYRA"></div><div><strong>Ambiente privado</strong><small>Processamento local</small></div></div>
     </div>
   </aside>
   <main class="main-panel">
     <header class="topbar">
-      <div class="breadcrumbs"><strong id="top-context">Conversas</strong></div>
+      <div class="breadcrumbs"><strong id="top-context">Chat</strong></div>
       <div class="top-actions">
         <div class="model-quick"><span class="model-pulse"></span><select id="quick-model" aria-label="Modelo ativo"><option value="">Modelo local</option></select></div>
         <button class="icon-button wake-top-toggle" id="top-wake-toggle" type="button" aria-pressed="false" aria-label="Ligar para a Myra" title="Ligar para a Myra"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l2 5-2.5 1.5a12 12 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button><button class="soft-button" id="lang-toggle" type="button" aria-label="Switch language / trocar idioma" title="PT / EN">EN</button><button class="soft-button widget-visibility-button" id="widget-visibility-toggle" type="button" role="switch" aria-checked="true" aria-pressed="true" aria-label="Ocultar widget" title="Ocultar widget"><span>Widget ligado</span><span class="widget-switch" aria-hidden="true"></span></button>
@@ -50,14 +49,12 @@
     <section class="view view-chat active" id="view-chat">
       <div class="chat-scroll" id="chat-scroll">
         <div class="welcome" id="welcome">
-          <img class="welcome-logo-official" src="assets/myra-logo.svg" alt="MYRA">
-          <div class="eyebrow"><span></span> SEU AMBIENTE DE INTELIGÊNCIA</div>
-          <h1>Pense além. Crie com a <em>MYRA.</em></h1>
-          <p>Uma IA local para explorar ideias, desenvolver projetos e transformar planos em ação.</p>
+          <h1>O que vamos criar hoje?</h1>
+          <p>Sua agente local para conversar, pesquisar, programar e executar tarefas neste computador.</p>
           <div class="suggestions">
-            <button class="suggestion" data-prompt="Mostre tudo o que você consegue fazer neste ambiente."><span>✧</span><b>Explorar capacidades</b><small>Conheça o ecossistema MYRA</small><i>↗</i></button>
-            <button class="suggestion" data-prompt="Ajude-me a planejar um novo projeto de software."><span>▧</span><b>Criar um projeto</b><small>Da ideia ao primeiro protótipo</small><i>↗</i></button>
-            <button class="suggestion" data-prompt="Explique como posso usar seus recursos de programação."><span>⌘</span><b>Desenvolver código</b><small>Escreva, analise e teste comigo</small><i>↗</i></button>
+            <button class="suggestion" data-prompt="Mostre tudo o que você consegue fazer neste ambiente."><span>✧</span><b>Explorar capacidades</b><small>O que a Myra sabe fazer</small><i>↗</i></button>
+            <button class="suggestion" data-prompt="Ajude-me a planejar um novo projeto de software."><span>▧</span><b>Criar um projeto</b><small>Planejar e prototipar</small><i>↗</i></button>
+            <button class="suggestion" data-prompt="Explique como posso usar seus recursos de programação."><span>⌘</span><b>Desenvolver código</b><small>Escrever, analisar e testar</small><i>↗</i></button>
           </div>
         </div>
         <div class="messages" id="messages"></div>
