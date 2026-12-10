@@ -1641,3 +1641,57 @@ body[data-music-open="on"]:not([data-compact="on"]) iframe{flex:none;width:100%;
 body[data-compact="on"] #btn-extras{display:none}
 .orb-quick-menu{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto}
 .mascot.drop-target{outline:2px dashed var(--ui-accent);outline-offset:3px;border-radius:50%}
+
+/* Player/clipe sem sobreposicao; altura pelo conteudo */
+.music-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+.music-tab{min-width:0;white-space:normal;line-height:1.15;padding:7px 4px}
+.music-tab-state{display:block;font-size:10px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-player-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+.music-player-actions button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-clip-wrap{display:flex;flex-direction:column;gap:6px;width:100%}
+.music-clip-wrap[hidden]{display:none!important}
+.music-clip-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700}
+.music-clip-wrap iframe{display:block;width:100%;aspect-ratio:16/9;height:auto;max-height:220px;border:0;border-radius:14px;background:#000}
+body[data-music-open="on"]:not([data-compact="on"]) .island.idle{height:auto!important;max-height:calc(100dvh - 12px)}
+body[data-compact="off"] .view-idle{height:auto;min-height:0}
+#music-show-player{position:absolute;right:10px;bottom:10px;z-index:5;border-radius:999px;padding:7px 11px;font-size:11px;font-weight:700}
+body[data-compact="on"][data-music-player-hidden="on"] .music-miniplayer{display:none!important}
+body[data-compact="on"][data-music-player-hidden="on"] .island.idle{width:min(150px,100%);height:min(56px,100dvh)}
+body[data-compact="on"][data-music-player-hidden="on"] .view-idle{flex-direction:row!important;align-items:center;justify-content:center;gap:6px;padding:0 8px}
+body[data-compact="on"][data-music-player-hidden="on"] #btn-open-settings{display:flex!important;flex:none}
+body[data-compact="on"][data-music-player-hidden="on"] #music-show-player{position:static}
+@media(max-width:380px){.music-player-actions{grid-template-columns:1fr 1fr}.music-player-actions button:last-child{grid-column:1/-1}}
+
+/* Separacao rigorosa: widget settings = widget/mascote apenas */
+.settings-content [data-scope="plataforma"]{display:none!important}
+#funcoes [data-panel="biblioteca"],#funcoes [data-panel="conectores"],#funcoes [data-panel="memoria"],#funcoes [data-panel="backup"],#funcoes [data-panel="documentos"],#funcoes [data-panel="saude"],#funcoes [data-panel="objetivos"]{display:none!important}
+#extras-vida{margin-top:14px}
+#extras-vida .ev-help{opacity:.72;line-height:1.45}
+#extras-vida .ev-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#extras-vida button{border:1px solid var(--border-accent-soft,#3f3f46);background:var(--ui-soft,#18181b);color:var(--text-main,#f5f5f4);border-radius:14px;padding:11px 12px;font-weight:650;cursor:pointer;text-align:left}
+#extras-vida button:hover{border-color:var(--text-dim,#a1a1aa)}
+#extras-vida select{width:100%;margin-top:6px;padding:10px;border-radius:12px}
+#extras-vida ul{list-style:none;padding:0;display:grid;gap:8px}
+#extras-vida li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--border-accent-soft,#27272a);border-radius:14px;padding:10px}
+@media(max-width:420px){#extras-vida .ev-grid{grid-template-columns:1fr}}
+
+/* Claro premium widget/player/configuracoes: branco/prata/preto. */
+body[data-theme="light"]{--bg-island:#ffffff;--bg-card:#f1f1f4;--bg-footer:#f7f7f8;--border-accent:rgba(9,9,11,.42);--border-accent-soft:rgba(9,9,11,.18);--text-main:#09090b;--text-dim:#3f3f46;--text-soft:#27272a;--text-accent:#09090b;--ui-accent:#09090b;--ui-accent-2:#52525b;--ui-on-accent:#fff;--ui-soft:#ececef;--ui-softer:#f4f4f6;--ui-strong:#d4d4d8;--silver:linear-gradient(135deg,#fff,#d4d4d8 55%,#a1a1aa)}
+body[data-theme="light"] .island,body[data-theme="light"] .pill{background:linear-gradient(160deg,#fff,#f1f1f4)!important;color:#09090b;border-color:rgba(9,9,11,.22);box-shadow:0 18px 44px rgba(9,9,11,.18),inset 0 1px 0 #fff}
+body[data-theme="light"] button{background:#fff;color:#09090b;border-color:rgba(9,9,11,.24)}
+body[data-theme="light"] button:hover:not(:disabled){background:#ececef;border-color:#09090b}
+body[data-theme="light"] button:disabled{background:#e4e4e7;color:#52525b;opacity:1}
+body[data-theme="light"] input,body[data-theme="light"] select,body[data-theme="light"] textarea{background:#fff!important;color:#09090b!important;border-color:rgba(9,9,11,.28)!important}
+body[data-theme="light"] ::placeholder{color:#52525b;opacity:1}
+body[data-theme="light"] :focus-visible{outline:2px solid #09090b;outline-offset:2px;box-shadow:0 0 0 4px rgba(161,161,170,.45)}
+body[data-theme="light"] .music-source-tab,body[data-theme="light"] .music-action,body[data-theme="light"] .set-section,body[data-theme="light"] .ev-card{background:#f4f4f6;color:#09090b;border-color:rgba(9,9,11,.18)}
+body[data-theme="light"] .music-source-tab.active,body[data-theme="light"] .music-play,body[data-theme="light"] .primary{background:#09090b!important;color:#fff!important}
+body[data-theme="light"] .music-source-tab.active *,body[data-theme="light"] .music-play *{color:#fff!important}
+body[data-theme="light"] .ev-status{color:#3f3f46}
+body[data-theme="light"] [data-state="success"]{color:#14532d;background:#dcfce7}
+body[data-theme="light"] [data-state="error"]{color:#7f1d1d;background:#fee2e2}
+body[data-theme="light"] .music-track-title,body[data-theme="light"] .music-track-artist,body[data-theme="light"] .music-state,body[data-theme="light"] .music-tab,body[data-theme="light"] .music-tab-state,body[data-theme="light"] .music-action,body[data-theme="light"] .label,body[data-theme="light"] .island,body[data-theme="light"] .view-idle{color:#09090b!important}
+body[data-theme="light"] .music-tab:not(.active){background:#f1f1f4!important;color:#09090b!important}
+body[data-theme="light"] .music-action{background:#fff!important;color:#09090b!important}
+.music-player-actions button{width:auto!important;padding:8px 6px;font-size:12px}
+body[data-theme="dark"] .island{background-color:#070708}

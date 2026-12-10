@@ -32,6 +32,7 @@ from tasks.remote_api_auth import validar_token_remoto
 from tasks.local_auth import LocalAuthMiddleware, auth_headers, auth_mode
 from tasks import intent_router as _intent_router
 from tasks import identity as _identity
+from tasks import conversation_context as _conv_ctx
 from tasks import user_data as _user_data
 from tasks import updater as _updater
 from tasks import file_reader as _file_reader
@@ -3870,8 +3871,11 @@ def _myra_chat_key(data, messages=None):
     user_id = metadata.get("user_id") or metadata.get("user") or data.get("user") or "local-user"
     if isinstance(user_id, dict):
         user_id = user_id.get("id") or user_id.get("email") or "local-user"
-    if chat_id:
-        return f"{user_id}:{chat_id}"
+    metadata_surface = metadata.get("surface") or metadata.get("origem") or data.get("origem")
+    shared = bool(metadata.get("shared_continuity") or data.get("shared_continuity"))
+    key = _conv_ctx.conversation_key(user_id, chat_id, metadata_surface or "chat", shared)
+    if key:
+        return key
 
     # Um cliente OpenAI-compatible pode omitir o ID da conversa.
     # Nesse caso, ancoramos a chave na primeira mensagem do usuário, que permanece
@@ -3906,11 +3910,16 @@ def _myra_memory_turn(key, role, content):
         return
     with _MYRA_CHAT_MEMORY_LOCK:
         memory = _myra_memory_read()
-        turns = memory.get(key, [])
+        entry = memory.get(key, [])
+        if isinstance(entry, dict):
+            summary, turns = entry.get("summary", ""), entry.get("turns", [])
+        else:
+            summary, turns = "", entry
         if not isinstance(turns, list):
             turns = []
         turns.append({"role": role, "content": str(content)[:3900], "ts": int(time.time())})
-        memory[key] = turns[-(_MYRA_CHAT_MAX_TURNS * 2):]
+        summary, turns = _conv_ctx.compact(turns, summary)
+        memory[key] = {"summary": summary, "turns": turns}
         try:
             _MYRA_CHAT_MEMORY_PATH.parent.mkdir(parents=True, exist_ok=True)
             temp = _MYRA_CHAT_MEMORY_PATH.with_suffix(".tmp")
@@ -3963,15 +3972,17 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
         if content:
             incoming.append({"role": item["role"], "content": content[:3900]})
     conversation = [m for m in incoming if m["role"] in {"user", "assistant"}]
-    persisted = _myra_memory_read().get(key, []) if key else []
+    _entry = _myra_memory_read().get(key, []) if key else []
+    persisted_summary = _entry.get("summary", "") if isinstance(_entry, dict) else ""
+    persisted = _entry.get("turns", []) if isinstance(_entry, dict) else _entry
     if len(conversation) > 1:
-        history = conversation[-(_MYRA_CHAT_MAX_TURNS * 2):]
+        persisted_summary, history = _conv_ctx.compact(conversation, persisted_summary)
     else:
         history = [{"role": m.get("role"), "content": m.get("content", "")}
                    for m in persisted if isinstance(m, dict) and m.get("role") in {"user", "assistant"}]
         if conversation and (not history or history[-1] != conversation[-1]):
             history.append(conversation[-1])
-        history = history[-(_MYRA_CHAT_MAX_TURNS * 2):]
+        persisted_summary, history = _conv_ctx.compact(history, persisted_summary)
 
     answer = ""
     control = _myra_control_intent(user_msg)
@@ -4015,6 +4026,8 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
             answer = str(result.get("result") or result.get("hora") or "A ferramenta de horário não retornou um resultado.")
         except Exception as exc:
             answer = f"Não consegui consultar o horário atual ({type(exc).__name__})."
+    elif _identity.user_profile_answer(user_msg):
+        answer = _identity.user_profile_answer(user_msg)
     elif _identity.identity_answer(user_msg):
         # Identidade canônica determinística (pt-BR/en), sem depender do modelo.
         answer = _identity.identity_answer(user_msg)
@@ -4095,8 +4108,15 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
             answer = f"Falha ao executar a ação ({type(exc).__name__}: {str(exc)[:300]})."
             _hub.atualizar(fase=_execution.FALHOU, tipo="falhou", erro=answer)
     else:
-        system = _identity.system_prompt(_identity.detect_language(user_msg), "chat")
-        prompt_messages = [{"role": "system", "content": system}] + history[-24:]
+        _lang = _identity.detect_language(user_msg)
+        system = _identity.system_prompt(_lang, "chat")
+        try:
+            _memories = _structured_memory.context_for(user_msg, limit=5)
+        except Exception:
+            _memories = []
+        prompt_messages = ([{"role": "system", "content": system}]
+                           + _conv_ctx.context_messages(persisted_summary, _memories, _lang)
+                           + history[-24:])
         chat_model, _vision = await asyncio.to_thread(_myra_resolve_models)
         payload = {
             "model": chat_model,
@@ -4606,7 +4626,7 @@ async def _remira_tool_reply(text, history):
     funções que a Myra tem (e-mail, tela, clima, arquivos...).
     Retorna None para conversa comum (segue o fluxo de voz normal).
     """
-    _ident = _identity.identity_answer(text)
+    _ident = _identity.user_profile_answer(text) or _identity.identity_answer(text)
     if _ident:
         return _ident
     if not (_myra_explicit_action(text) or _myra_control_intent(text)):
@@ -4617,7 +4637,7 @@ async def _remira_tool_reply(text, history):
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content")
     ]
     messages.append({"role": "user", "content": text[:4000]})
-    reply = await _myra_route_message({}, messages, text, "myra-agent", origem="voz")
+    reply = await _myra_route_message({"origem": "voz"}, messages, text, "myra-agent", origem="voz")
     return str(reply or "").strip()[:2000] or None
 
 
@@ -4636,10 +4656,11 @@ async def remira_turn(payload: dict):
     for item in history[-12:]:
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
             messages.append({"role": item["role"], "content": str(item["content"])[:2000]})
+    _entry = _myra_memory_read().get("local-user:principal", {})
+    _summary = _entry.get("summary", "") if isinstance(_entry, dict) else ""
     memories = _structured_memory.context_for(text, limit=3)
-    if memories:
-        messages.append({"role": "system", "content": "Memórias relevantes: " + "; ".join(
-            f"{m['title']}: {m['content']}" for m in memories)})
+    messages.extend(_conv_ctx.context_messages(
+        _summary, memories, _identity.detect_language(text)))
     messages.append({"role": "user", "content": text[:4000]})
     model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
     ollama_url = os.environ.get("MYRA_OLLAMA_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")).rstrip("/")
@@ -4656,6 +4677,9 @@ async def remira_turn(payload: dict):
             "result": "Não consegui falar com o modelo local agora. Verifique se o Ollama está rodando e se o modelo da Remira está instalado.",
             "detail": type(exc).__name__,
         }, status_code=503)
+    if reply:
+        _myra_memory_turn("local-user:principal", "user", text)
+        _myra_memory_turn("local-user:principal", "assistant", reply)
     if not reply:
         return JSONResponse({"status": "erro", "result": "O modelo não retornou resposta."}, status_code=503)
     return {"status": "ok", "reply": reply, "model": model}
@@ -4683,10 +4707,11 @@ async def remira_stream(payload: dict):
     for item in history[-12:]:
         if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
             messages.append({"role": item["role"], "content": str(item["content"])[:2000]})
+    _entry = _myra_memory_read().get("local-user:principal", {})
+    _summary = _entry.get("summary", "") if isinstance(_entry, dict) else ""
     memories = _structured_memory.context_for(text, limit=3)
-    if memories:
-        messages.append({"role": "system", "content": "Memórias relevantes: " + "; ".join(
-            f"{m['title']}: {m['content']}" for m in memories)})
+    messages.extend(_conv_ctx.context_messages(
+        _summary, memories, _identity.detect_language(text)))
     messages.append({"role": "user", "content": text[:4000]})
     model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
     ollama_url = os.environ.get("MYRA_OLLAMA_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")).rstrip("/")

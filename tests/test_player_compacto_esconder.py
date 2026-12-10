@@ -9,8 +9,8 @@ def test_opcao_e_botao_esconder():
     assert 'id="music-compacto-modo"' in html
     for v in ("sempre", "tocando", "nunca"):
         assert f'value="{v}"' in html
-    assert 'data-music="esconder-compacto"' in html
-    assert 'data-music="mostrar-compacto"' in html
+    assert 'data-music="ocultar-player"' in html
+    assert 'id="music-show-player"' in html
     assert "myra-music-compacto-modo" in js
     assert "musicPlayerVisible" in js
     assert "compactoModo === 'tocando' && tocando" in js

@@ -28,7 +28,7 @@ class TermsWelcomeTests(unittest.TestCase):
         self.assertEqual(popup["termos"]["version"], terms.TERMS_VERSION)
 
     def test_aceite_registra_versao_e_nao_repete(self):
-        resultado = terms.accept_terms(terms.TERMS_VERSION)
+        resultado = terms.accept_terms(terms.TERMS_VERSION, {c["id"]: True for c in terms.CONSENTS if c["required"]})
         self.assertEqual(resultado["status"], "ok")
         self.assertEqual(resultado["accepted_version"], terms.TERMS_VERSION)
         self.assertFalse(terms.welcome_popup("pt-BR")["mostrar"])
@@ -41,11 +41,11 @@ class TermsWelcomeTests(unittest.TestCase):
         terms.mark_welcome_seen()
         # termos ainda não aceitos: continua mostrando
         self.assertTrue(terms.welcome_popup("pt-BR")["mostrar"])
-        terms.accept_terms(terms.TERMS_VERSION)
+        terms.accept_terms(terms.TERMS_VERSION, {c["id"]: True for c in terms.CONSENTS if c["required"]})
         self.assertFalse(terms.welcome_popup("pt-BR")["mostrar"])
 
     def test_atualizacao_mostra_de_novo(self):
-        terms.accept_terms(terms.TERMS_VERSION)
+        terms.accept_terms(terms.TERMS_VERSION, {c["id"]: True for c in terms.CONSENTS if c["required"]})
         state = terms._read_state()
         state["seen_app_version"] = "0.0.1"
         terms._write_state(state)
@@ -72,7 +72,7 @@ class TermsWelcomeTests(unittest.TestCase):
         js = (ROOT / "src" / "first-run.js").read_text(encoding="utf-8")
         self.assertIn("welcome-popup", html)
         self.assertIn("/welcome/popup", js)
-        self.assertIn("/terms/accept", js)
+        self.assertIn("consentimentos na plataforma grande", js)
 
 
 if __name__ == "__main__":

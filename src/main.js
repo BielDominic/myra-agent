@@ -1602,12 +1602,21 @@ function remiraListen() {
     recognition.interimResults = true;
     recognition.continuous = false;
     remiraSetState("listening");
+    clearTimeout(remira._idleTimer);
+    remira._idleTimer = setTimeout(() => {
+        if (remira.active && remira.state === "listening") {
+            remira.active = false;
+            try { recognition.stop(); } catch (_) {}
+            remiraSetState("off", "Chamada pausada por silêncio. Toque no telefone para falar de novo.");
+        }
+    }, 30000);
     recognition.onresult = (event) => {
         let finalText = "", interim = "";
         for (const result of event.results) {
             if (result.isFinal) finalText += result[0].transcript;
             else interim += result[0].transcript;
         }
+        clearTimeout(remira._idleTimer);
         if (interim) {
             // Transcrição parcial em tempo real + detecção de silêncio:
             // 1,2s sem fala nova envia automaticamente, sem apertar botão.
@@ -1648,6 +1657,7 @@ async function toggleRemira() {
     }
     if (remira.active) {
         remira.active = false;
+        clearTimeout(remira._idleTimer); clearTimeout(remira._silenceTimer);
         try { remira.recognition?.stop(); } catch (_) {}
         window.speechSynthesis?.cancel();
         remira.speaking = false;

@@ -24,3 +24,5 @@ Documentos relacionados: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 [TOOLS.md](TOOLS.md) · [SECURITY.md](SECURITY.md) ·
 [LIBRARIES.md](LIBRARIES.md) · [CHANGELOG.md](CHANGELOG.md) ·
 [WELCOME.md](WELCOME.md)
+
+- 0.26.37: termos primeiro com consentimentos/propriedade, perfil nome/idade, login local, player/clipe, histórico em Automação e separação widget/Desktop.

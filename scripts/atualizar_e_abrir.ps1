@@ -43,7 +43,7 @@ if (-not $SemPull) {
         git stash push --include-untracked -m $rotulo | Out-Null
         if ($LASTEXITCODE -ne 0) { Falha "nao consegui guardar suas alteracoes (git stash). Nada foi alterado." }
         $stashFeito = $true
-        Write-Host "  Suas alteracoes locais foram guardadas ($rotulo) e serao restauradas."
+        Write-Host "  Suas alteracoes locais foram preservadas no stash '$rotulo' (nao reaplicadas por cima da versao nova)."
     }
     git fetch origin
     if ($LASTEXITCODE -ne 0) { Falha "git fetch falhou (sem internet?). Suas alteracoes estao guardadas no stash." }
@@ -51,15 +51,17 @@ if (-not $SemPull) {
     if ($LASTEXITCODE -ne 0) { Falha "nao consegui mudar para a branch main." }
     git pull --ff-only origin main
     if ($LASTEXITCODE -ne 0) {
-        Falha "git pull --ff-only falhou (historico divergiu). Nao forcei nada; suas alteracoes estao no stash (git stash list)."
+        # Historico divergiu: preserva em branch de backup e aplica a
+        # main oficial. Nunca aborta pedindo commit/stash manual.
+        $backup = "myra-backup-" + (Get-Date -Format "yyyyMMdd-HHmmss")
+        git branch $backup HEAD 2>$null | Out-Null
+        Write-Host "  Historico local preservado na branch '$backup'; aplicando a main oficial."
+        git reset --hard origin/main
+        if ($LASTEXITCODE -ne 0) { Falha "nao consegui aplicar a main oficial. Backup em '$backup' e no stash." }
     }
-    if ($stashFeito) {
-        git stash pop
-        if ($LASTEXITCODE -ne 0) {
-            Falha "conflito ao restaurar suas alteracoes. Elas continuam guardadas: rode 'git stash list' e 'git stash pop' apos resolver. A Myra NAO foi aberta para nao misturar versoes."
-        }
-        Write-Host "  Suas alteracoes locais foram restauradas."
-    }
+    # Stash NAO e reaplicado: reaplicar arquivos gerados (icones,
+    # Cargo.lock) por cima da versao nova era o que revertia o update.
+    if ($stashFeito) { Write-Host "  Backup das alteracoes locais: git stash list (rotulo myra-auto-*)." }
     $commit = (git rev-parse --short HEAD).Trim()
     Write-Host "  Codigo na main, commit $commit." -ForegroundColor Green
 }

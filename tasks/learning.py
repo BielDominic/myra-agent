@@ -475,6 +475,22 @@ def rejeitar_pendente(pendente_id) -> dict:
     return _pending_view(_obter_pendente(pendente_id))
 
 
+def corrigir(memory_id, titulo, conteudo, fonte="correcao-explicita") -> dict:
+    """Correção explícita do usuário substitui a memória antiga.
+
+    Grava a nova primeiro (se falhar, a antiga fica intacta) e só depois
+    apaga a antiga: nunca coexistem duas versões nem se perde a memória.
+    Ação explícita dispensa o consentimento de aprendizagem automática.
+    """
+    titulo = str(titulo or "").strip(); conteudo = str(conteudo or "").strip()
+    if not titulo or not conteudo:
+        raise ValueError("titulo/conteudo obrigatórios")
+    if structured_memory.get(int(memory_id)) is None:
+        raise NaoEncontradoError(f"Memória {memory_id} não existe")
+    nova = _gravar_confirmada(titulo, conteudo, fonte, 1.0)
+    esquecer(memory_id)
+    return nova
+
 def esquecer(memory_id) -> dict:
     """Apaga mesmo a memória (linha da memória estruturada + metadados),
     para deixar de aparecer em pesquisa/contexto."""

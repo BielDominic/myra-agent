@@ -79,7 +79,8 @@ def terms_text(lang: str = "pt-BR"):
 @router.post("/terms/accept")
 def terms_accept(payload: dict = None):
     from tasks import terms as _terms
-    return _terms.accept_terms((payload or {}).get("version"))
+    payload = payload or {}
+    return _terms.accept_terms(payload.get("version"), payload.get("consents"), payload.get("language") or "pt-BR")
 
 
 @router.get("/onboarding/status")
@@ -89,9 +90,33 @@ def onboarding_status():
                 _user_data.onboarding_status().get("language", "pt-BR"))}
 
 
+@router.get("/profile")
+def profile_get():
+    return {"status": "ok", "profile": _user_data.profile()}
+
+
+@router.post("/profile")
+def profile_save(payload: dict = None):
+    payload = payload or {}
+    try:
+        return {"status": "ok", "profile": _user_data.save_profile(
+            payload.get("user_name"), payload.get("user_age"), payload.get("language"))}
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
+
+
 @router.post("/onboarding/complete")
 def onboarding_complete(payload: dict = None):
-    return {"status": "ok", **_user_data.complete_onboarding(payload or {})}
+    # Fluxo de instalacao: termos antes do setup, sem pular.
+    from tasks import terms as _terms
+    if _terms.consent_status().get("needs_acceptance"):
+        return {"status": "erro",
+                "result": "aceite os termos antes de concluir a "
+                          "configuracao inicial"}
+    try:
+        return {"status": "ok", **_user_data.complete_onboarding(payload or {})}
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
 
 
 @router.post("/user_data/export")

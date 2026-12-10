@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.26.37 — Termos primeiro, perfil, login local, player e separação
+
+- Primeiro acesso: idioma mínimo, termos na frente de tudo com
+  propriedade intelectual de GABRIEL ENRIQUE S.C. em destaque,
+  consentimentos obrigatórios/opcionais separados em PT-BR/EN,
+  setup com nome e idade obrigatórios, login local opcional e só
+  então boas-vindas/plataforma. Novo aceite quando termos mudam.
+- Myra chama o usuário pelo nome definido; idade guardada só
+  localmente, editável/apagável, usada para relevância e
+  adequação de conteúdo.
+- Login local PIN/senha, logout/bloqueio, biometria opcional do
+  sistema quando disponível.
+- Widget: clipe YouTube pequeno abaixo do player sem reiniciar,
+  ocultar/mostrar player óbvio, encerrar separado, fontes e
+  ações sem sobreposição nos modos compacto e expandido.
+- Sem aba Atividades: pedidos/aprovações no widget expandido e
+  histórico/execuções completo em Automação, com redirecionamento
+  interno do caminho antigo.
+- Separação rigorosa: vida diária, personalidade, aprendizagem,
+  aparência e comportamento do mascote só nas configurações do
+  widget; Desktop só plataforma, com atalho para o widget.
+
 ## 0.26.36 — Música, volume, clipe, layout e boas-vindas
 
 - Título/artista no miniplayer rola devagar (~5px/s), com pausa no
