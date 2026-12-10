@@ -33,6 +33,28 @@
   const tituloFaixa = box.querySelector('.music-track-title');
   const artistaFaixa = box.querySelector('.music-track-artist');
   const capaCompacta = box.querySelector('.music-cover');
+  const selectCompacto = document.getElementById('music-compacto-modo');
+  let compactoModo = localStorage.getItem('myra-music-compacto-modo');
+  if (!['sempre','tocando','nunca'].includes(compactoModo)) compactoModo = 'sempre';
+  const pintarVisibilidadeCompacto = () => {
+    const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
+    const tocando = document.body.dataset.musicPlaying === 'on';
+    const visivel = tem && (compactoModo === 'sempre' ||
+      (compactoModo === 'tocando' && tocando));
+    document.body.dataset.musicPlayerVisible = visivel ? 'on' : 'off';
+    document.body.dataset.musicCompactMode = compactoModo;
+    if (selectCompacto) selectCompacto.value = compactoModo;
+    window.dispatchEvent(new CustomEvent('myra-music-visibility',
+      { detail: { visible: visivel, mode: compactoModo } }));
+  };
+  const definirCompactoModo = (modo) => {
+    if (!['sempre','tocando','nunca'].includes(modo)) return;
+    compactoModo = modo;
+    localStorage.setItem('myra-music-compacto-modo', modo);
+    pintarVisibilidadeCompacto();
+  };
+  if (selectCompacto) selectCompacto.addEventListener('change', () =>
+    definirCompactoModo(selectCompacto.value));
   if (capaCompacta) capaCompacta.addEventListener('error', () => {
     capaCompacta.removeAttribute('src'); capaCompacta.hidden = true;
   });
@@ -58,6 +80,7 @@
   const pintarFaixa = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
     document.body.dataset.musicTrack = tem ? 'on' : 'off';
+    pintarVisibilidadeCompacto();
     pintarTextoMarquee(tituloFaixa, tem ? (faixaAtual.titulo || 'Música') : '');
     pintarTextoMarquee(artistaFaixa, tem
       ? [faixaAtual.artista, ROTULO[tocandoFonte] || tocandoFonte].filter(Boolean).join(' · ') : '');
@@ -224,8 +247,16 @@
       btn.dataset.fonte = item.fonte;
       if (item.capa_url && /^https?:\/\//.test(item.capa_url)) {
         const img = document.createElement('img');
-        img.src = item.capa_url; img.alt = ''; img.loading = 'lazy';
+        img.src = item.capa_url; img.alt = 'Capa de ' + (item.titulo || 'faixa');
+        img.loading = 'lazy';
+        img.addEventListener('error', () => img.replaceWith(
+          Object.assign(document.createElement('span'),
+            { className: 'music-result-sem-capa', textContent: '♪' })));
         btn.appendChild(img);
+      } else {
+        const sem = document.createElement('span');
+        sem.className = 'music-result-sem-capa'; sem.textContent = '♪';
+        btn.appendChild(sem);
       }
       const texto = document.createElement('span');
       texto.className = 'music-result-text';
@@ -233,7 +264,7 @@
       titulo.textContent = item.titulo || 'Sem título';
       const detalhe = document.createElement('small');
       detalhe.textContent = [item.artista, duracao(item.duracao_seg),
-        ROTULO[item.fonte] || item.fonte].filter(Boolean).join(' · ');
+        'via ' + (ROTULO[item.fonte] || item.fonte)].filter(Boolean).join(' · ');
       texto.append(titulo, detalhe);
       btn.appendChild(texto);
       btn.addEventListener('click', () => { filaIndice = idx; tocarResultado(item); });
@@ -299,7 +330,46 @@
     let acao = ev.target.dataset && ev.target.dataset.music;
     if (acao === 'pause' && document.body.dataset.musicPlaying !== 'on' && donoAtual) acao = 'play';
     if (!acao || acao === 'buscar') return;
+    if (acao === 'buscar-compacto') {
+      // Do compacto direto para buscar/selecionar, sem parar a faixa.
+      document.body.dataset.compact = 'off';
+      localStorage.setItem('myra-compact', 'off');
+      if (window.myraSetCompact) window.myraSetCompact(false);
+      expandir(true);
+      setTimeout(() => input.focus(), 60);
+      return;
+    }
     if (acao === 'fechar') { expandir(false); return; }
+    if (acao === 'esconder-compacto') {
+      // Só mascote+engrenagem no compacto; a música NÃO para.
+      definirCompactoModo('nunca');
+      state.textContent = 'Player escondido no compacto — só o mascote. ' +
+        'Reative em Configurações do widget > Música ou no player expandido.';
+      return;
+    }
+    if (acao === 'mostrar-compacto') {
+      definirCompactoModo('sempre');
+      state.textContent = 'Player volta a aparecer no compacto.';
+      return;
+    }
+    if (acao === 'encerrar') {
+      if (donoAtual && donoAtual !== 'widget' && tocandoFonte !== 'spotify') {
+        api('/music/command', { method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ acao: 'encerrar', destino: donoAtual, origem: 'widget' }) });
+      }
+      if (tocandoFonte === 'spotify') controleSpotify('pause');
+      audio.pause(); audio.removeAttribute('src');
+      frame.hidden = true; frame.removeAttribute('src');
+      faixaAtual = null; fila = []; filaIndice = -1; donoAtual = '';
+      setPlaying(false); expandir(false); pintarFaixa();
+      api('/music/state', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ playing: false, fonte: '', titulo: '',
+          artista: '', origem: 'widget' }) });
+      state.textContent = 'Música encerrada. Busque outra para tocar.';
+      return;
+    }
     if (acao === 'expandir' || acao === 'assistir') {
       // Assistir clipe: expande o vídeo SEM tocar no src do iframe — o
       // mesmo iframe oficial só muda de tamanho, a faixa não reinicia.
@@ -448,13 +518,19 @@
           const btn = box.querySelector('[data-music="pause"]');
           if (cmd.acao === 'pause' && document.body.dataset.musicPlaying === 'on') btn?.click();
           else if (cmd.acao === 'play' && document.body.dataset.musicPlaying !== 'on') btn?.click();
+          else if (cmd.acao === 'encerrar')
+            box.querySelector('[data-music="encerrar"]')?.click();
           else if (['proxima', 'anterior'].includes(cmd.acao) && tocandoFonte === 'spotify')
             controleSpotify(cmd.acao);
         }
       }
       if (st.seq === estadoSeq) return;
       estadoSeq = st.seq;
-      if (!st.fonte && !st.titulo) return;
+      if (!st.fonte && !st.titulo) {
+        if (faixaAtual) { faixaAtual = null; donoAtual = '';
+          setPlaying(false); pintarFaixa(); }
+        return;
+      }
       donoAtual = st.origem || donoAtual;
       tocandoFonte = st.fonte || tocandoFonte;
       fonteAtiva = tocandoFonte; marcarAbas();
@@ -470,6 +546,7 @@
   }
   sincronizarMusica();
   setInterval(sincronizarMusica, 2000);
+  pintarVisibilidadeCompacto();
   window.MyraMusic = { buscar, tocarYouTube, controleSpotify,
-                       definirPredominante };
+                       definirPredominante, definirCompactoModo };
 })();

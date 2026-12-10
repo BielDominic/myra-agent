@@ -1,5 +1,33 @@
 # Changelog
 
+## 0.26.33 — Esconder player no compacto e encerrar música
+
+- Compacto: opção Player no compacto (sempre / só tocando / nunca —
+  só mascote+engrenagem) nas configurações do widget e botão de olho
+  riscado no miniplayer; janela encolhe de verdade ao esconder.
+- Encerrar música no widget e na plataforma: player some até tocar
+  outra; clipe pequeno abaixo dos controles, sem reiniciar.
+
+## 0.26.32 — Resposta real no widget, janela pelo conteúdo
+
+- Widget mostra a resposta real da plataforma (não "Resposta enviada
+  na plataforma") e a janela encolhe pela altura do conteúdo.
+
+## 0.26.31 — Update detecta e link do YouTube
+
+- Update: comparação de versão dinâmica, fonte reserva da versão
+  remota e diagnóstico (repo/branch/canal/versão embutida).
+- Link do YouTube: watch, youtu.be, shorts, live, embed, Music e
+  playlist, com erro claro quando não é vídeo/playlist.
+
+## 0.26.30 — Modal destravado, versão no widget, boas-vindas da release
+
+- Modal confirmar/cancelar clicável: overlay com pointer-events e
+  z-index acima de tudo (antes os cliques atravessavam e travava).
+- Versão identificável no widget (Extras · MYRA vX e título).
+- Popup grande de boas-vindas na plataforma na primeira vez e a cada
+  atualização, com Novidades / Corrigido / Implementado da versão.
+
 ## 0.26.29 — Marquee calmo
 
 - Título/artista rolam bem mais devagar (15px/s, proporcional ao

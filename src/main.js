@@ -75,17 +75,17 @@ function alturaResposta() {
         let total = 18; // padding seguro inferior
         for (const parte of view.children)
             total += Math.ceil(parte.getBoundingClientRect().height);
-        if (total > 120) return document.body.dataset.conversa === "on"
-            ? Math.max(224, Math.min(320, total))
-            : Math.max(248, Math.min(440, total));
+        if (total > 80) return document.body.dataset.conversa === "on"
+            ? Math.max(150, Math.min(360, total))
+            : Math.max(170, Math.min(440, total));
     }
     const el = document.getElementById("result-text");
     const texto = (el?.textContent || "").trim();
     const linhas = Math.max(1, Math.ceil(texto.length / 34)
         + (texto.match(/\n/g) || []).length);
     return document.body.dataset.conversa === "on"
-        ? Math.max(224, Math.min(320, 132 + linhas * 22))
-        : Math.max(248, Math.min(440, 232 + linhas * 22));
+        ? Math.max(150, Math.min(360, 104 + linhas * 22))
+        : Math.max(170, Math.min(440, 150 + linhas * 22));
 }
 function tamanhoJanelaAtual() {
     const island = document.getElementById("island");
@@ -96,7 +96,7 @@ function tamanhoJanelaAtual() {
     if (island?.classList.contains("done")) return "done";
     if (island?.classList.contains("error")) return "error";
     if (compact)
-        return (document.body.dataset.musicPlaying === "on" || document.body.dataset.musicTrack === "on") ? "compact-playing" : "compact";
+        return document.body.dataset.musicPlayerVisible === "on" ? "compact-playing" : "compact";
     return document.body.dataset.musicOpen === "on" ? "music" : "idle";
 }
 function sincronizarJanelaComIlha() { pedirResizeJanela(tamanhoJanelaAtual()); }
@@ -128,7 +128,7 @@ document.addEventListener("visibilitychange", () => {
             .observe(island, { attributes: true, attributeFilter: ["class"] });
         new MutationObserver(sincronizarJanelaComIlha)
             .observe(document.body, { attributes: true,
-                attributeFilter: ["data-compact", "data-music-playing", "data-music-track",
+                attributeFilter: ["data-compact", "data-music-playing", "data-music-track", "data-music-player-visible",
                                   "data-music-open", "data-running-mode"] });
     };
     if (document.getElementById("island")) ligar();

@@ -248,6 +248,13 @@ def direct_intent(text):
     if _has(value, r"\b(lista|listar|mostra|mostrar|quais)\b.*\b(arquivos|pastas)\b"):
         return ("list_dir", {"caminho": "."})
 
+    # Pergunta sobre a tela: captura + visão responde a pergunta
+    # (não é só tirar print nem conversa sem enxergar).
+    if _has(value, r"\b(o que (esta|tem|aparece|voce ve|voce esta vendo)|"
+                   r"o que estou vendo|qual (o |e o )?(erro|texto|titulo|app|programa|site).{0,30}\btela\b|"
+                   r"descreve (a |minha )?tela|olha (a |minha )?tela|veja (a |minha )?tela|"
+                   r"leia (a |minha )?tela|what('s| is) on (my )?screen|describe (my )?screen)\b"):
+        return ("screen_context", {"pergunta": str(text).strip()})
     # PC: screenshot / janelas
     if _has(value, r"\b(tira|tire|tirar|faz|faca|fazer)\b.*\b(print|screenshot|captura)\b") or value in {"screenshot", "print da tela"}:
         return ("pc_screenshot", {})

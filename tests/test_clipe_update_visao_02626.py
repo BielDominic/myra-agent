@@ -4,12 +4,12 @@ R = Path(__file__).resolve().parents[1]
 def rd(f): return (R / f).read_text(encoding="utf-8")
 
 
-def test_clipe_grande_acima_dos_botoes_e_faixa_nova_visivel():
+def test_clipe_pequeno_abaixo_dos_botoes_e_faixa_nova_visivel():
     h, js, css = rd("src/desktop.html"), rd("src/desktop-platform.js"), rd("src/desktop-platform.css")
-    assert h.index('id="music-player"') < h.index('id="music-now-playing"')
+    assert h.index('id="music-now-playing"') < h.index('id="music-player"')
     assert 'player?.classList.remove("music-minimizado", "music-video-expandido")' in js
-    assert "#music-player.music-video-expandido{max-width:min(1100px,100%)}" in css
-    assert "height:min(72vh,620px)" in css
+    assert "#music-player.music-video-expandido{max-width:min(560px,100%)" in css
+    assert "aspect-ratio:16/9" in css
 
 
 def test_fim_da_musica_player_nao_some():
@@ -51,7 +51,7 @@ def test_oi_conversa_direta_sem_passos():
     assert "conversa=not _myra_explicit_action(user_msg)" in agent
     assert 'conversa ? "idle"' in main
     assert "passos.hidden = conversa" in main
-    assert "Math.max(224, Math.min(320" in main
+    assert "Math.max(150, Math.min(360" in main
 
 
 def test_duplo_clique_orb_alterna_sem_conflitar_arrastar():
@@ -145,3 +145,46 @@ def test_logo_nao_volta_python():
 def test_marquee_calmo():
     assert "span.scrollWidth / 2 / 15" in rd("src/music.js")
     assert "0%,20%" in rd("src/style.css") and "80%,100%" in rd("src/style.css")
+
+
+def test_modal_pointer_versao_welcome_release():
+    css = rd("src/style.css")
+    assert ".myra-modal-overlay { pointer-events: auto; }" in css
+    assert "z-index:2147483000" in css
+    assert "extras-versao" in rd("src/widget-extras.js")
+    js = rd("src/desktop-welcome.js")
+    for marca in ["Novidades", "Corrigido", "Implementado", "welcome-release"]:
+        assert marca in js
+    from tasks.terms import release_notes
+    notas = release_notes()
+    assert notas["novidades"] and "implementado" in notas
+
+
+def test_buscar_musica_compacto_expandido():
+    assert 'data-music="buscar-compacto"' in rd("src/index.html")
+    js = rd("src/music.js")
+    assert "buscar-compacto" in js and "input.focus()" in js
+    assert "music-result-sem-capa" in js and "'via '" in js
+
+
+def test_youtube_formatos_e_update_simulacao_antiga():
+    from tasks.music import youtube_embed
+    for url in ["https://www.youtube.com/watch?v=s5Rid-N0o4g",
+                "https://youtu.be/s5Rid-N0o4g",
+                "https://www.youtube.com/shorts/s5Rid-N0o4g",
+                "https://music.youtube.com/watch?v=s5Rid-N0o4g",
+                "https://www.youtube.com/playlist?list=PL1234567890ab"]:
+        assert youtube_embed(url)["status"] == "ok", url
+    assert "não tem um vídeo/playlist" in youtube_embed(
+        "https://www.youtube.com/@canal")["result"]
+    from tasks import updater
+    assert updater._is_newer("0.26.29", "0.26.22")
+    assert not updater._is_newer("0.26.22", "0.26.29")
+
+
+def test_resposta_real_widget_janela_conteudo():
+    desktop = rd("src/desktop.js") #(encoding="utf-8")
+    main = rd("src/main.js") #(encoding="utf-8")
+    assert "__myraLastAnswer" in desktop
+    assert 'resultado:"Resposta enviada na plataforma."' not in desktop
+    assert "Math.max(150" in main and "Math.max(224" not in main

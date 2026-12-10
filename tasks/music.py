@@ -423,32 +423,61 @@ def youtube_video_id(url_ou_id: str) -> str | None:
     texto = (url_ou_id or "").strip()
     if _YT_ID.match(texto):
         return texto
+    if texto and "://" not in texto and (
+            "youtube" in texto or "youtu.be" in texto):
+        texto = "https://" + texto
     parsed = urllib.parse.urlparse(texto)
-    if parsed.netloc.endswith("youtu.be"):
+    host = (parsed.netloc or "").lower()
+    if host.endswith("youtu.be"):
         candidato = parsed.path.strip("/").split("/")[0]
-    elif "youtube" in parsed.netloc:
+    elif "youtube" in host:  # www/m/music/nocookie
         candidato = urllib.parse.parse_qs(parsed.query).get("v", [""])[0]
-        if not candidato and "/shorts/" in parsed.path:
-            candidato = parsed.path.split("/shorts/")[1].split("/")[0]
+        if not candidato:
+            for marcador in ("/shorts/", "/live/", "/embed/", "/v/", "/clip/"):
+                if marcador in parsed.path:
+                    candidato = parsed.path.split(marcador)[1].split("/")[0]
+                    break
     else:
         return None
     return candidato if _YT_ID.match(candidato or "") else None
 
 
+def youtube_playlist_id(url: str) -> str | None:
+    texto = (url or "").strip()
+    if "://" not in texto and "youtube" in texto:
+        texto = "https://" + texto
+    parsed = urllib.parse.urlparse(texto)
+    if "youtube" not in (parsed.netloc or ""):
+        return None
+    lista = urllib.parse.parse_qs(parsed.query).get("list", [""])[0]
+    return lista if re.fullmatch(r"[\w-]{10,}", lista or "") else None
+
+
 def youtube_embed(url_ou_id: str, autoplay: bool = False) -> dict:
     video_id = youtube_video_id(url_ou_id)
-    if not video_id:
-        return {"status": "erro", "result":
-                "Link/ID do YouTube não reconhecido."}
+    playlist = youtube_playlist_id(url_ou_id)
     params = urllib.parse.urlencode({
         "enablejsapi": 1, "rel": 0,
         "autoplay": 1 if autoplay else 0})
-    return {"status": "ok", "video_id": video_id,
-            "embed_url":
-                f"https://www.youtube-nocookie.com/embed/{video_id}?{params}",
-            "nota": "Player oficial incorporado; anúncios/regras do "
-                    "YouTube valem, vídeos não incorporáveis dão erro "
-                    "do próprio YouTube."}
+    if video_id:
+        extra = f"&list={playlist}" if playlist else ""
+        return {"status": "ok", "video_id": video_id,
+                "playlist_id": playlist,
+                "embed_url": f"https://www.youtube-nocookie.com/embed/{video_id}?{params}{extra}",
+                "nota": "Player oficial incorporado; anúncios/regras do YouTube valem."}
+    if playlist:
+        return {"status": "ok", "video_id": None, "playlist_id": playlist,
+                "embed_url": f"https://www.youtube-nocookie.com/embed/videoseries?list={playlist}&{params}",
+                "nota": "Playlist oficial incorporada."}
+    texto = (url_ou_id or "").strip()
+    if not texto:
+        erro = "Cole um link do YouTube ou busque pelo nome da música."
+    elif "youtube" in texto or "youtu.be" in texto:
+        erro = ("Esse link do YouTube não tem um vídeo/playlist reconhecível. "
+                "Use watch?v=…, youtu.be/…, /shorts/…, music.youtube.com ou playlist?list=…")
+    else:
+        erro = "Isso não parece um link do YouTube. Cole um link do YouTube ou busque pelo nome."
+    return {"status": "erro", "result": erro}
 
 
 # --- Estado de reprodução compartilhado (fonte única) -------------------

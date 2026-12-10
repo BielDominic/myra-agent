@@ -2173,11 +2173,34 @@ def see(data: SeeImage):
             method="POST",
         )
 
-        with urllib.request.urlopen(req, timeout=120) as r:
-            resposta = json.loads(r.read().decode("utf-8"))
-
-        msg = resposta["choices"][0]["message"]
-        conteudo = msg.get("content", "") or msg.get("reasoning_content", "")
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                resposta = json.loads(r.read().decode("utf-8"))
+            msg = resposta["choices"][0]["message"]
+            conteudo = msg.get("content", "") or msg.get("reasoning_content", "")
+        except Exception:
+            conteudo = ""
+        if not conteudo:
+            # Fallback: modelo de visão do Ollama (mesmo da leitura de
+            # imagem anexada); embedding nunca entra aqui.
+            _chat, vision_model = _myra_resolve_models()
+            if not vision_model:
+                return {"status": "erro", "result":
+                        "Nenhum modelo de visão instalado para olhar a tela. "
+                        "Instale um grátis no Ollama (ex.: llava ou qwen2.5vl)."}
+            payload = {"model": vision_model, "stream": False,
+                       "messages": [{"role": "user", "content": data.pergunta,
+                                     "images": [img_b64]}],
+                       "options": {"temperature": 0.2, "num_predict": 700}}
+            req = urllib.request.Request(
+                "http://127.0.0.1:11434/api/chat",
+                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                headers={"Content-Type": "application/json"}, method="POST")
+            llm_result = _myra_ollama_call(req)
+            conteudo = str((llm_result.get("message") or {}).get("content") or "").strip()
+            if not conteudo:
+                return {"status": "erro",
+                        "result": "O modelo de visão retornou uma resposta vazia."}
 
         if conteudo:
             substituicoes = {
@@ -4030,6 +4053,16 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
                       "ainda. Instale um grátis no Ollama (ex.: llava ou "
                       "qwen2.5vl) e envie de novo — eu passo a ler imagens "
                       "automaticamente.")
+    elif (_intent_router.direct_intent(user_msg) or (None,))[0] == "screen_context":
+        # Pergunta sobre a tela: olha a tela (pedido explícito = confirmação)
+        # e responde com visão, sem virar tarefa de 15 passos.
+        try:
+            result = await asyncio.to_thread(
+                screen_context, {"pergunta": user_msg, "confirm": True})
+            answer = str(result.get("result") or
+                         "Não consegui enxergar a tela agora.")
+        except Exception as exc:
+            answer = f"Não consegui olhar a tela ({type(exc).__name__})."
     elif _myra_explicit_action(user_msg):
         try:
             current = await asyncio.to_thread(_myra_http_json, "/task_status")

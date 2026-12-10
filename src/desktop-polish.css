@@ -239,3 +239,9 @@ body[data-theme="light"] #view-chat .suggestion:hover{background:#00000006!impor
 #view-chat .welcome>p{opacity:.75}
 .myra-modal-check{display:flex;gap:9px;align-items:flex-start;margin:12px 0;font-size:13px;cursor:pointer}
 .myra-modal-check input{width:17px;height:17px;margin-top:1px;accent-color:#f5f5f7}
+
+.myra-modal-overlay{pointer-events:auto!important;z-index:2147483000!important}
+.welcome-release{width:min(860px,94vw)!important;max-height:88vh;overflow:auto}
+.welcome-release-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:14px;text-align:left}
+.welcome-release-cols h3{margin:0 0 8px;font-size:13px}
+.welcome-release-cols ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;opacity:.92}

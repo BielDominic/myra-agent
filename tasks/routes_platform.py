@@ -186,7 +186,7 @@ def chat_activity(payload: dict = None):
                 hub.atualizar(
                     task_id, fase=_execution.CONCLUIDA, tipo="concluida",
                     resultado=str(payload.get("resultado")
-                                  or "Resposta enviada na plataforma.")[:500])
+                                  or "Resposta na plataforma.")[:2000])
         _chat_activity["task_id"] = None
         snapshot = hub.snapshot()
     return {"status": "ok", **_chat_activity, "snapshot": snapshot}
