@@ -714,7 +714,21 @@ if (opacityEl && islandEl) {
     });
 }
 
+window.myraVoltarIdle = () => {
+    document.getElementById("island")?.classList.remove("settings");
+    switchView("idle");
+};
+window.myraVoltarCompacto = () => {
+    document.body.dataset.compact = "on";
+    localStorage.setItem("myra-compact", "on");
+    window.myraVoltarIdle();
+};
 window.addEventListener("DOMContentLoaded", () => {
+    // Abertura: sempre compacto com mascote (+engrenagem), nunca em
+    // configuracoes nem expandido por estado antigo.
+    document.body.dataset.compact = "on";
+    localStorage.setItem("myra-compact", "on");
+    document.getElementById("island")?.classList.remove("settings");
     switchView("idle");
     lastState = "idle";
     setupMascotClick();

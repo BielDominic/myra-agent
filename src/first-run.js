@@ -40,11 +40,9 @@
           ? L("Configuração concluída. Dados em: ", "Setup complete. Data in: ") + data.data_dir
           : L("Primeira execução: escolha o idioma acima, o modelo local e as permissões — ou pule e use só local. Dados ficam em: ",
               "First run: choose the language above, the local model and permissions — or skip and use local only. Data stays in: ") + data.data_dir);
-      if (!data.completed && !sessionStorage.getItem("myra-onboarding-shown")) {
-        sessionStorage.setItem("myra-onboarding-shown", "1");
-        var open = $("btn-open-settings");
-        if (open) open.click();
-      }
+      // Widget abre sempre compacto (mascote+engrenagem): onboarding
+      // fica na engrenagem/plataforma, nunca abre configuracoes sozinho.
+      if (!data.completed) sessionStorage.setItem("myra-onboarding-shown", "1");
       var connectors = await api("/connectors/status");
       var box = $("onboarding-connectors"); box.textContent = "";
       Object.keys(connectors.connectors || {}).forEach(function (name) {
@@ -190,9 +188,10 @@
       $("btn-welcome-accept").textContent = L("Aceitar e continuar", "Accept and continue");
       $("btn-welcome-close").textContent = L("Fechar", "Close");
       $("welcome-popup").hidden = false;
-      // Expandir a janela para o pop-up caber.
+      // Pop-up sobre o widget expandido (idle), NUNCA em
+      // configuracoes; ao fechar volta ao compacto com mascote.
       if (window.myraSetCompact) window.myraSetCompact(false);
-      document.getElementById("btn-open-settings")?.click();
+      if (window.myraVoltarIdle) window.myraVoltarIdle();
     } catch (_) { /* backend offline: não inventa consentimento */ }
   }
   function bindWelcomePopup() {
@@ -207,6 +206,7 @@
           await post("/welcome/popup/seen", {});
         }
         $("welcome-popup").hidden = true;
+        if (window.myraVoltarCompacto) window.myraVoltarCompacto();
       } catch (error) {
         setStatus("welcome-popup-status", "error", error.message);
       }
@@ -218,6 +218,7 @@
         try { await post("/welcome/popup/seen", {}); } catch (_) {}
       }
       $("welcome-popup").hidden = true;
+      if (window.myraVoltarCompacto) window.myraVoltarCompacto();
     });
   }
 

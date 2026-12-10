@@ -1,2 +1,2 @@
 @echo off
-powershell.exe -NoExit -ExecutionPolicy Bypass -File "%~dp0abrir_tudo.ps1"
+powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0abrir_tudo.ps1"
