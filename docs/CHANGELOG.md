@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.26.21 — Sem OpenWebUI; ícone oficial persistente
+
+- OpenWebUI desvinculado por completo: sem Docker/container na
+  inicialização, sem `OPENWEBUI_API_KEY`, sem CORS/portas dele, sem
+  `clients/webui-custom/` nem wrappers `tools/` (removidos do repo;
+  histórico antigo permanece no Git como registro).
+- Funções migradas para a interface própria: conversas sincronizam
+  para `myra_conversations.json` local e as ferramentas de listar/
+  apagar/renomear conversas operam nela; memória de chat migrada
+  por cópia para `myra_chat_memory.json`, sem apagar o arquivo
+  antigo nem dados do usuário. Volume/container antigo, se existir,
+  não é tocado.
+- Ícone não volta a ser Python/genérico ao atualizar: ícones
+  oficiais gerados sempre antes de decidir recompilar, rebuild se
+  ícones mudarem, atalhos reparados + cache refrescado no update, e
+  backend sobe como `MyraBackend.exe` (identidade MYRA, sem janela
+  nem ícone Python na barra de tarefas).
+
 ## 0.26.20 — Login Spotify/Deezer sem app de desenvolvedor para o usuário
 
 - Usuário comum só clica em Conectar, entra com a própria conta,

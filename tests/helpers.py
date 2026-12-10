@@ -113,7 +113,7 @@ def workspace_temporario(agent_module):
 PORTAS_BLOQUEADAS = frozenset({
     80, 443,                       # HTTP/HTTPS publicos
     25, 143, 465, 587, 993,        # email (SMTP/IMAP)
-    3000, 8080, 8082,              # Open WebUI / proxy local
+    3000, 8080, 8082,              # interface local
     8000,                          # backend MYRA (agent.py)
     8081,                          # servico de visao (llm-eyes)
     11434,                         # Ollama
@@ -128,7 +128,7 @@ def sem_rede(permitir_loopback: bool = True):
     Bloqueia:
       * qualquer destino que nao seja loopback (Internet, LAN, Gmail...);
       * loopback nas portas de servicos reais (Ollama 11434, backend 8000,
-        visao 8081, Open WebUI 8080/8082/3000, email) — ver PORTAS_BLOQUEADAS.
+        visao 8081, interface local, email) — ver PORTAS_BLOQUEADAS.
 
     Permite loopback em portas efemeras, necessario para o self-pipe do asyncio
     no Windows (socket.socketpair), usado pelo TestClient.

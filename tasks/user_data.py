@@ -30,7 +30,8 @@ _SECRET = re.compile(r"token|password|senha|secret|api[_-]?key|credential", re.I
 
 # Arquivos de estado conhecidos dentro da pasta de dados (export/reset).
 _STATE_FILES = (
-    "settings.json", "onboarding.json", "myra_openwebui_chat_memory.json",
+    "settings.json", "onboarding.json", "myra_chat_memory.json",
+    "myra_conversations.json", "myra_openwebui_chat_memory.json",  # legado: só export, nunca apagado na migração
     "features.sqlite3", "structured_memory.sqlite3", "myra_tasks.sqlite3",
     "telegram_chat_memory.json", "telegram_chat_first_messages.json",
     "telegram_chat_model", "browser_bridge.sqlite3", "update_state.json",

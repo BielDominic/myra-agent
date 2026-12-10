@@ -119,7 +119,7 @@ modificadas.
 |---|---|---|
 | Ollama | MIT | Runtime de modelos locais; instalado pelo utilizador |
 | Modelos LLM/visão (ex.: Qwen) | Licença de cada modelo | Confirmar antes de redistribuir pesos; a Myra não distribui pesos |
-| Open WebUI | Licença própria do projeto Open WebUI | Interface de chat opcional em Docker; confirmar termos da versão usada |
+| — | — | OpenWebUI removido: interface própria MYRA Desktop |
 | Docker Desktop / Chrome | Termos dos respetivos fornecedores | Ferramentas do utilizador, não redistribuídas |
 | Web Speech API / speechSynthesis | Plataforma (WebView/SO) | STT/TTS atuais do Hey Myra, sem chave |
 | Piper (TTS local, planeado) | MIT | Ainda não integrado; vozes têm licenças próprias |

@@ -382,12 +382,12 @@ def registrar_ferramentas(registrar_ferramenta) -> None:
     registrar_ferramenta(
         "browser_get_tabs",
         browser_get_tabs,
-        "Lista até 50 abas HTTP/HTTPS abertas no Chrome, da mais recentemente acessada para a mais antiga. Exclui páginas internas, extensões e interfaces locais do Open WebUI. Retorna id, título, URL, estado ativo e janela."
+        "Lista até 50 abas HTTP/HTTPS abertas no Chrome, da mais recentemente acessada para a mais antiga. Exclui páginas internas, extensões e interfaces locais da MYRA. Retorna id, título, URL, estado ativo e janela."
     )
     registrar_ferramenta(
         "browser_read_active_tab",
         browser_read_active_tab,
-        "Lê título, URL e texto visível de uma aba do Chrome via extensão MYRA. Opcional: url_contains='github.com' seleciona uma aba cuja URL contenha esse trecho (case-insensitive), útil quando há várias abas. Sem url_contains, usa a aba ativa ou a aba web mais recente se o Open WebUI estiver ativo. Requer Chrome aberto e Browser Bridge habilitado."
+        "Lê título, URL e texto visível de uma aba do Chrome via extensão MYRA. Opcional: url_contains='github.com' seleciona uma aba cuja URL contenha esse trecho (case-insensitive), útil quando há várias abas. Sem url_contains, usa a aba ativa ou a aba web mais recente se a interface MYRA estiver ativa. Requer Chrome aberto e Browser Bridge habilitado."
     )
     registrar_ferramenta(
         "browser_read_page",

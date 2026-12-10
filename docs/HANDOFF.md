@@ -16,7 +16,7 @@
 
 ## Resumo executivo
 
-MYRA é um agente pessoal de IA local-first para Windows. Combina FastAPI, um modelo local via Ollama, ferramentas de navegador, extensão Chrome Manifest V3 com bridge persistente em SQLite, controles desktop, visão local e interface Open WebUI. O planner adaptativo escolhe ferramentas passo a passo, observa os resultados retornados e pode tentar novamente dentro do limite de passos.
+MYRA é um agente pessoal de IA local-first para Windows. Combina FastAPI, um modelo local via Ollama, ferramentas de navegador, extensão Chrome Manifest V3 com bridge persistente em SQLite, controles desktop, visão local e interface própria MYRA Desktop (sem OpenWebUI). O planner adaptativo escolhe ferramentas passo a passo, observa os resultados retornados e pode tentar novamente dentro do limite de passos.
 
 O commit `8bc41fc` adicionou as ferramentas `vision_locate`, `vision_click` e `vision_type` à integração `tools/browseragent.py` e regras no planner. A FASE 25 (Visão com Coordenadas) foi marcada como concluída em 2026-10-12. A FASE 26 (Ciclo Autónomo Completo) está **em progresso a 80%**: observação textual (`computer/observer.py`), verificação de objetivo e recuperação de falhas (`tasks/autonomy.py`), persistência de tasks em SQLite (`tasks/task_store.py`), pausa/retomada (`/task_pause`, `/task_resume`) e retomada após crash estão implementadas e cobertas por 43 testes automatizados. A validação end-to-end com Ollama real (`qwen2.5:7b`) foi executada em 2026-10-15 (conclusão por evidência do observer, falha com motivo explícito e pausa/retomada com contexto preservado); falta a observação com screenshot e a validação com o navegador em uso real.
 
@@ -65,10 +65,10 @@ O commit `8bc41fc` adicionou as ferramentas `vision_locate`, `vision_click` e `v
 - `tools/visuals_core.py`: ferramentas de tabelas, comparação, gráficos, heatmaps, timelines, fluxogramas e árvores para saída textual/HTML.
 
 ### Interface e infraestrutura
-- Open WebUI para chat; Docker e proxy local conforme configuração.
+- MYRA Desktop para chat/plataforma; sem OpenWebUI nem Docker para a interface.
 - Widget Tauri com modos de visualização, personalidade e estado da tarefa.
 - Ollama para inferência local; visão servida separadamente.
-- Portas padrão documentadas: FastAPI 8000, visão 8081, Ollama 11434, Open WebUI/proxy 8082 ou mapeamento configurado.
+- Portas padrão documentadas: FastAPI 8000, visão 8081, Ollama 11434, sem porta de interface web.
 
 ## O que falta (priorizado)
 

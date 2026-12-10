@@ -271,7 +271,14 @@ fn ensure_backend() -> Result<bool, String> {
     let root = project_root();
     let venv_py = if cfg!(windows) { root.join(".venv/Scripts/pythonw.exe") } else { root.join(".venv/bin/python") };
     let venv_py2 = if cfg!(windows) { root.join(".venv/Scripts/python.exe") } else { venv_py.clone() };
-    let exe = if venv_py.exists() { venv_py } else if venv_py2.exists() { venv_py2 }
+    // Identidade MYRA do backend: nunca processo/icone "Python" na
+    // barra de tarefas. No Windows usa copia do pythonw do venv como
+    // MyraBackend.exe (criada/refrescada aqui e no updater).
+    let exe = if cfg!(windows) && venv_py.exists() {
+        let myra_backend = venv_py.with_file_name("MyraBackend.exe");
+        let _ = std::fs::copy(&venv_py, &myra_backend);
+        if myra_backend.exists() { myra_backend } else { venv_py }
+    } else if venv_py.exists() { venv_py } else if venv_py2.exists() { venv_py2 }
         else { std::path::PathBuf::from(if cfg!(windows) { "pythonw" } else { "python3" }) };
     let mut cmd = std::process::Command::new(exe);
     cmd.args(["-m", "uvicorn", "agent:app", "--host", "127.0.0.1", "--port", "8000"])

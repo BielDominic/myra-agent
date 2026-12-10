@@ -61,7 +61,7 @@ def main():
         print("ok src-tauri/icons/icon.icns")
     except Exception as exc:  # Pillow sem suporte ICNS: mantém o anterior
         print("icns não gerado:", exc)
-    # Chat (Open WebUI) — favicons e logo
+    # Chat (interface própria) — favicons e logo
     fav = ROOT / "clients/webui-custom/Favicons"
     for nome, size in [("favicon.png", 512), ("logo.png", 512),
                        ("favicon-96x96.png", 96),

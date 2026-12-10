@@ -15,7 +15,7 @@ Regras de seguranca aplicadas em TODOS os testes (classe ``BaseRotas``):
 
 * ``helpers.AmbienteIsolado`` (bancos em tmp) + ``helpers.workspace_temporario``;
 * ``agent.NOTES_FILE`` apontado para tmp (o ficheiro real do repo nunca e escrito);
-* ``GMAIL_USER`` / ``GMAIL_APP_PASSWORD`` / ``OPENWEBUI_API_KEY`` limpos (env e
+* ``GMAIL_USER`` / ``GMAIL_APP_PASSWORD`` limpos (env e
   constantes do modulo) para que as rotas de email/chat caiam no caminho de erro;
 * ``helpers.sem_rede()`` activo em todos os pedidos (nada de Ollama :11434,
   backend :8000, visao :8081, Gmail, YouTube ou Internet);
@@ -166,11 +166,11 @@ class BaseRotas(helpers.CasoBase):
         # 2) Credenciais ausentes: email/chat tem de cair no caminho de erro.
         self._env_patch = mock.patch.dict(
             os.environ,
-            {"GMAIL_USER": "", "GMAIL_APP_PASSWORD": "", "OPENWEBUI_API_KEY": ""},
+            {"GMAIL_USER": "", "GMAIL_APP_PASSWORD": "": ""},
         )
         self._env_patch.start()
         self.addCleanup(self._env_patch.stop)
-        for constante in ("GMAIL_USER", "GMAIL_APP_PASSWORD", "OPENWEBUI_API_KEY"):
+        for constante in ("GMAIL_USER", "GMAIL_APP_PASSWORD"):
             if hasattr(self.agent, constante):
                 patch = mock.patch.object(self.agent, constante, "")
                 patch.start()

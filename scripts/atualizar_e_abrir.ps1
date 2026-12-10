@@ -81,10 +81,13 @@ Write-Host "  Dependencias OK ($python)." -ForegroundColor Green
 $widgetExe = "$root\src-tauri\target\debug\myra-widget.exe"
 if (-not $SemWidget) {
     Passo "Conferindo se o widget precisa recompilar (interface embutida no .exe)"
+    # Icones oficiais SEMPRE regenerados antes de decidir/compilar:
+    # sem isto o .exe/atalhos voltavam ao icone antigo/Python.
+    & $python "$root\scripts\gerar_icones.py"
     $precisaRebuild = $ForcarRebuild -or (-not (Test-Path $widgetExe))
     if (-not $precisaRebuild) {
         $exeData = (Get-Item $widgetExe).LastWriteTime
-        $maisNovo = Get-ChildItem "$root\src", "$root\src-tauri\src", "$root\src-tauri\tauri.conf.json" -Recurse -File -ErrorAction SilentlyContinue |
+        $maisNovo = Get-ChildItem "$root\src", "$root\src-tauri\src", "$root\src-tauri\tauri.conf.json", "$root\src-tauri\icons", "$root\scripts\gerar_icones.py" -Recurse -File -ErrorAction SilentlyContinue |
             Where-Object { $_.LastWriteTime -gt $exeData } | Select-Object -First 1
         if ($maisNovo) {
             Write-Host "  Interface mudou depois do .exe ($($maisNovo.Name)). Recompilando..."
@@ -99,7 +102,6 @@ if (-not $SemWidget) {
         }
         # Icone oficial M prateado/preto em todos os tamanhos, gerado
         # localmente (binarios nao publicam pelo conector).
-        python "$root\scripts\gerar_icones.py"
         Push-Location "$root\src-tauri"
         try {
             cargo build
@@ -117,7 +119,7 @@ $ocupante = Get-NetTCPConnection -LocalPort 8000 -State Listen -ErrorAction Sile
 if ($ocupante) {
     foreach ($procId in ($ocupante.OwningProcess | Select-Object -Unique)) {
         $proc = Get-Process -Id $procId -ErrorAction SilentlyContinue
-        if ($proc -and $proc.ProcessName -match "python") {
+        if ($proc -and $proc.ProcessName -match "python|MyraBackend") {
             Stop-Process -Id $procId -Force
             Write-Host "  Backend antigo parado (porta 8000)."
         } elseif ($proc) {
@@ -130,7 +132,12 @@ if ($ocupante) {
 $logDir = Join-Path $env:LOCALAPPDATA "MYRA"
 New-Item -ItemType Directory -Force -Path $logDir | Out-Null
 $logBackend = Join-Path $logDir "backend.log"
-Start-Process $python -ArgumentList "agent.py" -WorkingDirectory $root `
+# Backend com identidade MYRA (nunca icone/nome Python na barra de tarefas):
+# copia do pythonw do venv como MyraBackend.exe, refrescada a cada update.
+$backendExe = Join-Path (Split-Path $python -Parent) "MyraBackend.exe"
+$pythonw = Join-Path (Split-Path $python -Parent) "pythonw.exe"
+if (Test-Path $pythonw) { Copy-Item $pythonw $backendExe -Force } else { $backendExe = $python }
+Start-Process $backendExe -ArgumentList "agent.py" -WorkingDirectory $root `
     -WindowStyle Hidden -RedirectStandardOutput $logBackend `
     -RedirectStandardError (Join-Path $logDir "backend-erro.log")
 
@@ -175,4 +182,5 @@ if (-not $SemWidget -and $autostartWidget) {
 
 $commitFinal = ""
 try { $commitFinal = (git rev-parse --short HEAD).Trim() } catch { }
+& "$PSScriptRoot\reparar-atalhos-windows.ps1" -LimparCacheIcones | Out-Null
 Write-Host "`nMYRA ATUALIZADA E ABERTA (commit $commitFinal). Se a interface parecer antiga, feche tudo e rode este script de novo." -ForegroundColor Green
