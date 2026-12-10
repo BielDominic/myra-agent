@@ -1154,6 +1154,10 @@ def _executar_task_impl(
         erro_encerramento = erro_encerramento or f"acao desconhecida retornada pelo planner: {acao}"
         break
 
+    if not motivo_encerramento and not erro_encerramento:
+        # Esgotou max_passos sem finalizar/verificar: não é "concluído".
+        erro_encerramento = ("limite de passos atingido sem concluir o objetivo; "
+                             "pode retomar a tarefa para continuar")
     print(f"\n[TASK] finalizando com {len(historico)} passos executados")
 
     if erro_encerramento and not motivo_encerramento:

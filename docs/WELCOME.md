@@ -50,6 +50,11 @@ Eu sou a Myra (versão 0.26.42), uma agente pessoal local-first que roda no seu 
 - **Plataforma MYRA Desktop** (`desktop-platform`): Janela completa com Chat, Atividades, Projetos, Code Studio com código ao vivo na conversa, Multiagentes, Música, Biblioteca de plugins e configurações da plataforma, junto do widget flutuante com mascote.
 - **Player de música por busca** (`music`): Buscar por nome/artista e tocar pelo YouTube, sem conta nem link; clipe vira o player principal no widget.
 - **Laboratório local** (`lab`): Traces consentidos (desligados por omissão; ver/corrigir/apagar/exportar), otimização de prompt/ferramenta/skill/modelo avaliada em casos com rollback, benchmarks de qualidade/latência/custo dos modelos instalados (energia só com sensor real), skills importáveis SKILL.md do catálogo/GitHub sem executar código não confiável, presets (pesquisa citada, resumo diário falado, monitor contínuo, CodeAct em sandbox com aprovação, orquestrador), doctor com instalação de um clique aprovada e motores Ollama/LM Studio/llama.cpp/OpenAI-compatível local.
+- **Agenda e planner** (`agenda`): Calendário com histórico meses/anos, lembretes, agendamentos, trabalhos a Myra faz/você faz, reuniões com link e convites do e-mail; criar/editar/consultar por prompt, widget ou voz e sugestão ao perceber um compromisso na conversa.
+- **GPS e rotas (skill)** (`gps`): Tempo até um lugar saindo agora, hora de chegada/saída, distância, alternativas, clima e obras no caminho e planeamento; trânsito ao vivo exige fonte paga e ela diz isso.
+- **Resumo diário** (`daily-briefing`): Resumo configurável com e-mails, agenda, trânsito/GPS, clima, tarefas e notícias, no horário e superfícies escolhidos, só com consentimento.
+- **Mídias e Documentos** (`media-library`): Tudo o que a Myra gera (documentos, planilhas, apresentações, imagens, áudio, vídeo) numa aba para acessar, baixar e excluir.
+- **Ver o navegador ao vivo** (`browser-live`): Imagem ao vivo do navegador da Myra na plataforma e no widget enquanto ela trabalha, com pausar, retomar, cancelar e assumir.
 - **Controle dos próprios dados** (`data-control`): Exportar e apagar (reset) os próprios dados locais; memória e histórico começam vazios para cada usuário.
 
 ## Limites e privacidade

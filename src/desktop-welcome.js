@@ -1,6 +1,6 @@
 // Boas-vindas / novidades da release na plataforma: popup grande na
 // primeira vez e a cada atualização, com novidades, corrigido e
-// implementado da versão (fonte: /welcome/popup + CHANGELOG).
+// ajustes da versão, só linguagem de utilizador (fonte: /welcome/popup).
 (function () {
   const API = 'http://127.0.0.1:8000';
   const fetchApi = (path, opts) => window.myraAuthFetch
@@ -8,7 +8,8 @@
   async function mostrar() {
     let data;
     try {
-      const r = await fetchApi('/welcome/popup?lang=pt-BR');
+      const lang = localStorage.getItem('myra-lang') === 'en' ? 'en' : 'pt-BR';
+      const r = await fetchApi('/welcome/popup?lang=' + encodeURIComponent(lang));
       data = await r.json();
     } catch (_) { return; }
     if (!data.mostrar) return;
@@ -20,17 +21,20 @@
     const overlay = document.createElement('div');
     overlay.className = 'myra-modal-overlay welcome-release-overlay';
     overlay.innerHTML =
-      '<div class="myra-modal welcome-release" role="dialog" aria-modal="true">' +
+      '<div class="myra-modal welcome-release' + (data.needs_acceptance ? ' has-terms' : '') + '" role="dialog" aria-modal="true">' +
       '<div class="welcome-hero"><img src="assets/myra-logo.png" alt="MYRA">' +
       '<div><span class="welcome-chip"></span><strong></strong></div></div>' +
       '<p class="myra-modal-msg"></p>' +
       '<div class="welcome-release-cols">' +
       secao('✨ Novidades', release.novidades) +
       secao('🛠 Corrigido', release.corrigido) +
-      secao('✅ Implementado', release.implementado) +
+      secao('✅ Ajustes', release.ajustes || release.implementado) +
       '</div>' +
       (data.needs_acceptance
-        ? '<label class="myra-modal-check"><input type="checkbox" id="welcome-release-accept"> <span>Li e aceito os termos desta versão.</span></label>'
+        ? '<section class="welcome-terms-full"><h3 id="welcome-terms-title"></h3>' +
+          '<div class="welcome-terms-scroll" tabindex="0" role="region" aria-labelledby="welcome-terms-title">' +
+          '<pre id="welcome-terms-ownership"></pre><div id="welcome-terms-sections"></div></div></section>' +
+          '<label class="myra-modal-check"><input type="checkbox" id="welcome-release-accept"> <span id="welcome-release-accept-label"></span></label>'
         : '') +
       '<div class="myra-modal-actions">' +
       '<button type="button" class="myra-modal-btn ghost">Fechar</button>' +
@@ -44,11 +48,26 @@
       ? 'Bem-vindo! Esta é a sua agente local — tudo roda neste computador.'
       : 'A Myra foi atualizada para a versão ' + data.versao + '. Veja o que mudou:';
     const listas = overlay.querySelectorAll('.welcome-release-cols ul');
-    [release.novidades, release.corrigido, release.implementado]
+    [release.novidades, release.corrigido, release.ajustes || release.implementado]
       .filter(i => i && i.length)
       .forEach((itens, idx) => {
         [...listas[idx].children].forEach((li, j) => { li.textContent = itens[j]; });
       });
+    if (data.needs_acceptance && data.termos) {
+      overlay.querySelector('#welcome-terms-title').textContent =
+        (data.termos.titulo || '') + ' (v' + data.terms_version + ')';
+      overlay.querySelector('#welcome-terms-ownership').textContent =
+        data.termos.ownership || '';
+      const box = overlay.querySelector('#welcome-terms-sections');
+      (data.termos.secoes || []).forEach(sec => {
+        const h = document.createElement('h4'); h.textContent = sec.titulo;
+        const par = document.createElement('p'); par.textContent = sec.texto;
+        box.append(h, par);
+      });
+      const req = (data.termos.consents || []).find(c => c.required);
+      overlay.querySelector('#welcome-release-accept-label').textContent =
+        req ? req.label : '';
+    }
     const btnOk = overlay.querySelector('.primary');
     const btnClose = overlay.querySelector('.ghost');
     const check = overlay.querySelector('#welcome-release-accept');
@@ -69,7 +88,7 @@
           const r = await fetchApi('/terms/accept', { method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ version: data.terms_version,
-              consents, language: 'pt-BR' }) });
+              consents, language: lang }) });
           const d = await r.json().catch(() => ({}));
           if (d.status === 'erro') return; // nao fecha sem persistir
         }

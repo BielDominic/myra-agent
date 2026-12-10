@@ -18,7 +18,7 @@ class Design(unittest.TestCase):
   self.assertIn("document.body.dataset.musicPlaying!=='on'",js)
  def test_expanded_height_follows_content_no_black_void(self):
   main,css=rd('src/main.js'),rd('src/style.css')
-  self.assertIn('return Math.min(760, total);',main)
+  self.assertIn('const teto = document.body.dataset.musicOpen === "on" ? 640 : 760;',main)
   self.assertNotIn('Math.max(160',main)
   self.assertIn('parseFloat(vs.paddingTop)',main)
   self.assertIn('height:auto!important;max-height:calc(100dvh - 12px)',rd('src/widget-design.css'))

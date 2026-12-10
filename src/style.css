@@ -1065,9 +1065,10 @@ body[data-theme="light"] .welcome-logo{filter:invert(1)}
 .welcome-card h2{font-family:var(--font-brand);font-size:16px;letter-spacing:.06em;margin:10px 0 6px}
 .welcome-novidades{font-size:11px;color:var(--text-soft);line-height:1.8;columns:2;margin:8px 0}
 .welcome-terms{border:1px solid var(--border-accent-soft);border-radius:12px;padding:10px 12px;margin:10px 0}
-.welcome-terms summary{cursor:pointer;font-weight:650;font-size:12px}
-#welcome-terms-text{max-height:240px;overflow-y:auto;font-size:11px;line-height:1.6;color:var(--text-soft);margin-top:8px;padding-right:4px}
-#welcome-terms-text h3{color:var(--text-main);font-size:11.5px;margin:12px 0 4px}
+.welcome-terms h3{font-weight:700;font-size:13px;margin:0 0 6px}
+.welcome-terms-ownership{white-space:pre-wrap;font:inherit;border:1px solid var(--border-accent-soft);border-radius:10px;padding:10px;margin:0 0 10px}
+#welcome-terms-text{max-height:300px;overflow-y:auto;overscroll-behavior:contain;font-size:12.5px;line-height:1.65;color:var(--text-soft);margin-top:8px;padding-right:4px}
+#welcome-terms-text h3{color:var(--text-main);font-size:12.5px;margin:12px 0 4px}
 
 /* ============================================================
    Transparência da pílula + responsividade
@@ -1750,3 +1751,15 @@ body[data-music-clip="on"]:not([data-compact="on"]) .music-compact-bar{justify-c
 body[data-compact="on"] .view-idle #btn-extras{display:none!important}
 
 body:not([data-compact="on"]) [data-music="buscar-compacto"]{display:none!important}
+
+/* Resultados YouTube no expandido (foto Gabriel 0.26.41): a lista
+   ficava abaixo do limite da janela e invisivel. Agora a janela
+   cresce ate 640 (main.js) e, acima disso, a lista rola DENTRO da
+   ilha com scroll proprio — clicavel, sem corte, sem vazio preto.
+   Compacto intocado (seletores excluem data-compact). */
+body[data-music-open="on"]:not([data-compact="on"]) .view-idle{height:100%;min-height:0}
+body[data-music-open="on"]:not([data-compact="on"]) .music-miniplayer{flex:1 1 auto;min-height:0}
+body[data-music-open="on"]:not([data-compact="on"]) .music-extra{flex:1 1 auto;min-height:0;overflow:hidden}
+body[data-music-open="on"]:not([data-compact="on"]) .music-results{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+body[data-music-open="on"]:not([data-compact="on"]) .music-result{cursor:pointer}
+body[data-music-open="on"]:not([data-compact="on"]) .music-result:focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px}

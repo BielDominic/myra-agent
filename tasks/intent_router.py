@@ -128,7 +128,7 @@ _DOMAIN_RULES = (
 
 _IMPERATIVE_STARTERS = re.compile(
     r"^(por favor,?\s*)?(myra,?\s*)?"
-    r"(abra|abrir|abre|acessa|acesse|acessar|entre no|entra no|vai para|va para|visite|navegue|"
+    r"(toca|toque|tocar|play|abra|abrir|abre|acessa|acesse|acessar|entre no|entra no|vai para|va para|visite|navegue|"
     r"clique|clica|clicar|digite|digita|digitar|pressiona|pressione|rola|role|fecha|feche|"
     r"pesquise|pesquisa|pesquisar|busque|busca|buscar|procure|procura|procurar|"
     r"veja|ver|mostra|mostre|mostrar|lista|liste|listar|leia|ler|"

@@ -369,6 +369,23 @@
         void ligarSSE();
         // Reconciliação periódica: mesmo com SSE, confirma a verdade.
         setInterval(() => { if (!conectado) void reconciliar(); }, 4000);
+        // Ver a Myra no navegador em tempo real (screenshot do backend).
+        setInterval(async () => {
+            const img = $("browser-live");
+            if (!img || document.hidden) return;
+            const running = document.querySelector(".view-running.active");
+            if (!running) { img.hidden = true; return; }
+            try {
+                const req = window.myraAuthFetch
+                    ? window.myraAuthFetch(API + "/browser/live", {})
+                    : fetch(API + "/browser/live");
+                const d = await (await req).json();
+                if (d.status === "ok" && d.imagem) {
+                    img.src = d.imagem; img.hidden = false;
+                    img.title = (d.titulo || "") + " " + (d.url || "");
+                } else img.hidden = true;
+            } catch (_) { img.hidden = true; }
+        }, 2000);
         setInterval(() => void reconciliar(), 30000);
     });
 

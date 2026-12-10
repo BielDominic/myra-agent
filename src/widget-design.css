@@ -123,3 +123,16 @@ myra-orb{position:relative}
 /* tamanhos/formas nao quebram: mascote nunca encolhe nem vaza */
 .view-idle .mascot{flex:none!important;overflow:visible}
 body[data-compact="on"] .view-idle .mascot{max-width:44px!important;max-height:44px!important}
+
+/* Resultados YouTube expandido: vence as regras fit-content acima.
+   Ilha = altura medida (teto 640), view/miniplayer/extra encolhem
+   com min-height:0 e a lista rola dentro — barra e estado sempre
+   visiveis, sem corte nem vazio preto. Compacto intocado. */
+body[data-music-open="on"]:not([data-compact="on"]) .island.idle{height:min(var(--idle-h,640px),calc(100dvh - 12px))!important}
+body[data-music-open="on"]:not([data-compact="on"]) .island.idle .view-idle{height:100%!important;min-height:0!important;overflow:hidden}
+body[data-music-open="on"]:not([data-compact="on"]) .music-miniplayer{flex:1 1 0!important;min-height:0!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-extra{flex:1 1 0!important;min-height:0!important;overflow:hidden}
+body[data-music-open="on"]:not([data-compact="on"]) .music-results{flex:1 1 0!important;min-height:0!important;max-height:none!important;overflow-y:auto!important;overscroll-behavior:contain}
+body[data-music-open="on"]:not([data-compact="on"]) #music-search-form,
+body[data-music-open="on"]:not([data-compact="on"]) .music-compact-bar,
+body[data-music-open="on"]:not([data-compact="on"]) .music-state{flex:none!important}

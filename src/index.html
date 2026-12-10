@@ -17,10 +17,10 @@
             <h2 id="welcome-popup-title">Boas-vindas à Myra</h2>
             <p class="panel-help" id="welcome-popup-sub"></p>
             <div class="welcome-novidades" id="welcome-novidades"></div>
-            <details class="welcome-terms">
-                <summary id="welcome-terms-summary">Termos de Uso e Consentimento</summary>
-                <div id="welcome-terms-text" tabindex="0"></div>
-            </details>
+            <section class="welcome-terms">
+                <h3 id="welcome-terms-summary">Termos de Uso e Consentimento</h3>
+                <div id="welcome-terms-text" tabindex="0" role="region" aria-labelledby="welcome-terms-summary"></div>
+            </section>
             <label class="panel-check"><input type="checkbox" id="welcome-accept-check">
                 <span id="welcome-accept-label">Li e aceito os termos desta versão.</span></label>
             <div class="panel-row">
@@ -684,7 +684,7 @@
                     <div class="reply-suggestions" id="running-reply-suggestions" hidden></div>
                     <div class="exec-controls" id="running-controls"></div>
                 </div>
-                <div class="task-timeline" id="task-timeline" aria-label="Etapas recentes"></div>
+                <img id="browser-live" alt="Navegador da Myra ao vivo" hidden style="width:100%;border-radius:12px;margin-top:8px"><div class="task-timeline" id="task-timeline" aria-label="Etapas recentes"></div>
             </div>
             <div class="footer running-footer">
                 <span class="meta" id="meta-tempo">&#9201; 0s</span>
@@ -749,6 +749,7 @@
     <script type="module" src="mascot-orb.js"></script>
     <script src="myra-modal.js"></script><script src="tauri-widget.js"></script>
     <script src="reply-suggestions.js"></script>
+    <script src="barge-in.js"></script>
     <script src="main.js"></script>
     <script src="widget-settings-sync.js"></script>
     <script src="features.js"></script>
@@ -761,6 +762,6 @@
     <script src="local-lock.js"></script>
     <script src="update-footer.js"></script>
     <script src="widget-extras.js"></script>
-    <script src="widget-fundo.js"></script><script src="widget-design.js"></script><script src="extras-vida.js"></script>
+    <script src="widget-fundo.js"></script><script src="widget-design.js"></script><script src="extras-vida.js"></script><script src="daily-briefing.js"></script>
 </body>
 </html>

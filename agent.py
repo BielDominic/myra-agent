@@ -3,7 +3,6 @@ from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from playwright.sync_api import sync_playwright
 import os
 import sys
 from pathlib import Path
@@ -25,7 +24,6 @@ import urllib.request
 import urllib.parse
 import urllib.error
 import re as _re
-import yt_dlp
 from tasks.simple_task import executar_task, listar_tasks_pendentes, registrar_ferramenta
 from tasks import structured_tools as st
 from tasks import browser_bridge as browser_bridge
@@ -40,6 +38,47 @@ from tasks import conversation_context as _conv_ctx
 from tasks import user_data as _user_data
 from tasks import updater as _updater
 from tasks import file_reader as _file_reader
+from tasks import daily_briefing as _daily_briefing
+from tasks import agenda as _agenda
+from tasks import gps as _gps
+from tasks import music as _music_mod
+from tasks import prompt_direct as _prompt_direct
+
+def _music_prompt(texto):
+    try:
+        return _music_mod.handle_music_prompt(texto)
+    except Exception:
+        return None
+
+def _direct_prompt(texto):
+    try:
+        return _prompt_direct.handle_direct_prompt(texto)
+    except Exception:
+        return None
+
+def _deterministic_prompt(texto):
+    """Mesmo roteiro direto em chat, widget/tarefa e voz."""
+    saud = _saudacao(texto)
+    if saud:
+        return None, saud
+    return (_music_prompt(texto)
+            or _agenda.handle_event_suggestion_reply(texto)
+            or _direct_prompt(texto)
+            or _gps.handle_gps_prompt(texto)
+            or _agenda.handle_agenda_prompt(texto)
+            or _agenda.detect_event_suggestion(texto))
+
+def _saudacao(texto):
+    """Saudação curta responde direto, sem depender do modelo local."""
+    t = _re.sub(r"[^a-zà-ÿ ]", "", str(texto or "").strip().lower()).strip()
+    if t in ("oi", "olá", "ola", "hey", "hello", "hi", "e aí", "e ai"):
+        return "Oi! Como posso ajudar?"
+    if t in ("bom dia", "boa tarde", "boa noite", "good morning",
+             "good afternoon", "good evening"):
+        return t.capitalize() + "! Como posso ajudar?"
+    if t in ("obrigado", "obrigada", "valeu", "thanks", "thank you"):
+        return "De nada! Precisa de mais alguma coisa?"
+    return None
 
 # A consola do Windows costuma usar cp1252: um print com emoji (ex.: um nome de
 # ficheiro vindo do planner/utilizador) levantava UnicodeEncodeError e derrubava
@@ -126,7 +165,7 @@ def caminho_no_workspace(caminho: str, base: str | None = None) -> str:
     return str(destino)
 
 
-SCREENSHOTS_DIR = os.environ.get("MYRA_SCREENSHOTS_DIR", str(_LEGACY_BASE / "screenshots"))
+SCREENSHOTS_DIR = os.environ.get("MYRA_SCREENSHOTS_DIR", str(Path(WORKSPACE_DIR) / "midias"))  # aparece em Mídias e Documentos
 LLM_EYES_URL = "http://127.0.0.1:8081/v1/chat/completions"
 
 
@@ -575,6 +614,15 @@ def start_browser():
 
     os.makedirs(PERFIL_DIR, exist_ok=True)
 
+    # Import preguiçoso: sem Playwright o backend/chat continua a arrancar;
+    # só o controlo de navegador fica indisponível (erro honesto aqui).
+    try:
+        from playwright.sync_api import sync_playwright
+    except Exception as e:
+        raise RuntimeError(
+            "Playwright não instalado: controlo de navegador indisponível. "
+            "Instale as dependências (requirements.txt) para ativar."
+        ) from e
     playwright = sync_playwright().start()
 
     try:
@@ -2112,6 +2160,22 @@ def web_search(data: WebSearch):
         return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
 
 
+@app.get("/browser/live")
+def browser_live():
+    """Ver a Myra trabalhando no navegador em tempo real: screenshot
+    atual da página dela (sem abrir navegador novo). Sem página aberta,
+    erro honesto. Interagir: pausar/retomar/cancelar/assumir já existem."""
+    if page is None:
+        return {"status": "erro", "result": "Navegador da Myra não está aberto agora."}
+    try:
+        import base64 as _b64
+        dados = page.screenshot(type="jpeg", quality=55, full_page=False)
+        return {"status": "ok", "url": page.url, "titulo": page.title(),
+                "imagem": "data:image/jpeg;base64," + _b64.b64encode(dados).decode()}
+    except Exception as e:
+        return {"status": "erro", "result": f"Sem imagem ao vivo: {type(e).__name__}"}
+
+
 @app.post("/screenshot")
 def screenshot():
     start_browser()
@@ -2779,6 +2843,7 @@ def _yt_probe_langs(url: str) -> dict:
         "sleep_requests": 1,
     }
     try:
+        import yt_dlp
         with yt_dlp.YoutubeDL(probe_opts) as ydl:
             info = ydl.extract_info(url, download=False)
     except Exception as e:
@@ -2870,6 +2935,7 @@ def _yt_download_transcript(url: str, idiomas: list = None) -> dict:
         }
 
         try:
+            import yt_dlp
             with yt_dlp.YoutubeDL(dl_opts) as ydl:
                 ydl.download([url])
         except Exception as e:
@@ -3525,6 +3591,14 @@ def task_simple(data: TaskSimple):
                    passo_total=data.max_passos, historico=[],
                    resultado=None, erro=None)
     try:
+        _lem = _deterministic_prompt(data.objetivo)
+        if _lem:
+            _item, _conf = _lem
+            _hub.atualizar(task_id, fase=_execution.CONCLUIDA, tipo="concluida",
+                           resultado=_conf, erro=None, historico=[])
+            return {"status": "ok", "objetivo": data.objetivo, "task_id": task_id,
+                    "origem": origem, "plano": [], "historico": [],
+                    "resultado_final": _conf, "agenda_item": _item}
         resultado = executar_task(data.objetivo, max_passos=data.max_passos,
                                   task_id=task_id, origem=origem)
         historico = [{"ferramenta": h.get("ferramenta"), "ok": h.get("ok")}
@@ -4074,6 +4148,8 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
             answer = str(result.get("result") or result.get("hora") or "A ferramenta de horário não retornou um resultado.")
         except Exception as exc:
             answer = f"Não consegui consultar o horário atual ({type(exc).__name__})."
+    elif _saudacao(user_msg):
+        answer = _saudacao(user_msg)
     elif _identity.user_profile_answer(user_msg):
         answer = _identity.user_profile_answer(user_msg)
     elif _identity.identity_answer(user_msg):
@@ -4115,11 +4191,27 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
                          "Não consegui enxergar a tela agora.")
         except Exception as exc:
             answer = f"Não consegui olhar a tela ({type(exc).__name__})."
+    elif (_lem := _deterministic_prompt(user_msg)):
+        # Tudo da Agenda pelo prompt (lembretes, calendário, reuniões com
+        # link, trabalhos, consulta, remarcar/concluir): direto na Agenda,
+        # sem planner nem depender do modelo.
+        answer = _lem[1]
     elif _myra_explicit_action(user_msg):
         try:
             current = await asyncio.to_thread(_myra_http_json, "/task_status")
             if current.get("state") == "running":
-                answer = "Já existe uma tarefa em execução. " + str(current.get("objetivo") or "Consulte o status da tarefa atual.")
+                # Ação nova não fica bloqueada nem descartada: entra como
+                # orientação prioritária na tarefa em curso (steering).
+                try:
+                    await asyncio.to_thread(_myra_http_json, "/task_steer",
+                        {"task_id": current.get("task_id"),
+                         "orientacao": user_msg[:1200]})
+                    answer = ("Recebido — apliquei o pedido à tarefa em curso "
+                              "sem a bloquear: " + user_msg[:200])
+                except Exception:
+                    answer = ("Já existe uma tarefa em execução e não consegui "
+                              "aplicar o pedido a ela. Diga 'cancela a tarefa' "
+                              "se quiser parar a atual primeiro.")
             else:
                 # Mantém o pedido atual como objetivo; contexto só é anexado para referências curtas.
                 contextual = _re.search(r"\b(isso|esse|essa|ele|ela|dessa|desse|agora|continue|do that|that|it)\b", user_msg.lower())
@@ -4192,8 +4284,9 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat"):
     atual = _hub.obter(task_id) or {}
     if atual.get("fase") in _execution.FASES_ATIVAS:
         texto = str(answer or "")
-        falhou = texto.startswith(("Não consegui", "Falha ao",
-                                   "Tarefa falhou", "Tarefa erro"))
+        falhou = texto.startswith(("Não consegui", "Falha ao", "Não encontrei",
+                                   "Nenhum modelo", "Já existe uma tarefa",
+                                   "GPS:", "Tarefa falhou", "Tarefa erro"))
         _hub.atualizar(
             task_id,
             fase=_execution.FALHOU if falhou else _execution.CONCLUIDA,
@@ -4466,8 +4559,138 @@ def daily_summary(payload: dict = None):
         pending = len(listar_tasks_pendentes(50))
     except Exception:
         pass
-    return {"status": "ok", "result": _features.daily_summary(pending)}
+    briefing = _daily_briefing.build(pending_tasks=pending)
+    return {"status": "ok", "result": briefing["texto"], "briefing": briefing}
 
+
+@app.get("/daily-briefing/settings")
+def daily_briefing_settings():
+    return {"status": "ok", "settings": _daily_briefing.load_settings()}
+
+
+@app.post("/daily-briefing/settings")
+def daily_briefing_settings_save(payload: dict = None):
+    try:
+        settings = _daily_briefing.save_settings(payload or {})
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc)}
+    return {"status": "ok", "settings": settings}
+
+
+@app.post("/daily-briefing")
+def daily_briefing_now(payload: dict = None):
+    pending = 0
+    try:
+        pending = len(listar_tasks_pendentes(50))
+    except Exception:
+        pass
+    return {"status": "ok", "briefing": _daily_briefing.build(pending_tasks=pending)}
+
+
+
+@app.get("/agenda/month")
+def agenda_month(ano: int = 0, mes: int = 0):
+    import datetime as _dt
+    hoje = _dt.date.today()
+    try:
+        return {"status": "ok", **_agenda.month(ano or hoje.year, mes or hoje.month)}
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc)}
+
+@app.get("/agenda/history")
+def agenda_history():
+    return {"status": "ok", **_agenda.history()}
+
+@app.post("/gps/route")
+def gps_route(payload: dict = None):
+    """GPS: rota saindo agora ou planeamento para chegar a tempo."""
+    import datetime as _dt
+    payload = payload or {}
+    try:
+        chegar = None
+        if payload.get("chegar_as"):
+            h, m = str(payload["chegar_as"]).split(":")[:2]
+            chegar = _dt.datetime.now().replace(hour=int(h), minute=int(m), second=0, microsecond=0)
+            if chegar <= _dt.datetime.now():
+                chegar += _dt.timedelta(days=1)
+        plano = _gps.plan(str(payload.get("origem") or ""), str(payload.get("destino") or ""),
+                          str(payload.get("modo") or "carro"), chegar=chegar,
+                          margem_min=max(0, min(240, int(payload.get("margem_min") or 10))),
+                          settings=_daily_briefing.load_settings())
+        return {"status": "ok", "plano": plano, "result": plano["texto"]}
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc)}
+
+
+@app.post("/agenda/items")
+def agenda_create(payload: dict = None):
+    try:
+        return {"status": "ok", "item": _agenda.create(payload or {})}
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc)}
+
+@app.post("/agenda/items/{item_id}")
+def agenda_update(item_id: str, payload: dict = None):
+    try:
+        if (payload or {}).get("apagar"):
+            return {"status": "ok", "apagado": _agenda.delete(item_id)}
+        return {"status": "ok", "item": _agenda.update(item_id, payload or {})}
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc)}
+
+
+@app.post("/agenda/meetings")
+def agenda_create_meeting(payload: dict = None):
+    try:
+        return {"status": "ok", **_agenda.create_meeting(payload or {})}
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc)}
+
+@app.post("/agenda/import-email-invites")
+def agenda_import_invites(payload: dict = None):
+    """Lê e-mails conectados, identifica convites e põe na Agenda c/ link."""
+    from tasks import routes_email as _re
+    if not _re._gmail_user() or not _re._gmail_app_password():
+        return {"status": "erro", "result": "Nenhum e-mail conectado. Conecte o Gmail nas Integrações."}
+    emails = []
+    for indice in range(max(1, min(50, int((payload or {}).get("quantidade", 20))))):
+        r = _re.email_read(_re.EmailRead(indice=indice))
+        if r.get("status") != "ok":
+            break
+        texto = r.get("result") or ""
+        assunto = ""
+        for linha in texto.splitlines():
+            if linha.startswith("Assunto:"):
+                assunto = linha.split(":", 1)[1].strip()
+        emails.append({"assunto": assunto, "corpo": texto})
+    return {"status": "ok", **_agenda.import_email_invites(emails)}
+
+@app.post("/agenda/meetings/{item_id}/send-invite")
+def agenda_send_invite(item_id: str, payload: dict = None):
+    """Envia o convite+link aos contatos pelo e-mail conectado."""
+    from tasks import routes_email as _re
+    item = next((i for i in _agenda.history()["itens"] if i["id"] == item_id), None)
+    if not item:
+        return {"status": "erro", "result": "reunião não encontrada"}
+    if not (payload or {}).get("confirmado"):
+        return {"status": "erro", "result": "confirme o envio aos contatos"}
+    try:
+        contatos = _agenda._valid_contatos(
+            (payload or {}).get("contatos") or item.get("contatos") or [])
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc)}
+    if not contatos:
+        return {"status": "erro", "result": "informe o e-mail dos contatos"}
+    if not _re._gmail_user() or not _re._gmail_app_password():
+        return {"status": "erro", "result": "E-mail não conectado — copie o link e mande aos contatos.",
+                "link": item.get("link", "")}
+    corpo = (f"Convite para reunião: {item['titulo']}\nQuando: {item['data']}"
+             + (f" às {item['hora']}" if item.get("hora") else "")
+             + f"\nEntrar na reunião: {item.get('link','')}\n\nCriado com a Myra.")
+    r = _re.email_send(_re.EmailSend(para=", ".join(contatos),
+                                     assunto=f"Reunião: {item['titulo']}", corpo=corpo))
+    return {"status": r.get("status", "erro"), "result": r.get("result", ""),
+            "link": item.get("link", ""), "contatos": contatos}
 
 @app.post("/backup/export")
 def backup_export(payload: dict = None):
@@ -4661,6 +4884,9 @@ async def _remira_tool_reply(text, history):
     _ident = _identity.user_profile_answer(text) or _identity.identity_answer(text)
     if _ident:
         return _ident
+    _det = _deterministic_prompt(text)
+    if _det:
+        return _det[1]
     if not (_myra_explicit_action(text) or _myra_control_intent(text)):
         return None
     messages = [

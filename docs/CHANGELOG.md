@@ -39,6 +39,28 @@
   embutido (Tauri) e valida os assets antes de dizer aplicado, para a
   interface nova aparecer sem terminal.
 
+- Agenda premium/planner com calendário histórico, Lembretes próprios,
+  agendamentos, divisão Myra/utilizador, cidade manual e localização,
+  Editar visível em tudo, convites de reunião do e-mail com link, criar
+  reuniões/links e criar/editar/consultar por prompt, widget e voz;
+  eventos percebidos na conversa são sugeridos para a Agenda.
+- Resumo diário configurável: e-mails resumidos, trânsito da região,
+  clima, agenda, tarefas e notícias, com opções ligáveis/desligáveis.
+- GPS como skill própria (fora da Agenda): tempo saindo agora, rotas
+  alternativas, trânsito típico/eventos/obras, clima no caminho,
+  distâncias, hora de sair e planeamento, com limite honesto de
+  trânsito ao vivo sem fonte paga.
+- Aba Mídias e Documentos: tudo o que a Myra gerar acessível para
+  abrir, baixar ou excluir. Navegador ao vivo visível durante tarefas.
+- Voz Kokoro local mais humana, padrão masculino grave, prosódia e
+  pausas naturais, estilo/tom configuráveis e barge-in real: falar
+  enquanto ela fala para o áudio e transcreve a nova fala, com
+  cancelamento de eco para não se autointerromper.
+- Resultados de música do YouTube no widget com capa/título/artista e
+  seleção direta; ação nova durante tarefa entra como steering sem
+  bloquear; auditoria completa de UI/chat e segurança das novas
+  implementações, sem Spotify/Deezer e sem terminais visíveis.
+
 ## 0.26.41 — sugestões de resposta + campo livre + auditoria
 
 - Sugestões de resposta clicáveis na plataforma e no widget expandido,

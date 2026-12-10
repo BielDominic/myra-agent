@@ -34,9 +34,9 @@ def test_memory_persists_and_is_separated_by_chat(monkeypatch, tmp_path):
     agent._myra_memory_turn("user-b:chat-1", "user", "Contexto de outra pessoa.")
 
     restored = agent._myra_memory_read()
-    assert restored["user-a:chat-1"][0]["content"] == "Minha preferência é português."
-    assert restored["user-a:chat-2"][0]["content"] == "Outro contexto."
-    assert restored["user-b:chat-1"][0]["content"] == "Contexto de outra pessoa."
+    assert restored["user-a:chat-1"]["turns"][0]["content"] == "Minha preferência é português."
+    assert restored["user-a:chat-2"]["turns"][0]["content"] == "Outro contexto."
+    assert restored["user-b:chat-1"]["turns"][0]["content"] == "Contexto de outra pessoa."
     assert restored["user-a:chat-1"] != restored["user-a:chat-2"]
 
 

@@ -238,6 +238,15 @@
     if (donoAtual === 'widget' && tocandoFonte === 'deezer' && !audio.ended) {
       setPlaying(false); reportar(faixaAtual, false, 'deezer'); } });
 
+  function sincronizarAlturaResultados() {
+    // Resultados mudam a altura real: pedir resize ja no proximo
+    // frame (e de novo apos capas carregarem) p/ nada ficar cortado.
+    requestAnimationFrame(() => {
+      if (window.myraSyncWidgetSize) window.myraSyncWidgetSize();
+      window.dispatchEvent(new CustomEvent('myra-music-open',
+        { detail: { open: true, resultados: true } }));
+    });
+  }
   function mostrarResultados(resposta) {
     results.replaceChildren();
     const itens = resposta.resultados || [];
@@ -247,11 +256,13 @@
     if (resposta.status !== 'ok') {
       state.textContent = resposta.result || resposta.erro ||
         'Busca indisponível agora.';
+      sincronizarAlturaResultados();
       return;
     }
     if (!itens.length) {
       state.textContent = resposta.aviso ||
         'Nenhum resultado. Tente outro nome ou artista.';
+      sincronizarAlturaResultados();
       return;
     }
     fila = itens; itens.forEach((item, idx) => {
@@ -290,6 +301,8 @@
       (itens.length + ' resultado(s) no ' +
        (ROTULO[resposta.fonte] || resposta.fonte) +
        ' — toque num resultado para ouvir.');
+    results.scrollTop = 0;
+    sincronizarAlturaResultados();
   }
 
   async function buscar(termo) {
@@ -549,7 +562,13 @@
       const st = d.tocando_agora || {};
       for (const cmd of d.comandos || []) {
         cmdSeq = Math.max(cmdSeq, cmd.seq);
-        if (donoAtual === 'widget') {
+        if (cmd.acao === 'tocar' && cmd.termo) pedirMusica(cmd.termo);
+        else if (cmd.acao === 'timer' && window.myraTimer) {
+          if (cmd.termo === 'cancelar') window.myraTimer.cancel();
+          else window.myraTimer.start(parseInt(cmd.termo || '0', 10) || 0,
+                                     parseInt(cmd.termo || '0', 10) ? 'Timer' : 'Cronômetro');
+        }
+        else if (donoAtual === 'widget') {
           const btn = box.querySelector('[data-music="pause"]');
           if (cmd.acao === 'pause' && document.body.dataset.musicPlaying === 'on') btn?.click();
           else if (cmd.acao === 'play' && document.body.dataset.musicPlaying !== 'on') btn?.click();
@@ -601,7 +620,7 @@
       .replace(/\s+(no|na|pelo|pela)\s+(youtube|widget)\s*$/,'')
       .replace(/[.!?]+$/,'').trim();
     if(!q||/^(musica|som|youtube)$/.test(q)) return null;
-    if(/^(o |a )?(alarme|campainha|telefone|interfone|despertador)\b/.test(q)) return null;
+    if(/^(o |a |um |uma )?(alarme|campainha|telefone|interfone|despertador|timer|cronometro|cronômetro|volume|lembrete|arquivo)\b/.test(q)) return null;
     // Nao roubar pedidos que nao sao musica (ex.: "toca o alarme", "busca o arquivo")
     if(!/(musica|youtube|som|cancao|album|playlist)/.test(t) &&
        !/^(toca|toque|tocar|play|poe|coloca|bota|quero ouvir|ouvir)\b/.test(t)) return null;

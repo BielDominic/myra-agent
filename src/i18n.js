@@ -797,6 +797,7 @@
     "VALIDAÇÃO LOCAL": "LOCAL VALIDATION",
     "VERIFICANDO": "CHECKING",
     "Velocidade da fala": "Speech speed",
+    "Estilo de fala": "Speech style", "Tom da voz": "Voice tone",
     "Ver ferramentas": "View tools",
     "Verde": "Green",
     "Verificando": "Checking",
@@ -982,7 +983,7 @@
     try { localStorage.setItem(KEY, value); } catch (_) {}
     apply();
     if (persistBackend !== false && window.myraAuthFetch) {
-      window.myraAuthFetch("/settings", {
+      window.myraAuthFetch("http://127.0.0.1:8000/settings", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ language: value })
       }).catch(function () {});
