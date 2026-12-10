@@ -288,6 +288,37 @@
         b.addEventListener("click", () => musicCommand(acao, st));
         host.append(b);
       });
+    // Volume REAL do sistema + mute, sincronizado nos dois sentidos.
+    const mute = document.createElement("button");
+    mute.type = "button"; mute.className = "soft-button";
+    mute.textContent = "🔊"; mute.title = "Silenciar / ativar som do sistema";
+    mute.setAttribute("aria-label", "Silenciar sistema");
+    const slider = document.createElement("input");
+    slider.type = "range"; slider.min = "0"; slider.max = "100";
+    slider.setAttribute("aria-label", "Volume do sistema");
+    slider.title = "Volume do sistema";
+    const pintar = (v, m) => { slider.value = m ? 0 : v;
+      mute.textContent = m || v === 0 ? "🔇" : v < 50 ? "🔉" : "🔊";
+      mute.dataset.muted = m ? "1" : ""; };
+    const buscar = () => fetch(API + "/system/volume").then(r => r.json())
+      .then(d => { if (d.suportado) pintar(d.volume, d.muted); }).catch(() => {});
+    buscar();
+    slider.addEventListener("change", () => {
+      fetch(API + "/system/volume", {method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({volume: Number(slider.value),
+          muted: Number(slider.value) === 0})})
+        .then(r => r.json()).then(d => { if (d.suportado) pintar(d.volume, d.muted); })
+        .catch(() => {});
+    });
+    mute.addEventListener("click", () => {
+      fetch(API + "/system/volume", {method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({muted: !mute.dataset.muted})})
+        .then(r => r.json()).then(d => { if (d.suportado) pintar(d.volume, d.muted); })
+        .catch(() => {});
+    });
+    host.append(mute, slider);
   }
   async function musicCommand(acao, st) {
     // Dono é outra janela (widget): comando vai pelo backend e o dono

@@ -372,16 +372,48 @@
     }
     controleSpotify(acao);
   });
-  box.querySelectorAll('input[type=range]').forEach((slider) =>
-    slider.addEventListener('change', (ev) => {
+  let volumeSistema = null, mudoSistema = false, volumeMexendo = false;
+  const pintarVolume = () => {
+    if (volumeSistema == null) return;
+    box.querySelectorAll('input[type=range]').forEach((o) => {
+      if (!volumeMexendo) o.value = mudoSistema ? 0 : volumeSistema;
+    });
+    const icone = box.querySelector('.music-volume-wrap span');
+    if (icone) icone.innerHTML = mudoSistema || volumeSistema === 0
+      ? '&#128263;' : volumeSistema < 50 ? '&#128265;' : '&#128266;';
+  };
+  const sincronizarVolumeSistema = async () => {
+    const r = await api('/system/volume');
+    if (r && r.suportado && r.volume != null) {
+      volumeSistema = r.volume; mudoSistema = Boolean(r.muted);
+      pintarVolume();
+    }
+  };
+  box.querySelectorAll('input[type=range]').forEach((slider) => {
+    slider.addEventListener('input', () => { volumeMexendo = true; });
+    slider.addEventListener('change', async (ev) => {
       const vol = Number(ev.target.value);
-      audio.volume = vol / 100; // Deezer preview
+      audio.volume = vol / 100;
       frame.contentWindow?.postMessage(JSON.stringify(
-        {event: 'command', func: 'setVolume', args: [vol]}), '*'); // YouTube
+        {event: 'command', func: 'setVolume', args: [vol]}), '*');
       if (tocandoFonte === 'spotify')
         controleSpotify('volume', { volume: vol });
-      box.querySelectorAll('input[type=range]').forEach((o) => { o.value = vol; });
-    }));
+      // Volume REAL do sistema (Windows/Mac), não só do player.
+      const r = await api('/system/volume', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ volume: vol, muted: vol === 0 }) });
+      if (r && r.suportado) { volumeSistema = r.volume; mudoSistema = r.muted; }
+      volumeMexendo = false; pintarVolume();
+    });
+  });
+  box.querySelector('.music-volume-wrap span')?.addEventListener('click', async () => {
+    const r = await api('/system/volume', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ muted: !mudoSistema }) });
+    if (r && r.suportado) { volumeSistema = r.volume; mudoSistema = r.muted; pintarVolume(); }
+  });
+  sincronizarVolumeSistema();
+  setInterval(sincronizarVolumeSistema, 3000);
 
   if (select) select.value = predominante;
   marcarAbas();

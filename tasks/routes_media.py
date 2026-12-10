@@ -192,3 +192,18 @@ async def music_state_save(request: Request):
 async def music_command(request: Request):
     from tasks import music as _music
     return _music.enviar_comando_reproducao(await request.json())
+
+
+@router.get("/system/volume")
+def system_volume_get():
+    """Volume real do sistema (Windows/Mac), p/ sincronizar sliders."""
+    from tasks import system_volume
+    return {"status": "ok", **system_volume.get_volume()}
+
+
+@router.post("/system/volume")
+async def system_volume_set(request: Request):
+    from tasks import system_volume
+    payload = await request.json()
+    return {"status": "ok", **system_volume.set_volume(
+        payload.get("volume"), payload.get("muted"))}

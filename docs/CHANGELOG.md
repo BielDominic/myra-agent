@@ -2,6 +2,8 @@
 
 ## 0.26.27 — Marquee no miniplayer
 
+- Volume real do sistema Windows (Core Audio) e Mac (osascript),
+  sincronizado nos dois sentidos com mute no widget e na plataforma.
 - Título/artista longos rolam suaves em loop no miniplayer (só quando
   não cabem), pausam ao passar o mouse e respeitam reduced motion.
 
