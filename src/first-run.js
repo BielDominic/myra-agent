@@ -13,7 +13,7 @@
   async function api(path, options) {
     if (!window.myraAuthFetch) throw new Error(L("autenticação local indisponível no widget", "local authentication unavailable in the widget"));
     var response;
-    try { response = await window.myraAuthFetch(path, options || {}); }
+    try { response = await window.myraAuthFetch("http://127.0.0.1:8000" + path, options || {}); }
     catch (_) { throw new Error(L("backend da Myra não respondeu — verifique se ele está ligado", "Myra's backend did not respond — check that it is running")); }
     var data = {};
     try { data = await response.json(); } catch (_) {}

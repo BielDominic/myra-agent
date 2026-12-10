@@ -636,8 +636,14 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   tests/test_reply_suggestions_02641.py e
   tests/test_bloco_02641_audit.py; validação Windows pendente.
 
-- 0.26.42 (bloco local, NÃO publicado, aguardando aprovação de
-  Gabriel): índice transparente por modelo local baixado
+- 0.26.43: resumo diário configurável com consentimento; Agenda/planner
+  (calendário histórico, lembretes, Myra faz/você faz, reuniões/convites,
+  cidade manual/localização, edição reconhecida, tudo por prompt/widget/voz
+  e sugestão de evento percebido na conversa); GPS como skill própria;
+  aba Mídias e Documentos (acessar/baixar/excluir); navegador ao vivo na
+  plataforma/widget; auditoria completa e correções de segurança
+  (SSRF RSS, escopos, XSS, CSP, limites, escrita atômica).
+- 0.26.42: índice transparente por modelo local baixado
   (tasks/model_index.py — nota/habilidades/forças/fraquezas de
   metadados reais + benchmark local guardado, "sem dados" quando não
   há dados), recomendação por tarefa e fallback automático com aviso

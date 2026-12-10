@@ -26,6 +26,7 @@ import re
 import secrets
 import threading
 import time
+import unicodedata
 import urllib.parse
 import urllib.request
 from pathlib import Path
@@ -525,17 +526,18 @@ def enviar_comando_reproducao(payload: dict) -> dict:
     global _comando_seq
     payload = payload or {}
     acao = str(payload.get("acao") or "").strip().lower()
-    if acao not in ("play", "pause", "proxima", "anterior", "volume"):
+    if acao not in ("play", "pause", "proxima", "anterior", "volume", "encerrar", "tocar", "timer"):
         return {"status": "erro", "result": "ação de música inválida"}
     with _estado_lock:
         destino = str(payload.get("destino") or
-                      _estado_reproducao.get("origem") or "").strip()
+                      _estado_reproducao.get("origem") or
+                      ("widget" if acao in ("tocar", "timer") else "")).strip()
         if not destino:
             return {"status": "erro",
                     "result": "Nenhuma música ativa para controlar."}
         _comando_seq += 1
         comando = {"seq": _comando_seq, "acao": acao, "destino": destino,
-                   "volume": payload.get("volume"),
+                   "volume": payload.get("volume"), "termo": str(payload.get("termo") or "")[:200],
                    "origem": str(payload.get("origem") or ""),
                    "criado_em": time.time()}
         _comandos.append(comando)
@@ -842,3 +844,38 @@ def buscar(q: str, fonte: str = "auto", limit: int = 10) -> dict:
             reserva["erro"] = reserva["result"]
         return reserva
     return resposta
+
+
+def handle_music_prompt(texto):
+    """Pedido de música no chat da plataforma/voz: manda o widget
+    pesquisar no YouTube dele e tocar no miniplayer (padrão Gabriel).
+    Pedido explícito de navegador não é roubado. Devolve (item, texto)."""
+    bruto = str(texto or "").strip()
+    t = unicodedata.normalize("NFKD", bruto.lower()).encode(
+        "ascii", "ignore").decode()
+    if re.search(r"\b(no|pelo|na|abrir? no) navegador\b|\bbrowser\b", t):
+        return None
+    for padrao, acao in ((r"^(pausa|pausar|para|parar) (a )?(musica|som)\b", "pause"),
+                         (r"^(continua|continuar|retoma) (a )?(musica|som)\b", "play"),
+                         (r"^(proxima|seguinte|pula) (a )?(musica|faixa)?\b", "proxima"),
+                         (r"^(anterior|volta) (a )?(musica|faixa)\b", "anterior"),
+                         (r"^(encerra|encerrar|desliga|fecha) (a )?(musica|som|player)\b", "encerrar")):
+        if re.search(padrao, t):
+            r = enviar_comando_reproducao({"acao": acao, "destino": "widget",
+                                           "origem": "chat"})
+            if r.get("status") != "ok":
+                return None, r.get("result") or "Nenhuma música ativa."
+            return r, "Pronto, mandei o comando para o player do widget."
+    m = re.match(r"^(?:myra[, ]*)?(?:toca|toque|tocar|play|poe|coloca|bota|"
+                 r"quero ouvir|ouvir)\s+(.+)$", t)
+    if not m:
+        return None
+    q = re.sub(r"^(a musica|uma musica|musica|a cancao|cancao|o som|som)"
+               r"(\s+(de|do|da|dos|das))?\s+", "", m.group(1))
+    q = re.sub(r"\s+(no|na|pelo|pela)\s+(youtube|widget)\s*$", "", q)
+    q = q.strip(" .!?")
+    if not q or re.match(r"^(o |a |um |uma )?(alarme|campainha|telefone|interfone|despertador|timer|cronometro|cronômetro|volume|lembrete|arquivo)\b", q):
+        return None
+    r = enviar_comando_reproducao({"acao": "tocar", "destino": "widget",
+                                   "origem": "chat", "termo": q})
+    return r, f"Pesquisando “{q}” no YouTube do widget para tocar lá."

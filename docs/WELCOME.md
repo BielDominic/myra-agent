@@ -1,10 +1,10 @@
-# Boas-vindas à Myra 0.26.42
+# Boas-vindas à Myra 0.26.43
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 
-Eu sou a Myra (versão 0.26.42), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
+Eu sou a Myra (versão 0.26.43), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
 
 ## O que a Myra sabe fazer
 
@@ -50,6 +50,11 @@ Eu sou a Myra (versão 0.26.42), uma agente pessoal local-first que roda no seu 
 - **Plataforma MYRA Desktop** (`desktop-platform`): Janela completa com Chat, Atividades, Projetos, Code Studio com código ao vivo na conversa, Multiagentes, Música, Biblioteca de plugins e configurações da plataforma, junto do widget flutuante com mascote.
 - **Player de música por busca** (`music`): Buscar por nome/artista e tocar pelo YouTube, sem conta nem link; clipe vira o player principal no widget.
 - **Laboratório local** (`lab`): Traces consentidos (desligados por omissão; ver/corrigir/apagar/exportar), otimização de prompt/ferramenta/skill/modelo avaliada em casos com rollback, benchmarks de qualidade/latência/custo dos modelos instalados (energia só com sensor real), skills importáveis SKILL.md do catálogo/GitHub sem executar código não confiável, presets (pesquisa citada, resumo diário falado, monitor contínuo, CodeAct em sandbox com aprovação, orquestrador), doctor com instalação de um clique aprovada e motores Ollama/LM Studio/llama.cpp/OpenAI-compatível local.
+- **Agenda e planner** (`agenda`): Calendário com histórico meses/anos, lembretes, agendamentos, trabalhos a Myra faz/você faz, reuniões com link e convites do e-mail; criar/editar/consultar por prompt, widget ou voz e sugestão ao perceber um compromisso na conversa.
+- **GPS e rotas (skill)** (`gps`): Tempo até um lugar saindo agora, hora de chegada/saída, distância, alternativas, clima e obras no caminho e planeamento; trânsito ao vivo exige fonte paga e ela diz isso.
+- **Resumo diário** (`daily-briefing`): Resumo configurável com e-mails, agenda, trânsito/GPS, clima, tarefas e notícias, no horário e superfícies escolhidos, só com consentimento.
+- **Mídias e Documentos** (`media-library`): Tudo o que a Myra gera (documentos, planilhas, apresentações, imagens, áudio, vídeo) numa aba para acessar, baixar e excluir.
+- **Ver o navegador ao vivo** (`browser-live`): Imagem ao vivo do navegador da Myra na plataforma e no widget enquanto ela trabalha, com pausar, retomar, cancelar e assumir.
 - **Controle dos próprios dados** (`data-control`): Exportar e apagar (reset) os próprios dados locais; memória e histórico começam vazios para cada usuário.
 
 ## Limites e privacidade
@@ -68,18 +73,22 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## Novidades (trecho do changelog)
 
-## [Unreleased] — 0.26.42 local (não publicado, aguardando aprovação)
+## [Unreleased] — 0.26.43 (resumo, Agenda, GPS skill, mídias, auditoria)
 
-- Índice por modelo local baixado na lista de modelos: nota geral
-  transparente (metadados reais — parâmetros, quantização, tamanho,
-  contexto reportado, visão detetada — mais o benchmark local guardado
-  quando existir; sem dados, "sem dados", nunca número inventado),
-  habilidades conversa/código/visão/ferramentas/contexto/velocidade/
-  memória, forças e fraquezas em PT/EN e selo de recomendado por tarefa
-  (geral, conversa, código, visão, ferramentas, contexto longo, rápido,
-  pouca memória). Um modelo com menos contexto pode vencer em código.
-- Fallback automático: se o modelo em uso não responder (erro, timeout
-  ou resposta vazia) no chat, na leitura de imagem ou na voz, a Myra
-  tenta o próximo modelo compatível e informa o utilizador da troca.
-  Só geração de texto entra no fallback — nenhuma ação/ferramenta é
-  repetida.
+- Resumo diário configurável (e-mails, trânsito/GPS, clima, calendário
+  .ics, tarefas, notícias) com horário, superfícies e consentimento.
+- Aba Agenda/planner premium: calendário meses/anos/histórico, seção
+  Lembretes, trabalhos "a Myra faz / você faz", edição por clique
+  reconhecida, cidade manual ou localização, reuniões com link,
+  convites do e-mail com link para entrar.
+- Tudo da Agenda por prompt/widget/voz; evento percebido na conversa
+  sem comando gera sugestão de adicionar (Sim/Não).
+- GPS como skill própria (fora da Agenda): tempo saindo agora, chegada,
+  distância, alternativas, clima/obras no caminho, planeamento.
+- Aba Mídias e Documentos: tudo o que a Myra gera, acessar/baixar/excluir.
+- Ver a Myra no navegador em tempo real (plataforma e widget) com
+  pausar/retomar/cancelar/assumir.
+- Auditoria completa + segurança: backend arranca sem Playwright,
+  música pedida no chat toca no YouTube do widget, saudação direta,
+  SSRF do RSS bloqueado, escopos sensíveis, XSS da Agenda, CSP ligada,
+  limites anti-abuso e escrita atômica dos dados novos.

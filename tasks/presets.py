@@ -119,8 +119,8 @@ def _default_search(query):
 
 # --------------------------------------------------------- resumo diário falado
 def spoken_daily_summary(speak=False, synthesizer=None) -> dict:
-    from tasks import new_features, voice_local
-    text = new_features.daily_summary()
+    from tasks import daily_briefing, voice_local
+    text = daily_briefing.build()["texto"]
     result = {"preset": "resumo-diario-falado", "text": text,
               "audio": None, "voice": voice_local.status()["tts"]}
     if speak:

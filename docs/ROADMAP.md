@@ -25,7 +25,8 @@ Documentos relacionados: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 [LIBRARIES.md](LIBRARIES.md) · [CHANGELOG.md](CHANGELOG.md) ·
 [WELCOME.md](WELCOME.md)
 
-- 0.26.42 (local, aguardando aprovação): índice por modelo local (forças/fraquezas/recomendação por tarefa) + fallback automático com aviso.
+- 0.26.43: resumo diário, Agenda/planner + sugestão de eventos, GPS skill, Mídias e Documentos, navegador ao vivo, auditoria completa e segurança das novas superfícies.
+- 0.26.42: design vidro/home/abas, widget relógio/timer/glassmorphism/mascote sem boca, índice por modelo local + fallback automático com aviso.
 - 0.26.41: sugestões de resposta clicáveis + campo de comentário livre, auditoria de sincronia/segurança.
 - 0.26.40: release confiável, callbacks OAuth sem isenção de auth, plataforma só YouTube (PR #46).
 - 0.26.39: Laboratório local (traces consentidos, otimização avaliada, benchmarks, skills importáveis, presets, doctor, motores e spec modular).

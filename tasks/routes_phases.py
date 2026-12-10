@@ -506,6 +506,41 @@ def documents_preview(nome: str):
     return _HR(conteudo)
 
 
+# --- Mídias e Documentos: tudo o que a Myra gera, numa aba --------------
+@router.get("/media-library")
+def media_library_list():
+    from tasks import media_library as _lib
+    from tasks import user_data as _user_data
+    return {"status": "ok", "itens": _lib.listar(_user_data.workspace_dir())}
+
+
+@router.get("/media-library/download")
+def media_library_download(caminho: str):
+    from fastapi.responses import FileResponse as _FR
+    from tasks import media_library as _lib
+    from tasks import user_data as _user_data
+    try:
+        alvo = _lib.caminho_download(_user_data.workspace_dir(), caminho)
+    except FileNotFoundError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=404)
+    except ValueError as exc:
+        return _erro(exc)
+    return _FR(alvo, filename=alvo.name)
+
+
+@router.post("/media-library/delete")
+def media_library_delete(payload: dict = None):
+    from tasks import media_library as _lib
+    from tasks import user_data as _user_data
+    try:
+        return {"status": "ok", **_lib.excluir(
+            _user_data.workspace_dir(), (payload or {}).get("caminho", ""))}
+    except FileNotFoundError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)}, status_code=404)
+    except ValueError as exc:
+        return _erro(exc)
+
+
 # Mascote do widget: persistência real no backend (antes só existia no
 # localStorage do WebView e "Salvar" não gravava nada no servidor, por
 # isso olho/forma/tamanho se perdiam ao reabrir). Guardado em arquivo

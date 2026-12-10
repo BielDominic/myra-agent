@@ -26,7 +26,7 @@ _READ_POSTS = frozenset({
     "/email_list", "/email_read", "/email_search", "/read_notes", "/list_dir",
     "/read_file", "/search_in_files", "/youtube_list", "/youtube_read",
     "/youtube_transcript", "/get_current_time", "/get_weather", "/memory/search",
-    "/knowledge/search", "/files/read", "/files/ask", "/files/formats", "/daily_summary", "/backup/export", "/models/status",
+    "/knowledge/search", "/files/read", "/files/ask", "/files/formats", "/backup/export", "/models/status", "/gps/route",
     "/connectors/rss", "/connectors/wikipedia", "/connectors/osm",
 })
 _PC_PREFIXES = ("/pc_", "/vision_click", "/vision_type", "/vision_locate", "/see", "/screenshot", "/click_by_description", "/screen_context")
@@ -141,6 +141,17 @@ def required_scope(method: str, path: str) -> str:
     # leitura, mesmo sendo GET (token só-read não pode conectar conta).
     if path.startswith("/music/") and (
             path.endswith("/callback") or path.endswith("/auth")):
+        return "write"
+    # Novas superfícies sensíveis: consentimento, envio de e-mail como o
+    # usuário e leitura da caixa de entrada exigem execute; briefing e
+    # dados pessoais (localização/contatos/links) não são leitura pura.
+    if path in ("/daily-briefing/settings", "/agenda/import-email-invites") \
+            or (path.startswith("/agenda/meetings/") and path.endswith("/send-invite")):
+        return "execute" if method.upper() != "GET" else "write"
+    if path == "/browser/live":
+        return "pc"
+    if path in ("/daily-briefing", "/daily_summary", "/agenda/history",
+                "/agenda/month", "/media-library", "/media-library/download"):
         return "write"
     if method.upper() == "GET":
         return "read"

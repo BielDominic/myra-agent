@@ -1,6 +1,26 @@
 # Changelog
 
-## [Unreleased] — 0.26.42 local (não publicado, aguardando aprovação)
+## [Unreleased] — 0.26.43 (resumo, Agenda, GPS skill, mídias, auditoria)
+
+- Resumo diário configurável (e-mails, trânsito/GPS, clima, calendário
+  .ics, tarefas, notícias) com horário, superfícies e consentimento.
+- Aba Agenda/planner premium: calendário meses/anos/histórico, seção
+  Lembretes, trabalhos "a Myra faz / você faz", edição por clique
+  reconhecida, cidade manual ou localização, reuniões com link,
+  convites do e-mail com link para entrar.
+- Tudo da Agenda por prompt/widget/voz; evento percebido na conversa
+  sem comando gera sugestão de adicionar (Sim/Não).
+- GPS como skill própria (fora da Agenda): tempo saindo agora, chegada,
+  distância, alternativas, clima/obras no caminho, planeamento.
+- Aba Mídias e Documentos: tudo o que a Myra gera, acessar/baixar/excluir.
+- Ver a Myra no navegador em tempo real (plataforma e widget) com
+  pausar/retomar/cancelar/assumir.
+- Auditoria completa + segurança: backend arranca sem Playwright,
+  música pedida no chat toca no YouTube do widget, saudação direta,
+  SSRF do RSS bloqueado, escopos sensíveis, XSS da Agenda, CSP ligada,
+  limites anti-abuso e escrita atômica dos dados novos.
+
+## 0.26.42 — design, widget e modelos
 
 - Índice por modelo local baixado na lista de modelos: nota geral
   transparente (metadados reais — parâmetros, quantização, tamanho,

@@ -48,73 +48,9 @@ def music_status():
     return _music.status()
 
 
-@router.get("/music/spotify/auth")
-def music_spotify_auth(redirect_uri: str):
-    from tasks import music as _music
-    return _music.spotify_auth_url(redirect_uri)
-
-
-@router.get("/music/deezer/auth")
-def music_deezer_auth(redirect_uri: str):
-    from tasks import music as _music
-    return _music.deezer_auth_url(redirect_uri)
-
-
-def _oauth_page(resultado):
-    from fastapi.responses import HTMLResponse as _HR
-    ok = resultado.get("status") == "ok"
-    titulo = "Conectado ✓" if ok else "Não conectou"
-    return _HR(f"<!doctype html><meta charset=utf-8><title>MYRA</title>"
-               f"<body style='font-family:system-ui;background:#0a0a0b;color:#fafafa;"
-               f"display:grid;place-items:center;height:100vh;margin:0'>"
-               f"<main style='text-align:center'><h1>{titulo}</h1>"
-               f"<p>{resultado.get('result','')}</p></main></body>",
-               status_code=200 if ok else 400)
-
-
-@router.get("/music/spotify/callback")
-def music_spotify_callback(code: str = "", state: str = "", error: str = ""):
-    from tasks import music as _music
-    if error:
-        return _oauth_page({"status": "erro", "result": "Você cancelou no Spotify. Volte à Myra quando quiser conectar."})
-    return _oauth_page(_music.spotify_callback(code, state))
-
-
-@router.get("/music/deezer/callback")
-def music_deezer_callback(code: str = "", state: str = "", error_reason: str = ""):
-    from tasks import music as _music
-    if error_reason:
-        return _oauth_page({"status": "erro", "result": "Você cancelou no Deezer. Volte à Myra quando quiser conectar."})
-    return _oauth_page(_music.deezer_callback(code, state))
-
-
-@router.post("/music/{servico}/config")
-async def music_config(servico: str, request: Request):
-    from tasks import music as _music
-    return _music.salvar_config(servico, await request.json())
-
-
-@router.post("/music/{servico}/test")
-def music_test(servico: str):
-    from tasks import music as _music
-    return _music.testar_conexao(servico)
-
-
-@router.post("/music/{servico}/disconnect")
-def music_disconnect(servico: str):
-    from tasks import music as _music
-    if servico not in ("spotify", "deezer"):
-        return {"status": "erro", "result": "Serviço inválido."}
-    return _music.desconectar(servico)
-
-
 @router.get("/music/search")
 def music_search(q: str = "", fonte: str = "auto", limit: int = 10):
-    """Busca por nome/artista (sem pedir link): spotify|deezer|youtube|auto.
-
-    ``auto`` usa a fonte predominante das configurações do widget e,
-    se ela estiver desconectada, cai para o YouTube com aviso.
-    """
+    """Busca por nome/artista no YouTube (sem pedir link)."""
     from tasks import music as _music
     return _music.buscar(q, fonte, limit)
 
@@ -133,23 +69,6 @@ async def music_preferences_save(request: Request):
              or payload.get("fonte_predominante")
              or payload.get("fonte") or "")
     return _music.definir_preferencias(fonte)
-
-
-@router.get("/music/spotify/search")
-def music_spotify_search(q: str, limit: int = 10):
-    from tasks import music as _music
-    return _music.spotify_buscar(q, limit)
-
-
-@router.post("/music/spotify/control")
-async def music_spotify_control(request: Request):
-    from tasks import music as _music
-    payload = await request.json()
-    return _music.spotify_control(
-        payload.get("acao", ""), payload.get("uri"),
-        payload.get("volume"), payload.get("device_id"),
-        titulo=payload.get("titulo") or "", artista=payload.get("artista") or "",
-        origem=payload.get("origem") or "backend")
 
 
 @router.get("/music/youtube/embed")

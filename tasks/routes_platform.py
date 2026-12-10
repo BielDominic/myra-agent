@@ -251,8 +251,19 @@ async def chat_attachment(filename: str, request: Request):
     if dest.exists():
         dest = dest_dir / f"{dest.stem}-{int(time.time())}{dest.suffix}"
     dest.write_bytes(data)
+    # Extrai o texto de verdade: a plataforma injeta data.text no prompt.
+    texto, formato, avisos = "", dest.suffix.lstrip(".").lower(), []
+    try:
+        from tasks import file_reader as _fr
+        lido = _fr.read_file(dest)
+        texto = str(lido.get("texto") or "")[:60000]
+        formato = str(lido.get("formato") or formato)
+        avisos = lido.get("avisos") or []
+    except Exception as exc:
+        avisos = [f"não consegui extrair texto ({type(exc).__name__})"]
     return {"status": "ok", "filename": dest.name, "path": str(dest),
-            "size": len(data)}
+            "size": len(data), "format": formato, "text": texto,
+            "avisos": avisos, "saved_file": str(dest)}
 
 
 # ------------------------------------------------------------- modelos

@@ -223,6 +223,13 @@ fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn set_widget_position(window: tauri::Window, x: f64, y: f64) -> Result<(), String> {
+    window
+        .set_position(tauri::LogicalPosition::new(x, y))
+        .map_err(|e| e.to_string())
+}
+
 // ============================================================
 // IPC: recursos do widget vivo (GPU, topmost e cursor global)
 // ============================================================
@@ -592,6 +599,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             resize_window,
             set_widget_size,
+            set_widget_position,
             get_task_status,
             cancel_task,
             get_gpu_info,
