@@ -91,7 +91,7 @@
         '</span><em>' + esc(s.open) + " →</em></button>";
     }
     root.innerHTML =
-      '<div class="lab-wrap"><header class="lab-head"><p class="lab-eyebrow">MYRA · 0.26.39</p><h1>' + s.title +
+      '<div class="lab-wrap"><header class="lab-head"><p class="lab-eyebrow">MYRA · 0.26.40</p><h1>' + s.title +
       "</h1><p>" + s.sub + '</p></header>' +
       '<nav class="lab-tabs" role="tablist" aria-label="' + esc(s.title) + '">' +
       tabs.map(function (x) {

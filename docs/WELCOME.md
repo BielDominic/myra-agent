@@ -1,10 +1,10 @@
-# Boas-vindas à Myra 0.26.39
+# Boas-vindas à Myra 0.26.40
 
 ![MYRA](assets/myra-logo.svg)
 
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 
-Eu sou a Myra (versão 0.26.39), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
+Eu sou a Myra (versão 0.26.40), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
 
 ## O que a Myra sabe fazer
 
@@ -68,24 +68,75 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## Novidades (trecho do changelog)
 
-## [Unreleased]
+## [Unreleased] — 0.26.40 local (não publicado, aguardando aprovação)
 
-### Planejador geral, documentos locais, Telegram/iOS hardening e modularização
-- **Planejador geral** (`tasks/general_planner.py`, `POST /planner`): objetivo livre decomposto em passos verificáveis (heurística pt-BR/en + decider de modelo injetável), ferramentas reais com escopo por papel, checkpoints persistidos, steering em ponto seguro, interrupção reconhecida, retomada sem repetir passo verificado, aprovação para sensível e conclusão só com evidência por passo; botões no painel Objetivos. Sem rede por padrão e sem código arbitrário.
-- **Documentos locais** (`tasks/local_documents.py`, `POST /documents/generate`, `GET /documents`, `GET /documents/preview`): apresentação HTML navegável/imprimível preto/branco, planilha CSV+HTML e documento HTML/Markdown, só stdlib, confinados ao workspace, escape XSS, sem sobrescrever ficheiro alheio e preview na conversa. Não gera PPTX/XLSX/DOCX binários.
-- **Telegram/iOS hardening**: limite de tentativas/expiração no pareamento, allowlist só do dono, token nunca exposto, escopos/expiração do acesso remoto e cliente iOS alinhados, com testes dedicados. Validação com bot/aparelho reais continua pendente.
-- **Modularização**: rotas código/preview+música extraídas de `agent.py` para `tasks/routes_media.py` com paridade (caminhos/métodos/respostas) e testes ajustados ao router do FastAPI.
-- Evals: 13 tarefas (planejador geral, documento local, Telegram próprio). Suíte completa: **1341 passed, 15 skipped, 60 xfailed, 0 failed** (antes: 1283 verde confirmado após regeneração das boas-vindas).
+- Confiabilidade/release: `scripts/prepare_release.py` reporta de
+  verdade instalador que não deriva a versão de `tasks/version.py`
+  (antes: NameError latente e problema descartado).
+- Segurança: callbacks OAuth Spotify/Deezer deixam de ser isentos de
+  autenticação local; música continua só YouTube.
+- Plataforma: removido código dormente de conexão/controlo
+  Spotify/Deezer de `src/desktop-platform.js` (sem elementos visíveis;
+  backend dormente preservado, dados do utilizador intactos).
+- Autonomia longa testável: regressão interrupção→retomada→verificação
+  com evidência em `tests/test_bloco_02640_local.py`.
 
-### Executor multiagente real, consolidação de memória, tarefa longa local e modularização
-- **Multiagentes com executor real por papel** (`tasks/multiagent_executor.py`, `POST /multiagent/plans/{id}/run`): pesquisa/código/desktop/revisão ligados às ferramentas existentes do planner, escopos por papel, aprovação para sensível/destrutivo, planos persistidos; sem modelo/ferramenta/aprovação, estado `aguardando_*` honesto.
-- **Consolidação automática de memória** (`POST /learning/consolidate`, relatório e desfazer): só com consentimento, duplicatas/quase-duplicatas fundidas preservando fontes/datas/confiança, conflitos viram pendentes nunca fundidos em silêncio, idempotente e reversível; botões de prévia/consolidar no painel Objetivos.
-- **Tarefa complexa local verificada** (`tasks/long_task.py`, `POST /long-task/loja-local`): monta loja local de celulares/tablets sem publicar, confinada ao workspace, checkpoints persistidos, steering em ponto seguro, interrupção reconhecida, retomada sem repetir e conclusão só com verificação de conteúdo/links; botões no painel Objetivos. Não é validação de horas reais.
-- **Modularização segura**: rotas das fases extraídas de `agent.py` para `tasks/routes_phases.py` (APIRouter) com paridade de rotas testada; canal de atualização padrão passa a `main`.
-- **Release preparada sem publicar** (`scripts/prepare_release.py`): sincronia de versão, notas do changelog, manifest e SHA-256 de artefatos; evals ganham identidade, loja local, consolidação e música (10 tarefas).
-- Correção: `requirements/requirements-test.txt` apontava para caminho aninhado inexistente.
+## 0.26.39 — Laboratório local: traces consentidos, otimização avaliada, benchmarks, skills, presets, doctor e motores
 
-### Atualizar e abrir um-clique (correção: interface velha após pull)
-- Causa: a interface do widget fica embutida no executável Tauri; `git pull` + `start.ps1` subia backend/Open WebUI mas não recompilava/abria o widget, e `abrir_tudo.ps1` abria o `.exe` antigo.
-- Novo `ATUALIZAR-E-ABRIR.bat` + `scripts/atualizar_e_abrir.ps1` (Windows) e `scripts/atualizar_e_abrir.sh` (macOS/Linux): stash seguro das alterações locais, `git pull --ff-only origin main`, restaura alterações (conflito = para e avisa, nada perdido), dependências, recompila o widget se `src/`/`src-tauri/` mudaram depois do binário (sem cargo, erro claro com link do rustup em vez de abrir interface velha), para só backend/widget antigos (não mata todo o Python), sobe backend+widget, espera health em `127.0.0.1:8000`, logs e commit aberto.
-- `scri
+- Nova secção **Laboratório** no Desktop (PT/EN), backend em
+  `tasks/traces.py`, `tasks/benchmarks.py`, `tasks/skills_import.py`,
+  `tasks/presets.py`, `tasks/doctor.py`, `tasks/engines.py`,
+  `tasks/spec.py` e rotas `/lab/*`. Paridade funcional mantida:
+  widget só mascote no compacto, extras só no widget, música só
+  YouTube, identidade M prateado, termos consultáveis e atualização
+  automática intactos.
+- Traces locais com consentimento visível e desligado por omissão:
+  ver, corrigir, apagar (um/todos) e exportar; segredos redigidos.
+  Otimização de prompt/ferramenta/skill/modelo avaliada num conjunto
+  de casos antes/depois — só ativa se não piorar (ou força explícita),
+  com histórico e rollback. LoRA/DSPy: gancho honesto, sem treino
+  automático prometido.
+- Benchmarks dos modelos/configurações instalados: qualidade,
+  latência, tokens (reportados ou estimativa rotulada), custo 0
+  local e energia só com sensor real (RAPL); sem sensor,
+  "não mensurável".
+- Skills importáveis em formato aberto (`SKILL.md`/`manifest.json`):
+  catálogo embutido, pasta/zip local e URL do GitHub, com hash
+  SHA-256, permissões concedidas explicitamente, teste seco,
+  remover — código importado nunca executa sozinho.
+- Presets: pesquisa profunda com citações, resumo diário falado
+  (Piper quando instalado), monitor contínuo, CodeAct em sandbox
+  com aprovação e orquestrador multiagente, reusando os módulos
+  existentes.
+- Doctor/diagnóstico com instalação de um clique aprovada
+  (dependências, pasta de dados/permissões, Ollama) e spec modular
+  documentada (`docs/MODULAR-SPEC.md`, `GET /lab/spec`). Motores
+  além do Ollama detetados de verdade: LM Studio, llama.cpp
+  (`llama-server`) e OpenAI-compatível local só loopback.
+
+## 0.26.38 — Player único sem corte, extras no lugar, atualização automática
+
+- Widget expandido: um único conjunto de controles do player (a
+  barra com capa/título/anterior/play/próxima/Clipe/ocultar/
+  encerrar/volume); busca só com campo e botão. Altura da ilha e
+  da janela medida do conteúdo real com margem segura — nada
+  cortado nem sobreposto em compacto/expandido, com/sem clipe e
+  player oculto, em qualquer DPI.
+- Extras auditados e no lugar certo: painel dentro do fluxo do
+  expandido (altura acompanha), clique direito com ações rápidas,
+  arrastar arquivo/imagem/PDF/link/texto para qualquer ponto da
+  ilha, segurar o mascote para falar, clipboard real com resumo,
+  captura de área que pergunta à Myra, estados honestos. Zero
+  painel de extras no Desktop: só atalho para o widget.
+- Termos completos consultáveis sempre em Configurações >
+  Termos/Privacidade (titularidade, versão/data/aceite/
+  consentimentos, copiar/exportar), no idioma escolhido.
+- Clipe vira o player principal: ao abrir, o vídeo escolhido
+  ocupa a área principal do widget com um único conjunto de
+  controles e o miniplayer some; fechar volta ao miniplayer sem
+  reiniciar.
+- Música só pelo YouTube por hora (decisão do usuário): abas,
+  conectar e fonte predominante Spotify/Deezer saíram da
+  experiência; busca sempre no YouTube, sem conta. Código e
+  dados/tokens existentes ficam dormentes para reativar depois.
+- Identidade visual definitiva: f
