@@ -117,3 +117,15 @@ def test_claro_mascote_preto_olhos_brancos_personalizado_preserva():
     assert 'light ? "#ffffff" : "#0a0a0a"' in orb
     assert "personalizada ? settings.color" in orb
     assert "data-fundo-claro" in orb
+
+
+def test_catalogo_plugins_expandido():
+    from tasks.plugin_library import CATALOG
+    from tasks import plugin_installer
+    assert len(CATALOG) >= 25
+    cats = {e["category"] for e in CATALOG}
+    assert {"clima", "finanças", "utilidades", "notícias", "ciência"} <= cats
+    assert all(e["free"] for e in CATALOG)
+    clima = next(e for e in CATALOG if e["name"] == "clima")
+    assert plugin_installer.healthcheck(clima)["ok"]
+    assert "Testar" in rd("src/desktop.js")

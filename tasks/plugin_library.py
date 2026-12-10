@@ -122,6 +122,39 @@ CATALOG += [
      "um_clique": True, "dependencias": []},
 ]
 
+CATALOG += [
+    {"name": n, "title": t, "category": c, "description": d,
+     "version": "1.0.0", "license": "grátis, sem chave", "scopes": ["read"],
+     "entrypoint": f"tasks.connectors_free:{f}", "free": True,
+     "um_clique": True, "dependencias": []}
+    for n, t, c, d, f in [
+        ("clima", "Clima (Open-Meteo)", "clima",
+         "Temperatura, umidade, vento e previsão de 3 dias de qualquer cidade.", "clima"),
+        ("cambio", "Câmbio (Banco Central Europeu)", "finanças",
+         "Conversão de moedas com taxas oficiais diárias.", "cambio"),
+        ("feriados", "Feriados", "utilidades",
+         "Feriados públicos por país e ano.", "feriados"),
+        ("noticias-tech", "Notícias de tecnologia", "notícias",
+         "Destaques do Hacker News, com busca por tema.", "noticias_tech"),
+        ("livros", "Livros (Open Library)", "conhecimento",
+         "Busca livros por título/autor com ano e autor.", "livros"),
+        ("cep-brasil", "CEP Brasil (ViaCEP)", "utilidades",
+         "Endereço completo a partir do CEP.", "cep_br"),
+        ("terremotos", "Terremotos (USGS)", "notícias",
+         "Terremotos magnitude 4.5+ do último dia no mundo.", "terremotos"),
+        ("iss", "Estação Espacial (ISS)", "ciência",
+         "Posição atual da Estação Espacial Internacional.", "iss"),
+        ("cripto", "Criptomoedas (CoinGecko)", "finanças",
+         "Preço e variação 24h de criptomoedas.", "cripto"),
+        ("receitas", "Receitas (TheMealDB)", "casa",
+         "Receitas por ingrediente/prato com instruções.", "receitas"),
+        ("tradutor", "Tradutor", "utilidades",
+         "Tradução entre idiomas (MyMemory, grátis).", "traduzir"),
+        ("qr-code", "Gerador de QR Code", "utilidades",
+         "QR Code de texto/link em imagem 512px.", "qr_code"),
+    ]
+]
+
 
 def manifest_hash(manifest: dict) -> str:
     canonical = json.dumps(manifest, sort_keys=True, ensure_ascii=False).encode("utf-8")

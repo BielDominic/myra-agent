@@ -272,7 +272,7 @@
       const response=await fetch(API+"/plugins/catalog",{cache:"no-store",signal:AbortSignal.timeout(7000)});
       const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||"Biblioteca MYRA indisponível.");
       const entries=(Array.isArray(data.catalog)?data.catalog:[]).map(p=>({...p,id:p.name,name:p.title||p.name,type:p.category||"plugin",status:p.pronto?"native":"available",installable:true,source:(p.license||"gratuito")+" · permissões: "+((p.scopes||[]).join(", ")||"nenhuma")+((p.precisa||[]).length?" · precisa: "+p.precisa.map(d=>d.tipo).join(", "):"")}));host.replaceChildren();
-      const catMap={development:["desenvolvimento"],design:["mídia","design"],research:["conhecimento","informação","mapas"],automation:["sistema","casa","monitores"],productivity:["redes sociais","vídeo","modelos"]};const filtered=entries.filter(p=>(category==="all"||(catMap[category]||[category]).includes(p.category))&&[p.name,p.description,p.type,p.category].join(" ").toLowerCase().includes(query));
+      const catMap={development:["desenvolvimento"],design:["mídia","design"],research:["conhecimento","informação","mapas"],automation:["sistema","casa","monitores"],productivity:["redes sociais","vídeo","modelos","utilidades"]};const filtered=entries.filter(p=>(category==="all"||(catMap[category]||[category]).includes(p.category))&&[p.name,p.description,p.type,p.category].join(" ").toLowerCase().includes(query));
       if(!filtered.length){const empty=document.createElement("p");empty.className="muted-note";empty.textContent="Nenhuma extensão encontrada nesta categoria.";host.append(empty)}
       filtered.forEach(p=>{
         const card=document.createElement("article");card.className="plugin-card";
@@ -282,7 +282,8 @@
         const source=document.createElement("small");source.textContent=p.source||"Componente interno da MYRA";actions.append(source);
         if(p.installable){
           const install=document.createElement("button");install.type="button";install.className=p.installed?"soft-button":"primary-button";install.textContent=p.estado==="pronto"?"Já instalado ✓":p.installed?"Corrigir / ativar":"Instalar";install.disabled=p.estado==="pronto";install.addEventListener("click",()=>installCatalogPlugin(p,install));actions.append(install);
-          if(p.installed){const remove=document.createElement("button");remove.type="button";remove.className="soft-button";remove.textContent="Remover";remove.addEventListener("click",()=>removePlugin(p,remove));actions.append(remove)}
+          if(p.installed){const testar=document.createElement("button");testar.type="button";testar.className="soft-button";testar.textContent="Testar";testar.addEventListener("click",async()=>{testar.disabled=true;testar.textContent="Testando…";try{const r=await fetch(API+"/plugins/"+encodeURIComponent(p.id)+"/health");const d=await r.json().catch(()=>{});$("plugin-source-status").textContent=(p.name)+": "+(d.health?.ok?"funcionando ✓ "+(d.health.detalhe||""):"não pronto — "+(d.health?.motivo?.pt||d.health?.motivo||"verifique a conexão"))}catch(e){$("plugin-source-status").textContent="Teste falhou: "+e.message}testar.disabled=false;testar.textContent="Testar"});actions.append(testar);
+          const remove=document.createElement("button");remove.type="button";remove.className="soft-button";remove.textContent="Remover";remove.addEventListener("click",()=>removePlugin(p,remove));actions.append(remove)}
         }else if(p.status==="native"){
           const native=document.createElement("small");native.className="plugin-state native";native.textContent="Disponível no chat";actions.append(native);
         }

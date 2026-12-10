@@ -2,6 +2,10 @@
 
 ## 0.26.28 — 10 extras do widget
 
+- Catálogo de plugins expandido: 25 reais/grátis/sem chave em 16
+  categorias (clima, câmbio, feriados, notícias, livros, CEP,
+  terremotos, ISS, cripto, receitas, tradutor, QR) com instalar,
+  remover e testar.
 - Fundo do widget personalizável: preto/branco/cor/gradiente/vidro
   com blur/textura/imagem, opacidade, contraste automático e prévia.
 - Drop em toda a ilha, captura de área (arrastar no mini-mapa), atalho
