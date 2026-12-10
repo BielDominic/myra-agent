@@ -40,6 +40,7 @@
  "Projetos": "Projects",
     "Pré-visualização": "Preview", "Multiagentes": "Multi-agents", "Automação": "Automation", "MULTIAGENTES": "MULTI-AGENTS",
     "Música": "Music", "Ferramentas": "Tools", "Integrações": "Integrations",
+    "Laboratório": "Lab",
     "Plugins instalados": "Installed plugins",
     "A Myra escolhe a ferramenta sozinha; desligue aqui o que não quer nesta conversa.": "Myra picks the right tool herself; turn off here what you don't want in this chat.",
     "Carregando plugins…": "Loading plugins…",

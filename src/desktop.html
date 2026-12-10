@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#08090e">
 <title>MYRA</title><link rel="icon" type="image/png" href="assets/favicon.png"><link rel="stylesheet" href="desktop.css?v=centerfix-20261206-173736"><link rel="stylesheet" href="setup.css?v=monochrome-20261205-2"><link rel="stylesheet" href="components/ui/myra-ui.css?v=monochrome-20261205-2"><link rel="stylesheet" href="desktop-responsive-fix.css"><link rel="stylesheet" href="desktop-platform.css"><link rel="stylesheet" href="desktop-polish.css">
-<link rel="stylesheet" href="light-premium.css">
+<link rel="stylesheet" href="light-premium.css"><link rel="stylesheet" href="lab.css">
 </head>
 <body>
 <div class="app-shell">
@@ -25,6 +25,7 @@
       <button title="Integrações" aria-label="Integrações" class="nav-item" data-view="integrations"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M8 12h8m-4-4v8M7 3h10a4 4 0 0 1 4 4v10a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V7a4 4 0 0 1 4-4z"/></svg></span> Integrações</button>
       <button title="Biblioteca de plugins" aria-label="Biblioteca de plugins" class="nav-item" data-view="plugins"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M9 3v3m6-3v3M8 6h8a3 3 0 0 1 3 3v2h2v4h-2v2a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-2H3v-4h2V9a3 3 0 0 1 3-3z"/></svg></span> Biblioteca de plugins</button>
       <button title="Automação" aria-label="Automação" class="nav-item" data-view="autonomy"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7v5l4 2M4 4l3 3m10 10 3 3"/></svg></span> Automação</button>
+      <button title="Laboratório" aria-label="Laboratório" class="nav-item" data-view="lab"><span class="nav-icon"><svg viewBox="0 0 24 24"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M7.5 15h9"/></svg></span> Laboratório</button>
       <button title="Configurações" aria-label="Configurações" class="nav-item" data-view="settings"><span class="nav-icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15.1 21 16.3l-1.5 2.5-1.9-.6a8 8 0 0 1-1.5.9L16 21h-8l-.2-1.9a8 8 0 0 1-1.5-.9l-1.9.6-1.5-2.5 1.6-1.2a8 8 0 0 1 0-2.2l-1.6-1.2 1.5-2.5 1.9.6a8 8 0 0 1 1.5-.9L8 7h8l.2 1.9a8 8 0 0 1 1.5.9l1.9-.6 1.5 2.5-1.6 1.2a8 8 0 0 1-.1 2.2z"/></svg></span> Configurações</button>
     </nav>
     <div class="history-heading"><span>CONVERSAS</span><div class="history-tools"><button id="select-history" title="Selecionar conversas" aria-pressed="false">☑</button><button id="clear-history" title="Opções do histórico">···</button></div></div><input id="history-search" class="history-search" type="search" placeholder="Buscar conversa..." aria-label="Buscar conversas"><div class="history-bulk" id="history-bulk" hidden><label><input type="checkbox" id="select-all-history"> Todas</label><span id="history-selected-count">0 selecionadas</span><button id="delete-selected-history" disabled>Excluir</button></div>
@@ -187,8 +188,9 @@
       </div>
     </div></section>
     <footer class="statusbar"><span><i class="status-dot" id="status-dot"></i><span id="status-text">Verificando conexão</span><span id="wake-indicator" class="wake-indicator" data-state="off" role="status" aria-live="polite"><i></i><b>HEY MYRA DESLIGADO</b></span></span><span class="update-footer" data-myra-update-footer></span></footer>
+    <section class="view" id="view-lab" aria-label="Laboratório"></section>
   </main>
 </div>
 <div class="myra-global-loader" id="myra-global-loader" hidden role="status" aria-live="polite" aria-label="Carregando"><div class="myra-loader-glass"><div class="myra-loader-bars" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div><strong id="myra-loader-title">Processando</strong><span id="myra-loader-detail">Aguarde enquanto a MYRA conclui esta operação.</span></div></div>\n<div class="modal-backdrop" id="modal-backdrop" hidden><div class="modal"><button class="modal-close" id="modal-close">×</button><div class="eyebrow"><span></span> CONFIGURAÇÃO</div><h2 id="modal-title">Integração</h2><p id="modal-description"></p><div id="modal-body"></div><div class="modal-actions"><button class="soft-button" id="modal-cancel">Fechar</button><button class="primary-button" id="modal-confirm">Entendi</button></div></div></div>
-<script src="components/ui/myra-ui.js"></script><script src="i18n.js"></script><script src="myra-modal.js"></script><script src="desktop-platform.js"></script><script src="desktop.js"></script><script src="credentials-ui.js"></script><script src="update-footer.js"></script><script src="local-lock.js"></script><script src="profile-settings.js"></script><script src="install-flow.js"></script><script src="terms-settings.js"></script>
+<script src="components/ui/myra-ui.js"></script><script src="i18n.js"></script><script src="myra-modal.js"></script><script src="desktop-platform.js"></script><script src="desktop.js"></script><script src="credentials-ui.js"></script><script src="update-footer.js"></script><script src="local-lock.js"></script><script src="profile-settings.js"></script><script src="install-flow.js"></script><script src="terms-settings.js"></script><script src="lab.js"></script>
 </body></html>

@@ -1,0 +1,33 @@
+/* Laboratório 0.26.39 — preto/branco premium, responsivo. */
+#view-lab{flex-direction:column;overflow:auto;padding:22px}
+.lab-wrap{width:min(1080px,100%);margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.lab-head h1{font-size:clamp(24px,3vw,34px);margin:0 0 6px;letter-spacing:-.5px}
+.lab-head p{margin:0;opacity:.72;font-size:13px;line-height:1.55}
+.lab-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.lab-card{border:1px solid var(--line,#2a2a33);border-radius:14px;padding:16px;
+  background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.012))}
+.lab-card h2{font-size:16px;margin:0 0 6px}
+.lab-card p{font-size:12.5px;line-height:1.55;opacity:.78;margin:0 0 10px}
+.lab-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.lab-card button{border:1px solid var(--line,#3a3a44);background:rgba(255,255,255,.06);
+  color:inherit;border-radius:9px;padding:8px 13px;cursor:pointer;font-size:12.5px}
+.lab-card button:hover{background:rgba(255,255,255,.13)}
+.lab-card button.primary{background:#f2f2f5;color:#0a0a0d;border-color:#f2f2f5;font-weight:600}
+.lab-card input,.lab-card select,.lab-card textarea{width:100%;box-sizing:border-box;
+  border:1px solid var(--line,#3a3a44);border-radius:9px;padding:9px 11px;
+  background:rgba(0,0,0,.28);color:inherit;font-size:12.5px;margin:4px 0}
+.lab-card textarea{min-height:74px;resize:vertical;font-family:ui-monospace,monospace}
+.lab-out{white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;line-height:1.55;
+  border:1px solid var(--line,#2a2a33);border-radius:10px;padding:11px;
+  background:rgba(0,0,0,.30);max-height:300px;overflow:auto}
+.lab-out:empty{display:none}
+.lab-list{list-style:none;margin:8px 0;padding:0;display:flex;flex-direction:column;gap:7px}
+.lab-list li{font-size:12.5px;line-height:1.5;border:1px solid var(--line,#2a2a33);
+  border-radius:10px;padding:9px 11px}
+.lab-badge{display:inline-block;border:1px solid var(--line,#3a3a44);border-radius:999px;
+  padding:2px 9px;font-size:11px;margin-right:6px}
+.lab-ok{color:#7ee2a0}.lab-bad{color:#ff9d9d}
+.lab-table{width:100%;border-collapse:collapse;font-size:12px}
+.lab-table th,.lab-table td{border-bottom:1px solid var(--line,#2a2a33);
+  padding:7px 6px;text-align:left;vertical-align:top}
+@media (max-width:640px){#view-lab{padding:14px}.lab-grid{grid-template-columns:1fr}}

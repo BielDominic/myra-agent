@@ -606,3 +606,17 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   Validação Windows (17 modelos, update real) pendente.
 
 - 0.26.38: termos primeiro com consentimentos/propriedade, perfil nome/idade, login local, player/clipe, histórico em Automação e separação widget/Desktop.
+
+- 0.26.39 (bloco local, aguardando aprovação de Gabriel antes de
+  publicar): Laboratório no Desktop — traces consentidos opt-in
+  (ver/corrigir/apagar/exportar), otimização prompt/ferramenta/
+  skill/modelo avaliada em casos com rollback (LoRA/DSPy só gancho
+  honesto), benchmarks qualidade/latência/custo dos modelos
+  instalados (energia só com sensor RAPL, senão "não mensurável"),
+  skills SKILL.md importáveis (catálogo/local/GitHub, hash,
+  permissões, teste seco, sem executar código não confiável),
+  presets (pesquisa citada, resumo diário falado, monitor contínuo,
+  CodeAct sandbox com aprovação, orquestrador), doctor + um clique
+  aprovado, spec modular (docs/MODULAR-SPEC.md) e motores LM Studio/
+  llama.cpp/OpenAI-compatível local. Testes focados em
+  tests/test_bloco_02639.py; validação no Windows pendente.
