@@ -836,8 +836,9 @@ def plugins_disable(name: str):
 
 
 @router.delete("/plugins/{name}")
-def plugins_delete(name: str):
-    return {"status": "ok", **_plugin_library.uninstall(name)}
+def plugins_delete(name: str, apagar_dados: bool = False):
+    return {"status": "ok",
+            **_plugin_library.uninstall(name, apagar_dados=apagar_dados)}
 
 
 def _interval_seconds(schedule):

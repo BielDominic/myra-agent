@@ -13,6 +13,8 @@
   instalado (llava/qwen2.5vl/…); sem modelo de visão, avisa honesto.
   Modelo de embedding selecionado nunca quebra chat/visão.
 - Home mais calma: menos ruído lateral e composer centrado.
+- Remover plugin instalado: botão no catálogo e na lista, modal de
+  confirmação com opção de apagar ou manter dados, progresso real.
 - Conversa direta ("Oi") sem plano/passos: widget não abre janela de
   execução enorme; resposta compacta com altura pelo conteúdo.
 

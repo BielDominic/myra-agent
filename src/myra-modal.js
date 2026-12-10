@@ -15,7 +15,7 @@
   }
 
   function abrir({ titulo, mensagem, detalhes, confirmar, cancelar,
-                   entrada, valorInicial, progresso }) {
+                   entrada, valorInicial, progresso, checkbox }) {
     if (aberto) fechar(entrada ? null : false);
     return new Promise((resolve) => {
       const overlay = document.createElement('div');
@@ -26,6 +26,7 @@
         '<strong></strong></div><p class="myra-modal-msg"></p>' +
         '<ul class="myra-modal-detalhes" hidden></ul>' +
         (entrada ? '<input class="myra-modal-input" type="text">' : '') +
+        (checkbox ? '<label class="myra-modal-check"><input type="checkbox"> <span></span></label>' : '') +
         (progresso ? '<div class="myra-modal-progress"><i></i></div>' +
           '<p class="myra-modal-progress-label" role="status"></p>' : '') +
         '<div class="myra-modal-actions">' +
@@ -41,13 +42,15 @@
           li.textContent = d; lista.appendChild(li);
         });
       }
+      const check = overlay.querySelector('.myra-modal-check input');
+      if (check) overlay.querySelector('.myra-modal-check span').textContent = checkbox;
       const input = overlay.querySelector('.myra-modal-input');
       if (input) { input.value = valorInicial || ''; input.placeholder = entrada; }
       const btnOk = overlay.querySelector('.primary');
       const btnCancel = overlay.querySelector('.ghost');
       btnOk.textContent = confirmar || L('Entendido', 'Got it');
       if (btnCancel) btnCancel.textContent = cancelar;
-      const valor = () => (entrada ? input.value : true);
+      const valor = () => (entrada ? input.value : checkbox ? { confirmado: true, checkbox: Boolean(check?.checked) } : true);
       btnOk.addEventListener('click', () => fechar(valor()));
       btnCancel?.addEventListener('click', () => fechar(entrada ? null : false));
       overlay.addEventListener('click', (e) => {
@@ -68,6 +71,7 @@
     mensagem, detalhes: opcoes.detalhes,
     confirmar: opcoes.confirmar || L('Confirmar', 'Confirm'),
     cancelar: opcoes.cancelar || L('Cancelar', 'Cancel'),
+    checkbox: opcoes.checkbox,
   });
   window.myraAlert = (mensagem, opcoes = {}) => abrir({
     titulo: opcoes.titulo || 'MYRA', mensagem,

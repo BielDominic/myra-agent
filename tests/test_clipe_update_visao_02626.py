@@ -59,3 +59,13 @@ def test_duplo_clique_orb_alterna_sem_conflitar_arrastar():
     assert "alterna compacto <-> expandido" in main
     assert "__myraOrbDraggedAt" in main
     assert "myraSetCompact(!expandir)" in main
+
+
+def test_remover_plugin_modal_progresso_dados():
+    js, modal, lib = rd("src/desktop.js"), rd("src/myra-modal.js"), rd("tasks/plugin_library.py")
+    assert "async function removePlugin" in js
+    assert "Apagar também os dados" in js and "myraProgresso" in js
+    assert 'remove.textContent="Remover"' in js
+    assert "myra-modal-check" in modal
+    assert "def uninstall(name, apagar_dados=False)" in lib
+    assert "dados_mantidos" in lib
