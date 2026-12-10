@@ -1529,3 +1529,6 @@ body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-compact-
 .view-done .result-text,.view-error .result-text{flex:0 1 auto;min-height:0;overflow-y:auto}
 .view-done .quick-actions,.view-error .quick-actions{flex:none}
 .view-done .result-footer,.view-error .result-footer{flex:none;padding-bottom:18px}
+body[data-conversa="on"] .view-done .meta,body[data-conversa="on"] .view-error .meta{display:none!important}
+body[data-conversa="on"] .view-done .result-text{max-height:none;overflow:visible}
+.island.done #gpu-badge,.island.error #gpu-badge{display:none!important}

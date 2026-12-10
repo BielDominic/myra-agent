@@ -53,10 +53,41 @@ def is_embedding_model(name, details=None):
     return family in {"bert", "nomic-bert", "embedding"}
 
 
+_VISION_RE = re.compile(
+    r"(llava|bakllava|moondream|minicpm-v|qwen2(\.5)?-?vl|qwen3-?vl|"
+    r"llama3\.2-vision|gemma3|pixtral|vision|multimodal)", re.I)
+
+
+def is_vision_model(name):
+    return bool(_VISION_RE.search(str(name or ""))) and not is_embedding_model(name)
+
+
+def pick_chat_model(models, selected=""):
+    """Modelo de conversa válido: nunca embedding."""
+    chat = [m for m in models if m.get("chat", True)
+            and not is_embedding_model(m.get("name"))]
+    for m in chat:
+        if m.get("name") == selected:
+            return selected
+    disp = [m["name"] for m in chat if m.get("disponivel")]
+    return disp[0] if disp else (chat[0]["name"] if chat else "")
+
+
+def pick_vision_model(models, selected=""):
+    """Modelo que enxerga imagem; None se nenhum instalado."""
+    vis = [m for m in models if is_vision_model(m.get("name"))]
+    for m in vis:
+        if m.get("name") == selected:
+            return selected
+    disp = [m["name"] for m in vis if m.get("disponivel")]
+    return disp[0] if disp else (vis[0]["name"] if vis else None)
+
+
 def _classify(model, details=None):
     embedding = is_embedding_model(model.get("name"), details)
     model["tipo"] = "embedding" if embedding else "chat"
     model["chat"] = not embedding
+    model["visao"] = is_vision_model(model.get("name"))
     if embedding:
         model["nota"] = "Memória (embeddings) — não é modelo de conversa."
     return model

@@ -164,7 +164,19 @@
     }
   }
   audio.addEventListener('ended', () => { setPlaying(false);
+    // Player não some no fim: faixa fica p/ ▶ ouvir de novo.
+    pintarFaixa();
+    state.textContent = 'Terminou' + (faixaAtual?.titulo ? ': ' + faixaAtual.titulo : '') +
+      ' — toque ▶ para ouvir de novo.';
     if (donoAtual === 'widget') reportar(faixaAtual, false, 'deezer'); });
+  window.addEventListener('message', (ev) => {
+    try { const d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (d?.event === 'onStateChange' && d?.info === 0 && tocandoFonte === 'youtube') {
+        setPlaying(false); pintarFaixa();
+        state.textContent = 'Terminou — toque ▶ para ouvir de novo.';
+        if (donoAtual === 'widget') reportar(faixaAtual, false, 'youtube');
+      } } catch (_) {}
+  });
   audio.addEventListener('pause', () => {
     if (donoAtual === 'widget' && tocandoFonte === 'deezer' && !audio.ended) {
       setPlaying(false); reportar(faixaAtual, false, 'deezer'); } });
@@ -335,6 +347,7 @@
       setPlaying(true); reportar(faixaAtual, true, 'youtube'); return;
     }
     if (acao === 'play' && tocandoFonte === 'deezer' && audio.src) {
+      if (audio.ended) audio.currentTime = 0;
       audio.play().then(() => { setPlaying(true);
         reportar(faixaAtual, true, 'deezer'); }); return;
     }

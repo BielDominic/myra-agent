@@ -241,6 +241,29 @@
       await refreshInstalledPlugins();await renderPlugins();
     }catch(error){status.textContent="Falha na instalação: "+error.message;progresso.falhar(status.textContent,"Como corrigir: verifique se a Myra está aberta e toque em Instalar de novo.");button.disabled=false;button.textContent="Instalar"}
   }
+  async function removePlugin(plugin,button){
+    const nome=plugin.title||plugin.name||plugin.id;
+    const resp=await myraConfirm("Remover "+nome+" deste computador?",{titulo:"Remover plugin",confirmar:"Remover",detalhes:["O plugin sai da biblioteca e para de funcionar.","Você pode reinstalar quando quiser."],
+      checkbox:"Apagar também os dados e a configuração deste plugin"});
+    if(!resp)return;
+    const apagarDados=Boolean(resp.checkbox);
+    const progresso=myraProgresso("Removendo "+nome);
+    progresso.passo(apagarDados?"Removendo plugin e apagando dados…":"Removendo plugin e mantendo seus dados…",40);
+    if(button){button.disabled=true;button.textContent="Removendo…"}
+    try{
+      const r=await fetch(API+"/plugins/"+encodeURIComponent(plugin.id||plugin.name)+"/uninstall",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({apagar_dados:apagarDados}),signal:AbortSignal.timeout(30000)});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.result||d.detail||"Falha ao remover plugin.");
+      progresso.passo("Confirmando a remoção…",85);
+      const host=$("plugin-installed-list");if(host)host.dataset.loaded="false";
+      await refreshInstalledPlugins();await renderPlugins();
+      const msg=nome+" removido."+(apagarDados?" Dados apagados.":" Dados mantidos para reinstalar.");
+      $("plugin-source-status").textContent=msg;progresso.concluir(msg);
+    }catch(error){
+      progresso.falhar("Não consegui remover: "+error.message,"Como corrigir: verifique se a Myra está aberta e toque em Remover de novo.");
+      if(button){button.disabled=false;button.textContent="Remover"}
+    }
+  }
   async function renderPlugins(){
     const host=$("plugin-grid");if(!host)return;host.replaceChildren();
     const query=($("plugin-search").value||"").trim().toLowerCase(),category=$("plugin-category").value;
@@ -259,6 +282,7 @@
         const source=document.createElement("small");source.textContent=p.source||"Componente interno da MYRA";actions.append(source);
         if(p.installable){
           const install=document.createElement("button");install.type="button";install.className=p.installed?"soft-button":"primary-button";install.textContent=p.estado==="pronto"?"Já instalado ✓":p.installed?"Corrigir / ativar":"Instalar";install.disabled=p.estado==="pronto";install.addEventListener("click",()=>installCatalogPlugin(p,install));actions.append(install);
+          if(p.installed){const remove=document.createElement("button");remove.type="button";remove.className="soft-button";remove.textContent="Remover";remove.addEventListener("click",()=>removePlugin(p,remove));actions.append(remove)}
         }else if(p.status==="native"){
           const native=document.createElement("small");native.className="plugin-state native";native.textContent="Disponível no chat";actions.append(native);
         }
@@ -288,13 +312,8 @@
         const state=document.createElement("span");state.className="plugin-state planned";state.textContent=plugin.enabled?"Ativo":"Instalado · desativado";
         const toggle=document.createElement("button");toggle.type="button";toggle.className="soft-button";toggle.textContent=plugin.enabled?"Desativar":"Ativar";
         toggle.addEventListener("click",async()=>{toggle.disabled=true;try{const action=plugin.enabled?"disable":"enable";const result=await fetch(API+"/plugins/"+encodeURIComponent(plugin.id)+"/"+action,{method:"POST",signal:AbortSignal.timeout(10000)});const body=await result.json().catch(()=>({}));if(!result.ok)throw new Error(body.detail||"Nao foi possivel alterar o estado do plugin.");$("plugin-source-status").textContent=plugin.name+ (body.enabled?" ativado na biblioteca declarativa.":" desativado.");host.dataset.loaded="false";await refreshInstalledPlugins();await renderPlugins()}catch(error){$("plugin-source-status").textContent=error.message;toggle.disabled=false}});
-        const remove=document.createElement("button");remove.type="button";remove.className="soft-button";remove.textContent="Remover";remove.disabled=Boolean(plugin.enabled);
-        remove.addEventListener("click",async()=>{
-          if(!await myraConfirm("Remover todas as versões de "+(plugin.name||plugin.id)+" deste dispositivo?"))return;
-          remove.disabled=true;
-          try{const result=await fetch(API+"/plugins/"+encodeURIComponent(plugin.id),{method:"DELETE",signal:AbortSignal.timeout(10000)});const body=await result.json().catch(()=>({}));if(!result.ok)throw new Error(body.detail||"Falha ao remover plugin.");$("plugin-source-status").textContent="Plugin removido: "+(plugin.name||plugin.id);await refreshInstalledPlugins()}
-          catch(error){$("plugin-source-status").textContent=error.message;remove.disabled=false}
-        });
+        const remove=document.createElement("button");remove.type="button";remove.className="soft-button";remove.textContent="Remover";
+        remove.addEventListener("click",()=>removePlugin(plugin,remove));
         row.append(info,state,toggle,remove);host.append(row);
       });
     }catch(error){host.replaceChildren();const message=document.createElement("p");message.className="muted-note";message.textContent="Registro local indisponível: "+error.message;host.append(message)}

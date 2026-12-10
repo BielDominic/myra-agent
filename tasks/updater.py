@@ -126,6 +126,18 @@ def _remote_branch_version(repo, branch, fetch_text):
     return match.group(1) if match else None
 
 
+def _remote_branch_sha(repo, branch):
+    try:
+        out = subprocess.run(
+            ["git", "ls-remote", f"https://github.com/{repo}.git",
+             f"refs/heads/{branch}"],
+            capture_output=True, text=True, timeout=30)
+        sha = (out.stdout or "").split()[0] if out.stdout.strip() else ""
+        return sha if len(sha) == 40 else ""
+    except (OSError, subprocess.TimeoutExpired, IndexError):
+        return ""
+
+
 def _local_commit(root: Path):
     try:
         out = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
@@ -154,7 +166,7 @@ def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
         return _save_state({**base, "state": "not_configured",
                             "message": "MYRA_UPDATE_REPO inválido; use o formato dono/repo."})
     errors, release, branch_info = [], None, None
-    if channel in {"auto", "release"}:
+    if channel == "release":
         try:
             rel = fetch(f"https://api.github.com/repos/{repo}/releases/latest")
             tag = str(rel.get("tag_name") or "").lstrip("v")
@@ -176,27 +188,29 @@ def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
                                                 "Publique uma release ou use "
                                                 "MYRA_UPDATE_CHANNEL=branch.")})
     if channel in {"auto", "branch"}:
+        # Sem api.github.com: a API pública sem chave limita a 60 req/h
+        # e devolvia HTTPError (403), travando o update. Versão vem do
+        # raw, SHA do git ls-remote e o zip do codeload — sem limite.
         try:
-            info = fetch(f"https://api.github.com/repos/{repo}/branches/{branch}")
-            remote_sha = str((info.get("commit") or {}).get("sha") or "")
-            if not remote_sha:
-                raise ValueError("branch sem commit")
-            local_sha = _local_commit(root)
             remote_version = _remote_branch_version(repo, branch, text_fetch)
+            remote_sha = _remote_branch_sha(repo, branch)
+            if fetch_json is not None and not remote_sha:
+                info = fetch(f"https://api.github.com/repos/{repo}/branches/{branch}")
+                remote_sha = str((info.get("commit") or {}).get("sha") or "")
+            if not remote_version and not remote_sha:
+                raise ValueError("branch inacessível")
             branch_info = {
                 "kind": "branch", "branch": branch, "sha": remote_sha,
-                "local_sha": local_sha, "version": remote_version,
-                "zipball_url": f"https://api.github.com/repos/{repo}/zipball/{branch}",
-                "notes": str(((info.get("commit") or {}).get("commit") or {})
-                             .get("message") or "")[:1000]}
+                "local_sha": _local_commit(root), "version": remote_version,
+                "zipball_url": f"https://codeload.github.com/{repo}/zip/refs/heads/{branch}",
+                "notes": ""}
         except Exception as exc:
             errors.append(f"branch: {type(exc).__name__}")
     if release is None and branch_info is None:
         return _save_state({**base, "state": "unavailable",
-                            "message": ("Não consegui consultar o GitHub (" +
-                                        "; ".join(errors) +
-                                        "). Verifique a rede e "
-                                        "MYRA_UPDATE_REPO/MYRA_UPDATE_BRANCH.")})
+                            "message": ("Não consegui consultar o GitHub agora. "
+                                        "Verifique sua internet e toque em "
+                                        "Verificar atualização de novo.")})
     release_newer = bool(release and _is_newer(release["version"]))
     branch_newer = False
     if branch_info:
@@ -364,7 +378,12 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
             before = _local_commit(root)
             fetched = run(["git", "-C", str(root), "fetch", "origin", latest["branch"]])
             if getattr(fetched, "returncode", 1) != 0:
-                raise RuntimeError("git fetch falhou: " + str(getattr(fetched, "stderr", ""))[:300])
+                fetched = run(["git", "-C", str(root), "fetch",
+                               f"https://github.com/{_repo()}.git",
+                               latest["branch"] + ":refs/remotes/origin/" + latest["branch"]])
+            if getattr(fetched, "returncode", 1) != 0:
+                raise RuntimeError("não consegui baixar a atualização do GitHub; "
+                                   "verifique a internet e tente de novo")
             _save_state({**info, "state": "applying", "progress": 60,
                          "message": "Aplicando commits (fast-forward)…"})
             pulled = run(["git", "-C", str(root), "merge", "--ff-only",

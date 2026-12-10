@@ -174,14 +174,29 @@ def install(name, granted_scopes):
     return {"name": name, "installed": True, "enabled": True, "sha256": manifest["sha256"]}
 
 
-def uninstall(name):
+def uninstall(name, apagar_dados=False):
+    """Remove o plugin. Dados/arquivos só apagam se o usuário escolher;
+    por padrão ficam guardados para reinstalar sem perder configuração."""
+    nome = str(name or "").strip()
+    if not nome or "/" in nome or "\\" in nome or ".." in nome:
+        raise ValueError("nome de plugin inválido")
     conn = new_features._connect()
     try:
-        conn.execute("DELETE FROM plugins WHERE name=?", (str(name),))
+        conn.execute("DELETE FROM plugins WHERE name=?", (nome,))
         conn.commit()
     finally:
         conn.close()
-    return {"name": str(name), "installed": False}
+    apagados = []
+    if apagar_dados:
+        for alvo in (_plugins_dir() / nome,
+                     _plugins_dir() / f"{nome}.rollback"):
+            if alvo.is_dir():
+                shutil.rmtree(alvo, ignore_errors=True)
+                apagados.append(alvo.name)
+    return {"name": nome, "installed": False,
+            "dados_apagados": bool(apagar_dados),
+            "arquivos_apagados": apagados,
+            "dados_mantidos": not apagar_dados}
 
 
 def _plugins_dir() -> Path:

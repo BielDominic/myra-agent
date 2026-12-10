@@ -1,0 +1,71 @@
+"""0.26.26: clipe grande, player não some, update sem API, visão."""
+from pathlib import Path
+R = Path(__file__).resolve().parents[1]
+def rd(f): return (R / f).read_text(encoding="utf-8")
+
+
+def test_clipe_grande_acima_dos_botoes_e_faixa_nova_visivel():
+    h, js, css = rd("src/desktop.html"), rd("src/desktop-platform.js"), rd("src/desktop-platform.css")
+    assert h.index('id="music-player"') < h.index('id="music-now-playing"')
+    assert 'player?.classList.remove("music-minimizado", "music-video-expandido")' in js
+    assert "#music-player.music-video-expandido{max-width:min(1100px,100%)}" in css
+    assert "height:min(72vh,620px)" in css
+
+
+def test_fim_da_musica_player_nao_some():
+    plat, widget = rd("src/desktop-platform.js"), rd("src/music.js")
+    for src in (plat, widget):
+        assert "onStateChange" in src and "ouvir de novo" in src
+    assert "if (audio.ended) audio.currentTime = 0" in plat
+    assert "if (audio.ended) audio.currentTime = 0" in widget
+    assert "pintarFaixa();" in widget  # faixa continua no miniplayer
+
+
+def test_update_sem_api_github_httperror():
+    up = rd("tasks/updater.py")
+    assert "codeload.github.com" in up and "ls-remote" in up
+    assert 'if channel == "release":' in up  # auto não bate na API
+    assert '"; ".join(errors)' not in up  # erro cru não vai p/ tela
+    assert "Verifique sua internet" in up
+
+
+def test_imagem_roteia_para_visao_e_embedding_nao_quebra():
+    from tasks import local_models as lm
+    assert lm.is_vision_model("llava:7b")
+    assert lm.is_vision_model("qwen2.5vl:7b")
+    assert not lm.is_vision_model("nomic-embed-text")
+    models = [{"name": "nomic-embed-text", "chat": False, "disponivel": True},
+              {"name": "qwen2.5:7b", "chat": True, "disponivel": True},
+              {"name": "llava:7b", "chat": True, "disponivel": True}]
+    assert lm.pick_chat_model(models, "nomic-embed-text") == "qwen2.5:7b"
+    assert lm.pick_vision_model(models, "nomic-embed-text") == "llava:7b"
+    agent = rd("agent.py")
+    assert "_myra_message_images" in agent and '"images": images' in agent
+    assert "nenhum modelo de visão" in agent
+
+
+def test_oi_conversa_direta_sem_passos():
+    from tasks import intent_router as i
+    assert not i.is_explicit_action("Oi")
+    agent, main = rd("agent.py"), rd("src/main.js")
+    assert "conversa=not _myra_explicit_action(user_msg)" in agent
+    assert 'conversa ? "idle"' in main
+    assert "passos.hidden = conversa" in main
+    assert "Math.max(224, Math.min(320" in main
+
+
+def test_duplo_clique_orb_alterna_sem_conflitar_arrastar():
+    main = rd("src/main.js")
+    assert "alterna compacto <-> expandido" in main
+    assert "__myraOrbDraggedAt" in main
+    assert "myraSetCompact(!expandir)" in main
+
+
+def test_remover_plugin_modal_progresso_dados():
+    js, modal, lib = rd("src/desktop.js"), rd("src/myra-modal.js"), rd("tasks/plugin_library.py")
+    assert "async function removePlugin" in js
+    assert "Apagar também os dados" in js and "myraProgresso" in js
+    assert 'remove.textContent="Remover"' in js
+    assert "myra-modal-check" in modal
+    assert "def uninstall(name, apagar_dados=False)" in lib
+    assert "dados_mantidos" in lib

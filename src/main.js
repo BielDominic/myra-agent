@@ -75,13 +75,17 @@ function alturaResposta() {
         let total = 18; // padding seguro inferior
         for (const parte of view.children)
             total += Math.ceil(parte.getBoundingClientRect().height);
-        if (total > 120) return Math.max(248, Math.min(440, total));
+        if (total > 120) return document.body.dataset.conversa === "on"
+            ? Math.max(224, Math.min(320, total))
+            : Math.max(248, Math.min(440, total));
     }
     const el = document.getElementById("result-text");
     const texto = (el?.textContent || "").trim();
     const linhas = Math.max(1, Math.ceil(texto.length / 34)
         + (texto.match(/\n/g) || []).length);
-    return Math.max(248, Math.min(440, 232 + linhas * 22));
+    return document.body.dataset.conversa === "on"
+        ? Math.max(224, Math.min(320, 132 + linhas * 22))
+        : Math.max(248, Math.min(440, 232 + linhas * 22));
 }
 function tamanhoJanelaAtual() {
     const island = document.getElementById("island");
@@ -235,10 +239,13 @@ async function pollStatus() {
 function renderExecucao(snapshot, destaque) {
     const task = destaque || snapshot;
     const fase = task.fase || null;
+    const conversa = Boolean(task.conversa);
+    document.body.dataset.conversa = conversa ? "on" : "off";
     const state = !task.task_id || task.dispensada ? "idle"
         : fase === "concluida" ? "done"
         : fase === "falhou" ? "error"
         : fase === "cancelada" ? "idle"
+        : conversa ? "idle"  // conversa: mascote pensando, sem janela de passos
         : "running";
     renderTaskProgress(snapshot);
     updatePauseResumeButton(snapshot);
@@ -266,7 +273,8 @@ function renderExecucao(snapshot, destaque) {
         tempo.textContent = "\u23F1 " + Math.max(0, Math.floor(fim - task.iniciado_em)) + "s";
     }
     const passos = document.getElementById("meta-passos");
-    if (passos) {
+    if (passos) passos.hidden = conversa;
+    if (passos && !conversa) {
         const atual = task.passo_num || 0;
         passos.textContent = "\u2699 " + atual + (atual === 1 ? " passo" : " passos");
     }
@@ -966,16 +974,15 @@ function setupOrbQuickActions() {
     });
     window.addEventListener("myra-orb-quick-actions", (event) => {
         if (event.detail?.via === "dblclick") {
-            if (document.body.dataset.compact === "on") {
-                // Duplo clique no minimizado expande o widget.
-                if (window.myraSetCompact) window.myraSetCompact(false);
-                else { document.body.dataset.compact = "off";
-                    localStorage.setItem("myra-compact", "off"); }
-                setWindowSize(lastState || "idle");
-                return;
-            }
-            document.getElementById("btn-open-settings")?.click();
-            if (window.myraShowPanel) window.myraShowPanel("resumo", false);
+            // Arrastar não vira duplo clique: movimento recente suprime.
+            if (Date.now() - (window.__myraOrbDraggedAt || 0) < 450) return;
+            if (document.getElementById("island")?.classList.contains("settings")) return;
+            // Duplo clique no orb alterna compacto <-> expandido.
+            const expandir = document.body.dataset.compact === "on";
+            if (window.myraSetCompact) window.myraSetCompact(!expandir);
+            else { document.body.dataset.compact = expandir ? "off" : "on";
+                localStorage.setItem("myra-compact", expandir ? "off" : "on"); }
+            setWindowSize(lastState || "idle");
             return;
         }
         const status = window.__ultimoStatus || {};
@@ -1246,6 +1253,7 @@ function initWidgetDrag() {
             const startX = e.clientX, startY = e.clientY;
             const onMove = (move) => {
                 if (Math.hypot(move.clientX - startX, move.clientY - startY) > 6) {
+                    window.__myraOrbDraggedAt = Date.now();
                     cleanup();
                     currentWindow.startDragging().catch((err) =>
                         console.error("[DRAG] Falha ao mover a janela:", err));

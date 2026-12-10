@@ -326,7 +326,8 @@
       return;
     }
     if (audio) { if (acao === "pause") audio.pause();
-      if (acao === "play") audio.play().catch(() => {}); }
+      if (acao === "play") { if (audio.ended) audio.currentTime = 0;
+        audio.play().catch(() => {}); } }
     if (frame?.contentWindow && (acao === "pause" || acao === "play")) {
       frame.contentWindow.postMessage(JSON.stringify({event: "command",
         func: acao === "pause" ? "pauseVideo" : "playVideo", args: []}), "*");
@@ -337,6 +338,17 @@
       await reportMusic(st, acao === "play", st.fonte);
     musicStateSeq = -1; musicSync();
   }
+  window.addEventListener("message", (ev) => {
+    // YouTube avisa o fim (state 0): mantém player/faixa, só pausa.
+    try { const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+      if (d?.event === "onStateChange" && d?.info === 0) {
+        $("music-player")?.classList.remove("music-minimizado");
+        fetch(API + "/music/state").then(r => r.json()).then(x => {
+          const st = x.tocando_agora || {};
+          if (st.fonte === "youtube") reportMusic(st, false, "youtube");
+        }).catch(() => {});
+      } } catch (_) {}
+  });
   async function musicSync() {
     try {
       const d = await (await fetch(API + "/music/state?destino=plataforma" +
@@ -350,6 +362,8 @@
   }
   async function musicPlay(item) {
     const player = $("music-player");
+    // Nova faixa nunca nasce minimizada/escondida.
+    player?.classList.remove("music-minimizado", "music-video-expandido");
     const fonte = item.fonte || musicSource;
     if (fonte === "youtube" && (item.id || item.url)) {
       const r = await fetch(API + "/music/youtube/embed?url=" +
@@ -370,7 +384,14 @@
       const audio = player.querySelector("audio");
       audio?.addEventListener("play", () => reportMusic(item, true, "deezer"));
       audio?.addEventListener("pause", () => reportMusic(item, false, "deezer"));
-      audio?.addEventListener("ended", () => reportMusic(item, false, "deezer"));
+      audio?.addEventListener("ended", () => {
+        // Fim da faixa: player continua visível p/ ouvir de novo.
+        player.classList.remove("music-minimizado");
+        reportMusic(item, false, "deezer");
+        const ms = $("music-status");
+        if (ms) ms.textContent = "Terminou: " + (item.titulo || "faixa") +
+          " — toque ▶ para ouvir de novo ou busque outra.";
+      });
       reportMusic(item, true, "deezer");
       return;
     }

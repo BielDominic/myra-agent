@@ -169,8 +169,13 @@ def plugins_instagram_publish(payload: dict):
 
 
 @router.post("/plugins/{name}/uninstall")
-def plugins_uninstall(name: str):
-    return {"status": "ok", "plugin": _plugin_library.uninstall(name)}
+def plugins_uninstall(name: str, payload: dict = None):
+    try:
+        plugin = _plugin_library.uninstall(
+            name, apagar_dados=bool((payload or {}).get("apagar_dados")))
+    except ValueError as exc:
+        return _feature_error(exc)
+    return {"status": "ok", "plugin": plugin}
 
 
 @router.post("/plugins/import")

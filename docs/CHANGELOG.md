@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.26.26 — Clipe grande, player não some, update sem HTTPError, imagem lida
+
+- Clipe expande grande (até 1100px/72vh) acima dos botões; faixa nova
+  nunca nasce minimizada/escondida.
+- Fim da música (YouTube/Deezer): player e faixa continuam visíveis
+  com ▶ para ouvir de novo, sem precisar reativar o widget.
+- Update não usa mais a API pública do GitHub (limite de 60 req/h
+  devolvia HTTPError 403): versão pelo raw, SHA por git ls-remote,
+  zip pelo codeload e fetch com fallback de remote.
+- Imagem anexada é lida de verdade: roteia para modelo de visão
+  instalado (llava/qwen2.5vl/…); sem modelo de visão, avisa honesto.
+  Modelo de embedding selecionado nunca quebra chat/visão.
+- Home mais calma: menos ruído lateral e composer centrado.
+- Remover plugin instalado: botão no catálogo e na lista, modal de
+  confirmação com opção de apagar ou manter dados, progresso real.
+- Conversa direta ("Oi") sem plano/passos: widget não abre janela de
+  execução enorme; resposta compacta com altura pelo conteúdo.
+
 ## 0.26.25 — Mascote no miniplayer, página principal limpa, modelo de chat válido
 
 - Miniplayer compacto: à esquerda fica o mascote real dançando (fallback

@@ -3761,6 +3761,39 @@ _MYRA_CHAT_MAX_TURNS = 12
 _MYRA_CHAT_MODEL = os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M")
 
 
+def _myra_message_images(messages):
+    """Imagens (base64) da última mensagem do usuário."""
+    for item in reversed(messages or []):
+        if not isinstance(item, dict) or item.get("role") != "user":
+            continue
+        content = item.get("content")
+        if not isinstance(content, list):
+            return []
+        imgs = []
+        for part in content:
+            if isinstance(part, dict) and part.get("type") == "image_url":
+                url = str((part.get("image_url") or {}).get("url") or "")
+                if url.startswith("data:") and "," in url:
+                    imgs.append(url.split(",", 1)[1])
+        return imgs
+    return []
+
+
+def _myra_resolve_models():
+    """(chat, visao) a partir dos modelos instalados + seleção salva.
+    Embedding selecionado nunca quebra o chat: cai p/ chat válido."""
+    try:
+        from tasks import local_models as _lm
+        from tasks import user_data as _ud
+        models = _lm.detect(start_service=False)["models"]
+        selected = (_ud.load_settings() or {}).get("chat_model") or ""
+        chat = _lm.pick_chat_model(models, selected) or _MYRA_CHAT_MODEL
+        vision = _lm.pick_vision_model(models, selected)
+        return chat, vision
+    except Exception:
+        return _MYRA_CHAT_MODEL, None
+
+
 def _myra_message_text(content):
     if isinstance(content, str):
         return content.strip()
@@ -3967,6 +4000,36 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
         _lang = _identity.detect_language(user_msg)
         answer = (_intent_router.CAPABILITIES_EN if _lang == "en"
                   else _intent_router.CAPABILITIES)
+    elif _myra_message_images(messages):
+        images = _myra_message_images(messages)
+        chat_model, vision_model = await asyncio.to_thread(_myra_resolve_models)
+        if vision_model:
+            payload = {"model": vision_model, "stream": False,
+                       "messages": [
+                           {"role": "system", "content": _identity.system_prompt(
+                               _identity.detect_language(user_msg), "chat")},
+                           {"role": "user",
+                            "content": user_msg or "Descreva esta imagem em detalhe, incluindo todo o texto visível.",
+                            "images": images}],
+                       "options": {"temperature": 0.2, "num_predict": 700}}
+            request = urllib.request.Request(
+                "http://127.0.0.1:11434/api/chat",
+                data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
+                headers={"Content-Type": "application/json"}, method="POST")
+            try:
+                llm_result = await asyncio.to_thread(_myra_ollama_call, request)
+                answer = str((llm_result.get("message") or {}).get("content") or "").strip() \
+                    or "O modelo de visão retornou uma resposta vazia."
+            except Exception as exc:
+                answer = (f"Não consegui ler a imagem com o modelo de visão "
+                          f"{vision_model} ({type(exc).__name__}). Verifique se o "
+                          "Ollama está aberto e tente de novo.")
+        else:
+            answer = ("Recebi sua imagem, mas nenhum modelo de visão está "
+                      "instalado neste computador, então não consigo enxergá-la "
+                      "ainda. Instale um grátis no Ollama (ex.: llava ou "
+                      "qwen2.5vl) e envie de novo — eu passo a ler imagens "
+                      "automaticamente.")
     elif _myra_explicit_action(user_msg):
         try:
             current = await asyncio.to_thread(_myra_http_json, "/task_status")
@@ -4001,8 +4064,9 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
     else:
         system = _identity.system_prompt(_identity.detect_language(user_msg), "chat")
         prompt_messages = [{"role": "system", "content": system}] + history[-24:]
+        chat_model, _vision = await asyncio.to_thread(_myra_resolve_models)
         payload = {
-            "model": _MYRA_CHAT_MODEL,
+            "model": chat_model,
             "messages": prompt_messages,
             "stream": False,
             "options": {"temperature": 0.2, "num_ctx": 4096, "num_predict": 700},
@@ -4019,7 +4083,7 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
             if not answer:
                 answer = "O modelo local retornou uma resposta vazia."
         except Exception as exc:
-            answer = f"Não consegui consultar o modelo local {_MYRA_CHAT_MODEL} ({type(exc).__name__})."
+            answer = f"Não consegui consultar o modelo local {chat_model} ({type(exc).__name__})."
 
     if key:
         # Persiste somente o turno atual, sem duplicar o histórico que o cliente enviou.
@@ -4032,7 +4096,10 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat"):
     """Toda mensagem real entra no hub: widget reage pensando ->
     concluída/falhou pela mesma fonte única (SSE), venha da plataforma,
     interface própria, voz ou widget. Sem animação inventada."""
-    task = _hub.registrar(str(user_msg or "Mensagem")[:500], origem=origem)
+    # Conversa direta (ex.: "Oi") não é tarefa: sem plano/passos,
+    # widget não abre janela de execução — só responde compacto.
+    task = _hub.registrar(str(user_msg or "Mensagem")[:500], origem=origem,
+                          conversa=not _myra_explicit_action(user_msg))
     task_id = task["task_id"]
     _hub.atualizar(task_id, fase=_execution.PLANEJANDO, tipo="planejando")
     try:
