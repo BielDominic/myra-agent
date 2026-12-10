@@ -1,5 +1,18 @@
 # Changelog
 
+## [Unreleased] — 0.26.40 local (não publicado, aguardando aprovação)
+
+- Confiabilidade/release: `scripts/prepare_release.py` reporta de
+  verdade instalador que não deriva a versão de `tasks/version.py`
+  (antes: NameError latente e problema descartado).
+- Segurança: callbacks OAuth Spotify/Deezer deixam de ser isentos de
+  autenticação local; música continua só YouTube.
+- Plataforma: removido código dormente de conexão/controlo
+  Spotify/Deezer de `src/desktop-platform.js` (sem elementos visíveis;
+  backend dormente preservado, dados do utilizador intactos).
+- Autonomia longa testável: regressão interrupção→retomada→verificação
+  com evidência em `tests/test_bloco_02640_local.py`.
+
 ## 0.26.39 — Laboratório local: traces consentidos, otimização avaliada, benchmarks, skills, presets, doctor e motores
 
 - Nova secção **Laboratório** no Desktop (PT/EN), backend em

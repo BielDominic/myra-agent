@@ -27,6 +27,7 @@ def version_mismatches(root: Path = ROOT) -> list[str]:
         "src-tauri/Cargo.toml": r'(?m)^version\s*=\s*"([^"]+)"',
         "README.md": r"versão \*\*([0-9]+\.[0-9]+\.[0-9]+)\*\*",
     }
+    problems = []
     # Instaladores derivam a versão de tasks/version.py (fonte única);
     # versão hardcoded neles é dessincronia.
     for rel in ("scripts/build-macos-app.sh",
@@ -35,7 +36,6 @@ def version_mismatches(root: Path = ROOT) -> list[str]:
         text = path.read_text(encoding="utf-8") if path.exists() else ""
         if "tasks/version.py" not in text and "tasks\\version.py" not in text:
             problems.append(f"{rel}: não deriva versão de tasks/version.py")
-    problems = []
     for rel, pattern in checks.items():
         path = root / rel
         match = re.search(pattern, path.read_text(encoding="utf-8")) \

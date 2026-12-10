@@ -19,7 +19,8 @@ logger = logging.getLogger("myra.local_auth")
 
 ALL_SCOPES = frozenset({"read", "write", "execute", "pc"})
 _EXEMPT_PREFIXES = ("/browser_bridge/", "/remote/v1/")
-_EXEMPT_PATHS = frozenset({"/music/spotify/callback", "/music/deezer/callback"})
+# Só YouTube por hora: nenhum callback OAuth de música é isento.
+_EXEMPT_PATHS = frozenset()
 _READ_POSTS = frozenset({
     "/get_current_url", "/read_page", "/read_page_structured", "/search_in_page",
     "/email_list", "/email_read", "/email_search", "/read_notes", "/list_dir",

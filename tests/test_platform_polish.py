@@ -25,7 +25,7 @@ def _contrast(a, b):
 def test_nav_enxuta_sem_perder_funcoes():
     nav = re.findall(r'class="nav-item[^"]*" data-view="(\w+)"', HTML)
     assert nav == ["chat", "projects", "code", "music",
-                   "integrations", "plugins", "autonomy", "settings"]
+                   "integrations", "plugins", "autonomy", "lab", "settings"]
     for view in ("tools", "credentials", "runtime", "models", "setup"):
         assert f'id="view-{view}"' in HTML          # view preservada
         assert f'data-view="{view}"' in HTML        # alcançável via Integrações

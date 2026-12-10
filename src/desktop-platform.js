@@ -167,7 +167,6 @@
       const d = await r.json();
       const pref = d.fonte_predominante || d.result?.fonte_predominante;
       musicSource = "youtube";
-      musicConnectStatus();
       const s = await (await fetch(API + "/music/status")).json();
       const st = s.result || s;
       $("music-status").textContent = "YouTube pronto — busca sem conta nem link.";
@@ -176,59 +175,6 @@
     }
   }
 
-  async function musicConnectStatus() {
-    try {
-      const st = await (await fetch(API + "/music/status")).json();
-      ["spotify","deezer"].forEach(svc => {
-        const on = !!(st[svc] && st[svc].conectado);
-        const disponivel = !st[svc] || st[svc].login_disponivel !== false;
-        const label = on ? "Conectado" : (disponivel ? "Não conectado" : "Aguardando ativação");
-        const el = $(svc + "-state"); if (el) el.textContent = label;
-        const card = $(svc + "-card-state"); if (card) card.textContent = on ? "CONECTADO" : "DESCONECTADO";
-        document.querySelectorAll(`[data-music-connect="${svc}"]`).forEach(b =>
-          b.textContent = on ? ("Reconectar " + (svc === "spotify" ? "Spotify" : "Deezer"))
-                             : ("Conectar " + (svc === "spotify" ? "Spotify" : "Deezer")));
-      });
-      return st;
-    } catch (_) { return null; }
-  }
-  function musicConnectMsg(msg) {
-    const el = $("music-connect-status"); if (el) el.textContent = msg;
-    const ms = $("music-status"); if (ms && msg) ms.textContent = msg;
-  }
-  async function musicConnect(svc) {
-    const nome = svc === "spotify" ? "Spotify" : "Deezer";
-    musicConnectMsg("Abrindo a autorização do " + nome + "…");
-    try {
-      const redirect = "http://127.0.0.1:8000/music/" + svc + "/callback";
-      const d = await (await fetch(API + "/music/" + svc + "/auth?redirect_uri=" +
-        encodeURIComponent(redirect))).json();
-      if (d.status !== "ok" || !d.url) {
-        musicConnectMsg(d.result || ("Não consegui iniciar a conexão com o " + nome + "."));
-        return;
-      }
-      if (window.__TAURI__?.core?.invoke)
-        await window.__TAURI__.core.invoke("open_external_url", {url: d.url});
-      else window.open(d.url, "_blank", "noopener,noreferrer");
-      musicConnectMsg("Autorize a sua conta no navegador que abriu. Ao voltar, toque em Testar.");
-    } catch (e) { musicConnectMsg("Falha ao conectar: " + e.message); }
-  }
-  document.addEventListener("click", async e => {
-    const c = e.target.closest("[data-music-connect]");
-    if (c) { musicConnect(c.dataset.musicConnect); return; }
-    const t = e.target.closest("[data-music-test]");
-    if (t) {
-      const d = await (await fetch(API + "/music/" + t.dataset.musicTest + "/test",
-        {method: "POST"})).json().catch(() => ({}));
-      musicConnectMsg(d.result || "Teste sem resposta."); musicConnectStatus(); return;
-    }
-    const dc = e.target.closest("[data-music-disconnect]");
-    if (dc) {
-      const d = await (await fetch(API + "/music/" + dc.dataset.musicDisconnect + "/disconnect",
-        {method: "POST"})).json().catch(() => ({}));
-      musicConnectMsg(d.result || "Desconectado."); musicConnectStatus(); return;
-    }
-  });
   async function musicSearch() {
     const q = $("music-query").value.trim();
     const host = $("music-results");
@@ -333,15 +279,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
   }
   async function musicCommand(acao, st) {
     // Dono é outra janela (widget): comando vai pelo backend e o dono
-    // confirma reportando o novo estado. Spotify é controlado direto.
-    if (st?.fonte === "spotify") {
-      await fetch(API + "/music/spotify/control", {method: "POST",
-        headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({acao, titulo: st.titulo,
-          artista: st.artista, origem: st.origem || "plataforma"})})
-        .catch(() => {});
-      return musicSync();
-    }
+    // confirma reportando o novo estado. Só YouTube por hora.
     if (st?.origem === "plataforma" || ["assistir","minimizar","encerrar"].includes(acao))
       return applyMusicCommand(acao);
     await fetch(API + "/music/command", {method: "POST",
@@ -429,34 +367,6 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
           'title="YouTube"></iframe>'
         : '<p class="muted-note">' + esc(d.result || 'Link do YouTube não reconhecido. Use watch, youtu.be, shorts, music ou playlist.') + '</p>';
       if (embed) reportMusic(item, true, "youtube");
-      return;
-    }
-    if (fonte !== "spotify" && item.preview_url) {
-      player.innerHTML = `<audio controls autoplay src="${esc(item.preview_url)}"></audio>` +
-        '<p class="muted-note">Prévia oficial de 30s do Deezer (reprodução completa na sua conta Deezer).</p>';
-      const audio = player.querySelector("audio");
-      audio?.addEventListener("play", () => reportMusic(item, true, "deezer"));
-      audio?.addEventListener("pause", () => reportMusic(item, false, "deezer"));
-      audio?.addEventListener("ended", () => {
-        // Fim da faixa: player continua visível p/ ouvir de novo.
-        player.classList.remove("music-minimizado");
-        reportMusic(item, false, "deezer");
-        const ms = $("music-status");
-        if (ms) ms.textContent = "Terminou: " + (item.titulo || "faixa") +
-          " — toque ▶ para ouvir de novo ou busque outra.";
-      });
-      reportMusic(item, true, "deezer");
-      return;
-    }
-    if (fonte === "spotify") {
-      const r = await fetch(API + "/music/spotify/control", {
-        method: "POST", headers: {"Content-Type": "application/json"},
-        body: JSON.stringify({acao: "play", uri: item.uri || item.id, titulo: item.titulo || item.title || "", artista: item.artista || item.artist || "", origem: "plataforma"})});
-      const d = await r.json().catch(() => ({}));
-      player.innerHTML = '<p class="muted-note">' +
-        esc(r.ok && d.status !== "erro" ? "Tocando no seu Spotify (precisa de Premium e aparelho ativo)." :
-          (d.detail || d.result || "Spotify não conectado ou sem Premium.")) +
-        "</p>";
       return;
     }
     player.innerHTML = '<p class="muted-note">Sem reprodução direta ' +
