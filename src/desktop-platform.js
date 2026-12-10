@@ -218,17 +218,6 @@
         {method: "POST"})).json().catch(() => ({}));
       musicConnectMsg(d.result || "Desconectado."); musicConnectStatus(); return;
     }
-    const cfg = e.target.closest("[data-music-config]");
-    if (cfg) {
-      const svc = cfg.dataset.musicConfig;
-      const body = svc === "spotify"
-        ? {client_id: $("spotify-client-id")?.value || ""}
-        : {app_id: $("deezer-app-id")?.value || "", secret: $("deezer-secret")?.value || ""};
-      const d = await (await fetch(API + "/music/" + svc + "/config",
-        {method: "POST", headers: {"Content-Type": "application/json"},
-         body: JSON.stringify(body)})).json().catch(() => ({}));
-      musicConnectMsg(d.result || "Guardado."); musicConnectStatus();
-    }
   });
   async function musicSearch() {
     const q = $("music-query").value.trim();

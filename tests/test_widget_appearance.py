@@ -54,7 +54,7 @@ class ResizeSincronizadoTest(unittest.TestCase):
 
     def test_tamanhos_janela_batem_com_ilha(self):
         for size, wh in [("idle", "[320, 144]"), ("compact", "[84, 44]"),
-                         ("compact-playing", "[152, 44]"),
+                         ("compact-playing", "[392, 52]"),
                          ("pill", "[252, 44]"), ("running", "[340, 340]")]:
             self.assertIn(f"{size}: {wh}" if "-" not in size
                           else f'"{size}": {wh}', MAIN)
@@ -93,7 +93,7 @@ class OrcamentoLayoutTest(unittest.TestCase):
         # 152px: + gap 8 + pause/próxima (26+4+26).
         for scale in SIZES.values():
             mascot = min(30 * scale, 36)
-            self.assertLessEqual(16 + mascot + 8 + 22 + 8 + 56, 152)
+            self.assertLessEqual(16 + mascot + 8 + 22 + 8 + 56, 392)
 
     def test_completo_altura_fechada(self):
         # 144px: padding 8+8 + linha (mascote/botões) + gap 7 +

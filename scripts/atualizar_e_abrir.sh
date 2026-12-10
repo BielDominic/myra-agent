@@ -41,10 +41,14 @@ fi
 
 echo "==> Conferindo dependências Python"
 PYTHON=""
-for candidato in ".venv/bin/python" "venv/bin/python"; do
+for candidato in "venv/bin/python" ".venv/bin/python" "venv/bin/python3" ".venv/bin/python3"; do
   [ -x "$candidato" ] && PYTHON="$candidato" && break
 done
-[ -n "$PYTHON" ] || falha "ambiente Python não encontrado (.venv). Rode ./setup.sh uma vez."
+if [ -z "$PYTHON" ]; then
+  echo "  Ambiente venv/.venv não encontrado; criando venv automaticamente..."
+  python3 -m venv venv || falha "não consegui criar o ambiente Python. Instale o Python 3 e tente de novo."
+  PYTHON="venv/bin/python"
+fi
 "$PYTHON" -m pip install -q -r requirements/requirements-core.txt \
   || falha "pip install falhou (internet?)."
 

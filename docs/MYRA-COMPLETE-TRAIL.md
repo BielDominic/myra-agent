@@ -579,3 +579,10 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   conversas e memória migradas sem apagar dados; histórico no Git
   como registro) e ícone oficial persistente no update com backend
   MyraBackend.exe. Validação Windows pendente.
+- [x] 0.26.22 Backend descobre venv/.venv + auto-reparo; widget abre
+  com backend recuperando; guia dev removido da UI comum; logo real
+  (fita dobrada) interface/ícones; miniplayer compacto 392×52 sem
+  corte (capa/faixa/controles/volume/engrenagem/mascote); topo
+  expandido controles à direita; mascote dança ocioso com música
+  (trabalho prioridade, reduzir movimento). Validação Windows
+  (escala real) pendente.

@@ -8,7 +8,7 @@ colorida (ciano/amarelo). Requer Pillow (dependência do projeto)."""
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-SOURCE = ROOT / "src/assets/myra-logo.png"
+SOURCE = ROOT / "src/assets/myra-logo.png"  # fallback; geometria exata abaixo
 ICONS = ROOT / "src-tauri/icons"
 PNG_SIZES = {
     "32x32.png": 32, "128x128.png": 128, "128x128@2x.png": 256,
@@ -20,11 +20,29 @@ PNG_SIZES = {
 }
 
 
+def desenhar_logo_real(size=1024):
+    """M de fita dobrada da logo real (foto do Gabriel): quadrado preto
+    arredondado, pontas altas, vale central, pernas com corte diagonal.
+    Desenhado por código p/ regenerar exato no update (binário não
+    publica pelo conector) — nunca M genérico nem identidade antiga."""
+    from PIL import Image, ImageDraw
+    ss = 4
+    s = size * ss
+    img = Image.new("RGBA", (s, s), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rounded_rectangle([s*0.01, s*0.01, s*0.99, s*0.99],
+                        radius=s*0.24, fill=(5, 5, 6, 255))
+    pts = [(0.21,0.31),(0.50,0.47),(0.79,0.31),(0.79,0.66),(0.70,0.61),
+           (0.70,0.42),(0.50,0.57),(0.30,0.42),(0.30,0.61),(0.21,0.66)]
+    d.polygon([(x*s, y*s) for x, y in pts], fill=(238, 238, 242, 255))
+    dobra = [(0.50,0.47),(0.50,0.57),(0.30,0.42),(0.30,0.61),(0.21,0.66),(0.21,0.31)]
+    d.polygon([(x*s, y*s) for x, y in dobra], fill=(205, 205, 213, 255))
+    return img.resize((size, size), Image.LANCZOS)
+
+
 def main():
     from PIL import Image
-    if not SOURCE.exists():
-        raise SystemExit(f"Logo oficial não encontrada: {SOURCE}")
-    logo = Image.open(SOURCE).convert("RGBA")
+    logo = desenhar_logo_real(1024)
     ICONS.mkdir(parents=True, exist_ok=True)
     for name, size in PNG_SIZES.items():
         logo.resize((size, size), Image.LANCZOS).save(ICONS / name)

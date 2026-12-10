@@ -71,7 +71,12 @@ foreach ($candidato in @("$root\venv\Scripts\python.exe", "$root\.venv\Scripts\p
     if (Test-Path $candidato) { $python = $candidato; break }
 }
 if (-not $python) {
-    Falha "ambiente Python nao encontrado (venv/.venv). Rode .\setup.ps1 uma vez e tente de novo."
+    # Auto-reparo: cria o ambiente sozinho em vez de falhar.
+    Write-Host "  Ambiente venv/.venv nao encontrado; criando venv automaticamente..."
+    $pyBase = Get-Command py -ErrorAction SilentlyContinue
+    if ($pyBase) { & py -3 -m venv "$root\venv" } else { & python -m venv "$root\venv" }
+    if (Test-Path "$root\venv\Scripts\python.exe") { $python = "$root\venv\Scripts\python.exe" }
+    else { Falha "nao consegui criar o ambiente Python. Instale o Python e tente de novo." }
 }
 & $python -m pip install -q -r "$root\requirements\requirements-core.txt"
 if ($LASTEXITCODE -ne 0) { Falha "pip install falhou. Veja o erro acima (internet?)." }

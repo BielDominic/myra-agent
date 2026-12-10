@@ -1447,3 +1447,27 @@ body[data-compact="on"][data-music-track="on"] .music-compact-bar{display:flex;a
 .music-compact-bar .music-track-label{flex:1;min-width:0;width:auto;height:28px;border-radius:999px;padding:0 10px;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
 .music-compact-bar .music-volume{width:44px;min-width:36px}
 body[data-compact="on"] .music-miniplayer iframe{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;display:block!important}
+
+/* ===== Compacto premium + topo expandido + mascote dançando =====
+   Janela nativa compact-playing = 392x52 (lógicos; Tauri escala por
+   DPI). Antes o nativo pedia 152px e cortava os controles à direita. */
+body[data-compact="on"][data-music-track="on"] .island.idle{width:min(392px,100%);height:min(52px,100dvh)}
+body[data-compact="on"][data-music-track="on"] .view-idle{gap:6px;padding:0 10px;box-sizing:border-box}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar{gap:6px;flex:1;min-width:0}
+.music-compact-bar .music-cover{width:32px;height:32px;flex:none;object-fit:cover;border-radius:9px}
+.music-compact-bar button[data-music]{width:28px;height:28px;min-width:28px;flex:none}
+.music-compact-bar .music-track-label{flex:1 1 64px;min-width:48px}
+.music-compact-bar .music-volume{width:52px;min-width:44px;flex:none}
+body[data-compact="on"] #btn-open-settings{flex:none}
+/* Expandido: mascote+MYRA à esquerda; telefone/minimizar/engrenagem
+   alinhados à direita, sem vazio sobrando. */
+body:not([data-compact="on"]) .idle-row{width:100%;box-sizing:border-box}
+body:not([data-compact="on"]) .idle-row #btn-remira{margin-left:auto}
+/* Mascote dança/balança no ritmo só ocioso com música tocando;
+   trabalhando (ilha running/settings/done/error) a expressão de
+   trabalho tem prioridade e a dança não se aplica. Pausar para. */
+@keyframes myra-danca{0%,100%{transform:translateY(0) rotate(-4deg)}25%{transform:translateY(-3px) rotate(3deg)}50%{transform:translateY(0) rotate(5deg)}75%{transform:translateY(-2px) rotate(-2deg)}}
+body[data-music-playing="on"] .island.idle .mascot{animation:myra-danca .9s ease-in-out infinite;transform-origin:50% 85%}
+@media (prefers-reduced-motion: reduce){
+  body[data-music-playing="on"] .island.idle .mascot{animation:none}
+}
