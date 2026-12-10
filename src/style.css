@@ -1451,7 +1451,7 @@ body[data-compact="on"] .music-miniplayer iframe{position:absolute!important;wid
 /* ===== Compacto premium + topo expandido + mascote dançando =====
    Janela nativa compact-playing = 392x52 (lógicos; Tauri escala por
    DPI). Antes o nativo pedia 152px e cortava os controles à direita. */
-body[data-compact="on"][data-music-track="on"] .island.idle{width:min(392px,100%);height:min(52px,100dvh)}
+body[data-compact="on"][data-music-track="on"] .island.idle{width:min(484px,100%);height:min(56px,100dvh)}
 body[data-compact="on"][data-music-track="on"] .view-idle{gap:6px;padding:0 10px;box-sizing:border-box}
 body[data-compact="on"][data-music-track="on"] .music-compact-bar{gap:6px;flex:1;min-width:0}
 .music-compact-bar .music-cover{width:32px;height:32px;flex:none;object-fit:cover;border-radius:9px}
@@ -1470,4 +1470,46 @@ body:not([data-compact="on"]) .idle-row #btn-remira{margin-left:auto}
 body[data-music-playing="on"] .island.idle .mascot{animation:myra-danca .9s ease-in-out infinite;transform-origin:50% 85%}
 @media (prefers-reduced-motion: reduce){
   body[data-music-playing="on"] .island.idle .mascot{animation:none}
+}
+
+/* ===== Miniplayer compacto premium 0.26.24 (foto Gabriel) =====
+   Causa do feio: regras antigas escondiam anterior/volume e o botão
+   de faixa caía no tamanho genérico de 28px ("X..."), deixando a
+   pílula larga e vazia. Agora: mascote dançando | capa | título+
+   artista truncados | anterior/play/próxima | volume | engrenagem.
+   Janela lógica 440x56; Tauri escala por DPI, CSS usa 100%. */
+body[data-compact="on"][data-music-track="on"] .view-idle{flex-direction:row!important;align-items:center;justify-content:flex-start;gap:8px;padding:0 10px;box-sizing:border-box;width:100%}
+body[data-compact="on"][data-music-track="on"] .mascot{order:1;flex:none}
+body[data-compact="on"][data-music-track="on"] .music-miniplayer{order:2;flex:1 1 auto!important;min-width:0;display:block!important}
+body[data-compact="on"][data-music-track="on"] #btn-open-settings{order:3;flex:none;width:26px;height:26px;min-width:26px}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar{display:flex!important;align-items:center;gap:7px;width:100%;min-width:0}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-cover{display:block;width:36px;height:36px;flex:none;object-fit:cover;border-radius:10px;border:1px solid var(--border-accent-soft)}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-track-label{flex:1 1 110px;min-width:84px;width:auto!important;height:auto;min-height:36px;border:0;background:transparent;color:var(--text-main);border-radius:10px;padding:2px 4px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;text-align:left;overflow:hidden}
+body[data-compact="on"][data-music-track="on"] .music-track-title{max-width:100%;font-size:12.5px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-compact="on"][data-music-track="on"] .music-track-artist{max-width:100%;font-size:10.5px;line-height:1.15;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-ctrl{display:flex!important;align-items:center;justify-content:center;width:30px;height:30px;min-width:30px;flex:none;border-radius:50%}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-ctrl-main{width:34px;height:34px;min-width:34px;background:var(--ui-accent);color:var(--ui-on-accent);border-color:transparent;font-weight:700}
+body[data-compact="on"][data-music-track="on"] .music-volume-wrap{display:flex!important;align-items:center;gap:3px;flex:none;color:var(--text-dim);font-size:11px}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-volume{display:block!important;width:52px;min-width:44px;flex:none;accent-color:var(--ui-accent)}
+
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-clip{width:auto;min-width:52px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+/* Widget estreito/DPI alto: pílula encolhe sem cortar nem sobrepor. */
+@media (max-width:440px){
+  body[data-compact="on"][data-music-track="on"] .music-volume-wrap{display:none!important}
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-clip{min-width:30px;padding:0 6px;font-size:0}
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-clip::first-letter{font-size:11px}
+  body[data-compact="on"][data-music-track="on"] .music-track-label{min-width:56px}
+}
+@media (max-width:360px){
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-cover{display:none!important}
+  body[data-compact="on"][data-music-track="on"] .view-idle{gap:5px;padding:0 7px}
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar{gap:5px}
+}
+/* Anterior/play/próxima sempre visíveis no compacto com faixa
+   (vence a regra antiga que escondia o anterior ao tocar). */
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-compact-bar button[data-music="anterior"],
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-compact-bar button[data-music="pause"],
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-compact-bar button[data-music="proxima"]{display:flex!important}
+@media (max-width:440px){
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-clip{font-size:11px;min-width:52px}
 }

@@ -482,7 +482,7 @@ Para finalizar:
 
     if not data or "acao" not in data:
         print(f"[TASK] LLM nao retornou JSON valido. Texto cru: {texto[:200]}")
-        return {"acao": "finalizar", "motivo": "erro ao decidir proximo passo"}
+        return {"acao": "finalizar", "motivo": "erro ao decidir o próximo passo"}
 
     return data
 
@@ -653,7 +653,7 @@ def _executar_passo(ferramenta: str, args: dict, tentativas: int = 2) -> dict:
 
 def _sintetizar(objetivo: str, historico: list) -> str:
     if not historico:
-        return "Nao foi executada nenhuma ferramenta. Verifique a decisao do planner e tente reformular o objetivo."
+        return "Não foi executada nenhuma ferramenta, então não considero o pedido concluído. Tente de novo."
     contexto = _formatar_historico(historico)
     prompt = (
         f"OBJETIVO: {objetivo}\n\n"
@@ -685,8 +685,8 @@ def _sintetizar(objetivo: str, historico: list) -> str:
             else:
                 partes.append(f"{ferramenta}: falhou — {h.get('erro') or 'erro sem detalhes'}")
         if partes:
-            return "Nao consegui gerar uma sintese pelo modelo. Resultados obtidos:\n" + "\n".join(partes)
-        return f"Nao foi possivel concluir a tarefa nem gerar uma sintese ({type(e).__name__}: {e})."
+            return "Não consegui gerar uma síntese pelo modelo. Resultados obtidos:\n" + "\n".join(partes)
+        return f"Não foi possível concluir a tarefa nem gerar uma síntese ({type(e).__name__}: {e})."
 
 
 def _resposta(status: str, objetivo: str, historico: list, task_id: str | None = None, **extra) -> dict:
@@ -753,6 +753,32 @@ def _executar_task_impl(
     _ident = _identity.identity_answer(objetivo)
     if _ident:
         return _resposta("ok", objetivo, [], task_id, resultado_final=_ident)
+
+    # Conversa simples (saudação, pergunta de conhecimento, criação de
+    # texto) NÃO é tarefa de ferramenta: responde direto pelo modelo,
+    # sem planner e sem exigir ferramenta. Só ação explícita entra no
+    # loop de ferramentas. Retomada com histórico continua no planner.
+    if not historico and not esta_cancelada() and not esta_pausada() \
+            and not intent_router.is_explicit_action(objetivo):
+        try:
+            resposta = _llm(
+                str(objetivo),
+                _identity.system_prompt(_identity.detect_language(objetivo), "chat"),
+                format_json=False,
+            ).strip()
+        except Exception as e:
+            return _resposta(
+                "falhou", objetivo, [], task_id,
+                erro=(f"Não consegui responder agora: o modelo local não respondeu "
+                      f"({type(e).__name__}: {e}). Confira se o Ollama está aberto "
+                      f"e tente de novo."),
+            )
+        if not resposta:
+            return _resposta(
+                "falhou", objetivo, [], task_id,
+                erro="Não consegui responder agora: o modelo local devolveu uma resposta vazia. Tente de novo.",
+            )
+        return _resposta("ok", objetivo, [], task_id, resultado_final=resposta)
 
     if not FERRAMENTAS_DISPONIVEIS:
         return _resposta("erro", objetivo, [], task_id, erro="Nenhuma ferramenta registrada.")
@@ -923,6 +949,16 @@ def _executar_task_impl(
                 print(f"[VERIFICAR] encerrando sem sucesso: {erro_encerramento}")
                 break
 
+            if not historico:
+                # Ação pedida e nenhuma ferramenta executada: isto NÃO é
+                # conclusão. Erro honesto, com acentos, sem "reformule".
+                erro_encerramento = (
+                    "Não consegui executar esse pedido: nenhuma ferramenta foi "
+                    "acionada. Tente de novo; se continuar, confira se o modelo "
+                    "local está respondendo."
+                )
+                _evento(task_id, "sem_ferramenta", erro_encerramento, passo=passo_num)
+                break
             print(f"[TASK] LLM decidiu finalizar: {motivo_final}")
             motivo_encerramento = motivo_final
             break

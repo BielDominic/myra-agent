@@ -28,8 +28,8 @@ class CompactBugTest(unittest.TestCase):
 
     def test_compact_hides_miniplayer_unless_playing(self):
         self.assertIn('body[data-compact="on"] .music-miniplayer{display:none!important}', CSS)
-        self.assertIn('body[data-compact="on"][data-music-track="on"] .island.idle{width:min(392px,100%);height:min(52px,100dvh)}', CSS)
-        self.assertIn('"compact-playing" => (392.0, 52.0)', RUST)
+        self.assertIn('body[data-compact="on"][data-music-track="on"] .island.idle{width:min(484px,100%);height:min(56px,100dvh)}', CSS)
+        self.assertIn('"compact-playing" => (484.0, 56.0)', RUST)
         self.assertIn("dataset.musicPlaying", MUSIC)
         self.assertIn("compact-playing", MAIN)
 

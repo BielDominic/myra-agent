@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.24 — Miniplayer compacto premium
+
+- Pílula compacta redesenhada e equilibrada (440x56 lógicos, escala DPI): mascote dançando, capa da faixa (miniatura oficial do YouTube quando a fonte não manda capa; logo como reserva), título e artista truncados em duas linhas, anterior/play/próxima, volume e engrenagem à direita — sem espaço vazio, sem "X...", sem controles escondidos por regras antigas.
+- Sincronização plataforma→widget agora preserva a capa da faixa.
+- Botão **Assistir clipe** expande o vídeo do YouTube sem reiniciar (mesmo iframe, só muda de tamanho; se o vídeo vive na plataforma, ela expande o dela) e **Minimizar** volta ao miniplayer com a música continuando.
+- Conversa simples no widget responde direto pelo modelo, sem exigir ferramenta; pedido de ação sem ferramenta executada encerra como falha honesta, nunca como concluído, com mensagens acentuadas.
+- Responsividade real: sidebar recolhe para ícones, topo esconde o dispensável, grades viram 1 coluna em janela estreita e a pílula do widget encolhe sem cortar em DPI alto/tela pequena.
+
 ## 0.26.23 — Barra de prompt nova, modelos reconhecidos, update honesto, topo premium
 
 - Barra de prompt remontada: saem os modos manuais (Geral, Programador,

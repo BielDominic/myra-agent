@@ -30,19 +30,24 @@
   let faixaAtual = null;
   let fila = [], filaIndice = -1; // resultados p/ anterior/próxima local
   const rotuloFaixa = box.querySelector('.music-track-label');
+  const tituloFaixa = box.querySelector('.music-track-title');
+  const artistaFaixa = box.querySelector('.music-track-artist');
   const capaCompacta = box.querySelector('.music-cover');
   const pintarFaixa = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
     document.body.dataset.musicTrack = tem ? 'on' : 'off';
-    if (rotuloFaixa) rotuloFaixa.textContent = tem
-      ? ((faixaAtual.titulo || 'Música') +
-         (faixaAtual.artista ? ' — ' + faixaAtual.artista : '') +
-         ' · ' + (ROTULO[tocandoFonte] || tocandoFonte || ''))
-      : '';
+    if (tituloFaixa) tituloFaixa.textContent = tem ? (faixaAtual.titulo || 'Música') : '';
+    if (artistaFaixa) artistaFaixa.textContent = tem
+      ? [faixaAtual.artista, ROTULO[tocandoFonte] || tocandoFonte].filter(Boolean).join(' · ') : '';
+    if (rotuloFaixa) rotuloFaixa.title = tem
+      ? ((faixaAtual.titulo || 'Música') + (faixaAtual.artista ? ' — ' + faixaAtual.artista : '')) : 'Abrir player';
     if (capaCompacta) {
-      const capa = faixaAtual && faixaAtual.capa_url;
-      if (capa && /^https?:\/\//.test(capa)) { capaCompacta.src = capa; capaCompacta.hidden = false; }
-      else { capaCompacta.removeAttribute('src'); capaCompacta.hidden = true; }
+      let capa = faixaAtual && faixaAtual.capa_url;
+      const vid = faixaAtual && (faixaAtual.video_id || faixaAtual.id);
+      if ((!capa || !/^https?:\/\//.test(capa)) && tocandoFonte === 'youtube' && /^[\w-]{6,}$/.test(vid || ''))
+        capa = 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg';
+      capaCompacta.src = (capa && /^https?:\/\//.test(capa)) ? capa : 'assets/myra-logo.svg';
+      capaCompacta.hidden = false;
     }
     const btn = box.querySelector('.music-compact-bar [data-music="pause"]');
     if (btn) btn.innerHTML = document.body.dataset.musicPlaying === 'on'
@@ -254,11 +259,30 @@
     if (acao === 'pause' && document.body.dataset.musicPlaying !== 'on' && donoAtual) acao = 'play';
     if (!acao || acao === 'buscar') return;
     if (acao === 'fechar') { expandir(false); return; }
-    if (acao === 'expandir') {
-      // Restaurar o player sem tocar no iframe: a faixa não reinicia.
+    if (acao === 'expandir' || acao === 'assistir') {
+      // Assistir clipe: expande o vídeo SEM tocar no src do iframe — o
+      // mesmo iframe oficial só muda de tamanho, a faixa não reinicia.
+      if (donoAtual && donoAtual !== 'widget' && tocandoFonte === 'youtube') {
+        // Vídeo vive na plataforma: ela expande o próprio iframe.
+        api('/music/command', { method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ acao: 'assistir', destino: donoAtual, origem: 'widget' }) });
+        state.textContent = 'Abrindo o clipe na plataforma…';
+        return;
+      }
       document.body.dataset.compact = 'off';
       localStorage.setItem('myra-compact', 'off');
+      if (window.myraSetCompact) window.myraSetCompact(false);
       expandir(true); return;
+    }
+    if (acao === 'minimizar') {
+      // Minimizar volta ao miniplayer; iframe fica vivo (1x1 oculto
+      // no CSS compacto), música continua sem reiniciar.
+      expandir(false);
+      document.body.dataset.compact = 'on';
+      localStorage.setItem('myra-compact', 'on');
+      if (window.myraSetCompact) window.myraSetCompact(true);
+      return;
     }
     if ((acao === 'proxima' || acao === 'anterior') &&
         (tocandoFonte === 'youtube' || tocandoFonte === 'deezer')) {
@@ -361,7 +385,7 @@
       tocandoFonte = st.fonte || tocandoFonte;
       fonteAtiva = tocandoFonte; marcarAbas();
       faixaAtual = { titulo: st.titulo, artista: st.artista,
-                     fonte: st.fonte, uri: st.uri, video_id: st.video_id };
+                     fonte: st.fonte, capa_url: st.capa_url || '', uri: st.uri, video_id: st.video_id };
       faixaAtual = faixaAtual; setPlaying(!!st.playing); pintarFaixa();
       state.textContent = (st.playing ? '▶ ' : '⏸ ') +
         (st.titulo || 'Música') +

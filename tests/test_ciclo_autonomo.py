@@ -389,7 +389,7 @@ class CicloAutonomoTestCase(unittest.TestCase):
         self.assertEqual(persistida["estado"], task_store.ESTADO_CANCELADO)
 
     def test_sem_ferramentas_retorna_erro(self):
-        resultado = simple_task.executar_task("nada", max_passos=2)
+        resultado = simple_task.executar_task("abra o google", max_passos=2)
         self.assertEqual(resultado["status"], "erro")
         self.assertIn("Nenhuma ferramenta", resultado["erro"])
 
