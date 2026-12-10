@@ -22,15 +22,15 @@ def test_sem_guia_desenvolvedor_na_ui_comum():
     assert 'data-music-config' not in rd('src/desktop-platform.js')
 
 def test_miniplayer_compacto_sem_corte_tamanhos_sincronizados():
-    assert '"compact-playing": [484, 56]' in rd('src/main.js')
-    assert "'compact-playing': { w: 484, h: 56 }" in rd('src/features.js')
-    assert '"compact-playing" => (484.0, 56.0)' in rd('src-tauri/src/lib.rs')
+    assert '"compact-playing": [540, 64]' in rd('src/main.js')
+    assert "'compact-playing': { w: 540, h: 64 }" in rd('src/features.js')
+    assert '"compact-playing" => (540.0, 64.0)' in rd('src-tauri/src/lib.rs')
     css = rd('src/style.css')
-    assert 'width:min(484px,100%)' in css
+    assert 'width:min(540px,100%)' in css
     assert '.music-compact-bar .music-cover' in css
     assert 'class="music-cover"' in rd('src/index.html')
     # orçamento: padding20+mascote36+gap6+capa32+gap6+faixa>=48+3*28+2*6+volume52+gap6+engrenagem<=36
-    assert 20+36+6+32+6+48+84+12+52+6+36 <= 484
+    assert 20+36+6+32+6+48+84+12+52+6+36 <= 540
 
 def test_topo_expandido_controles_direita():
     assert 'body:not([data-compact="on"]) .idle-row #btn-remira{margin-left:auto}' in rd('src/style.css')

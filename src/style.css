@@ -1460,7 +1460,7 @@ body[data-compact="on"] .music-miniplayer iframe{position:absolute!important;wid
 /* ===== Compacto premium + topo expandido + mascote dançando =====
    Janela nativa compact-playing = 392x52 (lógicos; Tauri escala por
    DPI). Antes o nativo pedia 152px e cortava os controles à direita. */
-body[data-compact="on"][data-music-track="on"] .island.idle{width:min(484px,100%);height:min(56px,100dvh)}
+body[data-compact="on"][data-music-track="on"] .island.idle{width:min(540px,100%);height:min(64px,100dvh)}
 body[data-compact="on"][data-music-track="on"] .view-idle{gap:6px;padding:0 10px;box-sizing:border-box}
 body[data-compact="on"][data-music-track="on"] .music-compact-bar{gap:6px;flex:1;min-width:0}
 .music-compact-bar .music-cover{width:32px;height:32px;flex:none;object-fit:cover;border-radius:9px}

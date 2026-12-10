@@ -21,7 +21,7 @@ class StableTest(unittest.TestCase):
     def test_miniplayer_compacto_completo(self):
         html=read("src/index.html"); css=read("src/style.css"); music=read("src/music.js")
         self.assertIn("music-compact-bar",html); self.assertIn("music-volume",html)
-        self.assertIn("484px",css); self.assertIn("setVolume",music)
+        self.assertIn("540px",css); self.assertIn("setVolume",music)
         self.assertIn("filaIndice",music)
     def test_modelos_automaticos(self):
         from tasks import local_models
