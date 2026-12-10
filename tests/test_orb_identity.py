@@ -11,6 +11,17 @@ import unittest
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 
+def setUpModule():
+    # Logo/favicon sao binarios gerados da fonte oficial versionada;
+    # checkout limpo (CI) gera antes de conferir, nunca M generico.
+    logo = Path(ROOT) / "src" / "assets" / "myra-logo.png"
+    if not logo.exists():
+        import subprocess, sys
+        subprocess.run([sys.executable,
+                        str(Path(ROOT) / "scripts" / "gerar_icones.py")],
+                       check=True, capture_output=True, timeout=120)
+
+
 def read(*parts):
     with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
         return fh.read()

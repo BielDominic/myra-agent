@@ -45,10 +45,10 @@
     body.querySelector('#install-next').addEventListener('click',function(){var secret=body.querySelector('#install-lock-secret').value;if(secret!==body.querySelector('#install-lock-confirm').value){erro(t('mismatch'));return;}var bio=body.querySelector('#install-lock-bio');post('/lock/setup',{kind:body.querySelector('#install-lock-kind').value,secret:secret,biometric_enabled:!!(bio&&bio.checked)}).then(function(d){if(d.status==='erro'){erro(d.result);return;}depois();}).catch(function(){erro(t('backend'));});});
   }
   function passoBoasVindas(welcome,nome){
-    var body=abrir();passo(total,t('welcome'));var release=(welcome&&welcome.release)||{};var itens=[].concat(release.novidades||[],release.implementado||[]).slice(0,6);
+    var body=abrir();passo(total,t('welcome'));var release=(welcome&&welcome.release)||{};var itens=(release.novidades||[]).slice(0,6);
     body.innerHTML='<h2>'+t('welcomeTitle')+(nome?', '+esc(nome):'')+'</h2><p style="opacity:.82">'+t('welcomeText')+'</p>'+(itens.length?'<ul style="line-height:1.7">'+itens.map(function(){return '<li></li>';}).join('')+'</ul>':'')+'<button id="install-next" class="primary">'+t('start')+'</button>';
     body.querySelectorAll('li').forEach(function(li,i){li.textContent=itens[i];});
-    body.querySelector('#install-next').addEventListener('click',function(){post('/welcome/popup/seen',{}).catch(function(){});fechar();});
+    body.querySelector('#install-next').addEventListener('click',function(){post('/welcome/popup/seen',{}).then(function(){fechar();}).catch(function(){erro(t('backend'));});});
   }
   function iniciar(){
     Promise.all([api('/onboarding/status').catch(function(){return null;}),api('/lock/status').catch(function(){return null;})]).then(function(r){

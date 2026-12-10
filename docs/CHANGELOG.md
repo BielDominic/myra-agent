@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased] — 0.26.42 local (não publicado, aguardando aprovação)
+## 0.26.42 — design vidro, widget relógio/timer/música, índice de modelos
 
 - Índice por modelo local baixado na lista de modelos: nota geral
   transparente (metadados reais — parâmetros, quantização, tamanho,
@@ -15,6 +15,29 @@
   tenta o próximo modelo compatível e informa o utilizador da troca.
   Só geração de texto entra no fallback — nenhuma ação/ferramenta é
   repetida.
+
+- Design aprovado aplicado: sidebar flutuante de vidro (expandida e
+  recolhida, conteúdo recentrando), home centrada com título maior,
+  abas redesenhadas no mesmo padrão, claro com degradê contínuo e logo
+  oficial invertida (M preto em fundo branco); sem M genérico.
+- Widget: compacto em pílula maior (mascote afastado da borda, horário
+  no centro com opção de esconder, estado menor, engrenagem), expandido
+  maior e legível sem espaço preto, cronômetro substituindo o horário
+  nos dois modos (verde → amarelo/laranja/vermelho, pausar/reiniciar/
+  encerrar discretos), atividade do navegador/manual refletida com
+  cores, música pedida por texto/voz pesquisada e tocada no YouTube do
+  widget, volume dentro da pílula sincronizado com o volume real do
+  computador e telefone vermelho em chamada.
+- Mascote sem boca, só olhos, com todas as expressões do quadro
+  aprovado (ociosa/pronta, ouvindo, pensando, executando, aguardando
+  aprovação, pausada, sucesso, erro, dormindo, dançando música e
+  atenção) em claro/escuro, personalização de forma/olhos/cor/tamanho
+  e reações/brincadeiras quando ocioso, sem quebrar o widget.
+- Corrigido: boas-vindas com a lista real de mudanças visível e aceite
+  de termos/boas-vindas persistido fora do código (só primeira vez,
+  atualização ou termos mudados); updater reconstrói o frontend
+  embutido (Tauri) e valida os assets antes de dizer aplicado, para a
+  interface nova aparecer sem terminal.
 
 ## 0.26.41 — sugestões de resposta + campo livre + auditoria
 

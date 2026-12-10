@@ -10,6 +10,7 @@ se os termos mudarem (nova TERMS_VERSION), a Myra pede novo aceite.
 from __future__ import annotations
 
 import json
+import os
 import time
 
 from tasks.identity import CAPABILITY_REGISTRY, normalize_lang
@@ -292,9 +293,15 @@ def _write_state(state: dict) -> None:
     path = _consent_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2),
-                   encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(state, ensure_ascii=False, indent=2))
+        fh.flush()
+        os.fsync(fh.fileno())
     tmp.replace(path)
+    # Le de volta: aceite so conta se persistiu fora do codigo.
+    if _read_state().get("accepted_terms_version") != \
+            state.get("accepted_terms_version"):
+        raise OSError("consentimento nao persistiu em " + str(path))
 
 
 def consent_status() -> dict:
@@ -343,7 +350,8 @@ def release_notes() -> dict:
     secao = ""
     partes = texto.split("\n## ")
     for parte in partes[1:]:
-        if parte.startswith(VERSION):
+        cabecalho = parte.splitlines()[0] if parte.splitlines() else ""
+        if VERSION in cabecalho:
             secao = parte
             break
     itens, atual = [], ""

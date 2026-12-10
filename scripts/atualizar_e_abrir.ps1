@@ -109,13 +109,21 @@ if (-not $SemWidget) {
         }
         # Icone oficial M prateado/preto em todos os tamanhos, gerado
         # localmente (binarios nao publicam pelo conector).
+        # Fecha o widget antes: .exe em uso nao pode ser substituido.
+        Get-Process myra-widget -ErrorAction SilentlyContinue | Stop-Process -Force
+        Start-Sleep -Seconds 1
         Push-Location "$root\src-tauri"
         try {
             cargo build
             if ($LASTEXITCODE -ne 0) { Falha "cargo build falhou. Veja o erro acima; o widget antigo NAO foi aberto." }
         } finally { Pop-Location }
         if (-not (Test-Path $widgetExe)) { Falha "build terminou mas $widgetExe nao existe." }
-        Write-Host "  Widget recompilado com a interface atual." -ForegroundColor Green
+        $hashFrontend = (Get-FileHash "$root\src\desktop.html" -Algorithm SHA256).Hash
+        $estadoDir = Join-Path $env:LOCALAPPDATA "MYRA"
+        New-Item -ItemType Directory -Force -Path $estadoDir | Out-Null
+        @{ frontend_hash = $hashFrontend; exe = $widgetExe; built_at = (Get-Date).ToString("o") } |
+            ConvertTo-Json | Set-Content (Join-Path $estadoDir "frontend-build.json") -Encoding UTF8
+        Write-Host "  Widget recompilado com a interface atual (hash $hashFrontend)." -ForegroundColor Green
     }
 }
 

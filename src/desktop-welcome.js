@@ -58,11 +58,24 @@
     }
     const fechar = async (aceitar) => {
       try {
-        if (!data.needs_acceptance) {
-          await fetchApi('/welcome/popup/seen', { method: 'POST',
-            headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        if (data.needs_acceptance) {
+          if (!aceitar) { overlay.remove(); return; }
+          // Aceite persiste fora do codigo (consent.json na pasta de
+          // dados): sem isto o popup voltava a cada entrada.
+          const consents = {};
+          (data.termos && data.termos.consents || []).forEach(c => {
+            consents[c.id] = !!c.required;
+          });
+          const r = await fetchApi('/terms/accept', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ version: data.terms_version,
+              consents, language: 'pt-BR' }) });
+          const d = await r.json().catch(() => ({}));
+          if (d.status === 'erro') return; // nao fecha sem persistir
         }
-      } catch (_) {}
+        await fetchApi('/welcome/popup/seen', { method: 'POST',
+          headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      } catch (_) { return; }
       overlay.remove();
     };
     btnOk.addEventListener('click', () => fechar(true));

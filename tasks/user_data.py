@@ -43,10 +43,15 @@ _STATE_FILES = (
 def data_dir() -> Path:
     configured = os.environ.get("MYRA_DATA_DIR", "").strip()
     if configured:
-        return Path(configured).expanduser()
-    local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
-    if local_app_data:
-        return Path(local_app_data) / "MYRA"
+        return Path(configured).expanduser().resolve()
+    if sys.platform == "win32":
+        # Estavel por utilizador, independente de LOCALAPPDATA herdado
+        # por lancadores diferentes (aceite nao pode "sumir" entre
+        # entradas porque cada lancador aponta para outra pasta).
+        local_app_data = os.environ.get("LOCALAPPDATA", "").strip()
+        base = Path(local_app_data) if local_app_data else \
+            Path.home() / "AppData" / "Local"
+        return base / "MYRA"
     if sys.platform == "darwin":
         return Path.home() / "Library" / "Application Support" / "MYRA"
     return Path.home() / ".local" / "share" / "myra"
@@ -60,7 +65,7 @@ def workspace_dir() -> Path:
     """
     configured = os.environ.get("MYRA_WORKSPACE", "").strip()
     if configured:
-        return Path(configured).expanduser()
+        return Path(configured).expanduser().resolve()
     legacy = Path(r"C:\computer-agent\workspace")
     try:
         if legacy.is_dir():
