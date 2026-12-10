@@ -42,6 +42,7 @@
             <div id="mascot-balloon" class="mascot-balloon" role="status" hidden><span id="mascot-balloon-text">Myra pronta</span></div>
             <button id="btn-remira" type="button" data-state="off" aria-pressed="false" title="Hey Myra — chamada de voz com a Myra" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
             <button id="btn-quick" title="Funções rápidas" aria-label="Abrir funções rápidas">&#10022;</button>
+            <button id="btn-extras" type="button" title="Extras do widget: letra, captura, timer, foco, não perturbe, download, borda e vida diária" aria-label="Abrir extras do widget"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></button>
             <button id="btn-minimize" title="Minimizar (só mascote e engrenagem)" aria-label="Minimizar widget">&#8722;</button>
             <button id="btn-open-settings" title="Configurações e funções" aria-label="Abrir configurações e funções">&#9881;&#65038;</button>
             </div>
@@ -180,6 +181,15 @@
                         <div class="set-control-row">
                             <div class="set-copy"><span class="set-name">Monitor de GPU</span><span class="set-description">Mostrar consumo de VRAM na tela</span></div>
                             <button class="set-btn set-btn-small" id="btn-gpu-monitor">Ativado</button>
+                        </div>
+                    </div>
+                </section>
+                <section class="set-section" data-scope="widget">
+                    <div class="set-title">Extras do widget</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Letra, captura, timer, foco e mais</span><span class="set-description">Letra da música, capturar área da tela, timer/lembrete, foco (pomodoro), não perturbe, download com progresso, encostar na borda, atalho global, vida diária e aprendizagem. Também abre pelo botão de grade no widget ou com o botão direito no mascote.</span></div>
+                            <button class="set-btn set-btn-small" id="btn-open-extras" type="button">Abrir extras</button>
                         </div>
                     </div>
                 </section>

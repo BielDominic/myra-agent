@@ -44,25 +44,26 @@
     panel.hidden = false;
     if (window.myraSetCompact) window.myraSetCompact(false);
     document.body.dataset.compact = 'off';
+    // Janela cresce junto (compacto 56x56 cortava o painel/menu).
+    window.dispatchEvent(new CustomEvent('myra-extras-open'));
+    panel.scrollIntoView({ block: 'nearest' });
+    panel.querySelector('[data-extra]')?.focus();
   };
+  const fechar = () => { panel.hidden = true; };
+  document.getElementById('btn-extras')?.addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (panel.hidden) abrir(); else fechar();
+  });
+  document.getElementById('btn-open-extras')?.addEventListener('click', () => {
+    document.getElementById('btn-back-settings')?.click();
+    abrir();
+  });
   panel.querySelector('#extras-fechar').addEventListener('click', () => {
     panel.hidden = true;
   });
   window.myraWidgetExtras = { abrir };
 
-  // Menu direito no orb ganha "Extras" (menu existente continua).
-  document.addEventListener('contextmenu', (e) => {
-    if (!e.target.closest('myra-orb, .mascot')) return;
-    setTimeout(() => {
-      const menu = document.getElementById('orb-quick-menu');
-      if (!menu || menu.querySelector('[data-extras]')) return;
-      const btn = document.createElement('button');
-      btn.type = 'button'; btn.dataset.extras = '1';
-      btn.textContent = 'Extras…';
-      btn.addEventListener('click', () => { menu.hidden = true; abrir(); });
-      menu.append(btn); menu.hidden = false;
-    }, 30);
-  });
+  // Menu direito: item Extras e do menu do main.js (sem corrida).
 
   // Drop em qualquer ponto da ilha (não só no mascote).
   island.addEventListener('dragover', (e) => e.preventDefault());

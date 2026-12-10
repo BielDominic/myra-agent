@@ -19,6 +19,13 @@
 - Ícones do player trocados por conjunto SVG premium consistente
   (anterior, play/pausa, próxima, busca, clipe, olho, volume/mudo,
   minimizar, encerrar) no widget e na plataforma, sem emoji.
+- Extras do widget descobrível: botão de grade visível no widget,
+  seção Extras nas configurações do widget e item Extras no menu
+  de botão direito do mascote (no compacto a janela expande antes,
+  o menu nascia fora da janela 56x56 e sumia).
+- Arrastar arquivo, imagem, texto ou link para o mascote corrigido:
+  o Tauri interceptava o drop e o widget nunca recebia; agora o
+  drop HTML5 funciona, com ações ler/resumir/guardar/abrir link.
 - Boas-vindas redesenhado na plataforma grande: hero com logo e
   versão, cards Novidades/Corrigido/Implementado, rodapé fixo,
   responsivo e legível no claro e no escuro.

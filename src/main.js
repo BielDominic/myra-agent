@@ -28,6 +28,7 @@ window.addEventListener("myra-music-playing", () => setWindowSize(lastState || "
 // Esconder/mostrar player no compacto encolhe/cresce a janela na hora
 // (sem isto ficava a pilula larga vazia, so com o mascote perdido).
 window.addEventListener("myra-music-visibility", () => setWindowSize(lastState || "idle"));
+window.addEventListener("myra-extras-open", () => setWindowSize(lastState || "idle"));
 // Resize imediato e sincronizado com a ilha: antes havia um atraso de
 // 320ms e a ilha mudava de tamanho dentro da janela antiga, cortando/
 // espremendo o conteudo ao alterar aparencia (compacto, abrir config.
@@ -475,19 +476,28 @@ function setupWidgetExtras() {
             filename: file.name, content_base64: btoa(binary), lang: "pt-BR",
         });
     };
-    mascot.addEventListener("dragover", (e) => {
-        e.preventDefault(); mascot.classList.add("drop-target");
-    });
+    ["dragenter", "dragover"].forEach((nome) =>
+        mascot.addEventListener(nome, (e) => {
+            e.preventDefault();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
+            mascot.classList.add("drop-target");
+        }));
     mascot.addEventListener("dragleave", () =>
         mascot.classList.remove("drop-target"));
     mascot.addEventListener("drop", (e) => {
         e.preventDefault(); mascot.classList.remove("drop-target");
         const file = e.dataTransfer.files && e.dataTransfer.files[0];
-        const text = e.dataTransfer.getData("text/plain");
+        const uri = (e.dataTransfer.getData("text/uri-list") || "")
+            .split("\n").find(l => l && !l.startsWith("#")) || "";
+        const html = e.dataTransfer.getData("text/html") || "";
+        const href = (html.match(/href=["']([^"']+)["']/) || [])[1] || "";
+        const link = uri.trim() || href;
+        const text = e.dataTransfer.getData("text/plain") || link;
         if (file) {
             const isPdf = /\.pdf$/i.test(file.name);
+            const isImg = /^image\//.test(file.type || "");
             showActions([
-                [isPdf ? "Ler PDF" : "Ler arquivo", async () => {
+                [isPdf ? "Ler PDF" : isImg ? "Ler imagem" : "Ler arquivo", async () => {
                     const data = await uploadFile(file);
                     void runMyraObjective("Resuma o arquivo " +
                         (data.arquivo || file.name) + " que acabei de soltar no widget");
@@ -502,6 +512,21 @@ function setupWidgetExtras() {
                         kind: "arquivo", title: file.name,
                         content: "Arquivo solto no widget: " + file.name,
                         source: "widget",
+                    });
+                }],
+            ]);
+        } else if (link && /^https?:\/\//i.test(link)) {
+            showActions([
+                ["Abrir link", async () => {
+                    void runMyraObjective("Abra e resuma este link: " + link);
+                }],
+                ["Resumir link", async () => {
+                    void runMyraObjective("Resuma o conteúdo deste link: " + link);
+                }],
+                ["Guardar na memória", async () => {
+                    await postJson("/memory/remember", {
+                        kind: "link", title: link.slice(0, 60),
+                        content: link, source: "widget",
                     });
                 }],
             ]);
@@ -1096,6 +1121,14 @@ function setupOrbQuickActions() {
             });
             menu.append(btn);
         });
+        const extras = document.createElement("button");
+        extras.type = "button"; extras.setAttribute("role", "menuitem");
+        extras.textContent = "Extras…";
+        extras.addEventListener("click", () => {
+            fechar();
+            if (window.myraWidgetExtras) window.myraWidgetExtras.abrir();
+        });
+        menu.append(extras);
         const rapidas = document.createElement("button");
         rapidas.type = "button"; rapidas.setAttribute("role", "menuitem");
         rapidas.textContent = "Funções rápidas";
@@ -1105,7 +1138,20 @@ function setupOrbQuickActions() {
             if (window.myraShowPanel) window.myraShowPanel("resumo", false);
         });
         menu.append(rapidas);
+        // No compacto a janela tem 56x56: menu nasceria fora dela.
+        // Expande primeiro, depois mostra preso dentro da janela.
+        if (document.body.dataset.compact === "on") {
+            if (window.myraSetCompact) window.myraSetCompact(false);
+            else document.body.dataset.compact = "off";
+            setWindowSize(lastState || "idle");
+        }
         menu.hidden = false;
+        const mw = menu.offsetWidth || 180, mh = menu.offsetHeight || 160;
+        const x = Math.max(8, Math.min(event.detail?.x || 12,
+            window.innerWidth - mw - 8));
+        const y = Math.max(8, Math.min(event.detail?.y || 52,
+            window.innerHeight - mh - 8));
+        menu.style.left = x + "px"; menu.style.top = y + "px";
     });
 }
 

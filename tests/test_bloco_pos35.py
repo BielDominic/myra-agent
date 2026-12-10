@@ -49,3 +49,26 @@ def test_icones_player_svg_premium_sem_emoji():
     assert 'class="music-icon"' in js
     assert ".music-icon{" in rd("src/style.css")
     assert ".music-icon{" in rd("src/desktop-platform.css")
+
+
+def test_extras_descobrivel_botao_menu_configuracoes():
+    html, main, extras = rd("src/index.html"), rd("src/main.js"), rd("src/widget-extras.js")
+    assert 'id="btn-extras"' in html and 'id="btn-open-extras"' in html
+    assert "Extras do widget" in html
+    assert 'extras.textContent = "Extras…"' in main
+    assert "myraWidgetExtras.abrir()" in main
+    assert "myra-extras-open" in extras and "myra-extras-open" in main
+    assert "btn-open-extras" in extras and "btn-extras" in extras
+    # menu direito no compacto expande antes de mostrar (56x56 cortava)
+    assert 'document.body.dataset.compact === "on"' in main.split("Extras…")[1][:1200]
+
+def test_drag_drop_tauri_arquivo_texto_link():
+    import json
+    conf = json.loads(rd("src-tauri/tauri.conf.json"))
+    janelas = {w["label"]: w for w in conf["app"]["windows"]}
+    assert janelas["main"]["dragDropEnabled"] is False
+    assert janelas["desktop"]["dragDropEnabled"] is False
+    main = rd("src/main.js")
+    assert 'getData("text/uri-list")' in main
+    assert "Abrir link" in main and "Ler imagem" in main
+    assert 'dropEffect = "copy"' in main
