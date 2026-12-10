@@ -16,8 +16,26 @@ import time
 import urllib.request
 from pathlib import Path
 
-OLLAMA_BASE = os.environ.get("OLLAMA_HOST", "http://127.0.0.1:11434").rstrip("/")
-LMSTUDIO_BASE = os.environ.get("LMSTUDIO_HOST", "http://127.0.0.1:1234").rstrip("/")
+def _normalize_base(value, default):
+    """OLLAMA_HOST costuma vir "0.0.0.0:11434" ou sem esquema: sem
+    normalizar, urlopen falha e nenhum modelo baixado é reconhecido."""
+    raw = str(value or "").strip().rstrip("/") or default
+    if "://" not in raw:
+        raw = "http://" + raw
+    raw = raw.replace("://0.0.0.0", "://127.0.0.1").replace("://[::]", "://127.0.0.1")
+    return raw
+
+
+def ollama_base():
+    return _normalize_base(os.environ.get("OLLAMA_HOST"), "http://127.0.0.1:11434")
+
+
+def lmstudio_base():
+    return _normalize_base(os.environ.get("LMSTUDIO_HOST"), "http://127.0.0.1:1234")
+
+
+OLLAMA_BASE = ollama_base()
+LMSTUDIO_BASE = lmstudio_base()
 
 
 def _get_json(url, timeout=3):
@@ -58,7 +76,7 @@ def _start_ollama():
     for _ in range(10):
         time.sleep(0.5)
         try:
-            _get_json(OLLAMA_BASE + "/api/tags", timeout=1)
+            _get_json(ollama_base() + "/api/tags", timeout=1)
             return True
         except Exception:
             continue
@@ -67,12 +85,12 @@ def _start_ollama():
 
 def _ollama_models(start_service=True):
     try:
-        data = _get_json(OLLAMA_BASE + "/api/tags")
+        data = _get_json(ollama_base() + "/api/tags")
     except Exception:
         if not (start_service and _start_ollama()):
             return [], bool(_ollama_bin()), False
         try:
-            data = _get_json(OLLAMA_BASE + "/api/tags")
+            data = _get_json(ollama_base() + "/api/tags")
         except Exception:
             return [], True, False
     models = []
@@ -92,7 +110,7 @@ def _ollama_models(start_service=True):
 
 def _lmstudio_models():
     try:
-        data = _get_json(LMSTUDIO_BASE + "/v1/models")
+        data = _get_json(lmstudio_base() + "/v1/models")
     except Exception:
         return [], _lmstudio_installed(), False
     models = [{"name": item.get("id", ""), "fonte": "lmstudio",
@@ -116,7 +134,7 @@ def _gguf_folders():
     home = Path.home()
     folders = [home / ".lmstudio/models", home / ".cache/lm-studio/models",
                home / "models", home / "Models",
-               home / ".ollama/models", home / "Documents/models"]
+               home / "Documents/models"]
     if sys.platform.startswith("win"):
         folders.append(Path(os.environ.get("USERPROFILE", str(home))) / ".lmstudio/models")
     return [f for f in folders if f.is_dir()]
@@ -147,8 +165,48 @@ def _gguf_models(known_names):
     return models
 
 
+def _ollama_manifest_models():
+    """Modelos já baixados lidos dos manifests locais do Ollama.
+
+    Mesmo com o serviço parado/API inacessível, a Myra lista os nomes
+    baixados (ex.: os 17 do usuário) em vez de fingir que não há modelo.
+    """
+    roots = []
+    configured = os.environ.get("OLLAMA_MODELS", "").strip()
+    if configured:
+        roots.append(Path(configured).expanduser() / "manifests")
+    roots.append(Path.home() / ".ollama" / "models" / "manifests")
+    models, seen = [], set()
+    for root in roots:
+        if not root.is_dir():
+            continue
+        try:
+            files = [f for f in root.rglob("*") if f.is_file()][:500]
+        except OSError:
+            continue
+        for path in files:
+            parts = path.relative_to(root).parts
+            # .../registry.ollama.ai/library/<nome>/<tag> ou .../<ns>/<nome>/<tag>
+            if len(parts) < 3:
+                continue
+            name, tag = parts[-2], parts[-1]
+            full = name if tag == "latest" else f"{name}:{tag}"
+            if full in seen:
+                continue
+            seen.add(full)
+            models.append({"name": full, "fonte": "ollama",
+                           "disponivel": False, "parameter_size": "",
+                           "quantization_level": "",
+                           "nota": "Baixado; abra o Ollama para usar."})
+    return sorted(models, key=lambda m: m["name"])
+
+
 def detect(start_service=True):
     ollama, ollama_installed, ollama_running = _ollama_models(start_service)
+    if not ollama:
+        baixados = _ollama_manifest_models()
+        if baixados:
+            ollama, ollama_installed = baixados, True
     lmstudio, lm_installed, lm_running = _lmstudio_models()
     known = {m["name"] for m in ollama + lmstudio}
     gguf = _gguf_models(known)
@@ -182,7 +240,7 @@ def test_model(name, fonte="ollama", caminho=""):
             body = json.dumps({"model": name, "max_tokens": 1, "messages": [
                 {"role": "user", "content": "oi"}]}).encode()
             req = urllib.request.Request(
-                LMSTUDIO_BASE + "/v1/chat/completions", data=body,
+                lmstudio_base() + "/v1/chat/completions", data=body,
                 headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=60) as resp:
                 resp.read()
@@ -204,7 +262,7 @@ def test_model(name, fonte="ollama", caminho=""):
                                "stream": False,
                                "options": {"num_predict": 1}}).encode()
             req = urllib.request.Request(
-                OLLAMA_BASE + "/api/generate", data=body,
+                ollama_base() + "/api/generate", data=body,
                 headers={"Content-Type": "application/json"})
             with urllib.request.urlopen(req, timeout=120) as resp:
                 resp.read()

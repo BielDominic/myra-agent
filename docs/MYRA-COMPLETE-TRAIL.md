@@ -586,3 +586,12 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   expandido controles à direita; mascote dança ocioso com música
   (trabalho prioridade, reduzir movimento). Validação Windows
   (escala real) pendente.
+- [x] 0.26.23 Barra de prompt remontada sem modos manuais/Tarefa/Tools
+  (Myra escolhe ferramenta; + anexar, Ferramentas com plugins
+  instalados ligar/desligar por conversa, modelo discreto, telefone,
+  enviar, tarefa automática com andamento); modelos Ollama
+  reconhecidos (host normalizado, manifests dos baixados, seletores
+  sincronizados selecionar/testar/atualizar); update compara
+  release+branch sem cache/downgrade e sem backend com erro honesto;
+  topo/sidebar uma marca, sem 01/duplicação, título MYRA.
+  Validação Windows (17 modelos, update real) pendente.

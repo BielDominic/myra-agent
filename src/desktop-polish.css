@@ -138,3 +138,60 @@ body[data-theme="light"] .myra-modal,html[data-theme="light"] .myra-modal{backgr
 .myra-modal-btn.primary{background:#f5f5f7;color:#0a0a0a;border-color:#f5f5f7}
 body[data-theme="light"] .myra-modal-btn.primary,html[data-theme="light"] .myra-modal-btn.primary{background:#0a0a0a;color:#fafafa;border-color:#0a0a0a}
 .myra-modal-btn:disabled{opacity:.5;cursor:wait}
+
+/* Barra de prompt remontada (0.26.23): + anexar, Ferramentas, modelo
+   discreto, telefone, enviar. Sem modos manuais. */
+.composer-plus{font-size:18px!important;line-height:1;min-width:34px;justify-content:center}
+.composer-icon-chip{min-width:30px;justify-content:center}
+.composer-model-chip{max-width:190px}
+.composer-model-chip select{background:transparent;border:0;color:inherit;font:inherit;max-width:150px;outline:0;cursor:pointer}
+.composer-model-chip select option{background:#111;color:#f2f2f2}
+body[data-theme="light"] .composer-model-chip select option{background:#fff;color:#111}
+.composer-task-progress{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.composer-plugins{border:1px solid var(--line2);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.composer-plugins-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.composer-plugins-head small{color:var(--muted);flex:1;min-width:180px}
+.composer-plugins-list{display:grid;gap:6px;margin-top:8px}
+.composer-plugin-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 9px;border:1px solid var(--line2);border-radius:9px;cursor:pointer}
+.composer-plugin-row span{display:grid;gap:1px}
+.composer-plugin-row small{color:var(--muted)}
+.composer-plugin-row input{width:18px;height:18px;accent-color:#e8e8e8}
+body[data-theme="light"] .composer-plugin-row input{accent-color:#111}
+@media(max-width:700px){.composer-model-chip{max-width:130px}.composer-model-chip select{max-width:95px}.composer-task-progress{display:none}}
+
+/* Topo/sidebar premium (0.26.23): uma marca só, recolher discreto,
+   nova conversa leve, sem duplicação MYRA no topo. */
+.brand{align-items:center;gap:10px;padding:2px 6px 18px}
+.brand-mark{width:34px;height:34px;border-radius:10px;flex:0 0 34px}
+.brand-text strong{font-size:14px;letter-spacing:2.6px;line-height:1.1}
+.brand-text small{font-size:9px;letter-spacing:.4px;text-transform:none;color:var(--muted);margin-top:2px}
+.sidebar-collapse-toggle{margin-left:auto;width:24px;height:24px;flex:0 0 24px;border:0;background:transparent;color:var(--muted);opacity:.55;border-radius:6px}
+.sidebar-collapse-toggle:hover{opacity:1;background:#ffffff10;color:inherit}
+body[data-theme="light"] .sidebar-collapse-toggle:hover{background:#0000000d}
+.new-chat{height:34px;border:1px solid var(--line2);background:transparent;border-radius:9px;font-weight:500;font-size:12px;box-shadow:none}
+.new-chat:hover{background:#ffffff0d;border-color:#ffffff33}
+body[data-theme="light"] .new-chat:hover{background:#00000008;border-color:#0000002a}
+.new-chat>span{font-size:16px;color:inherit;opacity:.75}
+.new-chat kbd{opacity:.55}
+.breadcrumbs strong{font-size:13px;font-weight:600;letter-spacing:.2px}
+.sidebar-collapsed .brand-text{display:none!important}
+.sidebar-collapsed .sidebar-collapse-toggle{position:static;transform:none;margin:0 auto}
+.sidebar-collapsed .brand{flex-direction:column;gap:8px}
+.sidebar-collapsed .brand-mark{margin-top:0}
+
+/* Rodapé sidebar: health real, visual limpo (0.26.23) */
+.service-card{align-items:center;gap:9px;padding:9px 10px;border-radius:11px}
+.service-text{min-width:0;flex:1}
+.service-text strong{font-size:11px}
+.service-text small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.service-light.degraded,.status-dot.degraded{background:#e8b93e;box-shadow:0 0 8px #e8b93e88}
+.service-card[data-state="degraded"]{border-color:#e8b93e44}
+.service-card[data-state="error"]{border-color:#e0525244}
+.service-reconnect{border:1px solid var(--line2);background:transparent;color:inherit;border-radius:8px;padding:5px 8px;font-size:10px;cursor:pointer;flex:0 0 auto}
+.service-reconnect:hover{background:#ffffff12}
+.profile{padding:7px 10px;opacity:.85}
+.history-heading{opacity:.75}
+.new-chat{color:inherit}
+body:not([data-theme="light"]) .new-chat{color:#e8e8e8}
+body[data-theme="light"] .new-chat{color:#161616}
+.composer-plus{color:inherit}

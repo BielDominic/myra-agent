@@ -87,6 +87,58 @@ def _workspace():
 # ---------------------------------------------------------------- chat
 _chat_activity = {"active": False, "updated_at": 0, "task_id": None}
 
+# ---------------------------------------------------------------- health
+@router.get("/health")
+def health():
+    """Health check real p/ rodapé da sidebar (nada de status falso).
+
+    Backend + versão + modelos locais (sem iniciar serviço: rápido) +
+    plugins instalados/ativos + música. Degradado quando o backend
+    responde mas falta modelo utilizável; erro só via exceção/HTTP.
+    """
+    from tasks import local_models
+    from tasks.version import VERSION
+    checks = {"backend": {"ok": True, "version": VERSION}}
+    degraded = []
+    try:
+        data = local_models.detect(start_service=False)
+        disponiveis = [m for m in data["models"] if m.get("disponivel")]
+        checks["models"] = {
+            "ok": bool(disponiveis), "count": len(data["models"]),
+            "available": len(disponiveis),
+            "ollama_running": data.get("ollama_running", False),
+            "names": [m["name"] for m in data["models"][:30]],
+        }
+        if not disponiveis:
+            degraded.append("nenhum modelo utilizável (abra o Ollama)"
+                            if data["models"] else
+                            "nenhum modelo local encontrado")
+    except Exception as exc:
+        checks["models"] = {"ok": False, "error": type(exc).__name__}
+        degraded.append("modelos indisponíveis")
+    try:
+        plugins = _features.list_plugins()
+        checks["plugins"] = {
+            "ok": True, "installed": len(plugins),
+            "enabled": sum(1 for p in plugins if p.get("enabled"))}
+    except Exception as exc:
+        checks["plugins"] = {"ok": False, "error": type(exc).__name__}
+        degraded.append("plugins indisponíveis")
+    try:
+        from tasks import music as _music
+        st = _music.status()
+        checks["music"] = {"ok": True, "spotify": bool(
+            (st.get("spotify") or {}).get("conectado")),
+            "deezer": bool((st.get("deezer") or {}).get("conectado"))}
+    except Exception:
+        checks["music"] = {"ok": False}
+    checks["chat_activity"] = dict(_chat_activity)
+    return {"status": "ok", "state": "degraded" if degraded else "ok",
+            "version": VERSION, "checks": checks,
+            "degraded_reasons": degraded, "checked_at": time.time()}
+
+
+
 
 @router.post("/chat_activity")
 def chat_activity(payload: dict = None):

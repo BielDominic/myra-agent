@@ -34,8 +34,8 @@
     try { response = await nativeFetch(input, init); }
     catch (err) {
       if (!url.startsWith(API)) throw err;
-      const el = document.getElementById("service-subtitle");
-      if (el) el.textContent = "Reconectando ao backend local…";
+      // O rodapé da sidebar é dono do status (health real); aqui só
+      // reconecta em silêncio, sem sobrescrever o estado verificado.
       if (window.__TAURI__?.core?.invoke) {
         try { await window.__TAURI__.core.invoke("ensure_backend"); } catch (_) {}
       }
