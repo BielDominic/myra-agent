@@ -15,7 +15,10 @@
 - Aba Mídias e Documentos: tudo o que a Myra gera, acessar/baixar/excluir.
 - Ver a Myra no navegador em tempo real (plataforma e widget) com
   pausar/retomar/cancelar/assumir.
-- Auditoria completa + segurança: backend arranca sem Playwright,
+- Auditoria completa UI/chat + segurança: rotas relativas do widget,
+  assumir navegador pausa de verdade, roubos de intenção corrigidos,
+  pedidos diretos (volume/timer/resumo/documento), anexo com texto
+  extraído, rotas Spotify/Deezer removidas, backend arranca sem Playwright,
   música pedida no chat toca no YouTube do widget, saudação direta,
   SSRF do RSS bloqueado, escopos sensíveis, XSS da Agenda, CSP ligada,
   limites anti-abuso e escrita atômica dos dados novos.
