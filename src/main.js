@@ -324,6 +324,15 @@ function renderExecucao(snapshot, destaque) {
         if (state === "done") {
             const result = document.getElementById("result-text");
             if (result) result.textContent = task.resultado || "(sem resultado)";
+            const sug = document.getElementById("widget-reply-suggestions");
+            if (sug && window.MyraReplySuggestions) {
+                window.MyraReplySuggestions.render(sug, task.resultado || "", {
+                    lang: document.documentElement.lang,
+                    onSend: (v) => { recordRequest(v); void runMyraObjective(v); },
+                    onEdit: (v) => { switchView("idle"); const i = document.getElementById("quick-ask-input"); if (i) { i.value = v; i.focus(); } },
+                });
+                sincronizarJanelaComIlha();
+            }
             saveTaskHistory(snapshot, "done");
             if (window.myraOnDone) window.myraOnDone();
         }

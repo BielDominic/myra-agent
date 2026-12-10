@@ -1,10 +1,10 @@
-# Boas-vindas à Myra 0.26.40
+# Boas-vindas à Myra 0.26.41
 
 ![MYRA](assets/myra-logo.svg)
 
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 
-Eu sou a Myra (versão 0.26.40), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
+Eu sou a Myra (versão 0.26.41), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
 
 ## O que a Myra sabe fazer
 
@@ -68,75 +68,22 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## Novidades (trecho do changelog)
 
-## [Unreleased] — 0.26.40 local (não publicado, aguardando aprovação)
+## [Unreleased] — 0.26.41 local (não publicado, aguardando aprovação)
 
-- Confiabilidade/release: `scripts/prepare_release.py` reporta de
-  verdade instalador que não deriva a versão de `tasks/version.py`
-  (antes: NameError latente e problema descartado).
-- Segurança: callbacks OAuth Spotify/Deezer deixam de ser isentos de
-  autenticação local; música continua só YouTube.
-- Plataforma: removido código dormente de conexão/controlo
-  Spotify/Deezer de `src/desktop-platform.js` (sem elementos visíveis;
-  backend dormente preservado, dados do utilizador intactos).
-- Autonomia longa testável: regressão interrupção→retomada→verificação
-  com evidência em `tests/test_bloco_02640_local.py`.
-
-## 0.26.39 — Laboratório local: traces consentidos, otimização avaliada, benchmarks, skills, presets, doctor e motores
-
-- Nova secção **Laboratório** no Desktop (PT/EN), backend em
-  `tasks/traces.py`, `tasks/benchmarks.py`, `tasks/skills_import.py`,
-  `tasks/presets.py`, `tasks/doctor.py`, `tasks/engines.py`,
-  `tasks/spec.py` e rotas `/lab/*`. Paridade funcional mantida:
-  widget só mascote no compacto, extras só no widget, música só
-  YouTube, identidade M prateado, termos consultáveis e atualização
-  automática intactos.
-- Traces locais com consentimento visível e desligado por omissão:
-  ver, corrigir, apagar (um/todos) e exportar; segredos redigidos.
-  Otimização de prompt/ferramenta/skill/modelo avaliada num conjunto
-  de casos antes/depois — só ativa se não piorar (ou força explícita),
-  com histórico e rollback. LoRA/DSPy: gancho honesto, sem treino
-  automático prometido.
-- Benchmarks dos modelos/configurações instalados: qualidade,
-  latência, tokens (reportados ou estimativa rotulada), custo 0
-  local e energia só com sensor real (RAPL); sem sensor,
-  "não mensurável".
-- Skills importáveis em formato aberto (`SKILL.md`/`manifest.json`):
-  catálogo embutido, pasta/zip local e URL do GitHub, com hash
-  SHA-256, permissões concedidas explicitamente, teste seco,
-  remover — código importado nunca executa sozinho.
-- Presets: pesquisa profunda com citações, resumo diário falado
-  (Piper quando instalado), monitor contínuo, CodeAct em sandbox
-  com aprovação e orquestrador multiagente, reusando os módulos
-  existentes.
-- Doctor/diagnóstico com instalação de um clique aprovada
-  (dependências, pasta de dados/permissões, Ollama) e spec modular
-  documentada (`docs/MODULAR-SPEC.md`, `GET /lab/spec`). Motores
-  além do Ollama detetados de verdade: LM Studio, llama.cpp
-  (`llama-server`) e OpenAI-compatível local só loopback.
-
-## 0.26.38 — Player único sem corte, extras no lugar, atualização automática
-
-- Widget expandido: um único conjunto de controles do player (a
-  barra com capa/título/anterior/play/próxima/Clipe/ocultar/
-  encerrar/volume); busca só com campo e botão. Altura da ilha e
-  da janela medida do conteúdo real com margem segura — nada
-  cortado nem sobreposto em compacto/expandido, com/sem clipe e
-  player oculto, em qualquer DPI.
-- Extras auditados e no lugar certo: painel dentro do fluxo do
-  expandido (altura acompanha), clique direito com ações rápidas,
-  arrastar arquivo/imagem/PDF/link/texto para qualquer ponto da
-  ilha, segurar o mascote para falar, clipboard real com resumo,
-  captura de área que pergunta à Myra, estados honestos. Zero
-  painel de extras no Desktop: só atalho para o widget.
-- Termos completos consultáveis sempre em Configurações >
-  Termos/Privacidade (titularidade, versão/data/aceite/
-  consentimentos, copiar/exportar), no idioma escolhido.
-- Clipe vira o player principal: ao abrir, o vídeo escolhido
-  ocupa a área principal do widget com um único conjunto de
-  controles e o miniplayer some; fechar volta ao miniplayer sem
-  reiniciar.
-- Música só pelo YouTube por hora (decisão do usuário): abas,
-  conectar e fonte predominante Spotify/Deezer saíram da
-  experiência; busca sempre no YouTube, sem conta. Código e
-  dados/tokens existentes ficam dormentes para reativar depois.
-- Identidade visual definitiva: f
+- Sugestões de resposta clicáveis na plataforma e no widget expandido,
+  derivadas da última fala da Myra: opções explícitas, escolha entre
+  alternativas, sim/não, aprovação, erro e próximo passo evidente.
+  Sem pergunta nem próximo passo claro, nenhuma sugestão aparece.
+  Clique envia; resposta incompleta (nome, idade) só preenche o campo.
+- Campo de comentário livre sempre junto às sugestões (plataforma e widget
+  expandido), placeholder PT/EN e envio pelo caminho real. Escrever não
+  esconde os chips: clicar num chip com texto escrito combina sugestão +
+  comentário para rever antes de enviar. Na pergunta pendente do widget o
+  campo livre já existente é reutilizado, sem duplicar.
+  PT/EN, acessível por teclado e leitor de ecrã.
+- Auditoria pré-publicação (evitar versões seguidas): corrigida sintaxe
+  JS quebrada em modal, bloqueio local, fluxo de instalação e
+  boas-vindas (aspas no fallback da logo); versão sincronizada em
+  README/changelog/roadmap/trilha/boas-vindas e testes sem versão
+  hardcoded; callbacks/auth OAuth de música exigem escopo write;
+  release notes e boas-vindas só com a secção da versão atual.

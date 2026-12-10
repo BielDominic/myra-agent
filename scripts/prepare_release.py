@@ -22,12 +22,20 @@ from tasks.version import VERSION  # noqa: E402
 
 
 def version_mismatches(root: Path = ROOT) -> list[str]:
+    problems = []
     checks = {
         "src-tauri/tauri.conf.json": r'"version"\s*:\s*"([^"]+)"',
         "src-tauri/Cargo.toml": r'(?m)^version\s*=\s*"([^"]+)"',
         "README.md": r"versão \*\*([0-9]+\.[0-9]+\.[0-9]+)\*\*",
+        "docs/WELCOME.md": r"# Boas-vindas à Myra ([0-9]+\.[0-9]+\.[0-9]+)",
+        "docs/WELCOME.en.md": r"# Welcome to Myra ([0-9]+\.[0-9]+\.[0-9]+)",
     }
-    problems = []
+    # README tem 3 menções (badge, estado, versão atual): todas sincronizadas.
+    readme = root / "README.md"
+    if readme.exists():
+        for found in re.findall(r"0\.26\.\d+", readme.read_text(encoding="utf-8")):
+            if found != VERSION:
+                problems.append(f"README.md: menção {found} != {VERSION}")
     # Instaladores derivam a versão de tasks/version.py (fonte única);
     # versão hardcoded neles é dessincronia.
     for rel in ("scripts/build-macos-app.sh",
@@ -53,7 +61,7 @@ def release_notes(root: Path = ROOT) -> str:
     if start < 0:
         return f"# Myra {VERSION}\n"
     rest = text[start + len("## [Unreleased]"):]
-    nxt = rest.find("\n## [")
+    nxt = rest.find("\n## ")
     body = (rest if nxt < 0 else rest[:nxt]).strip()
     return f"# Myra {VERSION}\n\n{body}\n"
 

@@ -27,8 +27,9 @@ def isolated(tmp_path, monkeypatch):
 
 
 def test_versao_02639():
-    assert 'VERSION = "0.26.40"' in read("tasks/version.py")
-    assert json.loads(read("src-tauri/tauri.conf.json"))["version"] == "0.26.40"
+    from tasks.version import VERSION
+    assert f'VERSION = "{VERSION}"' in read("tasks/version.py")
+    assert json.loads(read("src-tauri/tauri.conf.json"))["version"] == VERSION
 
 
 # ------------------------------------------------------------------- traces
@@ -319,7 +320,8 @@ def test_rotas_lab_via_testclient():
     preset = client.post("/lab/presets/run",
                          json={"preset": "codeact", "code": "print(1)"})
     assert preset.json()["needs_approval"] is True
-    assert client.get("/lab/spec").json()["version"] == "0.26.40"
+    from tasks.version import VERSION
+    assert client.get("/lab/spec").json()["version"] == VERSION
 
 
 def test_lab_escopos_auth():

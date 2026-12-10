@@ -7,6 +7,7 @@
     <link rel="icon" type="image/png" href="assets/favicon.png">
     <link rel="stylesheet" href="fonts-embedded.css">
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="reply-suggestions.css">
 </head>
 <body data-theme="dark" data-compact="off" data-popover="off">
 
@@ -680,6 +681,7 @@
                         <input id="running-answer" type="text" autocomplete="off" placeholder="Sua resposta…" aria-label="Sua resposta">
                         <button type="submit">Responder</button>
                     </form>
+                    <div class="reply-suggestions" id="running-reply-suggestions" hidden></div>
                     <div class="exec-controls" id="running-controls"></div>
                 </div>
                 <div class="task-timeline" id="task-timeline" aria-label="Etapas recentes"></div>
@@ -702,6 +704,7 @@
             <div class="content result-content">
                 <div class="result-eyebrow">Resposta da Myra</div>
                 <div class="result-text" id="result-text">(sem resultado)</div>
+                <div class="reply-suggestions" id="widget-reply-suggestions" hidden></div>
                 <div class="quick-actions">
                     <button class="qa" onclick="copyResult()" title="Copiar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Copiar</span></button>
                     <button class="qa" onclick="repeatTask()" title="Repetir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Repetir</span></button>
@@ -745,6 +748,7 @@
     <script>window.MYRA_RICH_WIDGET = true;</script>
     <script type="module" src="mascot-orb.js"></script>
     <script src="myra-modal.js"></script><script src="tauri-widget.js"></script>
+    <script src="reply-suggestions.js"></script>
     <script src="main.js"></script>
     <script src="widget-settings-sync.js"></script>
     <script src="features.js"></script>
