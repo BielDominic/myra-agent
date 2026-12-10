@@ -974,16 +974,15 @@ function setupOrbQuickActions() {
     });
     window.addEventListener("myra-orb-quick-actions", (event) => {
         if (event.detail?.via === "dblclick") {
-            if (document.body.dataset.compact === "on") {
-                // Duplo clique no minimizado expande o widget.
-                if (window.myraSetCompact) window.myraSetCompact(false);
-                else { document.body.dataset.compact = "off";
-                    localStorage.setItem("myra-compact", "off"); }
-                setWindowSize(lastState || "idle");
-                return;
-            }
-            document.getElementById("btn-open-settings")?.click();
-            if (window.myraShowPanel) window.myraShowPanel("resumo", false);
+            // Arrastar não vira duplo clique: movimento recente suprime.
+            if (Date.now() - (window.__myraOrbDraggedAt || 0) < 450) return;
+            if (document.getElementById("island")?.classList.contains("settings")) return;
+            // Duplo clique no orb alterna compacto <-> expandido.
+            const expandir = document.body.dataset.compact === "on";
+            if (window.myraSetCompact) window.myraSetCompact(!expandir);
+            else { document.body.dataset.compact = expandir ? "off" : "on";
+                localStorage.setItem("myra-compact", expandir ? "off" : "on"); }
+            setWindowSize(lastState || "idle");
             return;
         }
         const status = window.__ultimoStatus || {};
@@ -1254,6 +1253,7 @@ function initWidgetDrag() {
             const startX = e.clientX, startY = e.clientY;
             const onMove = (move) => {
                 if (Math.hypot(move.clientX - startX, move.clientY - startY) > 6) {
+                    window.__myraOrbDraggedAt = Date.now();
                     cleanup();
                     currentWindow.startDragging().catch((err) =>
                         console.error("[DRAG] Falha ao mover a janela:", err));

@@ -52,3 +52,10 @@ def test_oi_conversa_direta_sem_passos():
     assert 'conversa ? "idle"' in main
     assert "passos.hidden = conversa" in main
     assert "Math.max(224, Math.min(320" in main
+
+
+def test_duplo_clique_orb_alterna_sem_conflitar_arrastar():
+    main = rd("src/main.js")
+    assert "alterna compacto <-> expandido" in main
+    assert "__myraOrbDraggedAt" in main
+    assert "myraSetCompact(!expandir)" in main
