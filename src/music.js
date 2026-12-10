@@ -143,7 +143,12 @@
     document.body.dataset.musicOpen = on ? 'on' : 'off';
     document.body.dataset.musicClip = on && tocandoFonte==='youtube' && frame.src ? 'on':'off';
     const wrap=box.querySelector('.music-clip-wrap');
-    if(wrap) wrap.hidden=!(on&&tocandoFonte==='youtube'&&frame.src);
+    const clipOn=!!(on&&tocandoFonte==='youtube'&&frame.src);
+    if(wrap) wrap.hidden=!clipOn;
+    const btnClipe=box.querySelector('[data-music="assistir"]');
+    if(btnClipe){btnClipe.lastChild.textContent=clipOn?' Fechar clipe':' Clipe';
+      btnClipe.setAttribute('aria-label',clipOn?'Fechar clipe e voltar ao miniplayer':'Assistir clipe');
+      btnClipe.title=clipOn?'Fechar clipe — volta ao miniplayer sem reiniciar':'Assistir clipe';}
     window.dispatchEvent(new CustomEvent('myra-music-open',
       { detail: { open: !!on } }));
   };
@@ -386,6 +391,8 @@
       state.textContent = 'Música encerrada. Busque outra para tocar.';
       return;
     }
+    if (acao === 'assistir' && clipeAberto &&
+        document.body.dataset.musicClip === 'on') { expandir(false); return; }
     if (acao === 'expandir' || acao === 'assistir') {
       // Assistir clipe: expande o vídeo SEM tocar no src do iframe — o
       // mesmo iframe oficial só muda de tamanho, a faixa não reinicia.

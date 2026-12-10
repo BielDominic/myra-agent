@@ -25,20 +25,20 @@
     '<div class="extras-head"><strong>Extras <small id="extras-versao"></small></strong>' +
     '<button type="button" id="extras-fechar" aria-label="Fechar">×</button></div>' +
     '<div class="extras-grid">' +
-    '<button type="button" data-extra="letra">♪ Letra</button>' +
-    '<button type="button" data-extra="captura">▣ Capturar área</button>' +
-    '<button type="button" data-extra="timer">⏱ Timer</button>' +
-    '<button type="button" data-extra="pomodoro">🍅 Foco 25min</button>' +
-    '<button type="button" data-extra="dnd">🔕 Não perturbe</button>' +
-    '<button type="button" data-extra="download">⬇ Download</button>' +
-    '<button type="button" data-extra="borda">◐ Encostar na borda</button>' +
-    '<button type="button" data-extra="atalho">⌨ Atalho global</button>' +
+    '<button type="button" data-extra="letra">Letra da música</button>' +
+    '<button type="button" data-extra="captura">Capturar área</button>' +
+    '<button type="button" data-extra="timer">Timer</button>' +
+    '<button type="button" data-extra="pomodoro">Foco 25 min</button>' +
+    '<button type="button" data-extra="dnd">Não perturbe</button>' +
+    '<button type="button" data-extra="download">Baixar arquivo</button>' +
+    '<button type="button" data-extra="borda">Encostar na borda</button>' +
+    '<button type="button" data-extra="atalho">Atalhos</button>' +
     '</div>' +
     '<p id="extras-status" role="status"></p>' +
     '<div id="extras-progress" hidden><i></i></div>' +
     '<div id="extras-mapa" hidden><i></i></div>' +
     '<pre id="extras-letra" hidden></pre>';
-  island.append(panel);
+  (document.querySelector('.view-idle') || island).append(panel);
   const status = panel.querySelector('#extras-status');
   const abrir = () => {
     panel.hidden = false;
@@ -46,10 +46,10 @@
     document.body.dataset.compact = 'off';
     // Janela cresce junto (compacto 56x56 cortava o painel/menu).
     window.dispatchEvent(new CustomEvent('myra-extras-open'));
-    panel.scrollIntoView({ block: 'nearest' });
+    requestAnimationFrame(() => window.myraSyncWidgetSize?.());
     panel.querySelector('[data-extra]')?.focus();
   };
-  const fechar = () => { panel.hidden = true; };
+  const fechar = () => { panel.hidden = true; requestAnimationFrame(() => window.myraSyncWidgetSize?.()); };
   document.getElementById('btn-extras')?.addEventListener('click', (e) => {
     e.stopPropagation();
     if (panel.hidden) abrir(); else fechar();
@@ -58,25 +58,13 @@
     document.getElementById('btn-back-settings')?.click();
     abrir();
   });
-  panel.querySelector('#extras-fechar').addEventListener('click', () => {
-    panel.hidden = true;
-  });
-  window.myraWidgetExtras = { abrir };
+  panel.querySelector('#extras-fechar').addEventListener('click', fechar);
+  window.myraWidgetExtras = { abrir,
+    acao: (nome) => { abrir();
+      panel.querySelector('[data-extra="' + nome + '"]')?.click(); } };
 
   // Menu direito: item Extras e do menu do main.js (sem corrida).
 
-  // Drop em qualquer ponto da ilha (não só no mascote).
-  island.addEventListener('dragover', (e) => e.preventDefault());
-  island.addEventListener('drop', (e) => {
-    if (e.target.closest('.mascot')) return; // mascote já trata
-    const file = e.dataTransfer?.files?.[0];
-    const text = e.dataTransfer?.getData('text/plain');
-    if (!file && !text) return;
-    e.preventDefault(); abrir();
-    status.textContent = file
-      ? 'Arquivo recebido: ' + file.name + ' — solte no mascote para ler/resumir/guardar.'
-      : 'Texto recebido — solte no mascote para resumir/guardar/executar.';
-  });
 
   let timerId = null, pomodoroId = null;
   const agendar = (minutos, rotulo, fim) => {
@@ -141,28 +129,31 @@
       const novo = !dnd();
       localStorage.setItem('myra-dnd', novo ? 'on' : 'off');
       document.body.dataset.dnd = novo ? 'on' : 'off';
+      e.target.textContent = novo ? 'Não perturbe: ligado' : 'Não perturbe';
+      e.target.setAttribute('aria-pressed', novo ? 'true' : 'false');
       status.textContent = novo
-        ? 'Não perturbe ligado: avisos e sons pausados.'
+        ? 'Não perturbe ligado: mascote dormindo, avisos e sons pausados.'
         : 'Não perturbe desligado.';
     } else if (acao === 'timer') {
       const resp = await window.myraPrompt?.('Timer em minutos (ex.: 10)');
       const min = parseFloat(String(resp || '').replace(',', '.'));
-      if (min > 0) agendar(min, '⏱ Timer', () => avisar('⏱ Timer terminou!'));
+      if (min > 0) agendar(min, 'Timer', () => avisar('Timer terminou!'));
     } else if (acao === 'pomodoro') {
-      agendar(25, '🍅 Foco', () => {
-        avisar('🍅 Foco concluído! Pausa de 5 minutos.');
-        agendar(5, '☕ Pausa', () => avisar('☕ Pausa terminou. Bora focar?'));
+      agendar(25, 'Foco', () => {
+        avisar('Foco concluído! Pausa de 5 minutos.');
+        agendar(5, 'Pausa', () => avisar('Pausa terminou. Bora focar?'));
       });
     } else if (acao === 'letra') {
       const titulo = document.querySelector('.music-track-title')?.textContent || '';
       const artista = document.querySelector('.music-track-artist')?.textContent || '';
+      if (!titulo.trim()) { status.textContent = 'Toque uma música primeiro; a letra aparece aqui.'; return; }
       status.textContent = 'Buscando a letra…';
       const r = await api('/widget/lyrics?titulo=' + encodeURIComponent(titulo) +
         '&artista=' + encodeURIComponent(artista.split('·')[0].trim()));
       const pre = panel.querySelector('#extras-letra');
       if (r.status === 'ok') {
         pre.hidden = false; pre.textContent = r.letra;
-        status.textContent = '♪ ' + r.titulo + ' — ' + r.artista;
+        status.textContent = r.titulo + ' — ' + r.artista;
       } else status.textContent = r.result || 'Letra não encontrada.';
     } else if (acao === 'captura') {
       const mapa = panel.querySelector('#extras-mapa');
@@ -202,6 +193,11 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(area) });
         status.textContent = resp.result || 'Captura feita.';
+        if (resp.status === 'ok' && window.myraRunObjective) {
+          status.textContent = 'Área capturada. Perguntando à Myra o que há nela…';
+          window.myraRunObjective('Olhe a captura de área que acabei de fazer (' +
+            (resp.path || '') + ') e me diga o que há nela e se há algum erro para corrigir.');
+        }
       };
     } else if (acao === 'download') {
       const url = await window.myraPrompt?.('Link direto do arquivo para baixar');
@@ -216,10 +212,10 @@
         const s = await api('/widget/download/' + r.job.id);
         const job = s.job || {};
         bar.querySelector('i').style.width = (job.progresso || 0) + '%';
-        status.textContent = '⬇ ' + job.nome + ' — ' + (job.progresso || 0) + '%';
+        status.textContent = job.nome + ' — ' + (job.progresso || 0) + '%';
         if (job.estado === 'concluido') {
           clearInterval(poll);
-          status.textContent = '⬇ Download concluído: ' + job.caminho;
+          status.textContent = 'Baixar arquivo concluído: ' + job.caminho;
         } else if (job.estado === 'falhou') {
           clearInterval(poll);
           status.textContent = 'Download falhou: ' + job.erro;
@@ -228,8 +224,9 @@
     } else if (acao === 'borda') {
       encostarBorda();
     } else if (acao === 'atalho') {
-      status.textContent = 'Atalho global: Ctrl+Shift+M alterna compacto/expandido; ' +
-        'Ctrl+Shift+Espaço abre a pergunta rápida (app instalado).';
+      status.textContent = 'Ctrl+Shift+M alterna compacto/expandido. ' +
+        'Ctrl+Shift+Espaço abre a pergunta rápida de qualquer app (app instalado).';
+      document.getElementById('quick-ask-input')?.focus();
     }
   });
   if (dnd()) document.body.dataset.dnd = 'on';

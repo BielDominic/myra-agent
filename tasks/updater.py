@@ -29,7 +29,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from tasks.user_data import data_dir
+from tasks.user_data import data_dir, load_settings, save_settings
 from tasks.version import DEFAULT_UPDATE_BRANCH, DEFAULT_UPDATE_REPO, VERSION
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -88,6 +88,7 @@ def status() -> dict:
         "latest": state.get("latest"),
         "update_available": bool(state.get("update_available")),
         "restart_required": bool(state.get("restart_required")),
+        "auto_update": bool(load_settings().get("auto_update", False)),
         "config_hint": ("Configure MYRA_UPDATE_REPO (dono/repo), MYRA_UPDATE_BRANCH e "
                         "MYRA_UPDATE_CHANNEL=auto|release|branch no ambiente."),
     }
@@ -552,3 +553,13 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
                                     + (f" Alterações locais preservadas no stash "
                                        f"{info['preserved_local_changes']['stash']}."
                                        if info.get("preserved_local_changes") else ""))})
+
+
+def set_auto_update(enabled: bool) -> dict:
+    """Atualização automática (toggle do usuário, persistido local).
+
+    Ligado: a interface verifica, baixa e aplica sozinha (preservando
+    dados/configurações/alterações locais, com rollback) e reinicia.
+    Desligado: só avisa que há versão nova."""
+    save_settings({"auto_update": bool(enabled)})
+    return status()

@@ -208,7 +208,7 @@ fn resize_window(window: tauri::Window, width: u32, height: u32) -> Result<(), S
 #[tauri::command]
 fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
     let (width, height) = match size.as_str() {
-        "idle" => (320.0, 144.0),
+        "idle" => (380.0, 196.0),
         "pill" => (252.0, 44.0),
         "running" | "done" | "error" => (340.0, 340.0),
         "compact" => (56.0, 56.0),
