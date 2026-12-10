@@ -1532,3 +1532,13 @@ body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-compact-
 body[data-conversa="on"] .view-done .meta,body[data-conversa="on"] .view-error .meta{display:none!important}
 body[data-conversa="on"] .view-done .result-text{max-height:none;overflow:visible}
 .island.done #gpu-badge,.island.error #gpu-badge{display:none!important}
+
+/* Título/artista longos: marquee suave em loop, pausa no hover */
+.music-track-title,.music-track-artist{overflow:hidden;white-space:nowrap;max-width:100%}
+.marquee-inner{display:inline-block;white-space:nowrap;will-change:transform}
+.marquee .marquee-inner{animation:myra-marquee var(--marquee-duracao,10s) linear infinite}
+.music-track-label:hover .marquee-inner{animation-play-state:paused}
+@keyframes myra-marquee{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){
+  .marquee .marquee-inner{animation:none}
+}

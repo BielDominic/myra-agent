@@ -69,3 +69,11 @@ def test_remover_plugin_modal_progresso_dados():
     assert "myra-modal-check" in modal
     assert "def uninstall(name, apagar_dados=False)" in lib
     assert "dados_mantidos" in lib
+
+
+def test_marquee_titulo_artista_longos():
+    js, css = rd("src/music.js"), rd("src/style.css")
+    assert "pintarTextoMarquee" in js and "--marquee-duracao" in js
+    assert "@keyframes myra-marquee" in css
+    assert ".music-track-label:hover .marquee-inner{animation-play-state:paused}" in css
+    assert "prefers-reduced-motion: reduce" in css

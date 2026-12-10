@@ -36,12 +36,31 @@
   if (capaCompacta) capaCompacta.addEventListener('error', () => {
     capaCompacta.removeAttribute('src'); capaCompacta.hidden = true;
   });
+  const pintarTextoMarquee = (el, texto) => {
+    if (!el) return;
+    el.classList.remove('marquee');
+    el.replaceChildren();
+    const span = document.createElement('span');
+    span.className = 'marquee-inner';
+    span.textContent = texto || '';
+    el.append(span);
+    requestAnimationFrame(() => {
+      // Só rola se não couber: loop suave com cópia, pausa no hover
+      // e desligado com reduced motion (CSS).
+      if (span.scrollWidth > el.clientWidth + 4 && texto) {
+        span.textContent = texto + '   •   ' + texto + '   •   ';
+        el.style.setProperty('--marquee-duracao',
+          Math.max(6, span.scrollWidth / 2 / 32) + 's');
+        el.classList.add('marquee');
+      }
+    });
+  };
   const pintarFaixa = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
     document.body.dataset.musicTrack = tem ? 'on' : 'off';
-    if (tituloFaixa) tituloFaixa.textContent = tem ? (faixaAtual.titulo || 'Música') : '';
-    if (artistaFaixa) artistaFaixa.textContent = tem
-      ? [faixaAtual.artista, ROTULO[tocandoFonte] || tocandoFonte].filter(Boolean).join(' · ') : '';
+    pintarTextoMarquee(tituloFaixa, tem ? (faixaAtual.titulo || 'Música') : '');
+    pintarTextoMarquee(artistaFaixa, tem
+      ? [faixaAtual.artista, ROTULO[tocandoFonte] || tocandoFonte].filter(Boolean).join(' · ') : '');
     if (rotuloFaixa) rotuloFaixa.title = tem
       ? ((faixaAtual.titulo || 'Música') + (faixaAtual.artista ? ' — ' + faixaAtual.artista : '')) : 'Abrir player';
     if (capaCompacta) {
