@@ -32,20 +32,22 @@ window.addEventListener("myra-music-playing", () => setWindowSize(lastState || "
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [320, 144], compact: [84, 44], "compact-playing": [152, 44],
+    idle: [320, 144], compact: [84, 44], "compact-playing": [308, 44],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
+    done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
     music: [320, 480],
 };
 let __ultimoResizePedido = "";
 async function pedirResizeJanela(size) {
-    const alvo = WIDGET_WINDOW_SIZES[size];
+    const alvo = (size === "done" || size === "error")
+        ? [340, alturaResposta()] : WIDGET_WINDOW_SIZES[size];
     if (!alvo) return;
     if (window.innerWidth === alvo[0] && window.innerHeight === alvo[1]) return;
     if (__ultimoResizePedido === size) return;
     __ultimoResizePedido = size;
     try {
-        if (size === "settings" || size === "music")
+        if (size === "settings" || size === "music" || size === "done" || size === "error")
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
         else await invoke('set_widget_size', { size });
     } catch (e) { console.error("[RESIZE]", e); }
@@ -62,16 +64,27 @@ async function pedirResizeJanela(size) {
         }, 450);
     }
 }
+function alturaResposta() {
+    // Página de resposta sem vazio: altura pelo texto (clamp 210-340;
+    // texto longo rola dentro do balão).
+    const el = document.getElementById("result-text")?.offsetParent
+        ? document.getElementById("result-text")
+        : document.getElementById("error-text");
+    const texto = (el?.textContent || "").trim();
+    const linhas = Math.max(1, Math.ceil(texto.length / 36)
+        + (texto.match(/\n/g) || []).length);
+    return Math.max(210, Math.min(340, 196 + linhas * 22));
+}
 function tamanhoJanelaAtual() {
     const island = document.getElementById("island");
     const compact = document.body.dataset.compact === "on";
     if (island?.classList.contains("settings")) return "settings";
     if (island?.classList.contains("running"))
         return document.body.dataset.runningMode === "pill" ? "pill" : "running";
-    if (island?.classList.contains("done") || island?.classList.contains("error"))
-        return "running";
+    if (island?.classList.contains("done")) return "done";
+    if (island?.classList.contains("error")) return "error";
     if (compact)
-        return document.body.dataset.musicPlaying === "on" ? "compact-playing" : "compact";
+        return (document.body.dataset.musicPlaying === "on" || document.body.dataset.musicTrack === "on") ? "compact-playing" : "compact";
     return document.body.dataset.musicOpen === "on" ? "music" : "idle";
 }
 function sincronizarJanelaComIlha() { pedirResizeJanela(tamanhoJanelaAtual()); }
@@ -81,6 +94,7 @@ async function setWindowSize(state) {
     if (state === "idle") size = tamanhoJanelaAtual();
     else if (state === "settings") size = "settings";
     else if (state === "running" && document.body.dataset.runningMode === "pill") size = "pill";
+    else if (state === "done" || state === "error") size = state;
     else size = "running";
     await pedirResizeJanela(size);
 }
@@ -102,7 +116,7 @@ document.addEventListener("visibilitychange", () => {
             .observe(island, { attributes: true, attributeFilter: ["class"] });
         new MutationObserver(sincronizarJanelaComIlha)
             .observe(document.body, { attributes: true,
-                attributeFilter: ["data-compact", "data-music-playing",
+                attributeFilter: ["data-compact", "data-music-playing", "data-music-track",
                                   "data-music-open", "data-running-mode"] });
     };
     if (document.getElementById("island")) ligar();
@@ -184,7 +198,12 @@ async function closeWidget() {
 }
 
 async function resetWidget() {
+    // OK/Entendido só volta ao compacto (mascote+engrenagem); nunca
+    // fecha/oculta o widget — isso é só o toggle da plataforma.
     await closeWidget();
+    document.body.dataset.compact = "on";
+    localStorage.setItem("myra-compact", "on");
+    switchView("idle");
 }
 
 async function cancelTask() {
@@ -590,7 +609,7 @@ async function runMyraObjective(objective) {
         if (!response.ok || data.status === "erro") throw new Error(data.result || ("HTTP " + response.status));
     } catch (err) {
         console.error("[RUN OBJECTIVE]", err);
-        alert("Não consegui iniciar a tarefa. Verifique se o backend da MYRA está ativo.");
+        myraAlert("Não consegui iniciar a tarefa. Verifique se o backend da MYRA está ativo.");
     }
 }
 
@@ -646,8 +665,8 @@ function setupLocalTaskTools() {
         historyToggle.setAttribute("aria-expanded", String(open));
         if (open) renderTaskHistory();
     });
-    document.getElementById("btn-history-clear")?.addEventListener("click", () => {
-        if (!confirm("Apagar todo o histórico local de tarefas? Esta ação não pode ser desfeita.")) return;
+    document.getElementById("btn-history-clear")?.addEventListener("click", async () => {
+        if (!await myraConfirm("Apagar todo o histórico local de tarefas? Esta ação não pode ser desfeita.")) return;
         localStorage.removeItem(MYRA_HISTORY_KEY);
         renderTaskHistory();
     });
@@ -671,7 +690,7 @@ document.addEventListener('click', (e) => {
     }
 });
 
-btnClose?.addEventListener('click', () => appWin.close());
+// Sem X no widget: só o toggle da plataforma oculta/ativa.
 
 const opacityEl = document.getElementById('opacity');
 const islandEl = document.getElementById('island');
@@ -905,8 +924,6 @@ function setupAvatarSettings() {
             else revert(false);
         }).observe(island, { attributes: true, attributeFilter: ["class"] });
     }
-    document.getElementById("btn-close-widget")?.addEventListener("click",
-        () => revert(false));
     window.myraMascotSettings = {
         getSaved: () => ({ ...saved }), getDraft: () => ({ ...draft }),
         isDirty, save, revert: () => revert(true), reload: loadFromBackend,
@@ -1049,7 +1066,7 @@ async function copyError() {
 async function retryFailedTask() {
     const objective = String(window.__ultimoObjetivo || window.__ultimoStatus?.objetivo || "").trim();
     if (!objective) {
-        alert("N\u00e3o foi poss\u00edvel recuperar o objetivo original desta tarefa.");
+        myraAlert("N\u00e3o foi poss\u00edvel recuperar o objetivo original desta tarefa.");
         return;
     }
     await runMyraObjective(objective);

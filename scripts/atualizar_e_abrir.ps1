@@ -97,6 +97,9 @@ if (-not $SemWidget) {
         if (-not (Get-Command cargo -ErrorAction SilentlyContinue)) {
             Falha "cargo (Rust) nao encontrado e o widget precisa recompilar para mostrar a interface nova. Instale em https://rustup.rs e rode de novo. Sem isso, abrir o .exe antigo mostraria a interface VELHA."
         }
+        # Icone oficial M prateado/preto em todos os tamanhos, gerado
+        # localmente (binarios nao publicam pelo conector).
+        python "$root\scripts\gerar_icones.py"
         Push-Location "$root\src-tauri"
         try {
             cargo build

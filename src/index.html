@@ -77,6 +77,13 @@
                         </div>
                     </details>
                 </div>
+                <div class="music-compact-bar">
+                    <button type="button" class="music-track-label" data-music="expandir" title="Abrir player"></button>
+                    <button type="button" data-music="anterior" aria-label="Anterior">&#9198;</button>
+                    <button type="button" data-music="pause" aria-label="Pausar ou tocar">&#10073;&#10073;</button>
+                    <button type="button" data-music="proxima" aria-label="Próxima">&#9197;</button>
+                    <input type="range" class="music-volume" min="0" max="100" value="50" aria-label="Volume">
+                </div>
                 <p class="music-state" role="status">Música: verificando serviços…</p>
             </section>
         </div>
@@ -89,7 +96,6 @@
                     <span class="label brand"><img class="brand-logo" src="assets/myra-logo.svg" alt="MYRA">Prefer&ecirc;ncias</span>
                     <span class="settings-subtitle" id="settings-subtitle">Só o widget: mascote, tamanho e sons</span>
                 </div>
-                <button class="btn-close" id="btn-close-widget" title="Fechar widget" aria-label="Fechar">&#10005;</button>
             </div>
             <nav class="settings-scope-nav" role="tablist" aria-label="Configurações do widget ou da plataforma">
                 <button type="button" class="settings-scope active" role="tab" data-settings-scope="widget" aria-selected="true">Widget</button>
@@ -116,7 +122,6 @@
                         <div class="set-divider"></div>
                         <div class="set-control-row">
                             <div class="set-copy"><span class="set-name">Widget</span><span class="set-description">Ocultar sem fechar o backend; reabra pelo script de início</span></div>
-                            <button class="set-btn set-btn-small" id="btn-widget-hide">Ocultar widget</button>
                         </div>
                         <div class="set-divider"></div>
                         <div class="avatar-preview-row"><myra-orb class="avatar-settings-preview" data-state="idle" data-variant="open-mascot"></myra-orb><span>Pré-visualização ao vivo</span></div>
@@ -638,7 +643,6 @@
                 <span class="pill-timer" id="pill-timer"></span>
                 <button class="btn-toggle-mode" id="btn-toggle-running-mode" title="Alternar modo" aria-label="Alternar modo da tarefa">&#9660;</button>
                 <button class="btn-cancel-pill" id="btn-cancel-pill" title="Cancelar task" aria-label="Cancelar tarefa">&#10005;</button>
-                <button class="btn-close" onclick="closeWidget()" title="Fechar" aria-label="Fechar">&times;</button>
             </div>
             <div class="content">
                 <div class="state-row">
@@ -669,46 +673,42 @@
 
         <!-- VIEW: done -->
         <div class="view view-done">
-            <div class="header" data-tauri-drag-region>
+            <div class="header result-header" data-tauri-drag-region>
+                <img class="brand-logo" src="assets/myra-logo.svg" alt="MYRA">
                 <div class="mascot done" id="mascot-done"><myra-orb data-state="success" data-variant="open-mascot"></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
-                <button class="btn-close" onclick="closeWidget()" title="Fechar" aria-label="Fechar">&times;</button>
+                <span class="result-state-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Concluído</span></span>
             </div>
-            <div class="content">
-                <div class="state-row">
-                    <span class="state-icon">&#9989;</span>
-                    <span class="state-text">Concluido</span>
-                </div>
+            <div class="content result-content">
+                <div class="result-eyebrow">Resposta da Myra</div>
                 <div class="result-text" id="result-text">(sem resultado)</div>
                 <div class="quick-actions">
-                    <button class="qa" onclick="copyResult()" title="Copiar">&#128203; Copiar</button>
-                    <button class="qa" onclick="repeatTask()" title="Repetir">&#128257; Repetir</button>
+                    <button class="qa" onclick="copyResult()" title="Copiar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Copiar</span></button>
+                    <button class="qa" onclick="repeatTask()" title="Repetir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Repetir</span></button>
                 </div>
             </div>
-            <div class="footer">
-                <button class="btn btn-ok" onclick="resetWidget()">OK</button>
+            <div class="footer result-footer">
+                <button class="btn btn-ok" onclick="resetWidget()">Entendido</button>
             </div>
         </div>
 
         <!-- VIEW: error -->
         <div class="view view-error">
-            <div class="header" data-tauri-drag-region>
+            <div class="header result-header" data-tauri-drag-region>
+                <img class="brand-logo" src="assets/myra-logo.svg" alt="MYRA">
                 <div class="mascot error" id="mascot-error"><myra-orb data-state="error" data-variant="open-mascot"></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
-                <button class="btn-close" onclick="closeWidget()" title="Fechar" aria-label="Fechar">&times;</button>
+                <span class="result-state-pill is-error"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v9m0 5.5v.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Erro</span></span>
             </div>
-            <div class="content">
-                <div class="state-row">
-                    <span class="state-icon">&#9888;&#65039;</span>
-                    <span class="state-text">Erro</span>
-                </div>
+            <div class="content result-content">
+                <div class="result-eyebrow">Resposta da Myra</div>
                 <div class="result-text error-text" id="error-text">(sem mensagem)</div>
                 <div class="quick-actions error-actions">
-                    <button class="qa" id="btn-copy-error" onclick="copyError()" title="Copiar detalhes do erro">Copiar erro</button>
-                    <button class="qa" id="btn-retry-error" onclick="retryFailedTask()" title="Tentar novamente">Tentar novamente</button>
+                    <button class="qa" id="btn-copy-error" onclick="copyError()" title="Copiar detalhes do erro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Copiar erro</span></button>
+                    <button class="qa" id="btn-retry-error" onclick="retryFailedTask()" title="Tentar novamente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tentar novamente</span></button>
                 </div>
             </div>
-            <div class="footer">
+            <div class="footer result-footer">
                 <button class="btn btn-ok" onclick="resetWidget()">Fechar</button>
             </div>
         </div>
@@ -725,7 +725,7 @@
 
     <script>window.MYRA_RICH_WIDGET = true;</script>
     <script type="module" src="mascot-orb.js"></script>
-    <script src="tauri-widget.js"></script>
+    <script src="myra-modal.js"></script><script src="tauri-widget.js"></script>
     <script src="main.js"></script>
     <script src="features.js"></script>
     <script src="features-vida.js"></script>

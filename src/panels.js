@@ -553,8 +553,8 @@
                     return msg;
                 });
         });
-        $("btn-planner-cancel")?.addEventListener("click", (e) => {
-            if (!confirm(PL(
+        $("btn-planner-cancel")?.addEventListener("click", async (e) => {
+            if (!await myraConfirm(PL(
                 "Cancelar este plano? Para no próximo ponto seguro, os passos não verificados ficam cancelados e é terminal — só um plano novo substitui.",
                 "Cancel this plan? It stops at the next safe point, unverified steps are cancelled and it is terminal — only a new plan replaces it."))) return;
             void run("objetivos", e.currentTarget,
@@ -576,8 +576,8 @@
                     return msg;
                 });
         });
-        $("btn-planner-interrupt")?.addEventListener("click", (e) => {
-            if (!confirm(PL(
+        $("btn-planner-interrupt")?.addEventListener("click", async (e) => {
+            if (!await myraConfirm(PL(
                 "Interromper no próximo ponto seguro? O checkpoint fica salvo para retomar depois.",
                 "Interrupt at the next safe point? The checkpoint stays saved to resume later."))) return;
             void run("objetivos", e.currentTarget,
@@ -736,8 +736,8 @@
                         return routine.enabled ? "Rotina pausada." : "Rotina ativada.";
                     })));
                 item.append(actionBtn("Excluir", "Excluir rotina " + routine.title,
-                    (e) => {
-                        if (!confirm("Excluir a rotina agendada “" + routine.title + "”?")) return;
+                    async (e) => {
+                        if (!await myraConfirm("Excluir a rotina agendada “" + routine.title + "”?")) return;
                         void run("rotinas", e.currentTarget, "Excluindo…", async () => {
                             await post("/routines/" + routine.id + "/delete", {});
                             await loadRoutines();
@@ -817,8 +817,8 @@
                 row.append(main);
                 if (index === 0) {
                     row.append(actionBtn("Desfazer", "Desfazer a última operação",
-                        (e) => {
-                            if (!confirm("Desfazer a última operação (" + detail + ")?")) return;
+                        async (e) => {
+                            if (!await myraConfirm("Desfazer a última operação (" + detail + ")?")) return;
                             void run("desfazer", e.currentTarget, "Desfazendo…", async () => {
                                 const result = await post("/undo", {});
                                 await loadUndo(null);
@@ -1094,8 +1094,8 @@
                     actions.append(actionBtn(
                         plugin.installed ? "Ativar e testar" : "Instalar com um clique",
                         "Instalar " + plugin.title + " (a Myra baixa, configura e testa)",
-                        (e) => {
-                            if (!confirm("Instalar “" + plugin.title +
+                        async (e) => {
+                            if (!await myraConfirm("Instalar “" + plugin.title +
                                 "” concedendo as permissões: " +
                                 plugin.scopes.join(", ") +
                                 "? A Myra baixa e configura o que faltar.")) return;
@@ -1114,8 +1114,8 @@
                         }));
                 }
                 if (plugin.installed) {
-                    actions.append(actionBtn("Rollback", "Voltar à versão anterior de " + plugin.title, (e) => {
-                        if (!confirm("Fazer rollback de “" + plugin.title + "” para a versão anterior importada?")) return;
+                    actions.append(actionBtn("Rollback", "Voltar à versão anterior de " + plugin.title, async (e) => {
+                        if (!await myraConfirm("Fazer rollback de “" + plugin.title + "” para a versão anterior importada?")) return;
                         void run("biblioteca", e.currentTarget, "Fazendo rollback…", async () => {
                             const result = await post(
                                 "/plugins/" + encodeURIComponent(plugin.name) + "/rollback", {});
@@ -1123,8 +1123,8 @@
                             return result.result || "Rollback concluído.";
                         });
                     }));
-                    actions.append(actionBtn("Desinstalar", "Desinstalar " + plugin.title, (e) => {
-                        if (!confirm("Desinstalar “" + plugin.title + "”?")) return;
+                    actions.append(actionBtn("Desinstalar", "Desinstalar " + plugin.title, async (e) => {
+                        if (!await myraConfirm("Desinstalar “" + plugin.title + "”?")) return;
                         void run("biblioteca", e.currentTarget, "Desinstalando…", async () => {
                             await post("/plugins/" + encodeURIComponent(plugin.name) + "/uninstall", {});
                             await loadLibrary();
@@ -1210,8 +1210,8 @@
             return "Conexão ok com @" + d.bot_username + (d.pareado ? " (pareado)." : " (ainda sem pareamento).");
         });
     });
-    $("btn-telegram-revoke")?.addEventListener("click", (e) => {
-        if (!confirm("Revogar o bot neste computador? O token e o pareamento serão apagados.")) return;
+    $("btn-telegram-revoke")?.addEventListener("click", async (e) => {
+        if (!await myraConfirm("Revogar o bot neste computador? O token e o pareamento serão apagados.")) return;
         void run("conectores", e.currentTarget, "Revogando…", async () => {
             const d = await post("/telegram/setup/revoke", {});
             $("telegram-pair-result").hidden = true;
@@ -1479,11 +1479,11 @@
                 setStatus("backup", "Erro: não consegui ler o arquivo.", "error");
             }
         });
-        $("btn-backup-import")?.addEventListener("click", (e) => {
+        $("btn-backup-import")?.addEventListener("click", async (e) => {
             let backup;
             try { backup = backupJson(); }
             catch (err) { setStatus("backup", "Erro: " + err.message, "error"); return; }
-            if (!confirm("Importar este backup? Rotinas, notificações e plugins dele serão adicionados.")) return;
+            if (!await myraConfirm("Importar este backup? Rotinas, notificações e plugins dele serão adicionados.")) return;
             void run("backup", e.currentTarget, "Importando backup…", async () => {
                 const data = await post("/backup/import", { backup });
                 const imported = data.imported || {};
@@ -1580,11 +1580,11 @@
             libraryTimer = setTimeout(() => void loadLibrary(), 300);
         });
         $("library-category")?.addEventListener("change", () => void loadLibrary());
-        $("btn-plugin-import")?.addEventListener("click", (e) => {
+        $("btn-plugin-import")?.addEventListener("click", async (e) => {
             const path = $("plugin-import-path").value.trim();
             if (!path) { setStatus("biblioteca", "Informe o caminho da pasta ou do .zip do plugin.", "error"); return; }
             const scopes = [...document.querySelectorAll(".plugin-scope:checked")].map((c) => c.value);
-            if (!confirm("Importar o plugin de “" + path + "” concedendo os escopos: " +
+            if (!await myraConfirm("Importar o plugin de “" + path + "” concedendo os escopos: " +
                 (scopes.join(", ") || "nenhum") + "? O código não será executado na importação.")) return;
             void run("biblioteca", e.currentTarget, "Importando plugin (sem executar código)…", async () => {
                 const data = await post("/plugins/import", { path, granted_scopes: scopes });
@@ -1634,10 +1634,10 @@
                     : "Nenhum modelo baixado no Ollama ainda.");
                 return (data.models || []).length + " modelo(s) local(is).";
             }));
-        $("btn-ollama-pull")?.addEventListener("click", (e) => {
+        $("btn-ollama-pull")?.addEventListener("click", async (e) => {
             const model = $("ollama-model").value.trim();
             if (!model) { setStatus("conectores", "Informe o nome do modelo para baixar.", "error"); return; }
-            if (!confirm("Baixar o modelo gratuito “" + model + "” pelo Ollama? Pode levar minutos e ocupar GBs.")) return;
+            if (!await myraConfirm("Baixar o modelo gratuito “" + model + "” pelo Ollama? Pode levar minutos e ocupar GBs.")) return;
             void run("conectores", e.currentTarget,
                 "Baixando " + model + "… pode levar minutos; não feche o widget.", async () => {
                     const data = await post("/ollama/pull", { model });

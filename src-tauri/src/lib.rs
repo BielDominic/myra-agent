@@ -89,6 +89,17 @@ fn stop_managed_backend() {
         if let Some(mut child)=slot.take() { let _=child.kill(); let _=child.wait(); }
     }
 }
+#[tauri::command]
+fn restart_app(app: tauri::AppHandle) {
+    // Reinicia o MESMO executavel instalado apos atualizar: sem
+    // duplicar o app e preservando dados/configuracoes.
+    if let Ok(exe) = std::env::current_exe() {
+        let mut cmd = std::process::Command::new(exe);
+        hide_console(&mut cmd);
+        let _ = cmd.spawn();
+    }
+    shutdown_app(&app);
+}
 fn shutdown_app(app:&tauri::AppHandle){
     if SHUTTING_DOWN.swap(true,Ordering::SeqCst){return;}
     for label in ["main","overlay","desktop"] {
@@ -487,24 +498,21 @@ pub fn run() {
                         // Fechar a interface (X) fecha o widget junto e sai
                         // por completo: sem widget órfão nem processo invisível.
                         "desktop" => { api.prevent_close(); shutdown_app(window.app_handle()); }
-                        "main" => {
-                            api.prevent_close();
-                            WIDGET_USER_HIDDEN.store(true, Ordering::SeqCst);
-                            let _ = window.hide();
-                        }
+                        // Widget NUNCA fecha sozinho: X/Alt+F4/foco/timeout
+                        // não ocultam. Só o toggle da plataforma
+                        // (set_widget_visible) oculta/ativa o widget.
+                        "main" => { api.prevent_close(); }
                         _ => {}
                     }
                 }
                 tauri::WindowEvent::Resized(_) if window.label() == "desktop" => {
-                    // Minimizar recolhe o widget; restaurar traz de volta
-                    // conforme autostart/toggle do usuário.
+                    // Minimizar a plataforma NÃO esconde o widget (música
+                    // e mascote continuam); restaurar reafirma a
+                    // visibilidade do toggle/autostart.
                     let minimized = window.is_minimized().unwrap_or(false);
-                    if minimized != DESKTOP_MINIMIZED.swap(minimized, Ordering::SeqCst) {
-                        if minimized {
-                            if let Some(w)=window.app_handle().get_webview_window("main"){let _=w.hide();}
-                        } else if !SHUTTING_DOWN.load(Ordering::SeqCst) {
-                            apply_widget_visibility(window.app_handle());
-                        }
+                    if minimized != DESKTOP_MINIMIZED.swap(minimized, Ordering::SeqCst)
+                        && !minimized && !SHUTTING_DOWN.load(Ordering::SeqCst) {
+                        apply_widget_visibility(window.app_handle());
                     }
                 }
                 _ => {}
@@ -526,7 +534,8 @@ pub fn run() {
             get_mouse_pos,
             set_ignore_cursor_events,
             set_overlay_visible,
-            get_local_token
+            get_local_token,
+            restart_app
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

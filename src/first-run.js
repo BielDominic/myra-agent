@@ -121,7 +121,7 @@
     finally { btn.disabled = false; }
   }
   async function applyUpdate() {
-    if (!window.confirm(L("Baixar e aplicar a atualização agora? Seus dados, configurações e chaves são preservados; se falhar, a Myra faz rollback.",
+    if (!await myraConfirm(L("Baixar e aplicar a atualização agora? Seus dados, configurações e chaves são preservados; se falhar, a Myra faz rollback.",
                           "Download and apply the update now? Your data, settings and keys are preserved; if it fails, Myra rolls back."))) return;
     var btn = $("btn-update-apply"); btn.disabled = true;
     setStatus("status-update", "loading", L("Aplicando atualização…", "Applying update…"));
@@ -144,7 +144,7 @@
     } catch (error) { setStatus("status-data", "error", L("Erro: ", "Error: ") + error.message); }
   }
   async function resetData() {
-    if (!window.confirm(L("Apagar sua memória, histórico e configurações locais? O código e as chaves do ambiente não são apagados. Isso não pode ser desfeito.",
+    if (!await myraConfirm(L("Apagar sua memória, histórico e configurações locais? O código e as chaves do ambiente não são apagados. Isso não pode ser desfeito.",
                           "Erase your local memory, history and settings? Code and environment keys are not erased. This cannot be undone."))) return;
     setStatus("status-data", "loading", L("Apagando…", "Erasing…"));
     try {

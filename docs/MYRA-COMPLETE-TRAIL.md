@@ -559,3 +559,10 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
 - [x] 0.26.17 pílula vazia/cortada: ilha opaca ancorada, view ativa
   absoluta, tema desconhecido/opacidade/zoom/resize corrigidos,
   compacto mascote+engrenagem visíveis. Validação Windows pendente.
+
+- [x] 0.26.18 página de resposta do widget premium, altura pelo
+  conteúdo, PT/EN claro/escuro. Validação Windows pendente.
+
+- [x] 0.26.19 widget só pelo toggle, miniplayer compacto completo,
+  modal Myra sem nativos, modelos locais automáticos, ícone oficial
+  gerado localmente. Validação Windows pendente.

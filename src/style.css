@@ -1386,3 +1386,64 @@ body[data-theme="light"] .island{background-color:#fafafa!important}
 body[data-compact="on"] .view-idle{align-items:center!important;justify-content:center!important}
 body[data-compact="on"] .view-idle .mascot{display:flex!important;visibility:visible!important;opacity:1!important}
 body[data-compact="on"] .view-idle #btn-open-settings{display:flex!important;visibility:visible!important;opacity:1!important}
+
+/* ---------- Página de resposta (done/error) premium ----------
+   Altura pelo conteúdo (main.js), sem janela grande vazia: estado no
+   topo, resposta como superfície, ações discretas e confirmação
+   primária. Só esta página; mascote/compacto intocados. */
+.island.done,.island.error{border-radius:24px}
+.view-done,.view-error{background:var(--bg-island)}
+.result-header{gap:8px;padding:12px 14px 10px;border-bottom:1px solid var(--border-accent-soft)}
+.result-header .brand-logo{width:26px;height:26px;border-radius:8px}
+.result-header .mascot{width:30px!important;height:30px!important;min-width:30px!important;min-height:30px!important;max-width:30px!important;max-height:30px!important;flex-basis:30px!important}
+.result-header .label{flex:1}
+.result-state-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--ui-accent);color:var(--ui-on-accent);font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.result-state-pill svg{width:12px;height:12px}
+.result-state-pill.is-error{background:transparent;color:var(--text-main);border:1px dashed var(--border-accent)}
+.result-header .btn-close{width:28px;height:28px;min-width:28px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--text-soft);background:var(--ui-softer);border:1px solid var(--border-accent-soft)}
+.result-header .btn-close svg{width:13px;height:13px}
+.result-header .btn-close:hover{color:var(--text-main);background:var(--ui-strong)}
+.result-content{flex:none;padding:12px 16px 4px;gap:9px;overflow:hidden}
+.result-eyebrow{font-family:var(--font-brand);font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--text-dim)}
+.view-done .result-text,.view-error .result-text{border:1px solid var(--border-accent-soft);border-left:1px solid var(--border-accent-soft);border-radius:16px;padding:13px 15px;font-size:14px;line-height:1.55;color:var(--text-main);background:linear-gradient(165deg,var(--ui-softer),transparent 60%),var(--bg-card);max-height:150px}
+.view-done .quick-actions,.view-error .quick-actions{gap:8px}
+.view-done .qa,.view-error .qa{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:7px 14px;border-radius:999px;font-size:11.5px;color:var(--text-main)}
+.view-done .qa svg,.view-error .qa svg{width:14px;height:14px}
+.view-done .qa:hover,.view-error .qa:hover{background:var(--ui-strong);color:var(--text-main)}
+.result-footer{border-top:0;background:transparent;padding:10px 16px 16px}
+.result-footer .btn-ok{flex:1;margin-left:0;min-height:40px;border-radius:999px;background:var(--ui-accent);color:var(--ui-on-accent);border:1px solid var(--ui-accent);font-size:13px;font-weight:700}
+.result-footer .btn-ok:hover{background:var(--ui-accent);color:var(--ui-on-accent);opacity:.88}
+body[data-theme="light"] .view-done .result-text,body[data-theme="light"] .view-error .result-text{color:#0a0a0a}
+
+/* Modal da Myra (sem alert/confirm nativos) */
+.myra-modal-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.myra-modal{width:min(420px,100%);border-radius:22px;padding:20px;background:#0b0b0d;color:#f5f5f7;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px rgba(0,0,0,.5);font-family:inherit}
+body[data-theme="light"] .myra-modal,html[data-theme="light"] .myra-modal{background:#fafafa;color:#0a0a0a;border-color:rgba(0,0,0,.14)}
+.myra-modal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.myra-modal-head img{width:30px;height:30px;border-radius:9px}
+.myra-modal-head strong{font-size:15px;letter-spacing:.02em}
+.myra-modal-msg{margin:0;font-size:13.5px;line-height:1.55;white-space:pre-line;opacity:.92}
+.myra-modal-detalhes{margin:12px 0 0;padding:12px 14px 12px 30px;border-radius:14px;background:rgba(127,127,127,.14);font-size:12.5px;line-height:1.6}
+.myra-modal-input{width:100%;box-sizing:border-box;margin-top:12px;padding:11px 13px;border-radius:12px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font:inherit}
+.myra-modal-progress{height:8px;border-radius:999px;background:rgba(127,127,127,.25);margin-top:14px;overflow:hidden}
+.myra-modal-progress i{display:block;height:100%;width:12%;border-radius:999px;background:currentColor;transition:width .3s ease}
+.myra-modal-progress-label{font-size:12px;opacity:.75;margin:8px 0 0}
+.myra-modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.myra-modal-btn{min-height:40px;padding:9px 20px;border-radius:999px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.myra-modal-btn.primary{background:#f5f5f7;color:#0a0a0a;border-color:#f5f5f7}
+body[data-theme="light"] .myra-modal-btn.primary,html[data-theme="light"] .myra-modal-btn.primary{background:#0a0a0a;color:#fafafa;border-color:#0a0a0a}
+.myra-modal-btn:disabled{opacity:.5;cursor:wait}
+
+/* Miniplayer compacto: mascote+engrenagem+faixa+anterior/play-pause/
+   próxima/volume (308x44). O embed oficial do YouTube continua tocando
+   oculto (1x1, sem display:none) e restaurar não reinicia a faixa. */
+.music-compact-bar{display:none}
+body[data-compact="on"][data-music-track="on"] .island.idle{width:min(308px,100%)}
+body[data-compact="on"][data-music-track="on"] .music-miniplayer{display:block!important;flex:1;min-width:0}
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-row,
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-extra,
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-state{display:none!important}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar{display:flex;align-items:center;gap:5px;min-width:0}
+.music-compact-bar .music-track-label{flex:1;min-width:0;width:auto;height:28px;border-radius:999px;padding:0 10px;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.music-compact-bar .music-volume{width:44px;min-width:36px}
+body[data-compact="on"] .music-miniplayer iframe{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;display:block!important}

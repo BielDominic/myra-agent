@@ -197,7 +197,7 @@
     }
 
     async function controlar(task, acao, btn) {
-        if (DESTRUTIVOS.has(acao) && !confirm(
+        if (DESTRUTIVOS.has(acao) && !await myraConfirm(
                 L("Tem certeza? ", "Are you sure? ") +
                 (CONTROLES[acao] ? L(CONTROLES[acao][0], CONTROLES[acao][1]) : acao) +
                 " — " + (task.objetivo || ""))) {
