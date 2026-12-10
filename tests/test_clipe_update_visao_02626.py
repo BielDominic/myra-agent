@@ -140,3 +140,8 @@ def test_logo_nao_volta_python():
     assert "MyraShortcutAppId" in ps1 and "ie4uinit" in ps1
     assert "gerar_icones.py" in rd("tasks/updater.py")
     assert "RT_GROUP_ICON" in rd("scripts/embed_icon.py")
+
+
+def test_marquee_calmo():
+    assert "span.scrollWidth / 2 / 15" in rd("src/music.js")
+    assert "0%,20%" in rd("src/style.css") and "80%,100%" in rd("src/style.css")

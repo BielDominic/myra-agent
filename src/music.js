@@ -50,7 +50,7 @@
       if (span.scrollWidth > el.clientWidth + 4 && texto) {
         span.textContent = texto + '   •   ' + texto + '   •   ';
         el.style.setProperty('--marquee-duracao',
-          Math.max(6, span.scrollWidth / 2 / 32) + 's');
+          Math.max(11, span.scrollWidth / 2 / 15) + 's');
         el.classList.add('marquee');
       }
     });

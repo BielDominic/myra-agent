@@ -63,7 +63,7 @@ def test_versao_unica():
     import json, re
     v = re.search(r'VERSION = "([^"]+)"', (ROOT / "tasks/version.py").read_text()).group(1)
     conf = json.loads((ROOT / "src-tauri/tauri.conf.json").read_text())
-    assert conf["version"] == v == "0.26.28"
+    assert conf["version"] == v == "0.26.29"
     assert conf["identifier"] == "com.myra.widget"  # mesmo app, sem duplicar
     labels = [w["label"] for w in conf["app"]["windows"]]
     assert labels[:2] == ["desktop", "main"]

@@ -1538,7 +1538,7 @@ body[data-conversa="on"] .view-done .result-text{max-height:none;overflow:visibl
 .marquee-inner{display:inline-block;white-space:nowrap;will-change:transform}
 .marquee .marquee-inner{animation:myra-marquee var(--marquee-duracao,10s) linear infinite}
 .music-track-label:hover .marquee-inner{animation-play-state:paused}
-@keyframes myra-marquee{0%,12%{transform:translateX(0)}88%,100%{transform:translateX(-50%)}}
+@keyframes myra-marquee{0%,20%{transform:translateX(0)}80%,100%{transform:translateX(-50%)}}
 @media (prefers-reduced-motion: reduce){
   .marquee .marquee-inner{animation:none}
 }

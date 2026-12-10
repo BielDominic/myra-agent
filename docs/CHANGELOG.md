@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.29 — Marquee calmo
+
+- Título/artista rolam bem mais devagar (15px/s, proporcional ao
+  comprimento, mínimo 11s) com pausa de 20% no início e no fim.
+
 ## 0.26.28 — 10 extras do widget
 
 - Logo nunca volta a Python: AppUserModelID próprio no app e nos
