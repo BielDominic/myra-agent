@@ -279,7 +279,8 @@
     host.innerHTML = `<strong>${st.playing ? "▶ Tocando" : "⏸ Pausado"}: ` +
       `${esc(st.titulo || "Música")}</strong> <span>${esc(st.artista || "")}` +
       ` · ${esc(st.fonte || "")} · via ${esc(st.origem || "")}</span> `;
-    [["anterior","⏮"],["pause","⏸"],["play","▶"],["proxima","⏭"]]
+    [["anterior","⏮"],["pause","⏸"],["play","▶"],["proxima","⏭"],
+     ["assistir","▶ Assistir clipe"],["minimizar","− Minimizar"]]
       .forEach(([acao, rotulo]) => {
         const b = document.createElement("button");
         b.type = "button"; b.className = "soft-button"; b.textContent = rotulo;
@@ -299,15 +300,31 @@
         .catch(() => {});
       return musicSync();
     }
-    if (st?.origem === "plataforma") return applyMusicCommand(acao);
+    if (st?.origem === "plataforma" || acao === "assistir" || acao === "minimizar")
+      return applyMusicCommand(acao);
     await fetch(API + "/music/command", {method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({acao, destino: st?.origem || "widget",
         origem: "plataforma"})}).catch(() => {});
   }
   async function applyMusicCommand(acao) {
-    const audio = $("music-player")?.querySelector("audio");
-    const frame = $("music-player")?.querySelector("iframe");
+    const player = $("music-player");
+    const audio = player?.querySelector("audio");
+    const frame = player?.querySelector("iframe");
+    if (acao === "assistir" || acao === "minimizar") {
+      // Só muda tamanho/visibilidade do MESMO iframe: sem trocar src,
+      // sem recriar o player — o clipe não reinicia e a música segue.
+      if (acao === "assistir") {
+        document.querySelector('[data-view="music"]')?.click();
+        player?.classList.remove("music-minimizado");
+        player?.classList.add("music-video-expandido");
+        frame?.scrollIntoView({behavior: "smooth", block: "center"});
+      } else {
+        player?.classList.remove("music-video-expandido");
+        player?.classList.add("music-minimizado");
+      }
+      return;
+    }
     if (audio) { if (acao === "pause") audio.pause();
       if (acao === "play") audio.play().catch(() => {}); }
     if (frame?.contentWindow && (acao === "pause" || acao === "play")) {

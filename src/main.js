@@ -32,7 +32,7 @@ window.addEventListener("myra-music-playing", () => setWindowSize(lastState || "
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [320, 144], compact: [84, 44], "compact-playing": [392, 52],
+    idle: [320, 144], compact: [84, 44], "compact-playing": [484, 56],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
@@ -44,8 +44,9 @@ async function pedirResizeJanela(size) {
         ? [340, alturaResposta()] : WIDGET_WINDOW_SIZES[size];
     if (!alvo) return;
     if (window.innerWidth === alvo[0] && window.innerHeight === alvo[1]) return;
-    if (__ultimoResizePedido === size) return;
-    __ultimoResizePedido = size;
+    const chaveResize = size + ":" + alvo.join("x");
+    if (__ultimoResizePedido === chaveResize) return;
+    __ultimoResizePedido = chaveResize;
     try {
         if (size === "settings" || size === "music" || size === "done" || size === "error")
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
@@ -53,7 +54,7 @@ async function pedirResizeJanela(size) {
     } catch (e) { console.error("[RESIZE]", e); }
     finally {
         setTimeout(() => {
-            if (__ultimoResizePedido === size) __ultimoResizePedido = "";
+            if (__ultimoResizePedido === chaveResize) __ultimoResizePedido = "";
             // Autocorreção: se a janela não ficou do tamanho da ilha
             // (corrida/falha nativa), pede de novo em vez de deixar a
             // pílula vazia/cortada numa janela divergente.
@@ -65,15 +66,22 @@ async function pedirResizeJanela(size) {
     }
 }
 function alturaResposta() {
-    // Página de resposta sem vazio: altura pelo texto (clamp 210-340;
-    // texto longo rola dentro do balão).
-    const el = document.getElementById("result-text")?.offsetParent
-        ? document.getElementById("result-text")
-        : document.getElementById("error-text");
+    // Altura pelo conteúdo REAL medido no DOM (cabeçalho + resposta +
+    // ações + rodapé) + padding seguro embaixo: o botão Entendido
+    // nunca fica cortado, em qualquer DPI/escala (unidades lógicas).
+    const view = document.querySelector(".view-done.active, .view-error.active")
+        || document.querySelector(".view-done");
+    if (view) {
+        let total = 18; // padding seguro inferior
+        for (const parte of view.children)
+            total += Math.ceil(parte.getBoundingClientRect().height);
+        if (total > 120) return Math.max(248, Math.min(440, total));
+    }
+    const el = document.getElementById("result-text");
     const texto = (el?.textContent || "").trim();
-    const linhas = Math.max(1, Math.ceil(texto.length / 36)
+    const linhas = Math.max(1, Math.ceil(texto.length / 34)
         + (texto.match(/\n/g) || []).length);
-    return Math.max(210, Math.min(340, 196 + linhas * 22));
+    return Math.max(248, Math.min(440, 232 + linhas * 22));
 }
 function tamanhoJanelaAtual() {
     const island = document.getElementById("island");
@@ -706,7 +714,21 @@ if (opacityEl && islandEl) {
     });
 }
 
+window.myraVoltarIdle = () => {
+    document.getElementById("island")?.classList.remove("settings");
+    switchView("idle");
+};
+window.myraVoltarCompacto = () => {
+    document.body.dataset.compact = "on";
+    localStorage.setItem("myra-compact", "on");
+    window.myraVoltarIdle();
+};
 window.addEventListener("DOMContentLoaded", () => {
+    // Abertura: sempre compacto com mascote (+engrenagem), nunca em
+    // configuracoes nem expandido por estado antigo.
+    document.body.dataset.compact = "on";
+    localStorage.setItem("myra-compact", "on");
+    document.getElementById("island")?.classList.remove("settings");
     switchView("idle");
     lastState = "idle";
     setupMascotClick();

@@ -173,3 +173,47 @@ html, body { width:100%; height:100%; min-width:0; min-height:0; margin:0; overf
   #view-chat.view-chat.active > .composer-wrap { width:calc(100% - 20px) !important; bottom:10px !important; }
   #view-chat.view-chat.active > .chat-scroll { padding-bottom:200px !important; }
 }
+
+/* ===== Responsividade real 0.26.24: DPI/janela estreita =====
+   Barras recolhem, nada corta nem sobrepõe: sidebar vira ícones,
+   topo esconde o dispensável, grades viram 1 coluna, tabelas rolam. */
+*{box-sizing:border-box}
+img,video,iframe{max-width:100%}
+.page-view,.surface,.integration-card,.plugin-card,.project-card{min-width:0}
+table{display:block;max-width:100%;overflow-x:auto}
+@media (max-width:900px){
+  .cognitive-grid,.integration-grid,.plugin-grid,.project-grid,.runtime-grid,.setup-grid,.tool-grid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+@media (max-width:760px){
+  .sidebar{flex:0 0 64px!important;width:64px!important;min-width:64px!important;max-width:64px!important;padding:14px 7px!important}
+  .sidebar .brand{justify-content:center;padding:0 0 14px!important}
+  .sidebar .brand>div:last-of-type,.sidebar .brand-version,.sidebar .nav-label,
+  .sidebar .history-heading,.sidebar .history-search,.sidebar .conversation-list,
+  .sidebar .sidebar-bottom .service-card,.sidebar .profile>div:not(.avatar),
+  .sidebar .profile-more,.sidebar .new-chat kbd,.sidebar .nav-count{display:none!important}
+  .sidebar .new-chat{justify-content:center;padding:0!important;font-size:0!important}
+  .sidebar .nav-item{justify-content:center;padding:0!important;font-size:0!important}
+  .sidebar .nav-icon{font-size:16px!important}
+  .sidebar .profile{justify-content:center}
+  .top-actions{max-width:72%}
+  .breadcrumbs span{display:none!important}
+}
+@media (max-width:540px){
+  .cognitive-grid,.integration-grid,.plugin-grid,.project-grid,.runtime-grid,.setup-grid,.tool-grid{grid-template-columns:minmax(0,1fr)!important}
+  .topbar{gap:6px!important;padding:8px 10px!important}
+  .breadcrumbs{display:none!important}
+  .model-quick{display:none!important}
+  .top-actions{max-width:100%;margin-left:auto}
+  .page-view{padding:14px 12px!important}
+  #view-chat .metal-prompt-footer{flex-wrap:wrap;gap:6px}
+  #view-chat .metal-prompt-chips{flex-wrap:wrap;min-width:0}
+}
+@media (max-height:560px){
+  #view-chat .welcome h1{font-size:22px!important}
+  #view-chat .suggestions{display:none!important}
+  .sidebar .conversation-list{max-height:22vh}
+}
+@media (max-width:540px){
+  .update-footer{flex-wrap:wrap!important;gap:6px!important;height:auto!important;min-height:34px;padding:6px 10px!important}
+  .update-footer-version{white-space:nowrap}
+}

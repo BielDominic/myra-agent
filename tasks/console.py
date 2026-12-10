@@ -51,3 +51,26 @@ def imprimir_seguro(texto: str) -> None:
 
 # Aplica no import: `from tasks import console` ja corrige a consola.
 configurar()
+
+
+def ocultar_consoles_filhos() -> None:
+    """Windows: todo subprocesso filho nasce sem janela de terminal.
+
+    O backend roda oculto (pythonw/MyraBackend); sem isto, cada
+    git/ollama/docker/python filho piscava um terminal na tela.
+    Aplica CREATE_NO_WINDOW por padrao em subprocess.Popen/run.
+    """
+    if sys.platform != "win32":
+        return
+    import subprocess
+    if getattr(subprocess, "_myra_sem_console", False):
+        return
+    _popen_original = subprocess.Popen.__init__
+    def _popen_sem_console(self, *args, **kwargs):
+        kwargs.setdefault("creationflags", 0x08000000)  # CREATE_NO_WINDOW
+        return _popen_original(self, *args, **kwargs)
+    subprocess.Popen.__init__ = _popen_sem_console
+    subprocess._myra_sem_console = True
+
+
+ocultar_consoles_filhos()

@@ -63,7 +63,7 @@
                         <button type="button" role="tab" class="music-tab" data-fonte="spotify" aria-selected="false">Spotify <span class="music-tab-state">…</span></button>
                         <button type="button" role="tab" class="music-tab" data-fonte="deezer" aria-selected="false">Deezer <span class="music-tab-state">…</span></button>
                         <button type="button" role="tab" class="music-tab" data-fonte="youtube" aria-selected="true">YouTube <span class="music-tab-state">…</span></button>
-                        <button type="button" data-music="fechar" aria-label="Recolher player">&#10005;</button>
+                        <button type="button" data-music="minimizar" aria-label="Minimizar player">&#8722; Minimizar</button><button type="button" data-music="fechar" aria-label="Recolher player">&#10005;</button>
                     </div>
                     <ul class="music-results" id="music-results" aria-label="Resultados da busca"></ul>
                     <iframe title="YouTube" hidden allow="autoplay; encrypted-media" allowfullscreen></iframe>
@@ -78,12 +78,13 @@
                     </details>
                 </div>
                 <div class="music-compact-bar">
-                    <img class="music-cover" alt="" hidden>
-                    <button type="button" class="music-track-label" data-music="expandir" title="Abrir player"></button>
-                    <button type="button" data-music="anterior" aria-label="Anterior">&#9198;</button>
-                    <button type="button" data-music="pause" aria-label="Pausar ou tocar">&#10073;&#10073;</button>
-                    <button type="button" data-music="proxima" aria-label="Próxima">&#9197;</button>
-                    <input type="range" class="music-volume" min="0" max="100" value="50" aria-label="Volume">
+                    <img class="music-cover" src="assets/myra-logo.svg" alt="">
+                    <button type="button" class="music-track-label" data-music="expandir" title="Abrir player"><strong class="music-track-title"></strong><small class="music-track-artist"></small></button>
+                    <button type="button" class="music-ctrl" data-music="anterior" aria-label="Anterior">&#9198;</button>
+                    <button type="button" class="music-ctrl music-ctrl-main" data-music="pause" aria-label="Pausar ou tocar">&#10073;&#10073;</button>
+                    <button type="button" class="music-ctrl" data-music="proxima" aria-label="Próxima">&#9197;</button>
+                    <button type="button" class="music-ctrl music-clip" data-music="assistir" aria-label="Assistir clipe" title="Assistir clipe">&#9654; Clipe</button>
+                    <label class="music-volume-wrap" aria-label="Volume"><span aria-hidden="true">&#128266;</span><input type="range" class="music-volume" min="0" max="100" value="50" aria-label="Volume"></label>
                 </div>
                 <p class="music-state" role="status">Música: verificando serviços…</p>
             </section>

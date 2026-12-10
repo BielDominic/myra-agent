@@ -586,6 +586,7 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   expandido controles à direita; mascote dança ocioso com música
   (trabalho prioridade, reduzir movimento). Validação Windows
   (escala real) pendente.
+- [x] 0.26.24 Miniplayer compacto premium equilibrado (capa/título/artista/anterior/play/próxima/volume/mascote/engrenagem, 440x56 DPI)
 - [x] 0.26.23 Barra de prompt remontada sem modos manuais/Tarefa/Tools
   (Myra escolhe ferramenta; + anexar, Ferramentas com plugins
   instalados ligar/desligar por conversa, modelo discreto, telefone,

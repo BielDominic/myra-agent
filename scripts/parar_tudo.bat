@@ -1,2 +1,2 @@
 @echo off
-powershell.exe -ExecutionPolicy Bypass -File "%~dp0parar_tudo.ps1"
+powershell.exe -WindowStyle Hidden -ExecutionPolicy Bypass -File "%~dp0parar_tudo.ps1"
