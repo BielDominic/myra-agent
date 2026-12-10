@@ -5,7 +5,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 def read(p): return (ROOT/p).read_text(encoding='utf-8')
 
 def test_versao_02638():
-    assert 'VERSION = "0.26.38"' in read('tasks/version.py')
+    assert 'VERSION = "0.26.39"' in read('tasks/version.py')
 
 def test_um_unico_conjunto_controles():
     html = read('src/index.html')

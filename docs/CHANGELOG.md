@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.26.39 — Laboratório local: traces consentidos, otimização avaliada, benchmarks, skills, presets, doctor e motores
+
+- Nova secção **Laboratório** no Desktop (PT/EN), backend em
+  `tasks/traces.py`, `tasks/benchmarks.py`, `tasks/skills_import.py`,
+  `tasks/presets.py`, `tasks/doctor.py`, `tasks/engines.py`,
+  `tasks/spec.py` e rotas `/lab/*`. Paridade funcional mantida:
+  widget só mascote no compacto, extras só no widget, música só
+  YouTube, identidade M prateado, termos consultáveis e atualização
+  automática intactos.
+- Traces locais com consentimento visível e desligado por omissão:
+  ver, corrigir, apagar (um/todos) e exportar; segredos redigidos.
+  Otimização de prompt/ferramenta/skill/modelo avaliada num conjunto
+  de casos antes/depois — só ativa se não piorar (ou força explícita),
+  com histórico e rollback. LoRA/DSPy: gancho honesto, sem treino
+  automático prometido.
+- Benchmarks dos modelos/configurações instalados: qualidade,
+  latência, tokens (reportados ou estimativa rotulada), custo 0
+  local e energia só com sensor real (RAPL); sem sensor,
+  "não mensurável".
+- Skills importáveis em formato aberto (`SKILL.md`/`manifest.json`):
+  catálogo embutido, pasta/zip local e URL do GitHub, com hash
+  SHA-256, permissões concedidas explicitamente, teste seco,
+  remover — código importado nunca executa sozinho.
+- Presets: pesquisa profunda com citações, resumo diário falado
+  (Piper quando instalado), monitor contínuo, CodeAct em sandbox
+  com aprovação e orquestrador multiagente, reusando os módulos
+  existentes.
+- Doctor/diagnóstico com instalação de um clique aprovada
+  (dependências, pasta de dados/permissões, Ollama) e spec modular
+  documentada (`docs/MODULAR-SPEC.md`, `GET /lab/spec`). Motores
+  além do Ollama detetados de verdade: LM Studio, llama.cpp
+  (`llama-server`) e OpenAI-compatível local só loopback.
+
 ## 0.26.38 — Player único sem corte, extras no lugar, atualização automática
 
 - Widget expandido: um único conjunto de controles do player (a

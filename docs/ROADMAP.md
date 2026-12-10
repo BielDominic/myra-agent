@@ -25,5 +25,6 @@ Documentos relacionados: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 [LIBRARIES.md](LIBRARIES.md) · [CHANGELOG.md](CHANGELOG.md) ·
 [WELCOME.md](WELCOME.md)
 
+- 0.26.39: Laboratório local (traces consentidos, otimização avaliada, benchmarks, skills importáveis, presets, doctor, motores e spec modular).
 - 0.26.38: player único sem corte, extras auditados, termos consultáveis e atualização automática.
 - 0.26.37: termos primeiro com consentimentos/propriedade, perfil nome/idade, login local, player/clipe, histórico em Automação e separação widget/Desktop.

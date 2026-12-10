@@ -4566,6 +4566,11 @@ from tasks import routes_platform as _routes_platform
 _routes_platform.configure(_hub, lambda: WORKSPACE_DIR, executar_task)
 app.include_router(_routes_platform.router)
 
+# Laboratório 0.26.39: traces consentidos, otimização avaliada,
+# benchmarks, skills importáveis, presets, doctor, motores e spec.
+from tasks import routes_lab as _routes_lab
+app.include_router(_routes_lab.router)
+
 
 @app.get("/remira/status")
 @app.get("/hey-myra/status")
