@@ -24,7 +24,7 @@ def _changelog_excerpt() -> str:
     if start < 0:
         return ""
     rest = text[start:]
-    nxt = rest.find("\n## [", 10)
+    nxt = rest.find("\n## ", 10)
     excerpt = rest if nxt < 0 else rest[:nxt]
     return excerpt.strip()[:4000]
 

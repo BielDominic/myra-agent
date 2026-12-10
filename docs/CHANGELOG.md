@@ -1,6 +1,26 @@
 # Changelog
 
-## [Unreleased] — 0.26.40 local (não publicado, aguardando aprovação)
+## [Unreleased] — 0.26.41 local (não publicado, aguardando aprovação)
+
+- Sugestões de resposta clicáveis na plataforma e no widget expandido,
+  derivadas da última fala da Myra: opções explícitas, escolha entre
+  alternativas, sim/não, aprovação, erro e próximo passo evidente.
+  Sem pergunta nem próximo passo claro, nenhuma sugestão aparece.
+  Clique envia; resposta incompleta (nome, idade) só preenche o campo.
+- Campo de comentário livre sempre junto às sugestões (plataforma e widget
+  expandido), placeholder PT/EN e envio pelo caminho real. Escrever não
+  esconde os chips: clicar num chip com texto escrito combina sugestão +
+  comentário para rever antes de enviar. Na pergunta pendente do widget o
+  campo livre já existente é reutilizado, sem duplicar.
+  PT/EN, acessível por teclado e leitor de ecrã.
+- Auditoria pré-publicação (evitar versões seguidas): corrigida sintaxe
+  JS quebrada em modal, bloqueio local, fluxo de instalação e
+  boas-vindas (aspas no fallback da logo); versão sincronizada em
+  README/changelog/roadmap/trilha/boas-vindas e testes sem versão
+  hardcoded; callbacks/auth OAuth de música exigem escopo write;
+  release notes e boas-vindas só com a secção da versão atual.
+
+## 0.26.40 — release confiável, callbacks sem isenção de auth, só YouTube
 
 - Confiabilidade/release: `scripts/prepare_release.py` reporta de
   verdade instalador que não deriva a versão de `tasks/version.py`

@@ -605,10 +605,10 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   topo/sidebar uma marca, sem 01/duplicação, título MYRA.
   Validação Windows (17 modelos, update real) pendente.
 
-- 0.26.38: termos primeiro com consentimentos/propriedade, perfil nome/idade, login local, player/clipe, histórico em Automação e separação widget/Desktop.
+- 0.26.37: termos primeiro com consentimentos/propriedade, perfil nome/idade, login local, player/clipe, histórico em Automação e separação widget/Desktop.
+- 0.26.38: identidade oficial derivada da logo, player único sem duplicar/cortar, clipe principal, atualização automática, extras no lugar certo, termos consultáveis, só YouTube.
 
-- 0.26.39 (bloco local, aguardando aprovação de Gabriel antes de
-  publicar): Laboratório no Desktop — traces consentidos opt-in
+- 0.26.39 (publicada, PR #45; validação Windows pendente): Laboratório no Desktop — traces consentidos opt-in
   (ver/corrigir/apagar/exportar), otimização prompt/ferramenta/
   skill/modelo avaliada em casos com rollback (LoRA/DSPy só gancho
   honesto), benchmarks qualidade/latência/custo dos modelos
@@ -621,9 +621,18 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   llama.cpp/OpenAI-compatível local. Testes focados em
   tests/test_bloco_02639.py; validação no Windows pendente.
 
-- 0.26.40 (bloco local, NÃO publicado, aguardando aprovação de
-  Gabriel): prepare_release reporta instalador sem versão derivada;
+- 0.26.40 (publicada, PR #46; validação Windows pendente): prepare_release reporta instalador sem versão derivada;
   callbacks Spotify/Deezer sem isenção de auth; código dormente
   Spotify/Deezer removido da plataforma (só YouTube); regressão de
   autonomia longa interrupção/retomada/verificação. Testes focados em
   tests/test_bloco_02640_local.py; validação Windows pendente.
+
+- 0.26.41 (bloco local, NÃO publicado, aguardando aprovação de
+  Gabriel): sugestões de resposta clicáveis derivadas da última fala
+  da Myra + campo de comentário livre combinável (plataforma e widget
+  expandido, PT/EN); auditoria pré-publicação corrigiu sintaxe JS
+  quebrada em modal/lock/install-flow/welcome, sincronia de versão
+  (README/changelog/roadmap/trilha/boas-vindas) e escopo de auth dos
+  callbacks OAuth de música (write, não read). Testes em
+  tests/test_reply_suggestions_02641.py e
+  tests/test_bloco_02641_audit.py; validação Windows pendente.

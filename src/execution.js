@@ -192,6 +192,26 @@
                     form.dataset.taskId = destaque.task_id;
                 }
                 renderControles($("running-controls"), destaque);
+                const sug = $("running-reply-suggestions");
+                if (sug && window.MyraReplySuggestions) {
+                    const sig = destaque.task_id + "|" + destaque.fase + "|" + (destaque.pergunta || "");
+                    if (sug.dataset.sig !== sig) {
+                        sug.dataset.sig = sig;
+                        window.MyraReplySuggestions.render(sug, destaque.pergunta || "", {
+                            lang: document.documentElement.lang,
+                            onSend: async (v) => {
+                                const data = await post("/tasks/" +
+                                    encodeURIComponent(destaque.task_id) + "/control",
+                                    { acao: "responder", resposta: v });
+                                if (data.snapshot) render(data.snapshot);
+                            },
+                            // aguardando_resposta já tem campo livre próprio
+                            // (running-answer): combina nele, sem duplicar.
+                            // aguardando_aprovacao ganha o campo do componente.
+                            externalInput: destaque.fase === "aguardando_resposta" ? $("running-answer") : null,
+                        });
+                    }
+                }
             }
         }
 
@@ -317,6 +337,8 @@
         ["exec-answer-form", "running-answer-form"].forEach((id) => {
         const form = $(id);
         if (!form) return;
+        // Digitar a resposta livre não esconde as sugestões: dá para
+        // combinar chip + comentário antes de enviar.
         form.addEventListener("submit", (e) => {
             e.preventDefault();
             const input = form.querySelector("input");

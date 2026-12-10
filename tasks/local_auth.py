@@ -137,6 +137,11 @@ def _scoped_tokens() -> list[tuple[str, frozenset[str]]]:
 
 
 def required_scope(method: str, path: str) -> str:
+    # Callbacks/auth OAuth de música gravam tokens/estado: nunca são
+    # leitura, mesmo sendo GET (token só-read não pode conectar conta).
+    if path.startswith("/music/") and (
+            path.endswith("/callback") or path.endswith("/auth")):
+        return "write"
     if method.upper() == "GET":
         return "read"
     if path.startswith(_PC_PREFIXES):
