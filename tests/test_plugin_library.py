@@ -71,8 +71,11 @@ class ConnectorsTests(unittest.TestCase):
             def __exit__(self, *exc):
                 return False
 
-        with mock.patch("urllib.request.urlopen",
-                        return_value=FakeResponse(xml)):
+        opener = mock.Mock()
+        opener.open.return_value = FakeResponse(xml)
+        with mock.patch("urllib.request.build_opener", return_value=opener), \
+                mock.patch.object(connectors_free, "_url_publica_https",
+                                  side_effect=lambda u: u):
             items = connectors_free.rss_read("https://example.com/feed")
         self.assertEqual(items[0]["titulo"], "Oi")
 

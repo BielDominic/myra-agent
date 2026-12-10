@@ -20,7 +20,7 @@ class SugestaoEventoTests(unittest.TestCase):
         self.assertIn("Adicionado à Agenda", conf)
 
     def test_nao_descarta_e_nao_rouba_conversa(self):
-        agenda.detect_event_suggestion("reunião com a Ana sexta às 10h", agora=AGORA)
+        agenda.detect_event_suggestion("reunião com a Beatriz sexta às 11h", agora=AGORA)
         item, conf = agenda.handle_event_suggestion_reply("não", agora=AGORA)
         self.assertIsNone(item)
         for texto in ("ontem tive dentista", "amanhã tenho prova, me ajuda?",

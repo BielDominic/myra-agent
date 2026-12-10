@@ -848,7 +848,7 @@ def buscar(q: str, fonte: str = "auto", limit: int = 10) -> dict:
 
 def handle_music_prompt(texto):
     """Pedido de música no chat da plataforma/voz: manda o widget
-    pesquisar no YouTube dele e tocar no miniplayer (padrão Gabriel).
+    pesquisar no YouTube dele e tocar no miniplayer (padrão do usuário).
     Pedido explícito de navegador não é roubado. Devolve (item, texto)."""
     bruto = str(texto or "").strip()
     t = unicodedata.normalize("NFKD", bruto.lower()).encode(
