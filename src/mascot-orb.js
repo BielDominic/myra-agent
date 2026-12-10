@@ -139,7 +139,7 @@ function myraDefinition(theme, settings = readMascotSettings()) {
     { expression: "neutral", holdMs: 5100, transitionMs: 720, easing: "gentle" },
   ];
   // Olhos mais largos/curtos: os antigos (34x84) liam como icone
-  // de pausa "||" no tamanho pequeno do widget (foto Gabriel).
+  // de pausa "||" no tamanho pequeno do widget (foto do utilizador).
   definition.face.eyeWidth = 44;
   definition.face.eyeHeight = 56;
   definition.face.eyeGap = 60;

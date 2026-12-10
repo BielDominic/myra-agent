@@ -112,7 +112,7 @@ body[data-compact="on"][data-call="on"] .view-idle #btn-remira{display:flex!impo
 body[data-compact="on"][data-call="on"] .widget-state{display:none!important}
 body[data-compact="on"][data-call="on"] #btn-open-settings{order:4}
 
-/* mascote SEM boca (decisao Gabriel): so olhos/expressoes.
+/* mascote SEM boca (decisao do utilizador): so olhos/expressoes.
    Olhos curtos/largos p/ nao parecer pausa; fallback idem.
    Pausa da musica ganha icone proprio escuro. */
 myra-orb{position:relative}

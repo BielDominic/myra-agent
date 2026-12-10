@@ -54,7 +54,7 @@ function alturaIdle() {
     // Mede padding/gap REAIS da view (widget-design.css usa 14/16px e
     // gap 10px): a conta antiga (10+12+6, gap 7, piso 160) deixava a
     // ilha/janela mais alta que o conteudo = fundo preto vazio abaixo
-    // do ultimo elemento (foto Gabriel). Sem piso artificial: a
+    // do ultimo elemento (foto do utilizador). Sem piso artificial: a
     // altura e exatamente a do conteudo visivel.
     const vs = getComputedStyle(view);
     let total = (parseFloat(vs.paddingTop) || 0) + (parseFloat(vs.paddingBottom) || 0);

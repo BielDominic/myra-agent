@@ -202,7 +202,7 @@ def list_runs(limit=20) -> list[dict]:
 
 
 # ------------------------------------------------- benchmark padronizado
-# Critérios transparentes (pergunta do Gabriel): TODOS os modelos de chat
+# Critérios transparentes (criterio do utilizador): TODOS os modelos de chat
 # baixados e servidos por um motor são testados com a MESMA bateria curta;
 # quem está baixado mas com motor fechado/embedding fica "não testado" com
 # motivo, nunca com nota fingida. Resultado em cache por modelo+motor+

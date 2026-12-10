@@ -1,4 +1,4 @@
-/* 0.26.42 local — Sidebar A flutuante de vidro (escolha do Gabriel, igual à proposta).
+/* 0.26.42 local — Sidebar A flutuante de vidro (escolha aprovada, igual à proposta).
    Sidebar solta das bordas, vidro fosco sobre o degradê contínuo, ativo em pílula,
    recolhida = cápsula de ícones. Claro: vidro branco, ativo preto, logo invertida. */
 :root{--gl-line:rgba(255,255,255,.13);--gl-ink:#fafafa;--gl-dim:#a3a3ad;
@@ -122,7 +122,7 @@ body[data-theme="light"] .sidebar .history-search{background:rgba(255,255,255,.7
 .sidebar.sidebar-collapsed .sidebar-bottom{overflow:hidden}
 body[data-theme="light"] .sidebar .conversation-row *{color:#09090b!important}
 
-/* Referência do Gabriel (imagem 2026-12-10): exatamente este layout.
+/* Referência aprovada (imagem 2026-12-10): exatamente este layout.
    Sem halo retangular atrás do logo, sem topbar pesada, chips em pílula,
    prompt de uma linha que expande ao focar (funções preservadas). */
 #view-chat .welcome::after{content:none!important;background:none!important}
@@ -250,7 +250,7 @@ body .main-panel,body #view-chat,body #view-chat .chat-scroll{background-color:t
 body #view-chat .chat-scroll{background-color:#080809!important}
 body[data-theme="light"] #view-chat .chat-scroll{background-color:#f7f7f8!important}
 
-/* Home centrada: bloco logo+título+chips+prompt no meio da tela (pedido Gabriel) */
+/* Home centrada: bloco logo+título+chips+prompt no meio da tela (pedido aprovado) */
 #view-chat:has(#welcome:not([hidden])){justify-content:center;padding-top:6vh}
 #view-chat:has(#welcome:not([hidden])) .chat-scroll{padding:0 24px}
 #view-chat:has(#welcome:not([hidden])) .welcome{margin:0 auto 22px!important}
