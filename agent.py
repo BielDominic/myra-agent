@@ -4196,7 +4196,18 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
         try:
             current = await asyncio.to_thread(_myra_http_json, "/task_status")
             if current.get("state") == "running":
-                answer = "Já existe uma tarefa em execução. " + str(current.get("objetivo") or "Consulte o status da tarefa atual.")
+                # Ação nova não fica bloqueada nem descartada: entra como
+                # orientação prioritária na tarefa em curso (steering).
+                try:
+                    await asyncio.to_thread(_myra_http_json, "/task_steer",
+                        {"task_id": current.get("task_id"),
+                         "orientacao": user_msg[:1200]})
+                    answer = ("Recebido — apliquei o pedido à tarefa em curso "
+                              "sem a bloquear: " + user_msg[:200])
+                except Exception:
+                    answer = ("Já existe uma tarefa em execução e não consegui "
+                              "aplicar o pedido a ela. Diga 'cancela a tarefa' "
+                              "se quiser parar a atual primeiro.")
             else:
                 # Mantém o pedido atual como objetivo; contexto só é anexado para referências curtas.
                 contextual = _re.search(r"\b(isso|esse|essa|ele|ela|dessa|desse|agora|continue|do that|that|it)\b", user_msg.lower())
