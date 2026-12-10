@@ -145,3 +145,16 @@ def test_logo_nao_volta_python():
 def test_marquee_calmo():
     assert "span.scrollWidth / 2 / 15" in rd("src/music.js")
     assert "0%,20%" in rd("src/style.css") and "80%,100%" in rd("src/style.css")
+
+
+def test_modal_pointer_versao_welcome_release():
+    css = rd("src/style.css")
+    assert ".myra-modal-overlay { pointer-events: auto; }" in css
+    assert "z-index:2147483000" in css
+    assert "extras-versao" in rd("src/widget-extras.js")
+    js = rd("src/desktop-welcome.js")
+    for marca in ["Novidades", "Corrigido", "Implementado", "welcome-release"]:
+        assert marca in js
+    from tasks.terms import release_notes
+    notas = release_notes()
+    assert notas["novidades"] and "implementado" in notas

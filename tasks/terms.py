@@ -242,6 +242,39 @@ def accept_terms(version: str) -> dict:
     return {"status": "ok", **consent_status()}
 
 
+def release_notes() -> dict:
+    """Novidades/corrigido/implementado da versão atual (CHANGELOG)."""
+    from pathlib import Path as _P
+    texto = ""
+    try:
+        texto = (_P(__file__).resolve().parent.parent
+                 / "docs" / "CHANGELOG.md").read_text(encoding="utf-8")
+    except OSError:
+        pass
+    secao = ""
+    partes = texto.split("\n## ")
+    for parte in partes[1:]:
+        if parte.startswith(VERSION):
+            secao = parte
+            break
+    itens, atual = [], ""
+    for linha in secao.splitlines()[1:]:
+        linha = linha.strip()
+        if linha.startswith("- "):
+            if atual:
+                itens.append(atual)
+            atual = linha[2:].strip()
+        elif atual and linha:
+            atual += " " + linha
+    if atual:
+        itens.append(atual)
+    corrigido = [i for i in itens if any(
+        k in i.lower() for k in ("corrig", "nunca", "sem ", "não ", "fix"))]
+    implementado = [i for i in itens if i not in corrigido]
+    return {"novidades": itens, "corrigido": corrigido,
+            "implementado": implementado}
+
+
 def welcome_popup(lang="pt-BR") -> dict:
     """Pop-up na primeira vez e a cada atualização (versão nova)."""
     en = normalize_lang(lang) == "en"
@@ -262,6 +295,7 @@ def welcome_popup(lang="pt-BR") -> dict:
         "needs_acceptance": consent["needs_acceptance"],
         "titulo": ("Welcome to Myra " if en else "Boas-vindas à Myra ") + VERSION,
         "novidades": [cap[key][0] for cap in CAPABILITY_REGISTRY],
+        "release": release_notes(),
         "termos": terms(lang),
     }
 

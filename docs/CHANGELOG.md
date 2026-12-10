@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.30 — Modal destravado, versão no widget, boas-vindas da release
+
+- Modal confirmar/cancelar clicável: overlay com pointer-events e
+  z-index acima de tudo (antes os cliques atravessavam e travava).
+- Versão identificável no widget (Extras · MYRA vX e título).
+- Popup grande de boas-vindas na plataforma na primeira vez e a cada
+  atualização, com Novidades / Corrigido / Implementado da versão.
+
 ## 0.26.29 — Marquee calmo
 
 - Título/artista rolam bem mais devagar (15px/s, proporcional ao

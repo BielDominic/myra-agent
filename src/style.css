@@ -1096,7 +1096,7 @@ body {
         env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
 }
 #particles, #confetti-layer { background: transparent; }
-.island, .orb-quick-menu, .welcome-popup { pointer-events: auto; }
+.island, .orb-quick-menu, .welcome-popup, .myra-modal-overlay { pointer-events: auto; }
 .island {
     /* Sem sombra externa nem backdrop: nada vaza p/ fora da pílula. */
     box-shadow:
@@ -1422,7 +1422,7 @@ body[data-compact="on"] .view-idle #btn-open-settings{display:flex!important;vis
 body[data-theme="light"] .view-done .result-text,body[data-theme="light"] .view-error .result-text{color:#0a0a0a}
 
 /* Modal da Myra (sem alert/confirm nativos) */
-.myra-modal-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.myra-modal-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
 .myra-modal{width:min(420px,100%);border-radius:22px;padding:20px;background:#0b0b0d;color:#f5f5f7;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px rgba(0,0,0,.5);font-family:inherit}
 body[data-theme="light"] .myra-modal,html[data-theme="light"] .myra-modal{background:#fafafa;color:#0a0a0a;border-color:rgba(0,0,0,.14)}
 .myra-modal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
@@ -1557,3 +1557,5 @@ body[data-conversa="on"] .view-done .result-text{max-height:none;overflow:visibl
 body[data-dnd="on"] #mascot-notice{display:none!important}
 .fundo-preview{display:flex;align-items:center;gap:12px;border-radius:16px;padding:14px;margin:8px 0;border:1px solid var(--border-accent-soft);font-size:12px;font-weight:600}
 .fundo-preview myra-orb{width:44px;height:44px;flex:0 0 44px}
+
+.myra-modal,.myra-modal-btn{pointer-events:auto}
