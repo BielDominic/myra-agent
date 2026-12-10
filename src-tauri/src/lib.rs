@@ -211,7 +211,8 @@ fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
         "idle" => (320.0, 144.0),
         "pill" => (252.0, 44.0),
         "running" | "done" | "error" => (340.0, 340.0),
-        "compact" => (84.0, 44.0),
+        "compact" => (56.0, 56.0),
+        "compact-hover" => (252.0, 56.0),
         "compact-playing" => (484.0, 56.0),
         _ => return Err(format!("unknown widget size: {size}")),
     };

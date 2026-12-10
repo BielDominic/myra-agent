@@ -32,7 +32,7 @@ window.addEventListener("myra-music-playing", () => setWindowSize(lastState || "
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [320, 144], compact: [84, 44], "compact-playing": [484, 56],
+    idle: [320, 144], "idle-history": [320, 252], compact: [56, 56], "compact-hover": [252, 56], "compact-playing": [484, 56],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
@@ -48,7 +48,7 @@ async function pedirResizeJanela(size) {
     if (__ultimoResizePedido === chaveResize) return;
     __ultimoResizePedido = chaveResize;
     try {
-        if (size === "settings" || size === "music" || size === "done" || size === "error")
+        if (size === "settings" || size === "music" || size === "done" || size === "error" || size === "idle-history")
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
         else await invoke('set_widget_size', { size });
     } catch (e) { console.error("[RESIZE]", e); }
@@ -96,8 +96,10 @@ function tamanhoJanelaAtual() {
     if (island?.classList.contains("done")) return "done";
     if (island?.classList.contains("error")) return "error";
     if (compact)
-        return document.body.dataset.musicPlayerVisible === "on" ? "compact-playing" : "compact";
-    return document.body.dataset.musicOpen === "on" ? "music" : "idle";
+        return document.body.dataset.musicPlayerVisible === "on" ? "compact-playing"
+            : document.body.dataset.balloon === "on" ? "compact-hover" : "compact";
+    if (document.body.dataset.musicOpen === "on") return "music";
+    return document.body.dataset.history === "on" ? "idle-history" : "idle";
 }
 function sincronizarJanelaComIlha() { pedirResizeJanela(tamanhoJanelaAtual()); }
 async function setWindowSize(state) {
@@ -129,7 +131,7 @@ document.addEventListener("visibilitychange", () => {
         new MutationObserver(sincronizarJanelaComIlha)
             .observe(document.body, { attributes: true,
                 attributeFilter: ["data-compact", "data-music-playing", "data-music-track", "data-music-player-visible",
-                                  "data-music-open", "data-running-mode"] });
+                                  "data-music-open", "data-running-mode", "data-balloon", "data-history"] });
     };
     if (document.getElementById("island")) ligar();
     else window.addEventListener("DOMContentLoaded", ligar);
@@ -314,7 +316,93 @@ function renderRecentActions(snapshot) {
     if (!tarefas.length) box.textContent = "Nenhuma ação ainda.";
 }
 
+const MYRA_REQUESTS_KEY = "myra-request-history";
+function renderRequestHistory() {
+    const box = document.getElementById("request-history");
+    const list = document.getElementById("request-history-list");
+    if (!box || !list) return;
+    const rows = safeLocalArray(MYRA_REQUESTS_KEY);
+    box.hidden = !rows.length;
+    document.body.dataset.history = rows.length ? "on" : "off";
+    list.replaceChildren();
+    rows.slice(0, 8).forEach((row) => {
+        const li = document.createElement("li");
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.textContent = row.texto;
+        btn.title = "Repetir: " + row.texto;
+        btn.addEventListener("click", () => void runMyraObjective(row.texto));
+        li.append(btn);
+        list.append(li);
+    });
+    sincronizarJanelaComIlha();
+}
+function recordRequest(texto) {
+    const rows = safeLocalArray(MYRA_REQUESTS_KEY)
+        .filter((r) => r.texto !== texto);
+    rows.unshift({ texto, em: Date.now() });
+    try { localStorage.setItem(MYRA_REQUESTS_KEY,
+        JSON.stringify(rows.slice(0, 20))); } catch (_) {}
+    renderRequestHistory();
+}
+function setupMascotBalloon() {
+    // Compacto só mascote: hover/foco abre balão temporário com o
+    // estado real (corpo do mascote já mostra a expressão).
+    const island = document.getElementById("island");
+    const balloon = document.getElementById("mascot-balloon");
+    const text = document.getElementById("mascot-balloon-text");
+    if (!island || !balloon || !text) return;
+    let timer = null;
+    const estadoTexto = () => {
+        const st = window.__ultimoStatus || {};
+        const task = (st.tarefas || []).find((t) => t.task_id === st.task_id) || st;
+        if (task.fase === "aguardando_aprovacao")
+            return "Preciso da sua aprovação — dois cliques para abrir";
+        if (task.fase === "aguardando_resposta")
+            return "Tenho uma pergunta — dois cliques para responder";
+        if (["executando", "planejando", "recebida"].includes(task.fase))
+            return "Trabalhando: " + (task.objetivo || "tarefa em andamento");
+        if (document.body.dataset.musicPlaying === "on") {
+            const t = document.querySelector(".music-track-title")?.textContent;
+            return t ? "♪ " + t : "Tocando música";
+        }
+        if (task.fase === "concluida") return "Concluído — dois cliques para ver";
+        if (task.fase === "falhou") return "Algo falhou — dois cliques para ver";
+        return "Myra pronta · dois cliques expandem";
+    };
+    const mostrar = () => {
+        if (document.body.dataset.compact !== "on" ||
+            document.body.dataset.musicPlayerVisible === "on") return;
+        clearTimeout(timer);
+        text.textContent = estadoTexto();
+        balloon.hidden = false;
+        document.body.dataset.balloon = "on";
+        sincronizarJanelaComIlha();
+        timer = setTimeout(esconder, 4000); // temporário
+    };
+    const esconder = () => {
+        clearTimeout(timer);
+        balloon.hidden = true;
+        document.body.dataset.balloon = "off";
+        sincronizarJanelaComIlha();
+    };
+    island.addEventListener("mouseenter", mostrar);
+    island.addEventListener("mouseleave", esconder);
+    island.addEventListener("focusin", mostrar);
+    island.addEventListener("focusout", esconder);
+    window.myraBalloonRefresh = () => {
+        if (document.body.dataset.balloon === "on")
+            text.textContent = estadoTexto();
+    };
+}
 function setupWidgetExtras() {
+    setupMascotBalloon();
+    renderRequestHistory();
+    document.getElementById("request-history-clear")
+        ?.addEventListener("click", () => {
+            localStorage.removeItem(MYRA_REQUESTS_KEY);
+            renderRequestHistory();
+        });
     // Pedido rápido sem abrir o chat (origem widget, fonte única).
     document.getElementById("quick-ask")?.addEventListener("submit", (e) => {
         e.preventDefault();
@@ -322,6 +410,7 @@ function setupWidgetExtras() {
         const objetivo = input.value.trim();
         if (!objetivo) return;
         input.value = "";
+        recordRequest(objetivo);
         void runMyraObjective(objetivo);
     });
     // Aviso do mascote: um clique ver/resolver.

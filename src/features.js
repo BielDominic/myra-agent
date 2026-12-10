@@ -19,7 +19,7 @@ const state = {
 // ---------- Tamanhos ----------
 const SZ = {
     idle:     { w: 320, h: 144 },
-    compact:  { w: 84,  h: 44  },
+    compact:  { w: 56,  h: 56  }, 'compact-hover': { w: 252, h: 56 }, 'idle-history': { w: 320, h: 252 },
     'compact-playing': { w: 484, h: 56 },
     settings: { w: 380, h: 550 },
     card:     { w: 340, h: 340 },
@@ -28,10 +28,10 @@ const SZ = {
 async function applyWindowSize(mode) {
     const compact = document.body.dataset.compact === 'on';
     let s;
-    if (mode === 'idle')          s = compact ? (document.body.dataset.musicPlayerVisible === 'on' ? SZ['compact-playing'] : SZ.compact) : SZ.idle;
+    if (mode === 'idle')          s = compact ? (document.body.dataset.musicPlayerVisible === 'on' ? SZ['compact-playing'] : document.body.dataset.balloon === 'on' ? SZ['compact-hover'] : SZ.compact) : (document.body.dataset.history === 'on' ? SZ['idle-history'] : SZ.idle);
     else if (mode === 'settings') s = SZ.settings;
     else                          s = SZ.card;
-    const size = mode === 'idle' ? (compact ? (document.body.dataset.musicPlayerVisible === 'on' ? 'compact-playing' : 'compact') : 'idle')
+    const size = mode === 'idle' ? (compact ? (document.body.dataset.musicPlayerVisible === 'on' ? 'compact-playing' : document.body.dataset.balloon === 'on' ? 'compact-hover' : 'compact') : (document.body.dataset.history === 'on' ? null : 'idle'))
         : mode === 'settings' ? null
         : (document.body.dataset.runningMode === 'pill' ? 'pill' : 'running');
     // Sem atraso: pedido atrasado com modo antigo encolhia a janela

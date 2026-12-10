@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.34 — Compacto só mascote, balão, histórico e cards sincronizados
+
+- Compacto sem player: só o mascote (corpo mostra o estado); hover
+  abre balão temporário com estado real + engrenagem, sair fecha.
+- Expandido: histórico de pedidos recentes, clicar repete, limpar.
+- Cards de aprovação/pergunta sincronizados widget expandido e
+  plataforma: responder em qualquer um some dos dois.
+
 ## 0.26.33 — Esconder player no compacto e encerrar música
 
 - Compacto: opção Player no compacto (sempre / só tocando / nunca —

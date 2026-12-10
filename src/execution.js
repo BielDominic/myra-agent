@@ -186,6 +186,11 @@
             if (aguardando) {
                 $("running-question").textContent = destaque.pergunta ||
                     L("A Myra aguarda você.", "Myra is waiting for you.");
+                const form = $("running-answer-form");
+                if (form) {
+                    form.hidden = destaque.fase !== "aguardando_resposta";
+                    form.dataset.taskId = destaque.task_id;
+                }
                 renderControles($("running-controls"), destaque);
             }
         }
@@ -307,11 +312,14 @@
     }
 
     function ligarFormularioResposta() {
-        const form = $("exec-answer-form");
+        // Mesmo card no settings e no expandido: responder em qualquer
+        // um some dos dois (fonte única = snapshot do backend).
+        ["exec-answer-form", "running-answer-form"].forEach((id) => {
+        const form = $(id);
         if (!form) return;
         form.addEventListener("submit", (e) => {
             e.preventDefault();
-            const input = $("exec-answer");
+            const input = form.querySelector("input");
             const resposta = input.value.trim();
             if (!resposta || !form.dataset.taskId) return;
             void (async () => {
@@ -329,6 +337,7 @@
                     }
                 }
             })();
+        });
         });
     }
 

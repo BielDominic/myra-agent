@@ -51,6 +51,8 @@
     "Servidores e Docker": "Servers & Docker", "Autonomia": "Autonomy",
     "Modelos": "Models", "Primeiros passos": "Getting started",
     "Nova conversa": "New chat", "Ocultar widget": "Hide widget",
+    "Pedidos recentes": "Recent requests", "Limpar": "Clear",
+    "Sua resposta…": "Your answer…", "Responder": "Reply",
     "Casa": "Home", "Ciência": "Science", "Clima": "Weather",
     "Finanças": "Finance", "Notícias": "News", "Utilidades": "Utilities",
     "Escrever, analisar e testar": "Write, analyze and test",
