@@ -5,6 +5,19 @@
    (Multiagentes, Música, painel de código ao vivo, idioma). */
 (() => {
   const API = "http://127.0.0.1:8000";
+  const MUSIC_ICONS = {
+    "anterior": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14" stroke-width="2.4"/><path d="M19 6.5v11L9.5 12Z" fill="currentColor"/></svg>',
+    "proxima": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14" stroke-width="2.4"/><path d="m5 6.5 9.5 5.5L5 17.5Z" fill="currentColor"/></svg>',
+    "pause": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg>',
+    "play": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg>',
+    "clipe": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.5 9.5 5 2.5-5 2.5Z" fill="currentColor"/></svg>',
+    "volume": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></svg>',
+    "volume-baixo": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/></svg>',
+    "mudo": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>',
+    "minimizar": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" stroke-width="2.2"/></svg>',
+    "encerrar": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg>',
+  };
+
   let tokenPromise = null;
   function localToken(force) {
     if (force) tokenPromise = null;
@@ -250,7 +263,7 @@
           `<span class="plugin-state">${esc(item.fonte || musicSource)}</span>`;
         const play = document.createElement("button");
         play.type = "button"; play.className = "primary-button";
-        play.textContent = "▶ Tocar";
+        play.innerHTML = MUSIC_ICONS.play + " Tocar";
         play.addEventListener("click", () => musicPlay(item));
         row.append(play);
         host.append(row);
@@ -276,29 +289,32 @@
     const host = $("music-now-playing"); if (!host || !st) return;
     if (st.seq === musicStateSeq) return; musicStateSeq = st.seq;
     if (!st.titulo && !st.fonte) { host.replaceChildren(); return; }
-    host.innerHTML = `<strong>${st.playing ? "▶ Tocando" : "⏸ Pausado"}: ` +
+    host.innerHTML = `<strong>${st.playing ? "Tocando" : "Pausado"}: ` +
       `${esc(st.titulo || "Música")}</strong> <span>${esc(st.artista || "")}` +
       ` · ${esc(st.fonte || "")} · via ${esc(st.origem || "")}</span> `;
-    [["anterior","⏮"],["pause","⏸"],["play","▶"],["proxima","⏭"],
-     ["assistir","▶ Assistir clipe"],["minimizar","− Minimizar"],["encerrar","■ Encerrar"]]
+    [["anterior",MUSIC_ICONS.anterior],["pause",MUSIC_ICONS.pause],
+     ["play",MUSIC_ICONS.play],["proxima",MUSIC_ICONS.proxima],
+     ["assistir",MUSIC_ICONS.clipe + " Assistir clipe"],
+     ["minimizar",MUSIC_ICONS.minimizar + " Minimizar"],
+     ["encerrar",MUSIC_ICONS.encerrar + " Encerrar"]]
       .forEach(([acao, rotulo]) => {
         const b = document.createElement("button");
-        b.type = "button"; b.className = "soft-button"; b.textContent = rotulo;
+        b.type = "button"; b.className = "soft-button music-icon-btn"; b.innerHTML = rotulo;
         b.setAttribute("aria-label", acao);
         b.addEventListener("click", () => musicCommand(acao, st));
         host.append(b);
       });
     // Volume REAL do sistema + mute, sincronizado nos dois sentidos.
     const mute = document.createElement("button");
-    mute.type = "button"; mute.className = "soft-button";
-    mute.textContent = "🔊"; mute.title = "Silenciar / ativar som do sistema";
+    mute.type = "button"; mute.className = "soft-button music-icon-btn";
+    mute.innerHTML = MUSIC_ICONS.volume; mute.title = "Silenciar / ativar som do sistema";
     mute.setAttribute("aria-label", "Silenciar sistema");
     const slider = document.createElement("input");
     slider.type = "range"; slider.min = "0"; slider.max = "100";
     slider.setAttribute("aria-label", "Volume do sistema");
     slider.title = "Volume do sistema";
     const pintar = (v, m) => { slider.value = m ? 0 : v;
-      mute.textContent = m || v === 0 ? "🔇" : v < 50 ? "🔉" : "🔊";
+      mute.innerHTML = m || v === 0 ? MUSIC_ICONS.mudo : v < 50 ? MUSIC_ICONS["volume-baixo"] : MUSIC_ICONS.volume;
       mute.dataset.muted = m ? "1" : ""; };
     const buscar = () => fetch(API + "/system/volume").then(r => r.json())
       .then(d => { if (d.suportado) pintar(d.volume, d.muted); }).catch(() => {});

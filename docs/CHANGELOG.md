@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.26.36 — Música, volume, clipe, layout e boas-vindas
+
+- Título/artista no miniplayer rola devagar (~5px/s), com pausa no
+  início e no fim, sem reiniciar a cada sincronização.
+- Volume: fonte única é o volume real do sistema; o player fica em
+  100% sem mute (aplicar nos dois atenuava o som duas vezes e podia
+  zerar). Leitura do Windows com erro não vira zero; sincroniza a
+  cada 1,5s nos dois sentidos.
+- Clipe do YouTube aparece pequeno abaixo do player e fica aberto
+  até minimizar, fechar ou encerrar a música — sem aparecer/sumir
+  sozinho e sem reiniciar a faixa.
+- Layout do widget sem sobreposição: extras no fluxo, em telas
+  estreitas volume e capa somem antes de cortar qualquer controle.
+- Esconder player no compacto corrigido: o clique no olho caía no
+  desenho (SVG) e se perdia, e a janela não encolhia — ficava a
+  pílula larga vazia. Agora fica só o mascote, música tocando.
+- Ícones do player trocados por conjunto SVG premium consistente
+  (anterior, play/pausa, próxima, busca, clipe, olho, volume/mudo,
+  minimizar, encerrar) no widget e na plataforma, sem emoji.
+- Extras do widget descobrível: botão de grade visível no widget,
+  seção Extras nas configurações do widget e item Extras no menu
+  de botão direito do mascote (no compacto a janela expande antes,
+  o menu nascia fora da janela 56x56 e sumia).
+- Arrastar arquivo, imagem, texto ou link para o mascote corrigido:
+  o Tauri interceptava o drop e o widget nunca recebia; agora o
+  drop HTML5 funciona, com ações ler/resumir/guardar/abrir link.
+- Configurações locais do widget sobrevivem à atualização: tema,
+  compacto, fundo, música, idioma e demais preferências são
+  espelhadas na pasta de dados (que o updater não toca), com
+  migração automática do que já existia e restauração ao abrir.
+- Atualização pela release: o canal automático agora consulta a
+  release oficial, baixa o pacote, verifica, substitui o programa
+  (restos da versão antiga saem) e preserva dados, configurações
+  locais, workspace, logs e ambiente — com backup e rollback.
+- Boas-vindas redesenhado na plataforma grande: hero com logo e
+  versão, cards Novidades/Corrigido/Implementado, rodapé fixo,
+  responsivo e legível no claro e no escuro.
+
 ## 0.26.35 — Botão de atualização ponta a ponta
 
 - Causa do "não foi possível atualizar (revertido)": ícones gerados/

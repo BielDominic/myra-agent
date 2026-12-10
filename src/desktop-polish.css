@@ -245,3 +245,43 @@ body[data-theme="light"] #view-chat .suggestion:hover{background:#00000006!impor
 .welcome-release-cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:14px;text-align:left}
 .welcome-release-cols h3{margin:0 0 8px;font-size:13px}
 .welcome-release-cols ul{margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;opacity:.92}
+
+/* Boas-vindas/release redesenhado: hero, cards, rodape fixo, responsivo */
+.welcome-release-overlay{display:grid;place-items:center;padding:18px}
+.welcome-release{width:min(880px,100%)!important;max-height:min(88dvh,900px);overflow:auto;
+  border-radius:24px;padding:0!important;text-align:left}
+.welcome-hero{display:flex;gap:16px;align-items:center;padding:26px 28px 6px}
+.welcome-hero img{width:58px;height:58px;border-radius:16px;flex:none;
+  box-shadow:0 10px 28px #0007}
+.welcome-hero strong{display:block;font-size:clamp(20px,3vw,27px);
+  letter-spacing:-.02em;line-height:1.15;margin-top:5px}
+.welcome-chip{font-size:11px;font-weight:800;letter-spacing:.08em;
+  text-transform:uppercase;opacity:.65}
+.welcome-release .myra-modal-msg{padding:4px 28px 0;font-size:14px;
+  line-height:1.55;opacity:.85;max-width:640px}
+.welcome-release-cols{display:grid;gap:14px;padding:18px 28px 8px;
+  grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.welcome-card{border:1px solid var(--border,#333);border-radius:16px;
+  padding:15px 16px;background:color-mix(in srgb,currentColor 4%,transparent)}
+.welcome-card h3{margin:0 0 10px;font-size:13px;display:flex;
+  align-items:center;gap:8px}
+.welcome-count{font-size:11px;border:1px solid var(--border,#444);
+  border-radius:999px;padding:1px 8px;opacity:.75}
+.welcome-card ul{margin:0;padding-left:17px;font-size:13px;line-height:1.65}
+.welcome-release .myra-modal-check{display:flex;gap:9px;align-items:flex-start;
+  margin:10px 28px 0;font-size:13px;line-height:1.45}
+.welcome-release .myra-modal-actions{position:sticky;bottom:0;display:flex;
+  justify-content:flex-end;gap:10px;padding:16px 28px 22px;
+  background:inherit;backdrop-filter:blur(8px)}
+.welcome-release .myra-modal-btn{min-height:42px;padding:0 20px;
+  border-radius:12px;font-weight:700}
+@media (max-width:640px){
+  .welcome-release-overlay{padding:10px}
+  .welcome-release{max-height:94dvh;border-radius:18px}
+  .welcome-hero{padding:20px 18px 4px}
+  .welcome-hero img{width:46px;height:46px}
+  .welcome-release .myra-modal-msg{padding:4px 18px 0}
+  .welcome-release-cols{grid-template-columns:1fr;padding:14px 18px 4px}
+  .welcome-release .myra-modal-actions{padding:14px 18px 18px}
+  .welcome-release .myra-modal-btn{flex:1}
+}

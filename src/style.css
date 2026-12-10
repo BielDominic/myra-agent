@@ -1604,3 +1604,40 @@ body:not([data-compact="on"]) .request-history{display:block;width:100%;text-ali
 body[data-compact="on"][data-music-player-visible="off"]:not([data-balloon="on"]) .view-idle #btn-open-settings{display:none!important}
 body[data-compact="on"][data-balloon="on"][data-music-player-visible="off"] .view-idle #btn-open-settings{display:flex!important}
 body[data-history="on"]:not([data-compact="on"]) .island.idle{height:min(252px,100dvh)}
+
+/* Bloco pos-0.26.35: layout sem sobreposicao, responsivo de verdade.
+   Nada absoluto por cima do conteudo; barras encolhem por prioridade:
+   volume some primeiro, depois capa, titulo trunca/marquee calmo. */
+.island{overflow:hidden}
+.view-idle,.music-miniplayer,.music-compact-bar{min-width:0;max-width:100%}
+.music-compact-bar{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.music-compact-bar>*{flex:none;min-width:0}
+.music-compact-bar .music-track-label{flex:1 1 auto;min-width:48px;overflow:hidden}
+#widget-extras{position:static;max-height:60dvh;overflow:auto;margin:8px}
+#extras-vida{max-width:100%;overflow:hidden}
+#extras-vida .ev-grid{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:460px){
+  body[data-compact="on"][data-music-track="on"] .music-volume-wrap{display:none!important}
+  body[data-compact="on"][data-music-track="on"] .music-clip{min-width:30px;padding:0 6px}
+}
+@media (max-width:360px){
+  body[data-compact="on"][data-music-track="on"] .music-cover{display:none!important}
+  .extras-grid{grid-template-columns:1fr}
+}
+/* Clipe aberto nao pisca: enquanto musicOpen, extra visivel e estavel */
+body[data-music-open="on"]:not([data-compact="on"]) .music-extra{display:flex!important;flex-direction:column;gap:6px;min-height:0}
+body[data-music-open="on"]:not([data-compact="on"]) iframe{flex:none;width:100%;aspect-ratio:16/9;max-height:220px}
+
+/* Icones do player: conjunto SVG premium consistente, sem emoji. */
+.music-icon{width:16px;height:16px;flex:none;display:block}
+.music-ctrl-main .music-icon{width:17px;height:17px}
+#music-miniplayer button:has(>.music-icon){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.music-volume-wrap .music-icon{width:15px;height:15px}
+
+/* Extras descobrivel: botao visivel no expandido + menu preso a janela. */
+#btn-extras{width:22px;height:22px;min-width:22px;border-radius:50%;background:var(--ui-softer);border:1px solid var(--border-accent-soft);color:var(--text-accent);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+#btn-extras:hover{background:var(--ui-strong)}
+#btn-extras .music-icon{width:13px;height:13px}
+body[data-compact="on"] #btn-extras{display:none}
+.orb-quick-menu{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto}
+.mascot.drop-target{outline:2px dashed var(--ui-accent);outline-offset:3px;border-radius:50%}

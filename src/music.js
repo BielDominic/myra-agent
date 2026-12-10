@@ -28,6 +28,7 @@
   let tocandoFonte = '';
   let donoAtual = '';       // 'widget' | 'plataforma' | 'backend'
   let faixaAtual = null;
+  let clipeAberto = false;
   let fila = [], filaIndice = -1; // resultados p/ anterior/próxima local
   const rotuloFaixa = box.querySelector('.music-track-label');
   const tituloFaixa = box.querySelector('.music-track-title');
@@ -59,7 +60,8 @@
     capaCompacta.removeAttribute('src'); capaCompacta.hidden = true;
   });
   const pintarTextoMarquee = (el, texto) => {
-    if (!el) return;
+    if (!el || el.dataset.marqueeTexto === (texto || '')) return;
+    el.dataset.marqueeTexto = texto || '';
     el.classList.remove('marquee');
     el.replaceChildren();
     const span = document.createElement('span');
@@ -72,7 +74,7 @@
       if (span.scrollWidth > el.clientWidth + 4 && texto) {
         span.textContent = texto + '   •   ' + texto + '   •   ';
         el.style.setProperty('--marquee-duracao',
-          Math.max(11, span.scrollWidth / 2 / 15) + 's');
+          Math.max(18, span.scrollWidth / 2 / 5) + 's');
         el.classList.add('marquee');
       }
     });
@@ -103,7 +105,7 @@
     }
     const btn = box.querySelector('.music-compact-bar [data-music="pause"]');
     if (btn) btn.innerHTML = document.body.dataset.musicPlaying === 'on'
-      ? '&#10073;&#10073;' : '&#9654;';
+      ? '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg>' : '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg>';
   };
   let cmdSeq = 0, estadoSeq = -1;
   const reportar = (item, playing, fonte) => {
@@ -133,6 +135,7 @@
       .catch(() => ({ status: 'erro', result: 'backend desligado' }));
   };
   const expandir = (on) => {
+    clipeAberto = !!on;
     document.body.dataset.musicOpen = on ? 'on' : 'off';
     window.dispatchEvent(new CustomEvent('myra-music-open',
       { detail: { open: !!on } }));
@@ -327,13 +330,17 @@
   if (select) select.addEventListener('change', () =>
     definirPredominante(select.value, true));
   box.addEventListener('click', (ev) => {
-    let acao = ev.target.dataset && ev.target.dataset.music;
+    // closest: clique no SVG do olho (ou no titulo/marquee) cai no
+    // filho, nao no botao — sem isto esconder player nao funcionava.
+    const botao = ev.target.closest && ev.target.closest('[data-music]');
+    let acao = botao && botao.dataset.music;
     if (acao === 'pause' && document.body.dataset.musicPlaying !== 'on' && donoAtual) acao = 'play';
     if (!acao || acao === 'buscar') return;
     if (acao === 'buscar-compacto') {
       // Do compacto direto para buscar/selecionar, sem parar a faixa.
       document.body.dataset.compact = 'off';
       localStorage.setItem('myra-compact', 'off');
+      clipeAberto = true;
       if (window.myraSetCompact) window.myraSetCompact(false);
       expandir(true);
       setTimeout(() => input.focus(), 60);
@@ -383,6 +390,7 @@
       }
       document.body.dataset.compact = 'off';
       localStorage.setItem('myra-compact', 'off');
+      clipeAberto = true;
       if (window.myraSetCompact) window.myraSetCompact(false);
       expandir(true); return;
     }
@@ -456,6 +464,13 @@
     const r = await api('/system/volume');
     if (r && r.suportado && r.volume != null) {
       volumeSistema = r.volume; mudoSistema = Boolean(r.muted);
+      // Player em 100%: quem manda e o sistema (aplicar nos dois
+      // atenuava 2x e dessincronizava p/ zero/sem som).
+      audio.volume = 1; audio.muted = false;
+      frame.contentWindow?.postMessage(JSON.stringify(
+        {event: 'command', func: 'setVolume', args: [100]}), '*');
+      frame.contentWindow?.postMessage(JSON.stringify(
+        {event: 'command', func: 'unMute', args: []}), '*');
       pintarVolume();
     }
   };
@@ -463,9 +478,7 @@
     slider.addEventListener('input', () => { volumeMexendo = true; });
     slider.addEventListener('change', async (ev) => {
       const vol = Number(ev.target.value);
-      audio.volume = vol / 100;
-      frame.contentWindow?.postMessage(JSON.stringify(
-        {event: 'command', func: 'setVolume', args: [vol]}), '*');
+      audio.volume = 1; audio.muted = false;
       if (tocandoFonte === 'spotify')
         controleSpotify('volume', { volume: vol });
       // Volume REAL do sistema (Windows/Mac), não só do player.
@@ -483,7 +496,7 @@
     if (r && r.suportado) { volumeSistema = r.volume; mudoSistema = r.muted; pintarVolume(); }
   });
   sincronizarVolumeSistema();
-  setInterval(sincronizarVolumeSistema, 3000);
+  setInterval(sincronizarVolumeSistema, 1500);
 
   if (select) select.value = predominante;
   marcarAbas();

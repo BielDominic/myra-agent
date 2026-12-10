@@ -34,7 +34,13 @@ from tasks.version import DEFAULT_UPDATE_BRANCH, DEFAULT_UPDATE_REPO, VERSION
 
 ROOT = Path(__file__).resolve().parent.parent
 _PRESERVE = {".git", ".env", "venv", ".venv", "workspace", "notes.txt",
-             "chrome_profile", "chromium_profile", "screenshots", "__pycache__"}
+             "chrome_profile", "chromium_profile", "screenshots",
+             "__pycache__", "logs", "data", ".myra", "backups",
+             "diff-local-myra.patch"}
+# Diretorios de codigo conhecidos: se a versao nova nao os traz, sao
+# restos da versao antiga e saem na substituicao (dados nao entram).
+_CODE_DIRS = {"src", "tasks", "scripts", "docs", "tests", "clients",
+              "platform", "tools", "src-tauri", "assets", "extensions"}
 _UA = {"User-Agent": "MyraAgent-Updater/1.0", "Accept": "application/vnd.github+json",
        "Cache-Control": "no-cache"}
 
@@ -177,7 +183,7 @@ def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
         return _save_state({**base, "state": "not_configured",
                             "message": "MYRA_UPDATE_REPO inválido; use o formato dono/repo."})
     errors, release, branch_info = [], None, None
-    if channel == "release":
+    if channel in {"auto", "release"}:
         try:
             rel = fetch(f"https://api.github.com/repos/{repo}/releases/latest")
             tag = str(rel.get("tag_name") or "").lstrip("v")
@@ -232,11 +238,12 @@ def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
             branch_newer = False  # local à frente: nunca downgrade
         elif branch_info["local_sha"] and branch_info["local_sha"] != branch_info["sha"]:
             branch_newer = True
-    # Escolhe o candidato mais novo; empate de versão prefere a branch
-    # (é onde as correções entram primeiro neste projeto).
+    # Escolhe o candidato mais novo; empate prefere a release (pacote
+    # oficial do instalador, baixado e substituido preservando dados).
+    # A branch so vence se estiver numa versao maior que a release.
     chosen = None
     if branch_newer and (not release_newer or _version_tuple(
-            branch_info["version"] or VERSION) >= _version_tuple(release["version"])):
+            branch_info["version"] or VERSION) > _version_tuple(release["version"])):
         chosen = branch_info
     elif release_newer:
         chosen = release
@@ -326,6 +333,17 @@ def _apply_zip(zip_path: Path, root: Path) -> None:
     source = entries[0] if len(entries) == 1 and entries[0].is_dir() else staging
     if not (source / "agent.py").exists():
         raise ValueError("pacote de atualização sem agent.py; nada foi aplicado")
+    # Configuracao local do dono (ex.: config/oauth_apps.json com os
+    # IDs registrados nesta maquina) nunca e sobrescrita pelo pacote.
+    config_local = {}
+    config_dir = root / "config"
+    if config_dir.is_dir():
+        for f in config_dir.glob("*.json"):
+            try:
+                config_local[f.name] = f.read_bytes()
+            except OSError:
+                pass
+    novos = {item.name for item in source.iterdir()}
     for item in source.iterdir():
         if item.name in _PRESERVE:
             continue
@@ -335,6 +353,16 @@ def _apply_zip(zip_path: Path, root: Path) -> None:
         elif target.exists():
             target.unlink()
         shutil.copytree(item, target) if item.is_dir() else shutil.copy2(item, target)
+    # Substituicao de verdade: diretorio de codigo que a versao nova
+    # nao traz e resto da antiga (ex.: Open WebUI removido) e sai.
+    for nome in _CODE_DIRS - novos:
+        alvo = root / nome
+        if alvo.is_dir():
+            shutil.rmtree(alvo, ignore_errors=True)
+    for nome, conteudo in config_local.items():
+        destino = root / "config" / nome
+        destino.parent.mkdir(parents=True, exist_ok=True)
+        destino.write_bytes(conteudo)
     shutil.rmtree(staging, ignore_errors=True)
 
 
@@ -460,8 +488,10 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
                                            str(getattr(pulled, "stderr", ""))[:300])
                     _apply_zip_url(latest["zipball_url"], root, download, info)
         else:
-            assets = [a for a in latest.get("assets") or []
-                      if str(a.get("name") or "").endswith(".zip") and a.get("url")]
+            assets = sorted(
+                [a for a in latest.get("assets") or []
+                 if str(a.get("name") or "").endswith(".zip") and a.get("url")],
+                key=lambda a: 0 if "myra" in str(a.get("name")).lower() else 1)
             url = assets[0]["url"] if assets else latest.get("zipball_url")
             if not url:
                 raise RuntimeError("release sem pacote .zip para baixar")
