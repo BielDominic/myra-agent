@@ -449,7 +449,7 @@
     const modelIcon=document.querySelector(".model-current-icon");if(modelIcon)modelIcon.innerHTML=iconSvg("cpu");
     const settings=$("settings-button");if(settings)settings.innerHTML=iconSvg("settings");
   }
-  function setBusy(v){busy=Boolean(v);const indicator=$("typing");if(indicator){indicator.hidden=!busy;indicator.style.display=busy?"flex":"none";indicator.setAttribute("aria-hidden",String(!busy));}const send=$("send-button");if(send){send.classList.toggle("is-stop",busy);send.disabled=busy?stopRequested:!$("message-input").value.trim();send.title=busy?"Interromper tarefa atual":"Enviar mensagem";send.setAttribute("aria-label",busy?"Interromper tarefa atual":"Enviar mensagem");send.innerHTML=busy?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\" fill=\"currentColor\"/></svg>":"↑";}$("message-input").disabled=false;$("message-input").placeholder=busy?"MYRA trabalhando — envie outra mensagem para a fila...":"O que vamos construir hoje?"}
+  function setBusy(v){busy=Boolean(v);const indicator=$("typing");if(indicator){indicator.hidden=!busy;indicator.style.display=busy?"flex":"none";indicator.setAttribute("aria-hidden",String(!busy));}const send=$("send-button");if(send){send.classList.toggle("is-stop",busy);send.disabled=busy?stopRequested:!$("message-input").value.trim();send.title=busy?"Interromper tarefa atual":"Enviar mensagem";send.setAttribute("aria-label",busy?"Interromper tarefa atual":"Enviar mensagem");send.innerHTML=busy?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\" fill=\"currentColor\"/></svg>":"↑";}$("message-input").disabled=false;$("message-input").placeholder=busy?"MYRA trabalhando — converse aqui, ações vão para a fila...":"O que vamos construir hoje?"}
   async function setChatActivity(active,extra={}){try{const r=await fetch(API+"/chat_activity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:Boolean(active),...extra})});if(!r.ok)throw new Error("HTTP "+r.status)}catch(e){console.warn("[WIDGET CHAT ACTIVITY]",e)}}
   const WIDGET_VISIBILITY_REPAIR_KEY="myra-widget-visibility-repaired-v1";
   // Widget abre por padrão junto da plataforma; o botão no topo
@@ -514,6 +514,31 @@
     return /^(?:(?:por favor|please),?\s+)?(?:(?:crie|criar|gere|gerar|produza|produzir|desenhe|desenhar|faca|fazer|create|generate|draw|make)\s+)(?:(?:a|o|as|os|um|uma|the|an)\s+)?(?:imagem|foto|ilustracao|image|picture|illustration)\b/.test(value)
       || /^(?:imagem|foto|ilustracao)\s+(?:de|do|da|sobre)\s+/.test(value);
   }
+  async function processParallelChat(item){
+    // Conversa durante a tarefa: faixa paralela, não entra na fila da
+    // tarefa nem a interrompe. Ações/correções continuam na fila.
+    const c=conversations.find(x=>x.id===item.conversationId)||activeConversation();
+    if(!c)return;
+    const sentAt=Date.now();
+    c.messages.push({role:"user",content:item.content,createdAt:sentAt});c.updatedAt=sentAt;
+    if(activeId===c.id){$("welcome").hidden=true;appendMessage("user",item.content,true,sentAt)}
+    save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
+    setComposerStatus("Respondendo em paralelo — a tarefa continua trabalhando.");
+    try{
+      const res=await fetch(API+"/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"myra-agent",stream:false,metadata:{chat_id:c.id,user_id:"local-user",agent_id:"auto",tools_auto:true,parallel_chat:true,plugins_off:item.toolsOff||c.toolsOff||[]},messages:c.messages.map(m=>({role:m.role,content:m.content}))}),signal:AbortSignal.timeout(180000)});
+      if(!res.ok)throw new Error("Backend HTTP "+res.status);
+      const data=await res.json();const answer=String(data?.choices?.[0]?.message?.content||"").trim();
+      if(!answer)throw new Error("A MYRA retornou uma resposta vazia.");
+      const at=Date.now();c.messages.push({role:"assistant",content:answer,createdAt:at});c.updatedAt=at;
+      if(activeId===c.id)appendMessage("assistant",answer,true,at);
+    }catch(e){
+      const at=Date.now();const failure="Não consegui responder em paralelo. "+(e?.message||"Verifique o backend local.");
+      c.messages.push({role:"assistant",content:failure,createdAt:at});c.updatedAt=at;
+      if(activeId===c.id)appendMessage("assistant",failure,true,at);
+    }
+    save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
+    if(busy)setComposerStatus("MYRA trabalhando — converse à vontade, ações entram na fila.");
+  }
   function sendMessage(raw){if(imageGenerationBusy||imageEditBusy)return;
     const displayContent=String(raw||"").trim();if(!displayContent)return;
     if(!pendingImages.length && isExplicitImageGenerationRequest(displayContent)){
@@ -532,8 +557,11 @@
     const instructions={code:"Atue como engenheira de software sênior. Planeje a solução, produza código completo e executável, valide acessibilidade, segurança, responsividade e testes. Não entregue apenas snippets quando o pedido exigir um projeto.",research:"Pesquise fontes externas atuais e confiáveis antes de responder. Compare fontes, cite links e separe fatos verificados de hipóteses.",design:"Atue como designer de produto e frontend sênior. Defina hierarquia visual, tipografia, espaçamento, responsividade, estados vazios e microinterações.",review:"Faça uma revisão crítica de nível sênior: procure bugs, riscos de segurança, acessibilidade, desempenho, casos extremos e testes ausentes."};
     if(activeSkills.size){const guidance=[...activeSkills].map(key=>instructions[key]).filter(Boolean).join("\n\n");content="[MODO DE TRABALHO ATIVADO]\n"+guidance+"\n\n[PEDIDO]\n"+content}
     activeSkills.clear();document.querySelectorAll(".skill-chip").forEach(b=>b.classList.remove("active"));
-    const images=pendingImages.splice(0),documents=pendingDocuments.splice(0);const documentContext=documents.length?"\n\n[DOCUMENTOS ANEXADOS — texto extraído para análise]\n"+documents.map(d=>"--- "+d.filename+" ("+d.format+") ---\n"+d.text).join("\n\n"):"";const contextualContent=content+documentContext;const apiContent=images.length?[{type:"text",text:contextualContent},...images.map(url=>({type:"image_url",image_url:{url}}))]:contextualContent;const visibleContent=displayContent+(documents.length?"\n\n📎 "+documents.map(d=>d.filename).join(", "):"");const toolsOff=[...(activeConversation()?.toolsOff||[])];messageQueue.push({content:apiContent,displayContent:visibleContent,taskMode:isExplicitActionRequest(displayContent)&&!images.length,conversationId:activeId,toolsOff,createdAt:Date.now()});
-    renderPendingImages();$("message-input").value="";resizeInput();renderQueue();const bar=$("metal-prompt-bar");bar.classList.remove("is-sending");void bar.offsetWidth;bar.classList.add("is-sending");setTimeout(()=>bar.classList.remove("is-sending"),800);
+    const images=pendingImages.splice(0),documents=pendingDocuments.splice(0);const documentContext=documents.length?"\n\n[DOCUMENTOS ANEXADOS — texto extraído para análise]\n"+documents.map(d=>"--- "+d.filename+" ("+d.format+") ---\n"+d.text).join("\n\n"):"";const contextualContent=content+documentContext;const apiContent=images.length?[{type:"text",text:contextualContent},...images.map(url=>({type:"image_url",image_url:{url}}))]:contextualContent;const visibleContent=displayContent+(documents.length?"\n\n📎 "+documents.map(d=>d.filename).join(", "):"");const toolsOff=[...(activeConversation()?.toolsOff||[])];const item={content:apiContent,displayContent:visibleContent,taskMode:isExplicitActionRequest(displayContent)&&!images.length,conversationId:activeId,toolsOff,createdAt:Date.now()};
+    const parallel=busy&&!item.taskMode;
+    if(!parallel)messageQueue.push(item);
+    renderPendingImages();$("message-input").value="";resizeInput();renderQueue();
+    if(parallel){processParallelChat(item);return}const bar=$("metal-prompt-bar");bar.classList.remove("is-sending");void bar.offsetWidth;bar.classList.add("is-sending");setTimeout(()=>bar.classList.remove("is-sending"),800);
     if(!busy&&!queueNeedsResume)processQueue();
   }
 
@@ -861,14 +889,14 @@
         if(typeof answer!=="string"||!answer.trim())throw new Error("A MYRA retornou uma resposta vazia.");
         answer=answer.trim();
       }
-      const answeredAt=Date.now();c.messages.push({role:"assistant",content:answer,createdAt:answeredAt});c.updatedAt=answeredAt;if(activeId===c.id)appendMessage("assistant",answer,true,answeredAt);save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();if(voicePrefs().auto_speak||voicePrefs().continuous||speakNextResponse||liveVoiceMode){speakNextResponse=false;speakText(answer);}
+      window.__myraLastAnswer=answer;const answeredAt=Date.now();c.messages.push({role:"assistant",content:answer,createdAt:answeredAt});c.updatedAt=answeredAt;if(activeId===c.id)appendMessage("assistant",answer,true,answeredAt);save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();if(voicePrefs().auto_speak||voicePrefs().continuous||speakNextResponse||liveVoiceMode){speakNextResponse=false;speakText(answer);}
     }catch(e){
       const failure=(stopRequested||e?.name==="AbortError")?"Tarefa interrompida por voc?.":("N?o consegui concluir. "+(e?.name==="TimeoutError"?"O modelo demorou mais de 120 segundos. Verifique o modelo local e tente novamente.":(e?.message||"Verifique o backend local.")));
       const failedAt=Date.now();c.messages.push({role:"assistant",content:failure,createdAt:failedAt});c.updatedAt=failedAt;if(activeId===c.id)appendMessage("assistant",failure,true,failedAt);save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
       window.__myraChatFailure=failure;console.error("[MYRA CHAT]",e);
     }finally{
       await refreshToolApproval();
-      await setChatActivity(false,window.__myraChatFailure?{erro:window.__myraChatFailure}:{resultado:"Resposta enviada na plataforma."});window.__myraChatFailure="";activeChatController=null;activeTaskMode=false;stopRequested=false;setBusy(false);refreshTaskStatus();
+      await setChatActivity(false,window.__myraChatFailure?{erro:window.__myraChatFailure}:{resultado:(window.__myraLastAnswer||"").slice(0,2000)||"Resposta na plataforma."});window.__myraLastAnswer="";window.__myraChatFailure="";activeChatController=null;activeTaskMode=false;stopRequested=false;setBusy(false);refreshTaskStatus();
       if(messageQueue.length)processQueue();else $("message-input").focus();
     }
   }

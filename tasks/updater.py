@@ -95,8 +95,8 @@ def _version_tuple(value):
     return tuple((parts+[0,0,0])[:3])
 
 
-def _is_newer(candidate, current=VERSION):
-    return _version_tuple(candidate) > _version_tuple(current)
+def _is_newer(candidate, current=None):
+    return _version_tuple(candidate) > _version_tuple(current or VERSION)
 
 
 def _get_json(url, timeout=20):
@@ -116,11 +116,19 @@ def _remote_branch_version(repo, branch, fetch_text):
     'nova versão X' mesmo sem release publicada. Falha = None."""
     if fetch_text is None:
         return None
-    try:
-        text = fetch_text(
+    text = None
+    for url in (
             f"https://raw.githubusercontent.com/{repo}/{branch}/tasks/version.py"
-            f"?v={int(time.time())}")
-    except Exception:
+            f"?v={int(time.time())}",
+            f"https://github.com/{repo}/raw/{branch}/tasks/version.py"
+            f"?v={int(time.time())}"):
+        try:
+            text = fetch_text(url)
+            if text and "VERSION" in text:
+                break
+        except Exception:
+            text = None
+    if not text:
         return None
     match = re.search(r'^VERSION\s*=\s*["\']([^"\']+)["\']', text or "", re.M)
     return match.group(1) if match else None
@@ -160,7 +168,10 @@ def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
     root = root or ROOT
     repo, branch, channel = _repo(), _branch(), _channel()
     base = {"current_version": VERSION, "repo": repo, "branch": branch,
-            "channel": channel, "update_available": False, "latest": None,
+            "channel": channel, "diagnostico": {
+                "repo": repo, "branch": branch, "canal": channel,
+                "versao_embutida": VERSION},
+            "update_available": False, "latest": None,
             "notes": "", "state": "up_to_date", "message": ""}
     if "/" not in repo:
         return _save_state({**base, "state": "not_configured",

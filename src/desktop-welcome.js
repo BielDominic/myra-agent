@@ -1,0 +1,76 @@
+// Boas-vindas / novidades da release na plataforma: popup grande na
+// primeira vez e a cada atualização, com novidades, corrigido e
+// implementado da versão (fonte: /welcome/popup + CHANGELOG).
+(function () {
+  const API = 'http://127.0.0.1:8000';
+  const fetchApi = (path, opts) => window.myraAuthFetch
+    ? window.myraAuthFetch(API + path, opts) : fetch(API + path, opts);
+  async function mostrar() {
+    let data;
+    try {
+      const r = await fetchApi('/welcome/popup?lang=pt-BR');
+      data = await r.json();
+    } catch (_) { return; }
+    if (!data.mostrar) return;
+    const release = data.release || {};
+    const secao = (titulo, itens) => itens && itens.length
+      ? '<h3>' + titulo + '</h3><ul>' +
+        itens.map(i => '<li></li>').join('') + '</ul>' : '';
+    const overlay = document.createElement('div');
+    overlay.className = 'myra-modal-overlay welcome-release-overlay';
+    overlay.innerHTML =
+      '<div class="myra-modal welcome-release" role="dialog" aria-modal="true">' +
+      '<div class="myra-modal-head"><img src="assets/myra-logo.svg" alt="MYRA">' +
+      '<strong></strong></div>' +
+      '<p class="myra-modal-msg"></p>' +
+      '<div class="welcome-release-cols">' +
+      secao('✨ Novidades', release.novidades) +
+      secao('🛠 Corrigido', release.corrigido) +
+      secao('✅ Implementado', release.implementado) +
+      '</div>' +
+      (data.needs_acceptance
+        ? '<label class="myra-modal-check"><input type="checkbox" id="welcome-release-accept"> <span>Li e aceito os termos desta versão.</span></label>'
+        : '') +
+      '<div class="myra-modal-actions">' +
+      '<button type="button" class="myra-modal-btn ghost">Fechar</button>' +
+      '<button type="button" class="myra-modal-btn primary">Começar</button>' +
+      '</div></div>';
+    overlay.querySelector('strong').textContent = data.titulo;
+    overlay.querySelector('.myra-modal-msg').textContent = data.primeira_vez
+      ? 'Bem-vindo! Esta é a sua agente local — tudo roda neste computador.'
+      : 'A Myra foi atualizada para a versão ' + data.versao + '. Veja o que mudou:';
+    const listas = overlay.querySelectorAll('.welcome-release-cols ul');
+    [release.novidades, release.corrigido, release.implementado]
+      .filter(i => i && i.length)
+      .forEach((itens, idx) => {
+        [...listas[idx].children].forEach((li, j) => { li.textContent = itens[j]; });
+      });
+    const btnOk = overlay.querySelector('.primary');
+    const btnClose = overlay.querySelector('.ghost');
+    const check = overlay.querySelector('#welcome-release-accept');
+    if (check) {
+      btnOk.disabled = true;
+      check.addEventListener('change', () => { btnOk.disabled = !check.checked; });
+    }
+    const fechar = async (aceitar) => {
+      try {
+        if (aceitar && data.needs_acceptance) {
+          await fetchApi('/terms/accept', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ version: data.terms_version }) });
+        } else if (!data.needs_acceptance) {
+          await fetchApi('/welcome/popup/seen', { method: 'POST',
+            headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        }
+      } catch (_) {}
+      overlay.remove();
+    };
+    btnOk.addEventListener('click', () => fechar(true));
+    btnClose.addEventListener('click', () => fechar(false));
+    document.body.append(overlay);
+    btnOk.focus();
+  }
+  if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', () => setTimeout(mostrar, 600));
+  else setTimeout(mostrar, 600);
+})();

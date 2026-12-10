@@ -23,7 +23,7 @@ def test_capa_youtube_e_sync_preserva_capa():
     js=rd("src/music.js")
     assert "i.ytimg.com/vi/" in js
     assert "capa_url: st.capa_url" in js
-    assert "tituloFaixa.textContent" in js and "artistaFaixa.textContent" in js
+    assert "pintarTextoMarquee(tituloFaixa" in js and "pintarTextoMarquee(artistaFaixa" in js
 def test_tamanhos_sincronizados_dpi():
     assert '"compact-playing": [484, 56]' in rd("src/main.js")
     assert "'compact-playing': { w: 484, h: 56 }" in rd("src/features.js")

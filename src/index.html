@@ -63,7 +63,7 @@
                         <button type="button" role="tab" class="music-tab" data-fonte="spotify" aria-selected="false">Spotify <span class="music-tab-state">…</span></button>
                         <button type="button" role="tab" class="music-tab" data-fonte="deezer" aria-selected="false">Deezer <span class="music-tab-state">…</span></button>
                         <button type="button" role="tab" class="music-tab" data-fonte="youtube" aria-selected="true">YouTube <span class="music-tab-state">…</span></button>
-                        <button type="button" data-music="minimizar" aria-label="Minimizar player">&#8722; Minimizar</button><button type="button" data-music="fechar" aria-label="Recolher player">&#10005;</button>
+                        <button type="button" data-music="minimizar" aria-label="Minimizar player">&#8722; Minimizar</button><button type="button" data-music="mostrar-compacto" aria-label="Mostrar player no compacto">Mostrar no compacto</button><button type="button" data-music="encerrar" aria-label="Encerrar música">&#9632; Encerrar</button><button type="button" data-music="fechar" aria-label="Recolher player">&#10005;</button>
                     </div>
                     <ul class="music-results" id="music-results" aria-label="Resultados da busca"></ul>
                     <iframe title="YouTube" hidden allow="autoplay; encrypted-media" allowfullscreen></iframe>
@@ -83,8 +83,9 @@
                     <button type="button" class="music-ctrl" data-music="anterior" aria-label="Anterior">&#9198;</button>
                     <button type="button" class="music-ctrl music-ctrl-main" data-music="pause" aria-label="Pausar ou tocar">&#10073;&#10073;</button>
                     <button type="button" class="music-ctrl" data-music="proxima" aria-label="Próxima">&#9197;</button>
+                    <button type="button" class="music-ctrl" data-music="buscar-compacto" aria-label="Buscar música" title="Buscar música">&#128269;</button>
                     <button type="button" class="music-ctrl music-clip" data-music="assistir" aria-label="Assistir clipe" title="Assistir clipe">&#9654; Clipe</button>
-                    <label class="music-volume-wrap" aria-label="Volume"><span aria-hidden="true">&#128266;</span><input type="range" class="music-volume" min="0" max="100" value="50" aria-label="Volume"></label>
+                    <button type="button" class="music-ctrl" data-music="esconder-compacto" aria-label="Esconder player, só mascote" title="Esconder player — só mascote"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.9A16.9 16.9 0 0 0 2 12s3 7 10 7c1.5 0 2.9-.3 4.1-.8"/></svg></button><label class="music-volume-wrap" aria-label="Volume"><span aria-hidden="true">&#128266;</span><input type="range" class="music-volume" min="0" max="100" value="50" aria-label="Volume"></label>
                 </div>
                 <p class="music-state" role="status">Música: verificando serviços…</p>
             </section>
@@ -95,7 +96,7 @@
             <div class="header settings-header" data-tauri-drag-region>
                 <button class="btn-back" id="btn-back-settings" title="Voltar (Esc)" aria-label="Voltar">&#8592;</button>
                 <div class="settings-heading">
-                    <span class="label brand"><img class="brand-logo" src="assets/myra-logo.svg" alt="MYRA">Prefer&ecirc;ncias</span>
+                    <span class="label brand"><span class="mascot settings-mascot"><myra-orb data-state="idle" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></span>Prefer&ecirc;ncias</span>
                     <span class="settings-subtitle" id="settings-subtitle">Só o widget: mascote, tamanho e sons</span>
                 </div>
             </div>
@@ -138,7 +139,7 @@
                         <div class="widget-setting-actions"><button class="set-btn routine-save" id="mascot-reset" type="button">Restaurar padrão</button><button class="set-btn routine-save" id="mascot-cancel" type="button">Cancelar</button><button class="set-btn routine-save" id="mascot-save" type="button">Salvar mascote</button></div>
                         <div class="panel-status" id="mascot-save-status" role="status" aria-live="polite" hidden></div>
                         <div class="set-divider"></div>
-                        <div class="fundo-preview" id="fundo-preview"><myra-orb data-state="idle" data-variant="open-mascot"></myra-orb><span>Prévia do fundo</span></div>
+                        <div class="fundo-preview" id="fundo-preview"><myra-orb data-state="idle" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb><span>Prévia do fundo</span></div>
                         <label class="set-control-row"><span class="set-copy"><span class="set-name">Fundo do widget</span><span class="set-description">Preto, branco, cor, gradiente, vidro, textura ou imagem — texto ajusta o contraste sozinho</span></span><select id="fundo-tipo"><option value="preto">Preto</option><option value="branco">Branco</option><option value="cor">Cor</option><option value="gradiente">Gradiente</option><option value="glass">Vidro (glassmorphism)</option><option value="textura">Textura</option><option value="imagem">Imagem</option></select></label>
                         <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Cor do fundo</span></span><input type="color" id="fundo-cor1" value="#070708"></label>
                         <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Segunda cor (gradiente)</span></span><input type="color" id="fundo-cor2" value="#3a3a40"></label>
@@ -181,6 +182,7 @@
                     <div class="set-title">M&uacute;sica</div>
                     <div class="set-panel">
                         <label class="set-control-row"><span class="set-copy"><span class="set-name">Fonte predominante</span><span class="set-description">Spotify, Deezer ou YouTube: é onde a busca do miniplayer procura primeiro. Se estiver desconectada, cai para o YouTube com aviso. YouTube funciona sem conta.</span></span><select id="music-fonte-predominante" aria-label="Fonte predominante de música"><option value="spotify">Spotify</option><option value="deezer">Deezer</option><option value="youtube" selected>YouTube</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Player no compacto</span><span class="set-description">Sempre que houver faixa, só enquanto toca áudio, ou nunca (compacto só com o mascote e a engrenagem). O botão de olho riscado no player também esconde.</span></span><select id="music-compacto-modo" aria-label="Player no modo compacto"><option value="sempre">Sempre que houver faixa</option><option value="tocando">Só tocando</option><option value="nunca">Nunca — só mascote</option></select></label>
                         <div class="panel-status" id="music-fonte-status" role="status" aria-live="polite"></div>
                     </div>
                 </section>
@@ -685,8 +687,7 @@
         <!-- VIEW: done -->
         <div class="view view-done">
             <div class="header result-header" data-tauri-drag-region>
-                <img class="brand-logo" src="assets/myra-logo.svg" alt="MYRA">
-                <div class="mascot done" id="mascot-done"><myra-orb data-state="success" data-variant="open-mascot"></myra-orb></div>
+                <div class="mascot done" id="mascot-done"><myra-orb data-state="success" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="result-state-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Concluído</span></span>
             </div>
@@ -706,8 +707,7 @@
         <!-- VIEW: error -->
         <div class="view view-error">
             <div class="header result-header" data-tauri-drag-region>
-                <img class="brand-logo" src="assets/myra-logo.svg" alt="MYRA">
-                <div class="mascot error" id="mascot-error"><myra-orb data-state="error" data-variant="open-mascot"></myra-orb></div>
+                <div class="mascot error" id="mascot-error"><myra-orb data-state="error" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="result-state-pill is-error"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v9m0 5.5v.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Erro</span></span>
             </div>

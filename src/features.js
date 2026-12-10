@@ -28,10 +28,10 @@ const SZ = {
 async function applyWindowSize(mode) {
     const compact = document.body.dataset.compact === 'on';
     let s;
-    if (mode === 'idle')          s = compact ? ((document.body.dataset.musicPlaying === 'on' || document.body.dataset.musicTrack === 'on') ? SZ['compact-playing'] : SZ.compact) : SZ.idle;
+    if (mode === 'idle')          s = compact ? (document.body.dataset.musicPlayerVisible === 'on' ? SZ['compact-playing'] : SZ.compact) : SZ.idle;
     else if (mode === 'settings') s = SZ.settings;
     else                          s = SZ.card;
-    const size = mode === 'idle' ? (compact ? ((document.body.dataset.musicPlaying === 'on' || document.body.dataset.musicTrack === 'on') ? 'compact-playing' : 'compact') : 'idle')
+    const size = mode === 'idle' ? (compact ? (document.body.dataset.musicPlayerVisible === 'on' ? 'compact-playing' : 'compact') : 'idle')
         : mode === 'settings' ? null
         : (document.body.dataset.runningMode === 'pill' ? 'pill' : 'running');
     // Sem atraso: pedido atrasado com modo antigo encolhia a janela

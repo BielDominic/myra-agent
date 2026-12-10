@@ -43,6 +43,6 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 /* Clipe grande e acima dos botões (0.26.26) */
 #music-player{max-width:960px;margin:0 auto}
 #music-player .music-embed{width:100%;height:auto;aspect-ratio:16/9;max-height:72vh;display:block}
-#music-player.music-video-expandido{max-width:min(1100px,100%)}
-#music-player.music-video-expandido .music-embed{width:100%;height:min(72vh,620px);aspect-ratio:auto}
+#music-player.music-video-expandido{max-width:min(560px,100%);margin:10px auto 0}
+#music-player.music-video-expandido .music-embed{width:100%;height:auto;aspect-ratio:16/9}
 .music-now-playing{max-width:960px;margin:8px auto 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}

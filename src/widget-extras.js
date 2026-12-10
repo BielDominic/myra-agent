@@ -22,7 +22,7 @@
   panel.id = 'widget-extras';
   panel.hidden = true;
   panel.innerHTML =
-    '<div class="extras-head"><strong>Extras</strong>' +
+    '<div class="extras-head"><strong>Extras <small id="extras-versao"></small></strong>' +
     '<button type="button" id="extras-fechar" aria-label="Fechar">×</button></div>' +
     '<div class="extras-grid">' +
     '<button type="button" data-extra="letra">♪ Letra</button>' +
@@ -232,6 +232,12 @@
     }
   });
   if (dnd()) document.body.dataset.dnd = 'on';
+  api('/update/status').then((d) => {
+    const v = d.current_version || localStorage.getItem('myra-known-version');
+    const el = document.getElementById('extras-versao');
+    if (el && v) el.textContent = '· MYRA v' + v;
+    document.title = 'MYRA' + (v ? ' v' + v : '');
+  });
   // Atalho global (Tauri): Ctrl+Shift+M alterna, Ctrl+Shift+Espaço pergunta.
   window.__TAURI__?.event?.listen?.('myra-global-shortcut', (ev) => {
     const nome = String(ev.payload || '').toLowerCase();

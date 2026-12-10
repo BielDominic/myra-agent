@@ -280,7 +280,7 @@
       `${esc(st.titulo || "Música")}</strong> <span>${esc(st.artista || "")}` +
       ` · ${esc(st.fonte || "")} · via ${esc(st.origem || "")}</span> `;
     [["anterior","⏮"],["pause","⏸"],["play","▶"],["proxima","⏭"],
-     ["assistir","▶ Assistir clipe"],["minimizar","− Minimizar"]]
+     ["assistir","▶ Assistir clipe"],["minimizar","− Minimizar"],["encerrar","■ Encerrar"]]
       .forEach(([acao, rotulo]) => {
         const b = document.createElement("button");
         b.type = "button"; b.className = "soft-button"; b.textContent = rotulo;
@@ -331,7 +331,7 @@
         .catch(() => {});
       return musicSync();
     }
-    if (st?.origem === "plataforma" || acao === "assistir" || acao === "minimizar")
+    if (st?.origem === "plataforma" || ["assistir","minimizar","encerrar"].includes(acao))
       return applyMusicCommand(acao);
     await fetch(API + "/music/command", {method: "POST",
       headers: {"Content-Type": "application/json"},
@@ -342,6 +342,17 @@
     const player = $("music-player");
     const audio = player?.querySelector("audio");
     const frame = player?.querySelector("iframe");
+    if (acao === "encerrar") {
+      // Encerra e o player some até o usuário tocar outra música.
+      if (audio) { audio.pause(); audio.removeAttribute("src"); }
+      if (player) { player.replaceChildren();
+        player.classList.remove("music-minimizado","music-video-expandido"); }
+      await reportMusic({titulo:"",artista:""}, false, "");
+      musicStateSeq = -1; musicSync();
+      const ms = $("music-status");
+      if (ms) ms.textContent = "Música encerrada. Busque outra para tocar.";
+      return;
+    }
     if (acao === "assistir" || acao === "minimizar") {
       // Só muda tamanho/visibilidade do MESMO iframe: sem trocar src,
       // sem recriar o player — o clipe não reinicia e a música segue.
@@ -405,7 +416,7 @@
         ? `<iframe class="music-embed" src="${esc(embed)}" ` +
           'allow="autoplay; encrypted-media" allowfullscreen ' +
           'title="YouTube"></iframe>'
-        : '<p class="muted-note">Não foi possível incorporar o vídeo.</p>';
+        : '<p class="muted-note">' + esc(d.result || 'Link do YouTube não reconhecido. Use watch, youtu.be, shorts, music ou playlist.') + '</p>';
       if (embed) reportMusic(item, true, "youtube");
       return;
     }
