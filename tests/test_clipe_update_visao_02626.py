@@ -69,3 +69,23 @@ def test_remover_plugin_modal_progresso_dados():
     assert "myra-modal-check" in modal
     assert "def uninstall(name, apagar_dados=False)" in lib
     assert "dados_mantidos" in lib
+
+
+def test_marquee_titulo_artista_longos():
+    js, css = rd("src/music.js"), rd("src/style.css")
+    assert "pintarTextoMarquee" in js and "--marquee-duracao" in js
+    assert "@keyframes myra-marquee" in css
+    assert ".music-track-label:hover .marquee-inner{animation-play-state:paused}" in css
+    assert "prefers-reduced-motion: reduce" in css
+
+
+def test_volume_sistema_real_bidirecional_mute():
+    from tasks import system_volume as sv
+    estado = sv.get_volume()
+    assert "suportado" in estado and "muted" in estado
+    src = rd("tasks/system_volume.py")
+    assert "IAudioEndpointVolume" in src and "osascript" in src
+    assert '"/system/volume"' in rd("tasks/routes_media.py")
+    js = rd("src/music.js")
+    assert "sincronizarVolumeSistema" in js and "setInterval(sincronizarVolumeSistema, 3000)" in js
+    assert "Volume do sistema" in rd("src/desktop-platform.js")

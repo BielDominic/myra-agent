@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.26.27 — Marquee no miniplayer
+
+- Volume real do sistema Windows (Core Audio) e Mac (osascript),
+  sincronizado nos dois sentidos com mute no widget e na plataforma.
+- Título/artista longos rolam suaves em loop no miniplayer (só quando
+  não cabem), pausam ao passar o mouse e respeitam reduced motion.
+
 ## 0.26.26 — Clipe grande, player não some, update sem HTTPError, imagem lida
 
 - Clipe expande grande (até 1100px/72vh) acima dos botões; faixa nova
