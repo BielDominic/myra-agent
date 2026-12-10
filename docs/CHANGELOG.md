@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.26.38 — Player único sem corte, extras no lugar, atualização automática
+
+- Widget expandido: um único conjunto de controles do player (a
+  barra com capa/título/anterior/play/próxima/Clipe/ocultar/
+  encerrar/volume); busca só com campo e botão. Altura da ilha e
+  da janela medida do conteúdo real com margem segura — nada
+  cortado nem sobreposto em compacto/expandido, com/sem clipe e
+  player oculto, em qualquer DPI.
+- Extras auditados e no lugar certo: painel dentro do fluxo do
+  expandido (altura acompanha), clique direito com ações rápidas,
+  arrastar arquivo/imagem/PDF/link/texto para qualquer ponto da
+  ilha, segurar o mascote para falar, clipboard real com resumo,
+  captura de área que pergunta à Myra, estados honestos. Zero
+  painel de extras no Desktop: só atalho para o widget.
+- Termos completos consultáveis sempre em Configurações >
+  Termos/Privacidade (titularidade, versão/data/aceite/
+  consentimentos, copiar/exportar), no idioma escolhido.
+- Clipe vira o player principal: ao abrir, o vídeo escolhido
+  ocupa a área principal do widget com um único conjunto de
+  controles e o miniplayer some; fechar volta ao miniplayer sem
+  reiniciar.
+- Música só pelo YouTube por hora (decisão do usuário): abas,
+  conectar e fonte predominante Spotify/Deezer saíram da
+  experiência; busca sempre no YouTube, sem conta. Código e
+  dados/tokens existentes ficam dormentes para reativar depois.
+- Identidade visual definitiva: fonte unica oficial versionada
+  (assets/brand/, imagem enviada por Gabriel + manifesto/hash);
+  gerador central deriva PNG/ICO/ICNS/favicon/logo so dela, sem
+  redesenho; build/update/instalador/CI falham claro se a fonte
+  estiver ausente ou o hash divergir — nunca placeholder, Tauri,
+  Python ou identidade antiga. Mascote continua no widget.
+- Atualização automática (toggle nas Configurações > Geral e no
+  rodapé): ligada verifica, baixa, aplica e reinicia sozinha
+  preservando dados/configurações/alterações locais, com
+  rollback; desligada só avisa. Escolha persistida.
+
 ## 0.26.37 — Termos primeiro, perfil, login local, player e separação
 
 - Primeiro acesso: idioma mínimo, termos na frente de tudo com

@@ -221,7 +221,7 @@ class MascoteFrontendContratoTest(unittest.TestCase):
         trecho = self.trecho_avatar()
         self.assertIn("draft = { ...saved };", trecho)
         self.assertIn("applyToOrbs(saved, false);", trecho)
-        self.assertIn("btn-close-widget", trecho)
+        self.assertIn("revert(false)", trecho)  # fechar sem salvar reverte
 
     def test_orbs_aplicam_detail_em_todos_os_modos(self):
         self.assertIn("event?.detail?.settings", ORB)

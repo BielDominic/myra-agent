@@ -22,7 +22,7 @@
   box.innerHTML =
     "<div class='set-title'>Vida diária e aprendizagem</div><p class='ev-help'>Comportamento do mascote e do widget, num só lugar.</p>" +
     "<div class='ev-grid'>" +
-    "<button type='button' id='ev-hold'>Segurar para falar</button>" +
+    "<button type='button' id='ev-hold'>Segurar o mascote para falar</button>" +
     "<button type='button' id='ev-retorno'>Retorno de ausência</button>" +
     "<button type='button' id='ev-reuniao'>Modo reunião</button>" +
     "<button type='button' id='ev-clipboard'>Clipboard inteligente</button>" +
@@ -71,8 +71,8 @@
                            (item.conteudo || item.resumo || "");
         var corrigir = document.createElement("button");
         corrigir.type = "button"; corrigir.textContent = "Corrigir";
-        corrigir.addEventListener("click", function () {
-          var novo = window.prompt("Corrigir para:", item.conteudo || "");
+        corrigir.addEventListener("click", async function () {
+          var novo = await window.myraPrompt("Corrigir para:", item.conteudo || "");
           if (!novo) return;
           api("/daily-life/corrigir", { memory_id: item.memory_id || item.id,
             titulo: item.titulo, conteudo: novo }).then(refresh);
@@ -139,11 +139,28 @@
   });
   box.querySelector("#ev-clipboard").addEventListener("click", function () {
     api("/daily-life/status").then(function (d) {
-      return api("/daily-life/clipboard",
-                 { ativo: !d.clipboard_ativo });
-    }).then(function () {
-      show("Clipboard atualizado (desligar apaga o histórico).");
-      refresh(); });
+      if (!d.clipboard_ativo) {
+        return api("/daily-life/clipboard", { ativo: true }).then(function () {
+          show("Clipboard ligado: copie um texto e toque de novo para resumir.");
+          refresh(); });
+      }
+      // Ligado: usa o clipboard REAL do sistema (com permissao).
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        show("Leitura do clipboard indisponível aqui; copie dentro da Myra.");
+        return;
+      }
+      return navigator.clipboard.readText().then(function (texto) {
+        texto = (texto || "").trim();
+        if (!texto) { show("Clipboard vazio. Copie um texto e toque de novo."); return; }
+        show("Resumindo o texto copiado…");
+        return api("/clipboard/transform",
+                   { text: texto, action: "resumir" }).then(function (r) {
+          show(r.resultado || r.result || "Não consegui resumir.");
+        });
+      }).catch(function () {
+        show("Sem permissão para ler o clipboard. Autorize e tente de novo.");
+      });
+    }).catch(function () { show("Backend offline."); });
   });
   // Clipboard ligado: copia dentro da Myra entra no histórico local.
   document.addEventListener("copy", function () {
@@ -175,6 +192,28 @@
           { ativo: box.dataset.consentimento !== "on" }).then(refresh);
     });
 
+  // Segurar o MASCOTE para falar: 0,5s inicia a chamada Hey Myra,
+  // soltar encerra e envia (mesmo fluxo do botao de telefone).
+  var mascote = document.getElementById("mascot");
+  if (mascote) {
+    var holdTimer = null, holdAtivo = false;
+    mascote.addEventListener("pointerdown", function () {
+      holdTimer = setTimeout(function () {
+        holdAtivo = true;
+        document.getElementById("btn-remira")?.click();
+        show("Ouvindo… solte o mascote para enviar.");
+      }, 500);
+    });
+    ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
+      mascote.addEventListener(ev, function () {
+        clearTimeout(holdTimer);
+        if (holdAtivo) {
+          holdAtivo = false;
+          document.getElementById("btn-remira")?.click();
+        }
+      });
+    });
+  }
   // Posição por tela: guarda/restaura onde o widget ficou neste monitor.
   var tela = (window.screen ? screen.width + "x" + screen.height : "principal");
   api("/daily-life/posicao", { tela: tela }).then(function (d) {

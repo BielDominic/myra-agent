@@ -22,6 +22,7 @@ if (-not (Test-Path $Exe)) {
   throw "Falta $Exe - compile primeiro: cd src-tauri; cargo build --release"
 }
 Copy-Item $Exe (Join-Path $Stage "myra-widget.exe")
+python scripts\gerar_icones.py; if ($LASTEXITCODE -ne 0) { throw "Icones oficiais nao gerados; instalador abortado." }
 Copy-Item "src-tauri\icons\icon.ico" (Join-Path $Stage "icon.ico")
 
 $iscc = Get-Command iscc -ErrorAction SilentlyContinue

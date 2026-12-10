@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Extras de vida diária da Myra (bloco aprovado por Gabriel).
+"""Extras de vida diária da Myra (bloco aprovado pelo usuário).
 
 Hold-to-talk (frontend), retorno de ausência, modo reunião, clipboard
 inteligente, dormir/resumo, reagir ao contexto, personalidade, posição

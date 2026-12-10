@@ -42,3 +42,6 @@ pywebview==5.4
 
 # Testes: TestClient do Starlette atual requer httpx2.
 httpx2
+
+# Testes (CI e doctor): suite pytest/unittest
+pytest>=8

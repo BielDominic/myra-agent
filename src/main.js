@@ -29,6 +29,7 @@ window.addEventListener("myra-music-playing", () => setWindowSize(lastState || "
 // (sem isto ficava a pilula larga vazia, so com o mascote perdido).
 window.addEventListener("myra-music-visibility", () => setWindowSize(lastState || "idle"));
 window.addEventListener("myra-extras-open", () => setWindowSize(lastState || "idle"));
+window.addEventListener("myra-music-open", () => requestAnimationFrame(sincronizarJanelaComIlha));
 // Resize imediato e sincronizado com a ilha: antes havia um atraso de
 // 320ms e a ilha mudava de tamanho dentro da janela antiga, cortando/
 // espremendo o conteudo ao alterar aparencia (compacto, abrir config.
@@ -36,23 +37,46 @@ window.addEventListener("myra-extras-open", () => setWindowSize(lastState || "id
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [320, 144], "idle-history": [320, 252], compact: [56, 56], "compact-hover": [252, 56], "compact-playing": [484, 56],
+    idle: [380, 196], "idle-history": [380, 300], compact: [56, 56], "compact-hover": [252, 56], "compact-playing": [484, 56],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
-    music: [320, 480],
+    music: [380, 480],
 };
 let __ultimoResizePedido = "";
+// Altura do expandido medida do conteudo REAL (cabecalho+pergunta+
+// busca+player unico+estado, ou +abas/resultados/clipe quando aberto)
+// com margem segura. Fim da altura fixa que cortava a ultima fileira
+// (foto do usuário, 0.26.37) em qualquer DPI/escala (unidades logicas).
+function alturaIdle() {
+    const view = document.querySelector(".view-idle");
+    if (!view) return 196;
+    let total = 10 + 12 + 6, visiveis = 0;
+    for (const parte of view.children) {
+        const cs = getComputedStyle(parte);
+        if (cs.display === "none" || parte.hidden) continue;
+        const h = parte.getBoundingClientRect().height;
+        if (!h) continue;
+        total += Math.ceil(h); visiveis++;
+    }
+    if (visiveis > 1) total += 7 * (visiveis - 1);
+    const island = document.getElementById("island");
+    if (island) island.style.setProperty("--idle-h", total + "px");
+    return Math.max(150, Math.min(640, total));
+}
+window.myraSyncWidgetSize = () => pedirResizeJanela(tamanhoJanelaAtual());
 async function pedirResizeJanela(size) {
     const alvo = (size === "done" || size === "error")
-        ? [340, alturaResposta()] : WIDGET_WINDOW_SIZES[size];
+        ? [340, alturaResposta()]
+        : (size === "idle" || size === "idle-history" || size === "music")
+            ? [380, alturaIdle()] : WIDGET_WINDOW_SIZES[size];
     if (!alvo) return;
     if (window.innerWidth === alvo[0] && window.innerHeight === alvo[1]) return;
     const chaveResize = size + ":" + alvo.join("x");
     if (__ultimoResizePedido === chaveResize) return;
     __ultimoResizePedido = chaveResize;
     try {
-        if (size === "settings" || size === "music" || size === "done" || size === "error" || size === "idle-history")
+        if (size === "settings" || size === "music" || size === "done" || size === "error" || size === "idle-history" || size === "idle")
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
         else await invoke('set_widget_size', { size });
     } catch (e) { console.error("[RESIZE]", e); }
@@ -135,7 +159,14 @@ document.addEventListener("visibilitychange", () => {
         new MutationObserver(sincronizarJanelaComIlha)
             .observe(document.body, { attributes: true,
                 attributeFilter: ["data-compact", "data-music-playing", "data-music-track", "data-music-player-visible",
-                                  "data-music-open", "data-running-mode", "data-balloon", "data-history"] });
+                                  "data-music-open", "data-music-clip", "data-music-player-hidden",
+                                  "data-running-mode", "data-balloon", "data-history"] });
+        if (window.ResizeObserver) {
+            const ro = new ResizeObserver(() =>
+                requestAnimationFrame(sincronizarJanelaComIlha));
+            document.querySelectorAll(".view-idle > *")
+                .forEach(el => ro.observe(el));
+        }
     };
     if (document.getElementById("island")) ligar();
     else window.addEventListener("DOMContentLoaded", ligar);
@@ -476,15 +507,18 @@ function setupWidgetExtras() {
             filename: file.name, content_base64: btoa(binary), lang: "pt-BR",
         });
     };
+    const islandDrop = document.getElementById("island");
     ["dragenter", "dragover"].forEach((nome) =>
-        mascot.addEventListener(nome, (e) => {
+        islandDrop.addEventListener(nome, (e) => {
             e.preventDefault();
             if (e.dataTransfer) e.dataTransfer.dropEffect = "copy";
             mascot.classList.add("drop-target");
         }));
-    mascot.addEventListener("dragleave", () =>
-        mascot.classList.remove("drop-target"));
-    mascot.addEventListener("drop", (e) => {
+    islandDrop.addEventListener("dragleave", (e) => {
+        if (!islandDrop.contains(e.relatedTarget))
+            mascot.classList.remove("drop-target");
+    });
+    islandDrop.addEventListener("drop", (e) => {
         e.preventDefault(); mascot.classList.remove("drop-target");
         const file = e.dataTransfer.files && e.dataTransfer.files[0];
         const uri = (e.dataTransfer.getData("text/uri-list") || "")
@@ -553,6 +587,7 @@ function setupWidgetExtras() {
 }
 
 window.myraRenderExecucao = renderExecucao;
+window.myraRunObjective = (o) => runMyraObjective(o);
 
 
 // Recursos adicionais: progresso, pausa/retomada, historico e rotinas locais
@@ -1119,6 +1154,27 @@ function setupOrbQuickActions() {
                     await window.myraControlarTarefa(task, acao, null);
                 }
             });
+            menu.append(btn);
+        });
+        const rapidasMenu = [
+            ["Perguntar à Myra", () => {
+                if (window.myraSetCompact) window.myraSetCompact(false);
+                setTimeout(() => document.getElementById("quick-ask-input")?.focus(), 60);
+            }],
+            ["Capturar área da tela", () => window.myraWidgetExtras?.acao("captura")],
+            ["Chamada de voz", () => document.getElementById("btn-remira")?.click()],
+            ["Música", () => {
+                if (window.myraSetCompact) window.myraSetCompact(false);
+                setTimeout(() => document.getElementById("music-search-input")?.focus(), 60);
+            }],
+            ["Configurações do widget", () =>
+                document.getElementById("btn-open-settings")?.click()],
+        ];
+        rapidasMenu.forEach(([rotulo, fn]) => {
+            const btn = document.createElement("button");
+            btn.type = "button"; btn.setAttribute("role", "menuitem");
+            btn.textContent = rotulo;
+            btn.addEventListener("click", () => { fechar(); fn(); });
             menu.append(btn);
         });
         const extras = document.createElement("button");

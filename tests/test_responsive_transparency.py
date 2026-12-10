@@ -36,7 +36,7 @@ class TestPillTransparency(unittest.TestCase):
 
     def test_only_island_and_popups_capture_clicks(self):
         self.assertIn(
-            ".island, .orb-quick-menu, .welcome-popup "
+            ".island, .orb-quick-menu, .welcome-popup, .myra-modal-overlay "
             "{ pointer-events: auto; }", SECTION)
 
     def test_island_has_no_outer_shadow_or_backdrop(self):

@@ -16,7 +16,8 @@ DRY="${MYRA_BUILD_DRY_RUN:-0}"
 run() { if [ "$DRY" = "1" ]; then printf '[dry-run] %s\n' "$*"; else "$@"; fi; }
 
 echo "== Myra.app (sem assinatura/notarização paga) =="
-run mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources/myra"
+python3 scripts/gerar_icones.py || { echo "Icones oficiais nao gerados; build abortado."; exit 1; }
+run mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Resources/myra"
 if [ "$DRY" != "1" ]; then
   # Backend + interface (sem .git, venv, caches nem dados do usuário)
   rsync -a --exclude .git --exclude .venv --exclude __pycache__ \
@@ -24,6 +25,7 @@ if [ "$DRY" != "1" ]; then
     agent.py tasks src clients docs requirements requirements.txt \
     setup.sh start.sh scripts \
     "$APP/Contents/Resources/myra/"
+  cp src-tauri/icons/icon.icns "$APP/Contents/Resources/icon.icns"
   cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -34,6 +36,7 @@ if [ "$DRY" != "1" ]; then
 <key>CFBundleVersion</key><string>$MYRA_VERSION</string>
 <key>CFBundleShortVersionString</key><string>$MYRA_VERSION</string>
 <key>CFBundlePackageType</key><string>APPL</string>
+<key>CFBundleIconFile</key><string>icon.icns</string>
 <key>CFBundleExecutable</key><string>myra-launcher</string>
 <key>LSMinimumSystemVersion</key><string>12.0</string>
 <key>NSMicrophoneUsageDescription</key><string>Hey Myra usa o microfone para a chamada de voz.</string>

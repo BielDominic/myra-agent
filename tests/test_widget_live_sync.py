@@ -55,8 +55,8 @@ class LiveSyncRoutesTests(unittest.TestCase):
             "active": True, "objetivo": "Oi", "task_mode": False})
         snap = self.get("/tasks/snapshot").json()["snapshot"]
         self.assertIsNone(snap["task_id"])
-        with patch.object(self.agent, "_identity") as ident:
-            ident.identity_answer.return_value = "Sou a Myra."
+        with patch.object(self.agent._identity, "identity_answer",
+                          return_value="Sou a Myra."):
             r = self.post("/v1/chat/completions", {
                 "model": "myra-agent",
                 "messages": [{"role": "user", "content": "quem é você?"}]})

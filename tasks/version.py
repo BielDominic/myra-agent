@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Versão única da Myra (widget Tauri e docs devem acompanhar este valor)."""
 
-VERSION = "0.26.37"
+VERSION = "0.26.38"
 # Repositório público de distribuição/atualização. Pode ser trocado por
 # MYRA_UPDATE_REPO (formato "dono/repo") sem alterar código.
 DEFAULT_UPDATE_REPO = "BielDominic/myra-agent"

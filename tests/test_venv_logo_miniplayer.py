@@ -18,7 +18,7 @@ def test_sem_guia_desenvolvedor_na_ui_comum():
                      'Client ID', 'App ID', 'music-connect-guide',
                      'deezer-secret', 'spotify-client-id']:
         assert proibido not in html, proibido
-    assert 'Conectar Spotify' in html and 'Conectar Deezer' in html
+    assert 'Spotify' not in html and 'Deezer' not in html  # só YouTube por hora
     assert 'data-music-config' not in rd('src/desktop-platform.js')
 
 def test_miniplayer_compacto_sem_corte_tamanhos_sincronizados():
@@ -44,4 +44,4 @@ def test_mascote_danca_ocioso_musica_trabalho_prioridade():
 def test_logo_real_fita_dobrada():
     svg = rd('src/assets/myra-logo.svg')
     assert 'M21 31 50 47 79 31v35l-9-5V42L50 57 30 42v19l-9 5z' in svg
-    assert 'desenhar_logo_real' in rd('scripts/gerar_icones.py')
+    assert 'myra-logo-official' in rd('assets/brand/manifest.json')

@@ -173,6 +173,13 @@ def is_explicit_action(text) -> bool:
     for domain, verb in _DOMAIN_RULES:
         if re.search(domain, value) and re.search(verb, value):
             return True
+    # Clique/digitar/pressionar/rolar são ações de PC mesmo sem nomear
+    # o domínio ("clicar em Entrar", "digita meu nome").
+    if re.match(r"^(por favor,?\s*)?(myra,?\s*)?"
+                r"(clique|clica|clicar|digite|digita|digitar|pressiona|"
+                r"pressione|pressionar|rola|role|rolar|click|type|press)\b",
+                value):
+        return True
     if _IMPERATIVE_STARTERS.match(value):
         # Imperativo genérico só vira ação com objeto de domínio conhecido
         # ou alvo de navegador; "escreve um poema" continua conversa/criação.

@@ -12,14 +12,14 @@ class Claro(unittest.TestCase):
         for fg,bg in [("#09090b","#ffffff"),("#3f3f46","#ffffff"),("#52525b","#f4f4f6"),("#ffffff","#09090b"),("#52525b","#e4e4e7"),("#14532d","#dcfce7"),("#7f1d1d","#fee2e2")]:
             self.assertGreaterEqual(ratio(fg,bg),4.5,(fg,bg,ratio(fg,bg)))
     def test_claro_todas_superficies_sem_bege(self):
-        css=(ROOT/"src/light-premium.css").read_text()
-        style=(ROOT/"src/style.css").read_text()
-        flow=(ROOT/"src/install-flow.js").read_text()
-        self.assertIn("light-premium.css",(ROOT/"src/desktop.html").read_text())
+        css=(ROOT/"src/light-premium.css").read_text(encoding="utf-8")
+        style=(ROOT/"src/style.css").read_text(encoding="utf-8")
+        flow=(ROOT/"src/install-flow.js").read_text(encoding="utf-8")
+        self.assertIn("light-premium.css",(ROOT/"src/desktop.html").read_text(encoding="utf-8"))
         for txt in (css,style,flow):
             self.assertIn('#09090b',txt); self.assertIn('#ffffff',txt.lower().replace('#fff;','#ffffff;'))
         self.assertNotRegex(css.lower(),r'#(f5f0e|efe6d|e8dcc|faf3e)')
-        self.assertIn('mascote preto, olhos brancos',(ROOT/"src/mascot-orb.js").read_text())
+        self.assertIn('mascote preto, olhos brancos',(ROOT/"src/mascot-orb.js").read_text(encoding="utf-8"))
 class Contexto(unittest.TestCase):
     def test_resumo_conversa_longa(self):
         from tasks import conversation_context as cc

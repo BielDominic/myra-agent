@@ -60,12 +60,10 @@ def test_i18n_todos_textos_estaticos_traduzidos():
     assert missing == [], f"textos sem tradução PT/EN: {missing[:20]}"
 
 
-def test_botoes_conectar_spotify_deezer_visiveis():
-    assert HTML.count('data-music-connect="spotify"') >= 2  # Música + Integrações
-    assert HTML.count('data-music-connect="deezer"') >= 2
-    assert "Conectar Spotify" in HTML and "Conectar Deezer" in HTML
-    assert 'data-music-test="spotify"' in HTML
-    assert 'data-music-disconnect="deezer"' in HTML
+def test_sem_botoes_conectar_spotify_deezer():
+    # Só YouTube por hora: nada de conectar Spotify/Deezer visível.
+    assert 'data-music-connect' not in HTML
+    assert "Spotify" not in HTML and "Deezer" not in HTML
 
 
 def test_plugin_instala_pelo_id_nao_pelo_titulo():

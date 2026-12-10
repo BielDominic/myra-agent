@@ -31,12 +31,6 @@ def _feature_error(exc):
     return JSONResponse({"status": "erro", "result": str(exc)}, status_code=422)
 
 
-@router.get("/plugins")
-def plugins_installed():
-    """Plugins instalados (a interface já chamava esta rota; faltava)."""
-    return {"status": "ok", "plugins": _features.list_plugins()}
-
-
 @router.get("/plugins/catalog")
 def plugins_catalog(q: str = "", category: str = ""):
     return {"status": "ok", "catalog": _plugin_library.catalog(q, category or None)}

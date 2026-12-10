@@ -292,7 +292,7 @@ class CicloAutonomoTestCase(unittest.TestCase):
 
         def pausa_controlada():
             estado_pausa["chamadas"] += 1
-            return estado_pausa["chamadas"] > 2
+            return estado_pausa["chamadas"] > 3  # conversa + loop + pre-ferramenta
 
         with mock.patch.object(simple_task, "_decidir_proximo_passo", planner), \
              mock.patch.object(simple_task, "_observar", lambda *a, **k: obs_parcial), \

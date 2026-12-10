@@ -18,9 +18,14 @@ class TestIsolamentoEstadoGlobal(unittest.TestCase):
 
     def test_executar_task_restaura_tarefa_corrente(self):
         cancel_state.definir_tarefa_corrente("tarefa-externa")
+        self.addCleanup(
+            simple_task.FERRAMENTAS_DISPONIVEIS.pop, "ferramenta_teste", None)
+        simple_task.FERRAMENTAS_DISPONIVEIS.setdefault(
+            "ferramenta_teste", lambda **k: {"status": "ok"})
         with patch.object(
             simple_task, "_llm",
-            return_value='{"acao":"finalizar","motivo":"concluido"}',
+            side_effect=['{"acao":"chamar","ferramenta":"ferramenta_teste","args":{}}',
+                         '{"acao":"finalizar","motivo":"concluido"}'],
         ), patch.object(
             simple_task.autonomy, "verificar",
             return_value={"atingido": True, "confianca": "alta",

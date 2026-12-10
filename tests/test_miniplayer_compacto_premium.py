@@ -33,7 +33,10 @@ def test_tamanhos_sincronizados_dpi():
 def test_assistir_clipe_expande_sem_reiniciar_e_minimizar_continua():
     h=rd("src/index.html"); js=rd("src/music.js"); desk=rd("src/desktop-platform.js")
     assert 'data-music="assistir"' in h and "Assistir clipe" in h
-    assert 'data-music="fechar-clipe"' in h
+    # 0.26.38: um unico botao alterna Assistir/Fechar clipe (sem duplicar).
+    assert h.count('data-music="assistir"') == 1
+    assert 'data-music="fechar-clipe"' not in h
+    assert "Fechar clipe" in js
     trecho=js.split("acao === 'assistir'")[1].split("acao === 'proxima'")[0]
     assert "frame.src =" not in trecho and "removeAttribute" not in trecho
     assert "music-video-expandido" in desk and "music-minimizado" in desk

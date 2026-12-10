@@ -88,21 +88,21 @@ class TestIdentidadePB(unittest.TestCase):
         embedded=Path(ROOT,"src","fonts-embedded.css").read_text(encoding="utf-8")
         self.assertIn("data:font/woff2;base64,", embedded)
         self.assertNotIn("fonts.googleapis.com", HTML + CSS)
-        for fonte in ("michroma-latin.woff2", "sora-latin.woff2",
-                      "LICENSE-Michroma.txt", "LICENSE-Sora.txt"):
+        # Fontes embutidas em base64 no CSS (sem CDN nem arquivos soltos);
+        # licencas acompanham.
+        for fonte in ("LICENSE-Michroma.txt", "LICENSE-Sora.txt"):
             self.assertTrue(os.path.exists(
                 os.path.join(ROOT, "src", "assets", "fonts", fonte)), fonte)
 
     def test_logo_e_favicons(self):
         for caminho in (("src", "assets", "myra-logo.svg"),
-                        ("src", "assets", "myra-logo.png"),
-                        ("docs", "assets", "myra-logo.png"),
-                        ("clients", "webui-custom", "Favicons", "favicon.svg"),
+                        ("assets", "brand", "manifest.json"),
+                        ("assets", "brand", "myra-logo-official.jpg.b64"),
                         ("src-tauri", "icons", "icon.ico"),
                         ("src-tauri", "icons", "icon.icns")):
             self.assertTrue(os.path.exists(os.path.join(ROOT, *caminho)),
                             caminho)
-        self.assertIn("myra-logo.svg", HTML)
+        self.assertIn("assets/myra-logo.png", HTML)  # PNG da fonte oficial unica
 
     def test_claro_escuro_coerentes(self):
         self.assertIn("--ui-accent: #f5f5f4", CSS)

@@ -73,7 +73,10 @@ def welcome_popup_seen():
 @router.get("/terms")
 def terms_text(lang: str = "pt-BR"):
     from tasks import terms as _terms
-    return {"status": "ok", **_terms.terms(lang), **_terms.consent_status()}
+    status = _terms.consent_status()
+    recorded = status.pop("consents", {})
+    return {"status": "ok", **_terms.terms(lang), **status,
+            "recorded_consents": recorded}
 
 
 @router.post("/terms/accept")
@@ -145,6 +148,12 @@ def update_status():
 @router.post("/update/check")
 def update_check():
     return {"status": "ok", **_updater.check()}
+
+
+@router.post("/update/auto")
+def update_auto(payload: dict = None):
+    return {"status": "ok",
+            **_updater.set_auto_update(bool((payload or {}).get("enabled")))}
 
 
 @router.post("/update/apply")

@@ -18,8 +18,8 @@ const state = {
 
 // ---------- Tamanhos ----------
 const SZ = {
-    idle:     { w: 320, h: 144 },
-    compact:  { w: 56,  h: 56  }, 'compact-hover': { w: 252, h: 56 }, 'idle-history': { w: 320, h: 252 },
+    idle:     { w: 380, h: 196 },
+    compact:  { w: 56,  h: 56  }, 'compact-hover': { w: 252, h: 56 }, 'idle-history': { w: 380, h: 300 },
     'compact-playing': { w: 484, h: 56 },
     settings: { w: 380, h: 550 },
     card:     { w: 340, h: 340 },
@@ -34,6 +34,11 @@ async function applyWindowSize(mode) {
     const size = mode === 'idle' ? (compact ? (document.body.dataset.musicPlayerVisible === 'on' ? 'compact-playing' : document.body.dataset.balloon === 'on' ? 'compact-hover' : 'compact') : (document.body.dataset.history === 'on' ? null : 'idle'))
         : mode === 'settings' ? null
         : (document.body.dataset.runningMode === 'pill' ? 'pill' : 'running');
+    // Expandido: altura pelo conteudo real (main.js mede e pede o
+    // resize); tamanho fixo aqui cortava a ultima fileira do player.
+    if (mode === 'idle' && !compact && window.myraSyncWidgetSize) {
+        window.myraSyncWidgetSize(); return;
+    }
     // Sem atraso: pedido atrasado com modo antigo encolhia a janela
     // por cima do modo novo e cortava o conteúdo da pílula.
     const request = size

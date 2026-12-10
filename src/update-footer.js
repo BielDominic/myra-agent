@@ -36,6 +36,7 @@
   var last = null;
   var busy = false;
   var lastCheckAt = 0;
+  var autoTriedVersion = null;
 
   function latestLabel(data) {
     var latest = data.latest || {};
@@ -86,7 +87,18 @@
       h.apply.hidden = !(last && (last.update_available || reiniciar ||
                                   last.state === "error")) || !!busy;
       h.apply.disabled = !!busy;
+      var auto = !!(last && last.auto_update);
+      h.auto.textContent = L("Automática: ", "Automatic: ") +
+        (auto ? L("ligada", "on") : L("desligada", "off"));
+      h.auto.setAttribute("aria-pressed", auto ? "true" : "false");
+      h.auto.title = auto
+        ? L("Atualização automática ligada: verifica, baixa, aplica e reinicia sozinha",
+            "Automatic updates on: checks, downloads, applies and restarts by itself")
+        : L("Atualização automática desligada: só avisa quando há versão nova",
+            "Automatic updates off: only notifies when a new version is available");
     });
+    var box = document.getElementById("auto-update-setting");
+    if (box) box.checked = !!(last && last.auto_update);
   }
   function remember(data) {
     if (data && data.current_version) {
@@ -141,6 +153,18 @@
     catch (_) { if (!last) last = await checkWithoutBackend(); }
     render();
   }
+  async function maybeAutoApply() {
+    if (!last || !last.auto_update || busy) return;
+    if (last.state === "applied" || last.restart_required) {
+      try { await window.__TAURI__.core.invoke("restart_app"); } catch (_) {}
+      return;
+    }
+    if (!last.update_available) return;
+    var v = (last.latest && (last.latest.version || last.latest.sha)) || "nova";
+    if (autoTriedVersion === v) return; // erro: nao tenta em loop
+    autoTriedVersion = v;
+    await apply(true);
+  }
   async function check() {
     if (busy) return;
     busy = "checking"; render();
@@ -148,8 +172,9 @@
     try { last = remember(await post("/update/check")); }
     catch (_) { last = await checkWithoutBackend(); }
     busy = false; render();
+    maybeAutoApply();
   }
-  async function apply() {
+  async function apply(automatic) {
     if (busy) return;
     if (last && (last.state === "applied" || last.restart_required)) {
       // Reinicia o MESMO app instalado (sem duplicar, dados preservados).
@@ -161,7 +186,7 @@
       }
       return;
     }
-    if (!await myraConfirm(L(
+    if (!automatic && !await myraConfirm(L(
       "Baixar e aplicar a atualização agora? Seus dados, configurações e chaves são preservados; se falhar, a Myra faz rollback e continua na versão atual.",
       "Download and apply the update now? Your data, settings and keys are preserved; if it fails, Myra rolls back and stays on the current version."))) return;
     busy = "applying"; render();
@@ -179,7 +204,24 @@
     } finally {
       clearInterval(poll);
       busy = false; render();
+      if (automatic && last &&
+          (last.state === "applied" || last.restart_required)) {
+        try { await window.__TAURI__.core.invoke("restart_app"); }
+        catch (_) { render(); }
+      }
     }
+  }
+  async function toggleAuto() {
+    var enabled = !(last && last.auto_update);
+    try {
+      last = remember(await post("/update/auto", { enabled: enabled }));
+    } catch (err) {
+      last = Object.assign({}, last || {}, { state: "error",
+        message: L("Não consegui salvar a atualização automática (" + err.message + ")",
+                   "Could not save automatic updates (" + err.message + ")") });
+    }
+    render();
+    if (enabled) check();
   }
   function build(host) {
     host.textContent = "";
@@ -197,12 +239,20 @@
     applyBtn.type = "button";
     applyBtn.className = "update-footer-button update-footer-apply";
     applyBtn.hidden = true;
-    applyBtn.addEventListener("click", apply);
-    host.append(version, status, checkBtn, applyBtn);
-    hosts.push({ version: version, status: status, check: checkBtn, apply: applyBtn });
+    applyBtn.addEventListener("click", function () { apply(false); });
+    var autoBtn = document.createElement("button");
+    autoBtn.type = "button";
+    autoBtn.className = "update-footer-button update-footer-auto";
+    autoBtn.addEventListener("click", toggleAuto);
+    host.append(version, status, checkBtn, applyBtn, autoBtn);
+    hosts.push({ version: version, status: status, check: checkBtn, apply: applyBtn, auto: autoBtn });
   }
   document.addEventListener("DOMContentLoaded", function () {
     document.querySelectorAll("[data-myra-update-footer]").forEach(build);
+    var autoBox = document.getElementById("auto-update-setting");
+    if (autoBox) autoBox.addEventListener("change", function () {
+      if (!!(last && last.auto_update) !== autoBox.checked) toggleAuto();
+    });
     if (!hosts.length) return;
     render();
     // Identifica sozinha ao abrir e periodicamente (30 min/foco),
@@ -217,5 +267,5 @@
       if (e.key === "myra-lang") render();
     });
   });
-  window.MyraUpdateFooter = { refresh: refresh, check: check, render: render };
+  window.MyraUpdateFooter = { refresh: refresh, check: check, render: render, toggleAuto: toggleAuto };
 })();

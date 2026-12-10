@@ -21,7 +21,7 @@
     overlay.className = 'myra-modal-overlay welcome-release-overlay';
     overlay.innerHTML =
       '<div class="myra-modal welcome-release" role="dialog" aria-modal="true">' +
-      '<div class="welcome-hero"><img src="assets/myra-logo.svg" alt="MYRA">' +
+      '<div class="welcome-hero"><img src="assets/myra-logo.png" onerror="this.onerror=null;this.src='assets/myra-logo.svg'" alt="MYRA">' +
       '<div><span class="welcome-chip"></span><strong></strong></div></div>' +
       '<p class="myra-modal-msg"></p>' +
       '<div class="welcome-release-cols">' +

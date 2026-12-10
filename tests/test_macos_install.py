@@ -19,6 +19,8 @@ def run_bash(args, env_extra=None):
                           capture_output=True, text=True, timeout=60)
 
 
+@unittest.skipIf(sys.platform == "win32",
+                 "scripts macOS/Linux: bash do Windows (WSL) nao e o alvo")
 class MacosInstallTests(unittest.TestCase):
     def test_scripts_existem_executaveis_e_sintaxe(self):
         for name in ("setup.sh", "start.sh"):

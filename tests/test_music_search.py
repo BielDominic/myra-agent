@@ -220,21 +220,17 @@ def test_ui_busca_por_nome_abas_e_link_opcional():
     # Link só avançado recolhido.
     assert '<details class="music-advanced">' in html
     assert "Link do YouTube (opcional)" in html
-    # Abas separadas com estado conectado/desconectado.
-    for fonte in ("spotify", "deezer", "youtube"):
-        assert f'class="music-tab" data-fonte="{fonte}"' in html
-    assert "music-tab-state" in html and "desconectado" in js
+    # Só YouTube por hora: sem abas de fonte visíveis.
+    assert 'class="music-tab"' not in html
+    assert "Spotify" not in html and "Deezer" not in html
     # Resultados clicáveis capa/título/artista/duração; tocar por fonte.
     assert 'id="music-results"' in html
     assert "capa_url" in js and "duracao_seg" in js
     assert "/music/search?" in js and "youtube/embed" in js
     assert "preview_url" in js and "spotify/control" in js
-    # Fonte predominante nas configurações do WIDGET, persistida.
-    trecho = html.split('id="music-fonte-predominante"')[0]
-    assert trecho.rfind('data-scope="widget"') > trecho.rfind(
-        'data-scope="plataforma"')
-    assert "myra-music-fonte-predominante" in js
-    assert "/music/preferences" in js
+    # Sem fonte predominante: busca sempre no YouTube.
+    assert 'id="music-fonte-predominante"' not in html
+    assert "const fonte = 'youtube'" in js
     # Compacto intocado; expandido rola dentro da ilha opaca.
     assert 'body[data-compact="on"] .music-extra' in css
     assert "overflow-y:auto" in css

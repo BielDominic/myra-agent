@@ -36,7 +36,7 @@ def planner_js():
 class TestPlannerPanelHtml(unittest.TestCase):
     def test_panel_lives_in_plataforma_objetivos(self):
         funcoes = HTML.index('id="funcoes"')
-        self.assertIn('data-scope="plataforma"', HTML[funcoes - 80:funcoes + 80])
+        self.assertIn('data-scope="widget"', HTML[funcoes - 80:funcoes + 80])
         objetivos = HTML.index('id="panel-objetivos"')
         self.assertLess(funcoes, objetivos)
         self.assertLess(objetivos, HTML.index('id="planner-live"'))
@@ -208,10 +208,10 @@ class TestPlannerPanelCssAndWidgetContract(unittest.TestCase):
         funcoes = HTML.index('id="funcoes"')
         for panel in ("panel-biblioteca", "panel-conectores", "panel-objetivos"):
             self.assertGreater(HTML.index(f'id="{panel}"'), funcoes, panel)
-        widget_sections = [m.start() for m in
-                           re.finditer(r'data-scope="widget"', HTML)]
-        self.assertTrue(widget_sections)
-        self.assertLess(max(widget_sections), funcoes)
+        # Secoes de plataforma ficam ocultas no widget (CSS); a secao
+        # funcoes (pedidos/aprovacoes) e do widget.
+        self.assertIn('.settings-content [data-scope="plataforma"]{display:none!important}', CSS)
+        self.assertIn('data-scope="widget"', HTML[funcoes - 80:funcoes + 80])
 
 
 if __name__ == "__main__":

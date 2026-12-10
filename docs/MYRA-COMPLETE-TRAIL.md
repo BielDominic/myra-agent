@@ -605,4 +605,4 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   topo/sidebar uma marca, sem 01/duplicação, título MYRA.
   Validação Windows (17 modelos, update real) pendente.
 
-- 0.26.37: termos primeiro com consentimentos/propriedade, perfil nome/idade, login local, player/clipe, histórico em Automação e separação widget/Desktop.
+- 0.26.38: termos primeiro com consentimentos/propriedade, perfil nome/idade, login local, player/clipe, histórico em Automação e separação widget/Desktop.

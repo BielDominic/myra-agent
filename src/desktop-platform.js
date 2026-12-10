@@ -160,20 +160,17 @@
   }
 
   /* ---------------- Música ---------------------------------------- */
-  let musicSource = "auto";
+  let musicSource = "youtube"; // só YouTube por hora
   async function musicInit() {
     try {
       const r = await fetch(API + "/music/preferences");
       const d = await r.json();
       const pref = d.fonte_predominante || d.result?.fonte_predominante;
-      if (pref) { musicSource = pref; $("music-source").value = pref; }
+      musicSource = "youtube";
       musicConnectStatus();
       const s = await (await fetch(API + "/music/status")).json();
       const st = s.result || s;
-      $("music-status").textContent =
-        ["spotify", "deezer", "youtube"].map(f =>
-          f + ": " + (st[f]?.conectado || st[f]?.connected || f === "youtube"
-            ? "pronto" : "não conectado")).join(" · ");
+      $("music-status").textContent = "YouTube pronto — busca sem conta nem link.";
     } catch (e) {
       $("music-status").textContent = "Backend indisponível: " + e.message;
     }
