@@ -137,6 +137,15 @@
                         <div class="set-control-row"><span class="set-copy"><span class="set-name">Sons do mascote</span><span class="set-description">Som ao tocar no Orb</span></span><button class="set-btn set-btn-small" id="mascot-sounds" type="button">Ativado</button></div>
                         <div class="widget-setting-actions"><button class="set-btn routine-save" id="mascot-reset" type="button">Restaurar padrão</button><button class="set-btn routine-save" id="mascot-cancel" type="button">Cancelar</button><button class="set-btn routine-save" id="mascot-save" type="button">Salvar mascote</button></div>
                         <div class="panel-status" id="mascot-save-status" role="status" aria-live="polite" hidden></div>
+                        <div class="set-divider"></div>
+                        <div class="fundo-preview" id="fundo-preview"><myra-orb data-state="idle" data-variant="open-mascot"></myra-orb><span>Prévia do fundo</span></div>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Fundo do widget</span><span class="set-description">Preto, branco, cor, gradiente, vidro, textura ou imagem — texto ajusta o contraste sozinho</span></span><select id="fundo-tipo"><option value="preto">Preto</option><option value="branco">Branco</option><option value="cor">Cor</option><option value="gradiente">Gradiente</option><option value="glass">Vidro (glassmorphism)</option><option value="textura">Textura</option><option value="imagem">Imagem</option></select></label>
+                        <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Cor do fundo</span></span><input type="color" id="fundo-cor1" value="#070708"></label>
+                        <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Segunda cor (gradiente)</span></span><input type="color" id="fundo-cor2" value="#3a3a40"></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Textura</span></span><select id="fundo-textura"><option value="pontos">Pontos</option><option value="grade">Grade</option><option value="diagonal">Diagonal</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Imagem de fundo</span></span><input type="file" id="fundo-imagem" accept="image/*"></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Desfoque (blur)</span></span><input type="range" id="fundo-blur" min="0" max="30" value="0"></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Opacidade do fundo</span></span><input type="range" id="fundo-opacidade" min="30" max="100" value="100"></label>
                         <div class="set-control-row"><span class="set-copy"><span class="set-name">Motor do mascote</span><span class="set-description">open-mascot-studio (MIT) — preto/branco da logo, claro e escuro.</span></span></div>
                     </div>
                 </section>
@@ -737,5 +746,7 @@
     <script src="music.js"></script>
     <script src="first-run.js"></script>
     <script src="update-footer.js"></script>
+    <script src="widget-extras.js"></script>
+    <script src="widget-fundo.js"></script>
 </body>
 </html>

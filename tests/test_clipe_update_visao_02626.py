@@ -89,3 +89,23 @@ def test_volume_sistema_real_bidirecional_mute():
     js = rd("src/music.js")
     assert "sincronizarVolumeSistema" in js and "setInterval(sincronizarVolumeSistema, 3000)" in js
     assert "Volume do sistema" in rd("src/desktop-platform.js")
+
+
+def test_widget_extras_10():
+    js = rd("src/widget-extras.js")
+    for marca in ["Capturar área", "♪ Letra", "⏱ Timer", "🍅 Foco",
+                  "Não perturbe", "⬇ Download", "Encostar na borda",
+                  "Atalho global", "contextmenu", "dragover"]:
+        assert marca in js, marca
+    assert "lrclib" in rd("tasks/widget_extras.py")
+    assert '"/widget/download"' in rd("tasks/routes_media.py")
+    assert "global-shortcut" in rd("src-tauri/Cargo.toml")
+    assert "ctrl+shift+m" in rd("src-tauri/src/lib.rs")
+
+
+def test_fundo_widget_personalizavel():
+    js, h = rd("src/widget-fundo.js"), rd("src/index.html")
+    for marca in ["gradiente", "glass", "textura", "imagem", "blur",
+                  "opacidade", "luminancia", "fundo-preview"]:
+        assert marca in js or marca in h, marca
+    assert 'id="fundo-tipo"' in h and 'id="fundo-imagem"' in h

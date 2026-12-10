@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.26.28 — 10 extras do widget
+
+- Fundo do widget personalizável: preto/branco/cor/gradiente/vidro
+  com blur/textura/imagem, opacidade, contraste automático e prévia.
+- Drop em toda a ilha, captura de área (arrastar no mini-mapa), atalho
+  global Ctrl+Shift+M / Ctrl+Shift+Espaço, letra da faixa (LRCLIB),
+  timer/lembrete, não perturbe, pomodoro 25/5, menu direito com
+  Extras, download com progresso real e encostar na borda (metade
+  escondido, hover revela).
+
 ## 0.26.27 — Marquee no miniplayer
 
 - Volume real do sistema Windows (Core Audio) e Mac (osascript),

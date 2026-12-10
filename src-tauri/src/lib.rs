@@ -1,4 +1,4 @@
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 static BACKEND_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
@@ -473,12 +473,27 @@ pub fn run() {
     }
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
+        .plugin(tauri_plugin_global_shortcut::Builder::new()
+            .with_handler(|app, shortcut, event| {
+                if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                    let nome = shortcut.to_string();
+                    let _ = app.emit("myra-global-shortcut", nome);
+                }
+            })
+            .build())
         .setup(|app| {
             // Orb/widget sempre acima dos outros apps enquanto a Myra
             // estiver aberta, sem roubar foco (focus=false no conf).
             // Abrir a plataforma => widget aparece (autostart padrão ligado).
             WIDGET_USER_HIDDEN.store(false, Ordering::SeqCst);
             apply_widget_visibility(app.handle());
+            // Atalhos globais: Ctrl+Shift+M compacto/expandido,
+            // Ctrl+Shift+Espaço pergunta rápida (frontend reage).
+            {
+                use tauri_plugin_global_shortcut::GlobalShortcutExt;
+                let _ = app.global_shortcut().register("ctrl+shift+m");
+                let _ = app.global_shortcut().register("ctrl+shift+space");
+            }
             // Backend automático em segundo plano, sem terminal e sem duplicar.
             // widget abre mesmo com backend recuperando: ensure_backend roda em
             // thread separada e nunca bloqueia mostrar desktop/widget.

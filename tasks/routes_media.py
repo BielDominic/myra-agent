@@ -207,3 +207,30 @@ async def system_volume_set(request: Request):
     payload = await request.json()
     return {"status": "ok", **system_volume.set_volume(
         payload.get("volume"), payload.get("muted"))}
+
+
+@router.get("/widget/lyrics")
+def widget_lyrics(titulo: str = "", artista: str = ""):
+    from tasks import widget_extras
+    return widget_extras.lyrics(titulo, artista)
+
+
+@router.post("/widget/download")
+async def widget_download(request: Request):
+    from tasks import widget_extras
+    return widget_extras.download_start((await request.json()).get("url"))
+
+
+@router.get("/widget/download/{job_id}")
+def widget_download_status(job_id: str):
+    from tasks import widget_extras
+    return widget_extras.download_status(job_id)
+
+
+@router.post("/widget/capture-area")
+async def widget_capture_area(request: Request):
+    from tasks import widget_extras
+    p = await request.json()
+    return widget_extras.capture_area(
+        float(p.get("x") or 0), float(p.get("y") or 0),
+        float(p.get("w") or 1), float(p.get("h") or 1))
