@@ -306,6 +306,7 @@ fn ensure_backend() -> Result<bool, String> {
 fn open_desktop(app: tauri::AppHandle) -> Result<bool, String> {
     WIDGET_USER_HIDDEN.store(false, Ordering::SeqCst);
     if let Some(desktop) = app.get_webview_window("desktop") {
+        let _ = desktop.set_title("MYRA");
         desktop.show().map_err(|e| e.to_string())?;
         let _ = desktop.set_focus();
     }
@@ -500,6 +501,9 @@ pub fn run() {
                 }
             });
             if let Some(desktop) = app.get_webview_window("desktop") {
+                // Título da janela/barra de tarefas é sempre MYRA,
+                // nunca o nome do processo backend (Python).
+                let _ = desktop.set_title("MYRA");
                 let _ = desktop.show();
             }
             if let Some(overlay) = app.get_webview_window("overlay") {

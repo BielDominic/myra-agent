@@ -35,7 +35,8 @@ from tasks.version import DEFAULT_UPDATE_BRANCH, DEFAULT_UPDATE_REPO, VERSION
 ROOT = Path(__file__).resolve().parent.parent
 _PRESERVE = {".git", ".env", "venv", ".venv", "workspace", "notes.txt",
              "chrome_profile", "chromium_profile", "screenshots", "__pycache__"}
-_UA = {"User-Agent": "MyraAgent-Updater/1.0", "Accept": "application/vnd.github+json"}
+_UA = {"User-Agent": "MyraAgent-Updater/1.0", "Accept": "application/vnd.github+json",
+       "Cache-Control": "no-cache"}
 
 
 def _repo() -> str:
@@ -117,7 +118,8 @@ def _remote_branch_version(repo, branch, fetch_text):
         return None
     try:
         text = fetch_text(
-            f"https://raw.githubusercontent.com/{repo}/{branch}/tasks/version.py")
+            f"https://raw.githubusercontent.com/{repo}/{branch}/tasks/version.py"
+            f"?v={int(time.time())}")
     except Exception:
         return None
     match = re.search(r'^VERSION\s*=\s*["\']([^"\']+)["\']', text or "", re.M)
@@ -134,10 +136,13 @@ def _local_commit(root: Path):
 
 
 def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
-    """Consulta o GitHub; retorna disponibilidade real ou estado honesto."""
+    """Consulta o GitHub; retorna disponibilidade real ou estado honesto.
+
+    Canal auto compara release E branch: uma release antiga nunca pode
+    esconder commits/versão mais novos na branch (bug: 0.26.19 dizia
+    "mais recente" com a main em 0.26.22). Nunca oferece downgrade.
+    """
     fetch = fetch_json or _get_json
-    # Só busca texto na rede quando é a consulta real (sem fetch injetado
-    # em teste) ou quando o chamador injeta fetch_text explicitamente.
     text_fetch = fetch_text if fetch_text is not None else (
         _get_text if fetch_json is None else None)
     root = root or ROOT
@@ -148,26 +153,21 @@ def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
     if "/" not in repo:
         return _save_state({**base, "state": "not_configured",
                             "message": "MYRA_UPDATE_REPO inválido; use o formato dono/repo."})
-    errors = []
+    errors, release, branch_info = [], None, None
     if channel in {"auto", "release"}:
         try:
             rel = fetch(f"https://api.github.com/repos/{repo}/releases/latest")
             tag = str(rel.get("tag_name") or "").lstrip("v")
             if tag:
-                available = _is_newer(tag)
-                return _save_state({**base, "state": "update_available" if available else "up_to_date",
-                                    "update_available": available,
-                                    "latest": {"kind": "release", "version": tag,
-                                               "name": rel.get("name") or tag,
-                                               "url": rel.get("html_url"),
-                                               "zipball_url": rel.get("zipball_url"),
-                                               "assets": [{"name": a.get("name"),
-                                                           "url": a.get("browser_download_url"),
-                                                           "digest": a.get("digest")}
-                                                          for a in rel.get("assets") or []]},
-                                    "notes": str(rel.get("body") or "")[:4000],
-                                    "message": f"Release {tag} encontrada." if available
-                                               else "Você já está na release mais recente (sem downgrade)."})
+                release = {"kind": "release", "version": tag,
+                           "name": rel.get("name") or tag,
+                           "url": rel.get("html_url"),
+                           "zipball_url": rel.get("zipball_url"),
+                           "assets": [{"name": a.get("name"),
+                                       "url": a.get("browser_download_url"),
+                                       "digest": a.get("digest")}
+                                      for a in rel.get("assets") or []],
+                           "notes": str(rel.get("body") or "")[:4000]}
         except Exception as exc:  # 404 = nenhuma release publicada ainda
             errors.append(f"release: {type(exc).__name__}")
             if channel == "release":
@@ -179,33 +179,63 @@ def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
         try:
             info = fetch(f"https://api.github.com/repos/{repo}/branches/{branch}")
             remote_sha = str((info.get("commit") or {}).get("sha") or "")
-            local_sha = _local_commit(root)
-            message = str(((info.get("commit") or {}).get("commit") or {}).get("message") or "")
             if not remote_sha:
                 raise ValueError("branch sem commit")
-            available = bool(local_sha and remote_sha != local_sha)
-            remote_version = (_remote_branch_version(repo, branch, text_fetch)
-                              if available else None)
-            return _save_state({**base, "state": "update_available" if available else "up_to_date",
-                                "update_available": available,
-                                "latest": {"kind": "branch", "branch": branch,
-                                           "sha": remote_sha, "local_sha": local_sha,
-                                           "version": remote_version},
-                                "notes": message[:1000],
-                                "message": ((f"Nova versão {remote_version} "
-                                             f"disponível na branch {branch}."
-                                             if remote_version and _is_newer(remote_version)
-                                             else f"Novos commits na branch {branch}.")
-                                            if available
-                                            else "Você já está no commit mais recente da branch."
-                                            if local_sha else
-                                            "Instalação sem .git: não dá para comparar/aplicar "
-                                            "pela branch; use uma release ou clone o repositório.")})
+            local_sha = _local_commit(root)
+            remote_version = _remote_branch_version(repo, branch, text_fetch)
+            branch_info = {
+                "kind": "branch", "branch": branch, "sha": remote_sha,
+                "local_sha": local_sha, "version": remote_version,
+                "zipball_url": f"https://api.github.com/repos/{repo}/zipball/{branch}",
+                "notes": str(((info.get("commit") or {}).get("commit") or {})
+                             .get("message") or "")[:1000]}
         except Exception as exc:
             errors.append(f"branch: {type(exc).__name__}")
-    return _save_state({**base, "state": "unavailable",
-                        "message": ("Não consegui consultar o GitHub (" + "; ".join(errors) +
-                                    "). Verifique a rede e MYRA_UPDATE_REPO/MYRA_UPDATE_BRANCH.")})
+    if release is None and branch_info is None:
+        return _save_state({**base, "state": "unavailable",
+                            "message": ("Não consegui consultar o GitHub (" +
+                                        "; ".join(errors) +
+                                        "). Verifique a rede e "
+                                        "MYRA_UPDATE_REPO/MYRA_UPDATE_BRANCH.")})
+    release_newer = bool(release and _is_newer(release["version"]))
+    branch_newer = False
+    if branch_info:
+        rv = branch_info["version"]
+        if rv and _is_newer(rv):
+            branch_newer = True
+        elif rv and _version_tuple(rv) < _version_tuple(VERSION):
+            branch_newer = False  # local à frente: nunca downgrade
+        elif branch_info["local_sha"] and branch_info["local_sha"] != branch_info["sha"]:
+            branch_newer = True
+    # Escolhe o candidato mais novo; empate de versão prefere a branch
+    # (é onde as correções entram primeiro neste projeto).
+    chosen = None
+    if branch_newer and (not release_newer or _version_tuple(
+            branch_info["version"] or VERSION) >= _version_tuple(release["version"])):
+        chosen = branch_info
+    elif release_newer:
+        chosen = release
+    elif branch_newer:
+        chosen = branch_info
+    if chosen:
+        version = chosen.get("version")
+        return _save_state({**base, "state": "update_available",
+                            "update_available": True, "latest": chosen,
+                            "notes": chosen.get("notes", ""),
+                            "message": (f"Nova versão {version} disponível."
+                                        if version and _is_newer(version)
+                                        else "Nova atualização disponível.")})
+    latest = branch_info or release
+    if branch_info and not branch_info["local_sha"] and not branch_info["version"]:
+        message = ("Instalação sem .git e sem versão remota legível: não dá "
+                   "para comparar/aplicar pela branch; use uma release ou "
+                   "clone o repositório.")
+    else:
+        message = "Você já está na versão mais recente."
+    return _save_state({**base, "state": "up_to_date",
+                        "update_available": False, "latest": latest,
+                        "notes": (latest or {}).get("notes", ""),
+                        "message": message})
 
 
 def _download(url, dest: Path, timeout=300):
@@ -295,7 +325,23 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
     _save_state({**info, "state": "applying", "progress": 10,
                  "message": "Baixando e aplicando a atualização…"})
     try:
-        if latest["kind"] == "branch":
+        if latest["kind"] == "branch" and not _local_commit(root):
+            # Instalação sem .git: aplica o zip da branch com backup/rollback.
+            url = latest.get("zipball_url")
+            if not url:
+                raise RuntimeError("branch sem pacote para baixar")
+            dest = data_dir() / "update-download.zip"
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            (download or _download)(url, dest)
+            _save_state({**info, "state": "applying", "progress": 60,
+                         "message": "Pacote baixado; fazendo backup e aplicando…"})
+            backup = _backup_code(root)
+            try:
+                _apply_zip(dest, root)
+            except Exception:
+                _restore_code(root, backup)
+                raise
+        elif latest["kind"] == "branch":
             run = runner or (lambda cmd: subprocess.run(
                 cmd, capture_output=True, text=True, timeout=600))
             # Rollback usa reset --hard: com alterações locais rastreadas

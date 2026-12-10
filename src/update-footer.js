@@ -54,7 +54,7 @@
       case "update_available": return latestLabel(data);
       case "applied": return L("Atualização aplicada — reinicie a Myra", "Update applied — restart Myra");
       case "error": return L("Não foi possível atualizar (revertido)", "Update failed (rolled back)");
-      case "unavailable": return L("Não consegui consultar o GitHub", "Could not reach GitHub");
+      case "unavailable": return data.message || L("Não consegui consultar o GitHub", "Could not reach GitHub");
       case "no_release": return L("Nenhuma versão publicada encontrada", "No published version found");
       case "not_configured": return L("Atualização não configurada", "Updates not configured");
       case "up_to_date": return L("Você está na versão mais recente", "You're on the latest version");
@@ -79,19 +79,65 @@
       h.apply.disabled = !!busy;
     });
   }
-  async function refresh() {
-    try { last = await api("/update/status"); }
-    catch (_) {
-      if (!last) last = { state: "unavailable", current_version: null };
+  function remember(data) {
+    if (data && data.current_version) {
+      try { localStorage.setItem("myra-known-version", data.current_version); } catch (_) {}
     }
+    return data;
+  }
+  function knownVersion() {
+    try { return localStorage.getItem("myra-known-version") || null; } catch (_) { return null; }
+  }
+  function newer(a, b) {
+    var pa = String(a || "").split("."), pb = String(b || "").split(".");
+    for (var i = 0; i < 3; i++) {
+      var d = (parseInt(pa[i], 10) || 0) - (parseInt(pb[i], 10) || 0);
+      if (d) return d > 0;
+    }
+    return false;
+  }
+  async function checkWithoutBackend() {
+    // Sem backend ainda dá para consultar a versão remota direto no
+    // GitHub (sem cache) e comparar com a última versão conhecida.
+    // Aplicar continua exigindo o backend: estado honesto, sem fingir.
+    var current = knownVersion();
+    try {
+      var url = "https://raw.githubusercontent.com/BielDominic/myra-agent/main/tasks/version.py?v=" + Date.now();
+      var response = await fetch(url, { cache: "no-store" });
+      if (!response.ok) throw new Error("HTTP " + response.status);
+      var match = (await response.text()).match(/^VERSION\s*=\s*["']([^"']+)["']/m);
+      if (!match) throw new Error("versão remota ilegível");
+      var remote = match[1];
+      if (current && newer(remote, current)) {
+        return { state: "unavailable", current_version: current,
+                 latest: { version: remote }, update_available: false,
+                 message: L("Nova versão " + remote + " no GitHub — abra o backend da Myra para atualizar aqui dentro",
+                            "New version " + remote + " on GitHub — start Myra's backend to update from here") };
+      }
+      return { state: "unavailable", current_version: current,
+               latest: { version: remote }, update_available: false,
+               message: current
+                 ? L("Backend offline; versão remota " + remote + ", a sua é " + current,
+                     "Backend offline; remote version " + remote + ", yours is " + current)
+                 : L("Backend offline; versão remota " + remote,
+                     "Backend offline; remote version " + remote) };
+    } catch (err) {
+      return { state: "unavailable", current_version: current,
+               message: L("Não consegui consultar o GitHub (" + err.message + ")",
+                          "Could not reach GitHub (" + err.message + ")") };
+    }
+  }
+  async function refresh() {
+    try { last = remember(await api("/update/status")); }
+    catch (_) { if (!last) last = await checkWithoutBackend(); }
     render();
   }
   async function check() {
     if (busy) return;
     busy = "checking"; render();
     lastCheckAt = Date.now();
-    try { last = await post("/update/check"); }
-    catch (_) { last = Object.assign({}, last || {}, { state: "unavailable" }); }
+    try { last = remember(await post("/update/check")); }
+    catch (_) { last = await checkWithoutBackend(); }
     busy = false; render();
   }
   async function apply() {

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.26.23 — Barra de prompt nova, modelos reconhecidos, update honesto, topo premium
+
+- Barra de prompt remontada: saem os modos manuais (Geral, Programador,
+  Navegador, Pesquisador, Visual, Computador), o botão Tarefa/Auto e o
+  "Tools" em inglês. A Myra escolhe a ferramenta sozinha; pedido de ação
+  vira tarefa automática com andamento na barra e em Atividades.
+  Fica: **+** anexar, **Ferramentas** (plugins instalados com
+  ligar/desligar por conversa + imagem/editar/gerar/melhorar prompt/
+  ditado/skills), modelo discreto com atualizar, telefone e enviar.
+- Modelos: `OLLAMA_HOST` sem esquema ou `0.0.0.0` é normalizado (era uma
+  causa de "nenhum modelo"); modelos baixados são listados pelos
+  manifests locais mesmo com o Ollama parado; seletores do topo, da
+  barra e das configurações sincronizados, com nomes, selecionar +
+  testar e atualização manual/automática sem apagar a lista em erro.
+- Atualização: canal automático compara release **e** branch `main`
+  (release antiga não esconde versão nova; sem downgrade), consulta sem
+  cache e, sem backend, compara a versão remota direto no GitHub com
+  erro honesto. Aplicar continua dentro da plataforma, com rollback;
+  instalação sem `.git` aplica o zip da branch.
+- Topo/sidebar: uma marca só (logo + MYRA + Inteligência local), sem
+  "01", sem MYRA duplicado no topo, recolher discreto, botão Nova
+  conversa leve e título da janela sempre **MYRA** (nunca Python).
+- Rota `GET /plugins` criada (a interface já a chamava).
+
 ## 0.26.22 — Backend venv, logo real, miniplayer sem corte, mascote dança
 
 - Backend descobre `venv` e `.venv` (Windows/Mac/Linux); sem nenhum,
