@@ -129,3 +129,14 @@ def test_catalogo_plugins_expandido():
     clima = next(e for e in CATALOG if e["name"] == "clima")
     assert plugin_installer.healthcheck(clima)["ok"]
     assert "Testar" in rd("src/desktop.js")
+
+
+def test_logo_nao_volta_python():
+    lib = rd("src-tauri/src/lib.rs")
+    assert "SetCurrentProcessExplicitAppUserModelID" in lib
+    assert "Myra.Desktop.1" in lib and "embed_icon.py" in lib
+    assert "precisa_copiar" in lib
+    ps1 = rd("scripts/reparar-atalhos-windows.ps1")
+    assert "MyraShortcutAppId" in ps1 and "ie4uinit" in ps1
+    assert "gerar_icones.py" in rd("tasks/updater.py")
+    assert "RT_GROUP_ICON" in rd("scripts/embed_icon.py")

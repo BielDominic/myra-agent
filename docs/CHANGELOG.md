@@ -2,6 +2,9 @@
 
 ## 0.26.28 — 10 extras do widget
 
+- Logo nunca volta a Python: AppUserModelID próprio no app e nos
+  atalhos, ícone oficial embutido no MyraBackend.exe, updater
+  regenera ícones/repara atalhos e refresca o cache do Explorer.
 - Catálogo de plugins expandido: 25 reais/grátis/sem chave em 16
   categorias (clima, câmbio, feriados, notícias, livros, CEP,
   terremotos, ISS, cripto, receitas, tradutor, QR) com instalar,
