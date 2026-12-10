@@ -419,3 +419,111 @@ def instagram_publish(image_url, legenda="", confirmado=False):
     publicado = _post(f"{conta}/media_publish", {
         "creation_id": container["id"], "access_token": token})
     return {"publicado": True, "media_id": publicado.get("id")}
+
+
+# ------------------------------------------------ catálogo expandido (grátis, sem chave)
+def clima(cidade="Lisboa"):
+    geo = _get_json("https://geocoding-api.open-meteo.com/v1/search?"
+                    + urllib.parse.urlencode(
+                        {"name": cidade, "count": 1, "language": "pt"}))
+    lugar = (geo.get("results") or [{}])[0]
+    if not lugar:
+        return {"erro": "cidade não encontrada"}
+    dados = _get_json("https://api.open-meteo.com/v1/forecast?"
+                      + urllib.parse.urlencode({
+                          "latitude": lugar["latitude"],
+                          "longitude": lugar["longitude"],
+                          "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+                          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+                          "forecast_days": 3, "timezone": "auto"}))
+    return {"cidade": lugar.get("name"), "pais": lugar.get("country"),
+            "agora": dados.get("current"), "dias": dados.get("daily")}
+
+
+def cambio(de="EUR", para="BRL", valor=1):
+    dados = _get_json("https://api.frankfurter.app/latest?"
+                      + urllib.parse.urlencode(
+                          {"from": de.upper(), "to": para.upper(),
+                           "amount": valor}))
+    return {"de": de.upper(), "para": para.upper(), "valor": valor,
+            "convertido": (dados.get("rates") or {}).get(para.upper()),
+            "data": dados.get("date")}
+
+
+def feriados(pais="PT", ano=None):
+    import datetime
+    ano = ano or datetime.date.today().year
+    dados = _get_json(f"https://date.nager.at/api/v3/PublicHolidays/{ano}/{pais.upper()}")
+    return [{"data": d.get("date"), "nome": d.get("localName")}
+            for d in dados]
+
+
+def noticias_tech(termo="", limite=10):
+    dados = _get_json("https://hn.algolia.com/api/v1/search?"
+                      + urllib.parse.urlencode(
+                          {"query": termo, "tags": "front_page",
+                           "hitsPerPage": int(limite)}))
+    return [{"titulo": h.get("title"), "url": h.get("url"),
+             "pontos": h.get("points")} for h in dados.get("hits") or []]
+
+
+def livros(termo, limite=8):
+    dados = _get_json("https://openlibrary.org/search.json?"
+                      + urllib.parse.urlencode(
+                          {"q": termo, "limit": int(limite)}))
+    return [{"titulo": d.get("title"),
+             "autor": ", ".join(d.get("author_name") or []),
+             "ano": d.get("first_publish_year")}
+            for d in dados.get("docs") or []]
+
+
+def cep_br(cep):
+    digitos = re.sub(r"\D", "", str(cep))
+    dados = _get_json(f"https://viacep.com.br/ws/{digitos}/json/")
+    if dados.get("erro"):
+        return {"erro": "CEP não encontrado"}
+    return dados
+
+
+def terremotos(limite=10):
+    dados = _get_json("https://earthquake.usgs.gov/earthquakes/feed/v1.0/"
+                      "summary/4.5_day.geojson")
+    return [{"magnitude": f["properties"].get("mag"),
+             "lugar": f["properties"].get("place"),
+             "url": f["properties"].get("url")}
+            for f in (dados.get("features") or [])[:int(limite)]]
+
+
+def iss():
+    dados = _get_json("http://api.open-notify.org/iss-now.json")
+    pos = dados.get("iss_position") or {}
+    return {"latitude": pos.get("latitude"), "longitude": pos.get("longitude")}
+
+
+def cripto(moeda="bitcoin", vs="eur"):
+    dados = _get_json("https://api.coingecko.com/api/v3/simple/price?"
+                      + urllib.parse.urlencode(
+                          {"ids": moeda, "vs_currencies": vs,
+                           "include_24hr_change": "true"}))
+    return dados.get(moeda) or {"erro": "moeda não encontrada"}
+
+
+def receitas(termo="chicken"):
+    dados = _get_json("https://www.themealdb.com/api/json/v1/1/search.php?"
+                      + urllib.parse.urlencode({"s": termo}))
+    return [{"nome": m.get("strMeal"), "categoria": m.get("strCategory"),
+             "origem": m.get("strArea"), "instrucoes": (m.get("strInstructions") or "")[:600]}
+            for m in (dados.get("meals") or [])[:6]]
+
+
+def traduzir(texto, de="pt", para="en"):
+    dados = _get_json("https://api.mymemory.translated.net/get?"
+                      + urllib.parse.urlencode(
+                          {"q": texto, "langpair": f"{de}|{para}"}))
+    return {"traducao": (dados.get("responseData") or {}).get("translatedText")}
+
+
+def qr_code(texto):
+    url = "https://api.qrserver.com/v1/create-qr-code/?" + \
+        urllib.parse.urlencode({"size": "512x512", "data": texto})
+    return {"url": url, "texto": texto}

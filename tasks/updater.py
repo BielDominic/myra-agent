@@ -416,6 +416,20 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
     except Exception as exc:
         return _save_state({**info, "state": "error", "progress": None,
                             "message": f"Atualização falhou e foi revertida: {exc}"})
+    # Identidade após atualizar: regenera ícones oficiais, embute no
+    # backend e repara atalhos/AppUserModelID/cache — senão o ícone
+    # volta a ser o do Python/genérico depois do update.
+    try:
+        import sys as _sys
+        subprocess.run([_sys.executable, str(root / "scripts" / "gerar_icones.py")],
+                       capture_output=True, timeout=120)
+        if os.name == "nt":
+            subprocess.run(
+                ["powershell", "-ExecutionPolicy", "Bypass", "-File",
+                 str(root / "scripts" / "reparar-atalhos-windows.ps1")],
+                capture_output=True, timeout=180)
+    except Exception:
+        pass
     return _save_state({**info, "state": "applied", "progress": 100,
                         "update_available": False, "restart_required": True,
                         "message": ("Atualização aplicada preservando dados e configurações. "

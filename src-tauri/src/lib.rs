@@ -1,4 +1,4 @@
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 static BACKEND_CHILD: Mutex<Option<std::process::Child>> = Mutex::new(None);
@@ -286,7 +286,27 @@ fn ensure_backend() -> Result<bool, String> {
     // MyraBackend.exe (criada/refrescada aqui e no updater).
     let exe = if cfg!(windows) && venv_py.exists() {
         let myra_backend = venv_py.with_file_name("MyraBackend.exe");
-        let _ = std::fs::copy(&venv_py, &myra_backend);
+        // Só copia se faltar/estiver velho: recopiar sempre trazia de
+        // volta o ícone embutido do Python por cima do oficial.
+        let precisa_copiar = match (std::fs::metadata(&myra_backend),
+                                    std::fs::metadata(&venv_py)) {
+            (Ok(a), Ok(b)) => a.len() != b.len(),
+            _ => true,
+        };
+        if precisa_copiar {
+            let _ = std::fs::copy(&venv_py, &myra_backend);
+            // Embute o ícone oficial M no MyraBackend.exe.
+            let ico = root.join("src-tauri/icons/icon.ico");
+            let script = root.join("scripts/embed_icon.py");
+            if ico.exists() && script.exists() {
+                let mut c = std::process::Command::new(&venv_py);
+                c.args([script.to_string_lossy().as_ref(),
+                        myra_backend.to_string_lossy().as_ref(),
+                        ico.to_string_lossy().as_ref()]);
+                hide_console(&mut c);
+                let _ = c.status();
+            }
+        }
         if myra_backend.exists() { myra_backend } else { venv_py }
     } else if venv_py.exists() { venv_py } else if venv_py2.exists() { venv_py2 }
         else { std::path::PathBuf::from(if cfg!(windows) { "pythonw" } else { "python3" }) };
@@ -471,14 +491,40 @@ pub fn run() {
             return;
         }
     }
+    // AppUserModelID próprio: barra de tarefas agrupa como MYRA com o
+    // ícone oficial, nunca como Python/processo genérico.
+    #[cfg(windows)]
+    unsafe {
+        #[link(name = "shell32")]
+        extern "system" {
+            fn SetCurrentProcessExplicitAppUserModelID(app_id: *const u16) -> i32;
+        }
+        let id: Vec<u16> = "Myra.Desktop.1\0".encode_utf16().collect();
+        SetCurrentProcessExplicitAppUserModelID(id.as_ptr());
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_log::Builder::default().build())
+        .plugin(tauri_plugin_global_shortcut::Builder::new()
+            .with_handler(|app, shortcut, event| {
+                if event.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                    let nome = shortcut.to_string();
+                    let _ = app.emit("myra-global-shortcut", nome);
+                }
+            })
+            .build())
         .setup(|app| {
             // Orb/widget sempre acima dos outros apps enquanto a Myra
             // estiver aberta, sem roubar foco (focus=false no conf).
             // Abrir a plataforma => widget aparece (autostart padrão ligado).
             WIDGET_USER_HIDDEN.store(false, Ordering::SeqCst);
             apply_widget_visibility(app.handle());
+            // Atalhos globais: Ctrl+Shift+M compacto/expandido,
+            // Ctrl+Shift+Espaço pergunta rápida (frontend reage).
+            {
+                use tauri_plugin_global_shortcut::GlobalShortcutExt;
+                let _ = app.global_shortcut().register("ctrl+shift+m");
+                let _ = app.global_shortcut().register("ctrl+shift+space");
+            }
             // Backend automático em segundo plano, sem terminal e sem duplicar.
             // widget abre mesmo com backend recuperando: ensure_backend roda em
             // thread separada e nunca bloqueia mostrar desktop/widget.
