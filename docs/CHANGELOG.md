@@ -26,6 +26,14 @@
 - Arrastar arquivo, imagem, texto ou link para o mascote corrigido:
   o Tauri interceptava o drop e o widget nunca recebia; agora o
   drop HTML5 funciona, com ações ler/resumir/guardar/abrir link.
+- Configurações locais do widget sobrevivem à atualização: tema,
+  compacto, fundo, música, idioma e demais preferências são
+  espelhadas na pasta de dados (que o updater não toca), com
+  migração automática do que já existia e restauração ao abrir.
+- Atualização pela release: o canal automático agora consulta a
+  release oficial, baixa o pacote, verifica, substitui o programa
+  (restos da versão antiga saem) e preserva dados, configurações
+  locais, workspace, logs e ambiente — com backup e rollback.
 - Boas-vindas redesenhado na plataforma grande: hero com logo e
   versão, cards Novidades/Corrigido/Implementado, rodapé fixo,
   responsivo e legível no claro e no escuro.

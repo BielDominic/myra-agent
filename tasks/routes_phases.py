@@ -597,10 +597,12 @@ def widget_preferences():
     ``mascot`` é None enquanto nunca foi salvo no backend (o frontend
     mantém/migra o que tiver no localStorage)."""
     from tasks import user_data as _user_data
+    from tasks import widget_local_settings as _widget_local
     settings = _user_data.load_settings()
     return {"status": "ok",
             "widget_autostart": settings.get("widget_autostart", True),
-            "mascot": _load_mascot()}
+            "mascot": _load_mascot(),
+            "local": _widget_local.load()}
 
 
 @router.post("/widget/preferences")
@@ -609,9 +611,10 @@ def widget_preferences_save(payload: dict = None):
     Mascote inválido é recusado inteiro, sem gravar parcial."""
     from tasks import user_data as _user_data
     payload = payload or {}
-    if "widget_autostart" not in payload and "mascot" not in payload:
+    if not any(k in payload for k in
+               ("widget_autostart", "mascot", "local")):
         return _erro(ValueError(
-            "widget_autostart ou mascot é obrigatório"))
+            "widget_autostart, mascot ou local é obrigatório"))
     mascot = _load_mascot()
     if "mascot" in payload:
         try:
@@ -624,9 +627,12 @@ def widget_preferences_save(payload: dict = None):
             {"widget_autostart": bool(payload["widget_autostart"])})
     if "mascot" in payload:
         _save_mascot(mascot)
+    from tasks import widget_local_settings as _wl
+    local = (_wl.save(payload.get("local") or {})
+             if "local" in payload else _wl.load())
     return {"status": "ok",
             "widget_autostart": settings.get("widget_autostart", True),
-            "mascot": mascot}
+            "mascot": mascot, "local": local}
 
 
 # --- Extras de vida diária + aprendizagem de comportamento ---
