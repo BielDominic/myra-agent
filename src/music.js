@@ -33,6 +33,9 @@
   const tituloFaixa = box.querySelector('.music-track-title');
   const artistaFaixa = box.querySelector('.music-track-artist');
   const capaCompacta = box.querySelector('.music-cover');
+  if (capaCompacta) capaCompacta.addEventListener('error', () => {
+    capaCompacta.removeAttribute('src'); capaCompacta.hidden = true;
+  });
   const pintarFaixa = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
     document.body.dataset.musicTrack = tem ? 'on' : 'off';
@@ -46,8 +49,15 @@
       const vid = faixaAtual && (faixaAtual.video_id || faixaAtual.id);
       if ((!capa || !/^https?:\/\//.test(capa)) && tocandoFonte === 'youtube' && /^[\w-]{6,}$/.test(vid || ''))
         capa = 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg';
-      capaCompacta.src = (capa && /^https?:\/\//.test(capa)) ? capa : 'assets/myra-logo.svg';
-      capaCompacta.hidden = false;
+      // Capa é sempre a da faixa. Sem capa real, o espaço some —
+      // nunca entra a logo M como se fosse capa.
+      if (capa && /^https?:\/\//.test(capa)) {
+        if (capaCompacta.src !== capa) capaCompacta.src = capa;
+        capaCompacta.hidden = false;
+      } else {
+        capaCompacta.removeAttribute('src');
+        capaCompacta.hidden = true;
+      }
     }
     const btn = box.querySelector('.music-compact-bar [data-music="pause"]');
     if (btn) btn.innerHTML = document.body.dataset.musicPlaying === 'on'

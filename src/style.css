@@ -1347,8 +1347,14 @@ body[data-music-open="on"]:not([data-compact="on"]) .music-state{white-space:nor
 @media (prefers-reduced-motion: reduce){
   #btn-remira{transition:none;animation:none}}
 
-.orb-fallback-logo{width:100%;height:100%;border-radius:50%;display:block}
-myra-orb[data-ready] .orb-fallback-logo{display:none}
+/* Fallback do mascote (motor ainda carregando): silhueta com olhos,
+   nunca a logo M — à esquerda do miniplayer mora o mascote. */
+.orb-fallback-mascot{position:relative;display:block;width:100%;height:100%;border-radius:50%;background:var(--text-main)}
+.orb-fallback-mascot i{position:absolute;top:34%;width:11%;height:27%;border-radius:999px;background:var(--bg-island)}
+.orb-fallback-mascot i:first-child{left:34%}
+.orb-fallback-mascot i:last-child{right:34%}
+myra-orb[data-ready] .orb-fallback-mascot{display:none}
+.music-compact-bar .music-cover[hidden]{display:none!important}
 
 /* Rodapé das configurações: versão + atualização (sem tocar no compacto) */
 .view-settings .settings-footer{align-items:center}

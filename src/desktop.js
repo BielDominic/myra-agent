@@ -933,7 +933,10 @@
     }finally{await refreshTaskStatus();buttons.forEach(b=>{if(!b.disabled)b.disabled=false;});}
   }
   const MODEL_SELECT_IDS=["quick-model","composer-model","settings-model"];
-  function syncModelSelectors(models){
+  const EMBEDDING_MODEL_RE=/(embed|embedding|nomic-embed|mxbai|all-minilm|bge[-_]|e5[-_]|paraphrase|jina-embed|snowflake-arctic-embed|rerank)/i;
+  const isChatModel=m=>!!m&&m.chat!==false&&m.tipo!=="embedding"&&!EMBEDDING_MODEL_RE.test(m.name||"");
+  function syncModelSelectors(allModels){
+    const models=(allModels||[]).filter(isChatModel);
     MODEL_SELECT_IDS.forEach(id=>{const sel=$(id);if(!sel)return;const prev=sel.value;sel.replaceChildren();
       if(!models.length){const o=document.createElement("option");o.value="";o.textContent="Nenhum modelo encontrado";sel.appendChild(o);return}
       models.forEach(m=>{const o=document.createElement("option");o.value=m.name;o.textContent=m.name+(m.disponivel===false?" (baixado)":"");o.title=(m.fonte||"local")+(m.nota?" — "+m.nota:"");sel.appendChild(o)});
@@ -948,7 +951,8 @@
       const data=await r.json().catch(()=>({}));
       if(!r.ok)throw new Error(data.detail||data.message||("Backend HTTP "+r.status));
       const seen=new Set();const models=(data.models||[]).filter(m=>m&&m.name&&!seen.has(m.name)&&seen.add(m.name));
-      knownModels=models;selectedModel=data.selected||selectedModel||(models[0]?.name||"");
+      knownModels=models;const chatModels=models.filter(isChatModel);
+      selectedModel=[data.selected,selectedModel].find(n=>chatModels.some(m=>m.name===n))||chatModels.find(m=>m.disponivel)?.name||chatModels[0]?.name||"";
       if($("model-count"))$("model-count").textContent=models.length+" INSTALADOS";
       if($("current-model"))$("current-model").textContent=selectedModel||"Não selecionado";
       if($("activity-model"))$("activity-model").textContent=selectedModel||"—";
@@ -956,7 +960,7 @@
       if(manual)setComposerStatus(models.length?(models.length+" modelo(s) local(is) encontrado(s): "+models.map(m=>m.name).join(", ")):(data.message||"Nenhum modelo local encontrado."));
       if(!list)return;list.replaceChildren();
       if(!models.length){list.innerHTML='<div class="model-empty">'+escapeText(data.message||"Nenhum modelo local encontrado.")+'</div>';return}
-      models.forEach(m=>{const row=document.createElement("div");row.className="model-row"+(m.name===selectedModel?" active":"");const info=document.createElement("div");info.className="model-row-icon";info.innerHTML=iconSvg("cpu");const details=document.createElement("div");details.className="model-row-info";const name=document.createElement("b");name.textContent=m.name;const sub=document.createElement("small");sub.textContent=(m.parameter_size||"Modelo local")+" · "+(m.quantization_level||({ollama:"Ollama",lmstudio:"LM Studio",gguf:"GGUF"}[m.fonte]||"Local"))+(m.nota?" · "+m.nota:"");details.append(name,sub);const btn=document.createElement("button");btn.textContent=m.name===selectedModel?"Em uso":"Selecionar";btn.disabled=m.name===selectedModel;btn.addEventListener("click",()=>stageModelSelection(m.name));row.append(info,details,btn);list.append(row)});
+      models.forEach(m=>{const row=document.createElement("div");row.className="model-row"+(m.name===selectedModel?" active":"");const info=document.createElement("div");info.className="model-row-icon";info.innerHTML=iconSvg("cpu");const details=document.createElement("div");details.className="model-row-info";const name=document.createElement("b");name.textContent=m.name;const sub=document.createElement("small");sub.textContent=(m.parameter_size||"Modelo local")+" · "+(m.quantization_level||({ollama:"Ollama",lmstudio:"LM Studio",gguf:"GGUF"}[m.fonte]||"Local"))+(m.nota?" · "+m.nota:"");details.append(name,sub);const btn=document.createElement("button");const isChat=isChatModel(m);btn.textContent=!isChat?"Memória":(m.name===selectedModel?"Em uso":"Selecionar");btn.disabled=!isChat||m.name===selectedModel;btn.title=isChat?"Usar como modelo de conversa":"Modelo de embeddings da memória — não conversa";btn.addEventListener("click",()=>stageModelSelection(m.name));row.append(info,details,btn);list.append(row)});
     }catch(e){
       // Não apaga a lista conhecida: backend/token pode estar reconectando.
       if(knownModels.length)syncModelSelectors(knownModels);
@@ -967,7 +971,7 @@
   }
   function escapeText(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
   function setModelSelectionLocked(locked){taskModelLocked=Boolean(locked);MODEL_SELECT_IDS.forEach(id=>{const el=$(id);if(el){el.disabled=taskModelLocked;if(taskModelLocked&&selectedModel)el.value=selectedModel}});const btn=$("composer-model-refresh");if(btn)btn.disabled=taskModelLocked;if(taskModelLocked&&$("model-settings-status"))$("model-settings-status").textContent="Modelo bloqueado: aguarde a tarefa atual terminar."}
-  function stageModelSelection(name){if(!name)return;if(taskModelLocked){setModelSelectionLocked(true);return}MODEL_SELECT_IDS.forEach(id=>{if($(id))$(id).value=name});if($("model-settings-status"))$("model-settings-status").textContent="Salvando e testando modelo…";selectModel(name);}
+  function stageModelSelection(name){if(!name||EMBEDDING_MODEL_RE.test(name)){setComposerStatus("Esse modelo é de memória (embeddings) e não conversa. Escolha um modelo de chat.");return}if(taskModelLocked){setModelSelectionLocked(true);return}MODEL_SELECT_IDS.forEach(id=>{if($(id))$(id).value=name});if($("model-settings-status"))$("model-settings-status").textContent="Salvando e testando modelo…";selectModel(name);}
   async function selectModel(name){if(!name)return;if(taskModelLocked){setModelSelectionLocked(true);showModal("Modelo bloqueado","A MYRA só poderá trocar o modelo depois que a tarefa atual terminar.","");return;}
     try{const r=await fetch(API+"/models/chat",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:name})});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||"Não foi possível alterar o modelo");selectedModel=name;if($("current-model"))$("current-model").textContent=name;syncModelSelectors(knownModels.length?knownModels:[{name}]);
       const meta=knownModels.find(m=>m.name===name)||{};setComposerStatus("Modelo "+name+" salvo. Testando…");
