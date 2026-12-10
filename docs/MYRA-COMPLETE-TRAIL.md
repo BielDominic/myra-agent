@@ -620,3 +620,10 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   aprovado, spec modular (docs/MODULAR-SPEC.md) e motores LM Studio/
   llama.cpp/OpenAI-compatível local. Testes focados em
   tests/test_bloco_02639.py; validação no Windows pendente.
+
+- 0.26.40 (bloco local, NÃO publicado, aguardando aprovação de
+  Gabriel): prepare_release reporta instalador sem versão derivada;
+  callbacks Spotify/Deezer sem isenção de auth; código dormente
+  Spotify/Deezer removido da plataforma (só YouTube); regressão de
+  autonomia longa interrupção/retomada/verificação. Testes focados em
+  tests/test_bloco_02640_local.py; validação Windows pendente.
