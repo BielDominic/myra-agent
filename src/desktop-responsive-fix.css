@@ -213,3 +213,7 @@ table{display:block;max-width:100%;overflow-x:auto}
   #view-chat .suggestions{display:none!important}
   .sidebar .conversation-list{max-height:22vh}
 }
+@media (max-width:540px){
+  .update-footer{flex-wrap:wrap!important;gap:6px!important;height:auto!important;min-height:34px;padding:6px 10px!important}
+  .update-footer-version{white-space:nowrap}
+}
