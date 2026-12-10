@@ -1,10 +1,10 @@
-# Boas-vindas à Myra 0.26.19
+# Boas-vindas à Myra 0.26.20
 
 ![MYRA](assets/myra-logo.svg)
 
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 
-Eu sou a Myra (versão 0.26.19), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
+Eu sou a Myra (versão 0.26.20), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
 
 ## O que a Myra sabe fazer
 

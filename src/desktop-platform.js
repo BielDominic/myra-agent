@@ -171,7 +171,8 @@
       const st = await (await fetch(API + "/music/status")).json();
       ["spotify","deezer"].forEach(svc => {
         const on = !!(st[svc] && st[svc].conectado);
-        const label = on ? "Conectado" : "Não conectado";
+        const disponivel = !st[svc] || st[svc].login_disponivel !== false;
+        const label = on ? "Conectado" : (disponivel ? "Não conectado" : "Aguardando ativação");
         const el = $(svc + "-state"); if (el) el.textContent = label;
         const card = $(svc + "-card-state"); if (card) card.textContent = on ? "CONECTADO" : "DESCONECTADO";
         document.querySelectorAll(`[data-music-connect="${svc}"]`).forEach(b =>
@@ -194,8 +195,6 @@
         encodeURIComponent(redirect))).json();
       if (d.status !== "ok" || !d.url) {
         musicConnectMsg(d.result || ("Não consegui iniciar a conexão com o " + nome + "."));
-        const guide = document.querySelector(`.music-connect-card[data-service="${svc}"] details`);
-        if (guide) guide.open = true;
         return;
       }
       if (window.__TAURI__?.core?.invoke)

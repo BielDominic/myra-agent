@@ -43,3 +43,31 @@ def test_rotas_music():
     assert {"/music/status", "/music/spotify/search",
             "/music/spotify/control", "/music/youtube/embed",
             "/music/queue"} <= rotas
+
+
+def test_login_sem_app_desenvolvedor_para_usuario(tmp_path, monkeypatch):
+    """Usuário comum só entra com a conta; app é do projeto, uma vez."""
+    from tasks import music
+    monkeypatch.setattr(music, "_tokens_file", lambda: tmp_path / "t.json")
+    monkeypatch.delenv("MYRA_SPOTIFY_CLIENT_ID", raising=False)
+    monkeypatch.delenv("MYRA_DEEZER_APP_ID", raising=False)
+    monkeypatch.delenv("MYRA_DEEZER_SECRET", raising=False)
+    monkeypatch.setattr(music, "_config_projeto", lambda: {})
+    for fn in (music.spotify_auth_url, music.deezer_auth_url):
+        r = fn("http://127.0.0.1:8000/music/x/callback")
+        assert r["status"] == "erro" and r["precisa_proprietario"] is True
+        assert "Você não precisa criar app" in r["result"]
+    st = music.status()
+    assert st["spotify"]["login_disponivel"] is False
+    assert st["spotify"]["configuracao_origem"] == "ausente"
+    # App do projeto configurado uma vez -> login direto (PKCE, sem segredo)
+    monkeypatch.setattr(music, "_config_projeto",
+                        lambda: {"spotify": {"client_id": "id-do-projeto"}})
+    r = music.spotify_auth_url("http://127.0.0.1:8000/music/spotify/callback")
+    assert r["status"] == "ok" and "client_id=id-do-projeto" in r["url"]
+    assert "code_challenge_method=S256" in r["url"]
+    assert music.status()["spotify"]["configuracao_origem"] == "projeto"
+    html = (music.Path(__file__).resolve().parent.parent
+            / "src/desktop.html").read_text(encoding="utf-8")
+    assert "Não precisa criar app de desenvolvedor" in html
+    assert "Primeira vez? Passo a passo" not in html

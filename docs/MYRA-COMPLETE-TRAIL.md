@@ -566,3 +566,12 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
 - [x] 0.26.19 widget só pelo toggle, miniplayer compacto completo,
   modal Myra sem nativos, modelos locais automáticos, ícone oficial
   gerado localmente. Validação Windows pendente.
+
+- [x] 0.26.20 login Spotify/Deezer como usuário comum: conectar,
+  login da própria conta, autorizar e usar; app de desenvolvedor é
+  do projeto, configurado uma vez pelo proprietário (Spotify PKCE
+  sem segredo, `config/oauth_apps.json`; Deezer segredo nunca no
+  código). Sem configuração, estado honesto "Aguardando ativação".
+  Pendente: proprietário registar o app Myra no Spotify (allowlist/
+  quota em modo dev; quota estendida para abrir a todos) e Deezer,
+  preencher IDs uma vez e validar com contas reais.

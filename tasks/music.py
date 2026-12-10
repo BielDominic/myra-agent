@@ -63,13 +63,21 @@ def status() -> dict:
     return {
         "spotify": {
             "conectado": bool(tokens.get("spotify", {}).get("access_token")),
+            "login_disponivel": bool(_config("spotify").get("client_id")),
+            "app_projeto_configurado": bool(_config("spotify").get("client_id")),
+            "configuracao_origem": _config_origem("spotify"),
             "client_id_configurado": bool(_config("spotify").get("client_id")),
             "redirect_uri": "http://127.0.0.1:8000/music/spotify/callback",
-            "nota": "OAuth oficial da sua conta; controlar reprodução "
-                    "exige Spotify Premium (regra do Spotify).",
+            "nota": "Entre só com a sua conta Spotify; não precisa criar "
+                    "app de desenvolvedor. Controlar reprodução exige "
+                    "Spotify Premium (regra do Spotify).",
         },
         "deezer": {
             "conectado": bool(tokens.get("deezer", {}).get("access_token")),
+            "login_disponivel": bool(_config("deezer").get("app_id")
+                                      and _config("deezer").get("secret")),
+            "app_projeto_configurado": bool(_config("deezer").get("app_id")),
+            "configuracao_origem": _config_origem("deezer"),
             "app_id_configurado": bool(_config("deezer").get("app_id")),
             "redirect_uri": "http://127.0.0.1:8000/music/deezer/callback",
             "busca_sem_conta": True,
@@ -95,8 +103,26 @@ def status() -> dict:
 
 
 
+def _config_projeto():
+    """IDs públicos dos apps do projeto (configurados uma vez pelo dono).
+
+    Spotify: só Client ID público + PKCE, sem segredo. Deezer: só App ID
+    público aqui; o segredo nunca vai no repositório/app distribuído
+    (vem de variável de ambiente do proprietário ou da config local dele).
+    """
+    try:
+        return json.loads((Path(__file__).resolve().parent.parent
+                           / "config" / "oauth_apps.json").read_text(encoding="utf-8"))
+    except Exception:
+        return {}
+
+
 def _config(servico):
-    cfg = dict((_tokens().get("config") or {}).get(servico) or {})
+    cfg = {}
+    projeto = (_config_projeto().get(servico) or {})
+    for campo in ("client_id", "app_id"):
+        if projeto.get(campo):
+            cfg[campo] = projeto[campo]
     if servico == "spotify" and os.getenv("MYRA_SPOTIFY_CLIENT_ID"):
         cfg["client_id"] = os.getenv("MYRA_SPOTIFY_CLIENT_ID")
     if servico == "deezer":
@@ -104,11 +130,30 @@ def _config(servico):
             cfg["app_id"] = os.getenv("MYRA_DEEZER_APP_ID")
         if os.getenv("MYRA_DEEZER_SECRET"):
             cfg["secret"] = os.getenv("MYRA_DEEZER_SECRET")
+    # Config local do proprietário (guardada fora do repo) tem prioridade,
+    # para quem já configurou o seu app continuar a funcionar.
+    cfg.update((_tokens().get("config") or {}).get(servico) or {})
     return cfg
 
 
+def _config_origem(servico):
+    local = ((_tokens().get("config") or {}).get(servico) or {})
+    campo = "client_id" if servico == "spotify" else "app_id"
+    if local.get(campo):
+        return "proprietario"
+    env = "MYRA_SPOTIFY_CLIENT_ID" if servico == "spotify" else "MYRA_DEEZER_APP_ID"
+    if os.getenv(env):
+        return "ambiente"
+    if (_config_projeto().get(servico) or {}).get(campo):
+        return "projeto"
+    return "ausente"
+
+
 def salvar_config(servico, dados):
-    """Guarda o app gratuito do próprio usuário (0600, fora do repo)."""
+    """Config do PROPRIETÁRIO/desenvolvedor (uma vez), fora do repo (0600).
+
+    Usuário comum nunca chama isto: só entra com a própria conta.
+    """
     if servico not in ("spotify", "deezer"):
         return {"status": "erro", "result": "Serviço inválido."}
     campos = ("client_id",) if servico == "spotify" else ("app_id", "secret")
@@ -119,10 +164,12 @@ def salvar_config(servico, dados):
         if valor:
             cfg[campo] = valor
     _save_tokens(tokens)
-    pronto = bool(cfg.get(campos[0])) and (servico == "spotify" or bool(cfg.get("secret")))
+    pronto = bool(_config(servico).get(campos[0])) and \
+        (servico == "spotify" or bool(_config(servico).get("secret")))
     return {"status": "ok", "configurado": pronto,
-            "result": "App guardado neste computador. Agora toque em Conectar." if pronto
-                      else "Falta preencher o app gratuito (veja o passo a passo)."}
+            "result": "App do projeto guardado neste computador. Agora qualquer "
+                      "usuário só entra com a própria conta." if pronto
+                      else "Ainda falta completar a configuração do proprietário."}
 
 
 def _novo_state(servico):
@@ -149,7 +196,7 @@ def spotify_callback(code, state, redirect_uri="http://127.0.0.1:8000/music/spot
     cfg = _config("spotify")
     verifier = (_tokens().get("spotify") or {}).get("code_verifier") or ""
     if not cfg.get("client_id") or not verifier or not code:
-        return {"status": "erro", "result": "Falta o app do Spotify ou o código. Recomece em Música > Conectar Spotify."}
+        return {"status": "erro", "result": "A conexão não foi concluída. Volte à Myra e toque em Conectar Spotify de novo."}
     body = urllib.parse.urlencode({
         "grant_type": "authorization_code", "code": code,
         "redirect_uri": redirect_uri, "client_id": cfg["client_id"],
@@ -160,7 +207,7 @@ def spotify_callback(code, state, redirect_uri="http://127.0.0.1:8000/music/spot
         with urllib.request.urlopen(req, timeout=20) as resp:
             dados = json.loads(resp.read().decode("utf-8"))
     except Exception as exc:
-        return {"status": "erro", "result": f"O Spotify recusou a conexão ({type(exc).__name__}). Confira o Redirect URI do seu app e tente de novo."}
+        return {"status": "erro", "result": "O Spotify recusou a conexão. Se a sua conta ainda não foi liberada para este app, peça ao proprietário da Myra para adicioná-la; depois tente de novo."}
     if not dados.get("access_token"):
         return {"status": "erro", "result": "O Spotify não devolveu o acesso. Tente conectar de novo."}
     tokens = _tokens()
@@ -176,7 +223,7 @@ def deezer_callback(code, state):
         return {"status": "erro", "result": "Link de conexão expirado. Volte à Myra e toque em Conectar Deezer de novo."}
     cfg = _config("deezer")
     if not cfg.get("app_id") or not cfg.get("secret") or not code:
-        return {"status": "erro", "result": "Falta o app do Deezer (ID e segredo) ou o código. Recomece em Música > Conectar Deezer."}
+        return {"status": "erro", "result": "A conexão não foi concluída. Volte à Myra e toque em Conectar Deezer de novo."}
     params = urllib.parse.urlencode({"app_id": cfg["app_id"], "secret": cfg["secret"],
                                      "code": code, "output": "json"})
     try:
@@ -184,7 +231,7 @@ def deezer_callback(code, state):
                 "https://connect.deezer.com/oauth/access_token.php?" + params, timeout=20) as resp:
             dados = json.loads(resp.read().decode("utf-8"))
     except Exception as exc:
-        return {"status": "erro", "result": f"O Deezer recusou a conexão ({type(exc).__name__}). Confira o app e tente de novo."}
+        return {"status": "erro", "result": "O Deezer recusou a conexão. Tente de novo; se continuar, o proprietário da Myra precisa rever a configuração do app."}
     if not dados.get("access_token"):
         return {"status": "erro", "result": "O Deezer não devolveu o acesso. Tente conectar de novo."}
     tokens = _tokens()
@@ -216,9 +263,11 @@ def testar_conexao(servico):
 def spotify_auth_url(redirect_uri: str) -> dict:
     client_id = _config("spotify").get("client_id", "")
     if not client_id:
-        return {"status": "erro", "precisa_configurar": True, "result":
-                "Falta um passo único: criar o seu app gratuito do Spotify "
-                "(botão abaixo) e colar o Client ID aqui. Depois é só conectar."}
+        return {"status": "erro", "precisa_proprietario": True, "result":
+                "O login com Spotify ainda não foi ativado nesta versão da "
+                "Myra. Você não precisa criar app nem chaves: o proprietário "
+                "do projeto configura o app da Myra uma única vez e depois "
+                "você só entra com a sua conta."}
     verifier = secrets.token_urlsafe(64)
     challenge = base64.urlsafe_b64encode(
         hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
@@ -237,9 +286,11 @@ def spotify_auth_url(redirect_uri: str) -> dict:
 def deezer_auth_url(redirect_uri: str) -> dict:
     app_id = _config("deezer").get("app_id", "")
     if not app_id or not _config("deezer").get("secret"):
-        return {"status": "erro", "precisa_configurar": True, "result":
-                "Falta um passo único: criar o seu app gratuito do Deezer "
-                "(botão abaixo) e colar o App ID e o segredo aqui. Depois é só conectar."}
+        return {"status": "erro", "precisa_proprietario": True, "result":
+                "O login com Deezer ainda não foi ativado nesta versão da "
+                "Myra. Você não precisa criar app nem chaves: o proprietário "
+                "do projeto configura o app da Myra uma única vez e depois "
+                "você só entra com a sua conta. A busca e o preview já funcionam."}
     params = urllib.parse.urlencode({
         "app_id": app_id, "redirect_uri": redirect_uri,
         "perms": "basic_access,manage_library,listening_history",

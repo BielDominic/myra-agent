@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.26.20 — Login Spotify/Deezer sem app de desenvolvedor para o usuário
+
+- Usuário comum só clica em Conectar, entra com a própria conta,
+  autoriza e usa. Nada de criar app, chaves ou configuração.
+- O app de desenvolvedor é do projeto Myra, configurado uma única
+  vez pelo proprietário: Spotify com Client ID público em
+  `config/oauth_apps.json` + PKCE sem segredo e retorno local
+  `http://127.0.0.1:8000/music/spotify/callback`; Deezer com App ID
+  do projeto e segredo só no computador do proprietário/ambiente,
+  nunca no código distribuído.
+- Sem essa configuração única, o estado é honesto ("Aguardando
+  ativação") e a mensagem diz que o usuário não precisa fazer nada.
+  Guia de desenvolvedor ficou recolhido em "Sou o proprietário".
+- Spotify em modo de desenvolvimento só aceita contas liberadas
+  pelo proprietário (allowlist/quota); abrir a todos exige quota
+  estendida aprovada pelo Spotify. Nenhuma credencial foi inventada
+  ou partilhada: falta o proprietário registar o app da Myra e
+  preencher o Client ID uma vez.
+
 ## 0.26.19 — Widget estável, miniplayer, modal Myra, modelos e ícone
 
 - Widget nunca fecha sozinho: minimizar a plataforma, X, Alt+F4, foco
