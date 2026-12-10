@@ -109,3 +109,11 @@ def test_fundo_widget_personalizavel():
                   "opacidade", "luminancia", "fundo-preview"]:
         assert marca in js or marca in h, marca
     assert 'id="fundo-tipo"' in h and 'id="fundo-imagem"' in h
+
+
+def test_claro_mascote_preto_olhos_brancos_personalizado_preserva():
+    orb = rd("src/mascot-orb.js")
+    assert 'light ? "#111111" : "#f5f5f4"' in orb
+    assert 'light ? "#ffffff" : "#0a0a0a"' in orb
+    assert "personalizada ? settings.color" in orb
+    assert "data-fundo-claro" in orb

@@ -99,14 +99,16 @@ function myraDefinition(theme, settings = readMascotSettings()) {
   // Tema atual do body vence o cache: trocar tema e forma/cor no
   // mesmo instante nao pode pintar o mascote com a identidade do
   // tema anterior (branco sobre ilha clara = mascote invisivel).
-  const light = (document.body?.dataset.theme || theme) === "light";
-  const identityColor = light ? "#111111" : "#f5f5f4";
-  const identityEyes = light ? "#ffffff" : "#0a0a0a";
-  const islandBg = light ? "#fafafa" : "#070708";
-  const blobColor = ensureContrast(
-    settings.colorMode === "personalizada" ? settings.color : identityColor,
-    islandBg);
-  const eyeColor = ensureContrast(settings.eyeColor || identityEyes, blobColor);
+  const light = (document.body?.dataset.theme || theme) === "light"
+    || document.body?.dataset.fundoClaro === "on";
+  // Identidade automática: claro = mascote preto, olhos brancos;
+  // escuro = mascote branco, olhos pretos. Personalizado preserva
+  // exatamente as cores escolhidas, sem ajuste de contraste.
+  const personalizada = settings.colorMode === "personalizada";
+  const blobColor = personalizada ? settings.color
+    : (light ? "#111111" : "#f5f5f4");
+  const eyeColor = personalizada ? (settings.eyeColor || "#0a0a0a")
+    : (light ? "#ffffff" : "#0a0a0a");
   const definition = createDefinition({
     name: "MYRA",
     shape: settings.shape || "round",
@@ -191,7 +193,6 @@ class MyraOrb extends HTMLElement {
     // Claro/escuro: inverte blob/olhos sem perder estado nem olhar.
     this._themeObserver = new MutationObserver(() => {
       const theme = document.body?.dataset.theme || "dark";
-      if (theme === this._theme) return;
       this._theme = theme;
       this._mascot.setDefinition(myraDefinition(theme, this._settings));
       this._transparentStage();
@@ -199,7 +200,7 @@ class MyraOrb extends HTMLElement {
     });
     if (document.body) {
       this._themeObserver.observe(document.body,
-        { attributes: true, attributeFilter: ["data-theme"] });
+        { attributes: true, attributeFilter: ["data-theme", "data-fundo-claro"] });
     }
     // Só anima o Orb visível (há um por view); os outros pausam.
     this._visibility = new IntersectionObserver((entries) => {
