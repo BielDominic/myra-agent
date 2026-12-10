@@ -46,3 +46,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 #music-player.music-video-expandido{max-width:min(560px,100%);margin:10px auto 0}
 #music-player.music-video-expandido .music-embed{width:100%;height:auto;aspect-ratio:16/9}
 .music-now-playing{max-width:960px;margin:8px auto 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+/* Icones do player: conjunto SVG premium consistente, sem emoji. */
+.music-icon{width:16px;height:16px;flex:none;display:inline-block;vertical-align:-3px}
+.music-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}

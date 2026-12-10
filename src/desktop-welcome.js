@@ -14,14 +14,15 @@
     if (!data.mostrar) return;
     const release = data.release || {};
     const secao = (titulo, itens) => itens && itens.length
-      ? '<h3>' + titulo + '</h3><ul>' +
-        itens.map(i => '<li></li>').join('') + '</ul>' : '';
+      ? '<section class="welcome-card"><h3>' + titulo +
+        ' <span class="welcome-count">' + itens.length + '</span></h3><ul>' +
+        itens.map(i => '<li></li>').join('') + '</ul></section>' : '';
     const overlay = document.createElement('div');
     overlay.className = 'myra-modal-overlay welcome-release-overlay';
     overlay.innerHTML =
       '<div class="myra-modal welcome-release" role="dialog" aria-modal="true">' +
-      '<div class="myra-modal-head"><img src="assets/myra-logo.svg" alt="MYRA">' +
-      '<strong></strong></div>' +
+      '<div class="welcome-hero"><img src="assets/myra-logo.svg" alt="MYRA">' +
+      '<div><span class="welcome-chip"></span><strong></strong></div></div>' +
       '<p class="myra-modal-msg"></p>' +
       '<div class="welcome-release-cols">' +
       secao('✨ Novidades', release.novidades) +
@@ -36,6 +37,9 @@
       '<button type="button" class="myra-modal-btn primary">Começar</button>' +
       '</div></div>';
     overlay.querySelector('strong').textContent = data.titulo;
+    overlay.querySelector('.welcome-chip').textContent =
+      (data.primeira_vez ? 'Bem-vindo' : 'Atualização') +
+      (data.versao ? ' · v' + data.versao : '');
     overlay.querySelector('.myra-modal-msg').textContent = data.primeira_vez
       ? 'Bem-vindo! Esta é a sua agente local — tudo roda neste computador.'
       : 'A Myra foi atualizada para a versão ' + data.versao + '. Veja o que mudou:';

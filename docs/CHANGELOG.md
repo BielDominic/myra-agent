@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.26.36 — Música, volume, clipe, layout e boas-vindas
+
+- Título/artista no miniplayer rola devagar (~5px/s), com pausa no
+  início e no fim, sem reiniciar a cada sincronização.
+- Volume: fonte única é o volume real do sistema; o player fica em
+  100% sem mute (aplicar nos dois atenuava o som duas vezes e podia
+  zerar). Leitura do Windows com erro não vira zero; sincroniza a
+  cada 1,5s nos dois sentidos.
+- Clipe do YouTube aparece pequeno abaixo do player e fica aberto
+  até minimizar, fechar ou encerrar a música — sem aparecer/sumir
+  sozinho e sem reiniciar a faixa.
+- Layout do widget sem sobreposição: extras no fluxo, em telas
+  estreitas volume e capa somem antes de cortar qualquer controle.
+- Esconder player no compacto corrigido: o clique no olho caía no
+  desenho (SVG) e se perdia, e a janela não encolhia — ficava a
+  pílula larga vazia. Agora fica só o mascote, música tocando.
+- Ícones do player trocados por conjunto SVG premium consistente
+  (anterior, play/pausa, próxima, busca, clipe, olho, volume/mudo,
+  minimizar, encerrar) no widget e na plataforma, sem emoji.
+- Boas-vindas redesenhado na plataforma grande: hero com logo e
+  versão, cards Novidades/Corrigido/Implementado, rodapé fixo,
+  responsivo e legível no claro e no escuro.
+
 ## 0.26.35 — Botão de atualização ponta a ponta
 
 - Causa do "não foi possível atualizar (revertido)": ícones gerados/

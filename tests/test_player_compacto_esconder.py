@@ -25,7 +25,8 @@ def test_encerrar_some_ate_tocar_outra():
     js, plat = rd("src/music.js"), rd("src/desktop-platform.js")
     assert 'data-music="encerrar"' in rd("src/index.html")
     assert "faixaAtual = null" in js and "Música encerrada" in js
-    assert '["assistir","▶ Assistir clipe"],["minimizar","− Minimizar"],["encerrar","■ Encerrar"]' in plat
+    assert '["assistir",MUSIC_ICONS.clipe + " Assistir clipe"]' in plat
+    assert '["encerrar",MUSIC_ICONS.encerrar + " Encerrar"]' in plat
     assert "player.replaceChildren()" in plat
 
 def test_clipe_pequeno_abaixo_dos_controles():

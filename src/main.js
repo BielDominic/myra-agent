@@ -25,6 +25,9 @@ let resetting = false;
 let pollInFlight = false;
 
 window.addEventListener("myra-music-playing", () => setWindowSize(lastState || "idle"));
+// Esconder/mostrar player no compacto encolhe/cresce a janela na hora
+// (sem isto ficava a pilula larga vazia, so com o mascote perdido).
+window.addEventListener("myra-music-visibility", () => setWindowSize(lastState || "idle"));
 // Resize imediato e sincronizado com a ilha: antes havia um atraso de
 // 320ms e a ilha mudava de tamanho dentro da janela antiga, cortando/
 // espremendo o conteudo ao alterar aparencia (compacto, abrir config.

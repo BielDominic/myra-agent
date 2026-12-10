@@ -93,10 +93,14 @@ def _win_get():
     scalar, muted = c_float(), BOOL()
     # IAudioEndpointVolume: 9=SetMasterVolumeLevelScalar,
     # 10=GetMasterVolumeLevelScalar, 14=SetMute, 15=GetMute
-    vcall(endpoint, 10, ctypes.c_int, ctypes.POINTER(c_float))(
+    hr = vcall(endpoint, 10, ctypes.c_int, ctypes.POINTER(c_float))(
         endpoint, byref(scalar))
-    vcall(endpoint, 15, ctypes.c_int, ctypes.POINTER(BOOL))(
+    if hr != 0:
+        raise OSError("GetMasterVolumeLevelScalar falhou")
+    hr = vcall(endpoint, 15, ctypes.c_int, ctypes.POINTER(BOOL))(
         endpoint, byref(muted))
+    if hr != 0:
+        raise OSError("GetMute falhou")
     return {"volume": round(scalar.value * 100), "muted": bool(muted.value),
             "suportado": True, "plataforma": "windows"}
 
