@@ -151,11 +151,61 @@ def _esquecer(t, low):
                   "Veja em Configurações > Memória o que está guardado.")
 
 
+_SITES = {
+    "google": "https://www.google.com", "youtube": "https://www.youtube.com",
+    "gmail": "https://mail.google.com", "maps": "https://maps.google.com",
+    "google maps": "https://maps.google.com", "github": "https://github.com",
+    "whatsapp": "https://web.whatsapp.com",
+    "instagram": "https://www.instagram.com",
+}
+
+def _open_url(url):
+    import webbrowser
+    return webbrowser.open_new_tab(url)
+
+def _focus_chrome():
+    try:
+        from computer.windows import focus_window
+        return focus_window("Chrome").get("status") == "ok"
+    except Exception:
+        return False
+
+def _abrir_site(t, low):
+    """Abre/foca site direto, em paralelo: nunca espera tarefa em curso
+    nem o planner. Com Chrome já aberto, foca a janela e abre aba nova."""
+    m = re.search(r"\b(?:abre|abrir|abra|foca|focar|mostra|mostrar|vai para|ir para|open)\b"
+                  r"\s+(?:o\s+|a\s+|no\s+|na\s+)?(.+)", low)
+    if not m:
+        return None
+    alvo = m.group(1).strip(" .!?")
+    alvo = re.sub(r"\s+(no navegador|no chrome|por favor)$", "", alvo)
+    url = _SITES.get(alvo)
+    nome = alvo.title()
+    if not url:
+        dm = re.fullmatch(r"(?:https?://)?([a-z0-9-]+(?:\.[a-z0-9-]+)+)(/\S*)?", alvo)
+        if not dm:
+            return None
+        url = "https://" + dm.group(1) + (dm.group(2) or "")
+        nome = dm.group(1)
+    focou = _focus_chrome()
+    try:
+        abriu = _open_url(url)
+    except Exception as exc:
+        return None, f"Não consegui abrir {nome} ({type(exc).__name__})."
+    if not abriu:
+        return None, f"Não consegui abrir {nome}: nenhum navegador respondeu."
+    return {"url": url, "focou_chrome": focou}, (
+        f"{nome} aberto" + (" no Chrome que já estava aberto." if focou
+                            else " no navegador."))
+
 def handle_direct_prompt(texto):
     t = str(texto or "").strip()
     if not t:
         return None
     low = _norm(t)
+    r = _abrir_site(t, low)
+    if r:
+        return r
     for fn in (_volume, _resumo):
         r = fn(low)
         if r:
