@@ -11,6 +11,17 @@ import unittest
 ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 
+def setUpModule():
+    # Logo/favicon sao binarios gerados da fonte oficial versionada;
+    # checkout limpo (CI) gera antes de conferir, nunca M generico.
+    logo = Path(ROOT) / "src" / "assets" / "myra-logo.png"
+    if not logo.exists():
+        import subprocess, sys
+        subprocess.run([sys.executable,
+                        str(Path(ROOT) / "scripts" / "gerar_icones.py")],
+                       check=True, capture_output=True, timeout=120)
+
+
 def read(*parts):
     with open(os.path.join(ROOT, *parts), encoding="utf-8") as fh:
         return fh.read()
@@ -95,7 +106,7 @@ class TestIdentidadePB(unittest.TestCase):
                 os.path.join(ROOT, "src", "assets", "fonts", fonte)), fonte)
 
     def test_logo_e_favicons(self):
-        for caminho in (("src", "assets", "myra-logo.svg"),
+        for caminho in (("src", "assets", "myra-logo.png"),
                         ("assets", "brand", "manifest.json"),
                         ("assets", "brand", "myra-logo-official.jpg.b64"),
                         ("src-tauri", "icons", "icon.ico"),

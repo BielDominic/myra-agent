@@ -14,6 +14,8 @@ sem essa API), a correcao e ignorada em silencio: nunca deve derrubar nada.
 """
 from __future__ import annotations
 
+import os
+import subprocess
 import sys
 
 _APLICADO = False
@@ -74,3 +76,14 @@ def ocultar_consoles_filhos() -> None:
 
 
 ocultar_consoles_filhos()
+
+
+def sem_janela() -> dict:
+    """kwargs p/ subprocess nunca abrir terminal visível no Windows.
+
+    Backend roda em pythonw (sem consola): cada git/powershell filho sem
+    CREATE_NO_WINDOW abria uma janela de terminal — atualizar pela
+    plataforma abria três ou quatro. Fora do Windows: {}."""
+    if os.name == "nt":
+        return {"creationflags": getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)}
+    return {}

@@ -13,7 +13,7 @@
   async function api(path, options) {
     if (!window.myraAuthFetch) throw new Error(L("autenticação local indisponível no widget", "local authentication unavailable in the widget"));
     var response;
-    try { response = await window.myraAuthFetch(path, options || {}); }
+    try { response = await window.myraAuthFetch("http://127.0.0.1:8000" + path, options || {}); }
     catch (_) { throw new Error(L("backend da Myra não respondeu — verifique se ele está ligado", "Myra's backend did not respond — check that it is running")); }
     var data = {};
     try { data = await response.json(); } catch (_) {}
@@ -173,6 +173,10 @@
       $("welcome-terms-summary").textContent =
         data.termos.titulo + " (v" + data.terms_version + ")";
       var box = $("welcome-terms-text"); box.textContent = "";
+      var own = document.createElement("pre");
+      own.className = "welcome-terms-ownership";
+      own.textContent = data.termos.ownership || "";
+      box.appendChild(own);
       (data.termos.secoes || []).forEach(function (secao) {
         var h = document.createElement("h3"); h.textContent = secao.titulo;
         var p = document.createElement("p"); p.textContent = secao.texto;

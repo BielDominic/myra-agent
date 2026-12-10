@@ -4,6 +4,7 @@ import os
 import stat
 import tempfile
 import unittest
+from pathlib import Path
 from unittest import mock
 
 from tasks import telegram_setup
@@ -40,7 +41,8 @@ class TelegramSetupTests(unittest.TestCase):
         self.assertFalse(estado["pareado"])
         self.assertNotIn(TOKEN, str(estado))  # API nunca devolve o token
         caminho = telegram_setup._path()
-        self.assertTrue(str(caminho).startswith(self.tmp.name))
+        # Windows TEMP pode vir 8.3 (RUNNER~1) e data_dir resolve p/ nome longo
+        self.assertTrue(Path(caminho).resolve().is_relative_to(Path(self.tmp.name).resolve()))
         if os.name != "nt":
             self.assertEqual(stat.S_IMODE(caminho.stat().st_mode), 0o600)
 

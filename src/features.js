@@ -18,20 +18,20 @@ const state = {
 
 // ---------- Tamanhos ----------
 const SZ = {
-    idle:     { w: 380, h: 196 },
-    compact:  { w: 56,  h: 56  }, 'compact-hover': { w: 252, h: 56 }, 'idle-history': { w: 380, h: 300 },
-    'compact-playing': { w: 484, h: 56 },
-    settings: { w: 380, h: 550 },
+    idle:     { w: 540, h: 210 },
+    compact:  { w: 264, h: 64 }, 'compact-no-clock': { w: 196, h: 64 }, 'compact-hover': { w: 264, h: 64 }, 'idle-history': { w: 540, h: 500 },
+    'compact-playing': { w: 540, h: 64 },
+    settings: { w: 540, h: 700 },
     card:     { w: 340, h: 340 },
 };
 
 async function applyWindowSize(mode) {
     const compact = document.body.dataset.compact === 'on';
     let s;
-    if (mode === 'idle')          s = compact ? (document.body.dataset.musicPlayerVisible === 'on' ? SZ['compact-playing'] : document.body.dataset.balloon === 'on' ? SZ['compact-hover'] : SZ.compact) : (document.body.dataset.history === 'on' ? SZ['idle-history'] : SZ.idle);
+    if (mode === 'idle')          s = compact ? (document.body.dataset.musicPlayerVisible === 'on' ? SZ['compact-playing'] : document.body.dataset.showClock === 'off' ? SZ['compact-no-clock'] : SZ.compact) : (document.body.dataset.history === 'on' ? SZ['idle-history'] : SZ.idle);
     else if (mode === 'settings') s = SZ.settings;
     else                          s = SZ.card;
-    const size = mode === 'idle' ? (compact ? (document.body.dataset.musicPlayerVisible === 'on' ? 'compact-playing' : document.body.dataset.balloon === 'on' ? 'compact-hover' : 'compact') : (document.body.dataset.history === 'on' ? null : 'idle'))
+    const size = mode === 'idle' ? (compact ? (document.body.dataset.musicPlayerVisible === 'on' ? 'compact-playing' : document.body.dataset.showClock === 'off' ? 'compact-no-clock' : 'compact') : (document.body.dataset.history === 'on' ? null : 'idle'))
         : mode === 'settings' ? null
         : (document.body.dataset.runningMode === 'pill' ? 'pill' : 'running');
     // Expandido: altura pelo conteudo real (main.js mede e pede o

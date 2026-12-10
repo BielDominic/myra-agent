@@ -104,6 +104,16 @@ CAPABILITY_REGISTRY = (
     {"id": "music", "pt": ("Player de música por busca", "Buscar por nome/artista e tocar pelo YouTube, sem conta nem link; clipe vira o player principal no widget."), "en": ("Search-based music player", "Search by name/artist and play through YouTube, no account or link needed; the clip becomes the main player in the widget."), "requires": None},
     {"id": "lab", "pt": ("Laboratório local", "Traces consentidos (desligados por omissão; ver/corrigir/apagar/exportar), otimização de prompt/ferramenta/skill/modelo avaliada em casos com rollback, benchmarks de qualidade/latência/custo dos modelos instalados (energia só com sensor real), skills importáveis SKILL.md do catálogo/GitHub sem executar código não confiável, presets (pesquisa citada, resumo diário falado, monitor contínuo, CodeAct em sandbox com aprovação, orquestrador), doctor com instalação de um clique aprovada e motores Ollama/LM Studio/llama.cpp/OpenAI-compatível local."),
      "en": ("Local Lab", "Consented traces (off by default; view/correct/delete/export), prompt/tool/skill/model optimization evaluated on cases with rollback, quality/latency/cost benchmarks of installed models (energy only with a real sensor), importable SKILL.md skills from the catalog/GitHub without running untrusted code, presets (cited research, spoken daily summary, continuous monitor, approved sandboxed CodeAct, orchestrator), doctor with approved one-click install, and Ollama/LM Studio/llama.cpp/local OpenAI-compatible engines."), "requires": None},
+    {"id": "agenda", "pt": ("Agenda e planner", "Calendário com histórico meses/anos, lembretes, agendamentos, trabalhos a Myra faz/você faz, reuniões com link e convites do e-mail; criar/editar/consultar por prompt, widget ou voz e sugestão ao perceber um compromisso na conversa."),
+     "en": ("Agenda and planner", "Calendar with month/year history, reminders, appointments, Myra-does/you-do work, meetings with links and email invites; create/edit/query by prompt, widget or voice, plus suggestions when a commitment is mentioned in conversation."), "requires": None},
+    {"id": "gps", "pt": ("GPS e rotas (skill)", "Tempo até um lugar saindo agora, hora de chegada/saída, distância, alternativas, clima e obras no caminho e planeamento; trânsito ao vivo exige fonte paga e ela diz isso."),
+     "en": ("GPS and routes (skill)", "Travel time leaving now, arrival/departure time, distance, alternatives, weather and roadworks along the way and planning; live traffic needs a paid source and she says so."), "requires": None},
+    {"id": "daily-briefing", "pt": ("Resumo diário", "Resumo configurável com e-mails, agenda, trânsito/GPS, clima, tarefas e notícias, no horário e superfícies escolhidos, só com consentimento."),
+     "en": ("Daily briefing", "Configurable briefing with email, agenda, traffic/GPS, weather, tasks and news, at the chosen time and surfaces, only with consent."), "requires": None},
+    {"id": "media-library", "pt": ("Mídias e Documentos", "Tudo o que a Myra gera (documentos, planilhas, apresentações, imagens, áudio, vídeo) numa aba para acessar, baixar e excluir."),
+     "en": ("Media and Documents", "Everything Myra generates (documents, spreadsheets, presentations, images, audio, video) in one tab to access, download and delete."), "requires": None},
+    {"id": "browser-live", "pt": ("Ver o navegador ao vivo", "Imagem ao vivo do navegador da Myra na plataforma e no widget enquanto ela trabalha, com pausar, retomar, cancelar e assumir."),
+     "en": ("Live browser view", "Live image of Myra's browser in the platform and widget while she works, with pause, resume, cancel and take over."), "requires": None},
     {"id": "data-control", "pt": ("Controle dos próprios dados", "Exportar e apagar (reset) os próprios dados locais; memória e histórico começam vazios para cada usuário."),
      "en": ("Control of your own data", "Export and erase (reset) your own local data; memory and history start empty for each user."), "requires": None},
 )
@@ -400,13 +410,13 @@ def welcome_markdown(lang="pt-BR", changelog_excerpt="") -> str:
     lines = []
     if en:
         lines += [f"# Welcome to Myra {VERSION}", "",
-                  "![MYRA](assets/myra-logo.svg)", "",
+                  "![MYRA](assets/myra-logo.png)", "",
                   "<!-- Generated automatically from the capability registry "
                   "(tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->",
                   "", introduction("en"), "", "## What Myra can do", ""]
     else:
         lines += [f"# Boas-vindas à Myra {VERSION}", "",
-                  "![MYRA](assets/myra-logo.svg)", "",
+                  "![MYRA](assets/myra-logo.png)", "",
                   "<!-- Gerado automaticamente do registro de capacidades "
                   "(tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->",
                   "", introduction("pt-BR"), "", "## O que a Myra sabe fazer", ""]

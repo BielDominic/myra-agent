@@ -34,11 +34,8 @@ GET /learning/status
 GET /models/local
 GET /monitors
 GET /multiagent/plans
-GET /music/deezer/auth
 GET /music/preferences
 GET /music/search
-GET /music/spotify/auth
-GET /music/spotify/search
 GET /music/status
 GET /music/youtube/embed
 GET /notifications
@@ -178,7 +175,6 @@ POST /multiagent/plans/{plan_id}/control
 POST /multiagent/plans/{plan_id}/run
 POST /music/preferences
 POST /music/queue
-POST /music/spotify/control
 POST /notifications/read
 POST /ollama/pull
 POST /onboarding/complete

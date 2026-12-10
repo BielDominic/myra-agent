@@ -217,3 +217,21 @@ table{display:block;max-width:100%;overflow-x:auto}
   .update-footer{flex-wrap:wrap!important;gap:6px!important;height:auto!important;min-height:34px;padding:6px 10px!important}
   .update-footer-version{white-space:nowrap}
 }
+
+/* ===== 0.26.42: coluna de conteúdo única e recentragem animada =====
+   Ao recolher/expandir a sidebar, welcome, mensagens e barra de prompt
+   partilham a mesma largura e o mesmo centro do painel principal, e
+   movem-se juntos (mesma duração da sidebar). */
+.app-shell{--myra-content-w:min(880px,82%)}
+.sidebar{transition:flex-basis .25s ease,width .25s ease,min-width .25s ease,max-width .25s ease,padding .25s ease}
+#view-chat .welcome,
+#view-chat .messages,
+#view-chat .typing{width:var(--myra-content-w)!important;max-width:880px!important;margin-inline:auto!important;transition:width .25s ease}
+#view-chat.view-chat.active>.composer-wrap{width:var(--myra-content-w)!important;max-width:880px!important;transition:width .25s ease}
+@media (max-width:1100px){.app-shell{--myra-content-w:min(880px,88%)}}
+@media (max-width:900px){.app-shell{--myra-content-w:calc(100% - 36px)}}
+@media (max-width:650px){.app-shell{--myra-content-w:calc(100% - 20px)}}
+@media (prefers-reduced-motion:reduce){
+  .sidebar,#view-chat .welcome,#view-chat .messages,#view-chat .typing,
+  #view-chat.view-chat.active>.composer-wrap{transition:none!important}
+}

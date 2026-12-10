@@ -25,7 +25,8 @@ Documentos relacionados: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 [LIBRARIES.md](LIBRARIES.md) · [CHANGELOG.md](CHANGELOG.md) ·
 [WELCOME.md](WELCOME.md)
 
-- 0.26.41 (local, aguardando aprovação): sugestões de resposta clicáveis + campo de comentário livre, auditoria de sincronia/segurança.
+- 0.26.42 (local, aguardando aprovação): índice por modelo local (forças/fraquezas/recomendação por tarefa) + fallback automático com aviso.
+- 0.26.41: sugestões de resposta clicáveis + campo de comentário livre, auditoria de sincronia/segurança.
 - 0.26.40: release confiável, callbacks OAuth sem isenção de auth, plataforma só YouTube (PR #46).
 - 0.26.39: Laboratório local (traces consentidos, otimização avaliada, benchmarks, skills importáveis, presets, doctor, motores e spec modular).
 - 0.26.38: player único sem corte, extras auditados, termos consultáveis e atualização automática.

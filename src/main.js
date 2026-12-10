@@ -16,7 +16,7 @@ async function myraAuthFetch(url, options = {}) {
 window.myraAuthFetch = myraAuthFetch;
 const IDLE_W = 220, IDLE_H = 44;
 const CARD_W = 440, CARD_H = 340;
-const SETTINGS_W = 380, SETTINGS_H = 550;
+const SETTINGS_W = 540, SETTINGS_H = 700;
 
 let lastState = null;
 let resetting = false;
@@ -37,11 +37,11 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [380, 196], "idle-history": [380, 300], compact: [56, 56], "compact-hover": [252, 56], "compact-playing": [484, 56],
+    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 64], "compact-playing": [540, 64],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
-    music: [380, 480],
+    music: [540, 640],
 };
 let __ultimoResizePedido = "";
 // Altura do expandido medida do conteudo REAL (cabecalho+pergunta+
@@ -51,25 +51,45 @@ let __ultimoResizePedido = "";
 function alturaIdle() {
     const view = document.querySelector(".view-idle");
     if (!view) return 196;
-    let total = 10 + 12 + 6, visiveis = 0;
+    // Mede padding/gap REAIS da view (widget-design.css usa 14/16px e
+    // gap 10px): a conta antiga (10+12+6, gap 7, piso 160) deixava a
+    // ilha/janela mais alta que o conteudo = fundo preto vazio abaixo
+    // do ultimo elemento (foto do utilizador). Sem piso artificial: a
+    // altura e exatamente a do conteudo visivel.
+    const vs = getComputedStyle(view);
+    let total = (parseFloat(vs.paddingTop) || 0) + (parseFloat(vs.paddingBottom) || 0);
+    const gap = parseFloat(vs.rowGap) || 0;
+    let visiveis = 0;
     for (const parte of view.children) {
         const cs = getComputedStyle(parte);
         if (cs.display === "none" || parte.hidden) continue;
-        const h = parte.getBoundingClientRect().height;
+        if (cs.position === "absolute" || cs.position === "fixed") continue;
+        // scrollHeight inclui conteudo ainda fora da janela atual
+        // (resultados YouTube recem-inseridos): medir so o rect
+        // cortado criava um circulo — janela nunca crescia.
+        const h = Math.max(parte.getBoundingClientRect().height,
+            parte.scrollHeight || 0);
         if (!h) continue;
-        total += Math.ceil(h); visiveis++;
+        total += Math.ceil(h) + (parseFloat(cs.marginTop) || 0)
+            + (parseFloat(cs.marginBottom) || 0);
+        visiveis++;
     }
-    if (visiveis > 1) total += 7 * (visiveis - 1);
+    if (visiveis > 1) total += gap * (visiveis - 1);
+    total = Math.ceil(total);
+    // Musica aberta: teto 640; acima disso os resultados rolam
+    // DENTRO da ilha (scroll interno), sem vazio preto nem corte.
+    const teto = document.body.dataset.musicOpen === "on" ? 640 : 760;
+    total = Math.min(teto, total);
     const island = document.getElementById("island");
     if (island) island.style.setProperty("--idle-h", total + "px");
-    return Math.max(150, Math.min(640, total));
+    return total;
 }
 window.myraSyncWidgetSize = () => pedirResizeJanela(tamanhoJanelaAtual());
 async function pedirResizeJanela(size) {
     const alvo = (size === "done" || size === "error")
         ? [340, alturaResposta()]
         : (size === "idle" || size === "idle-history" || size === "music")
-            ? [380, alturaIdle()] : WIDGET_WINDOW_SIZES[size];
+            ? [540, alturaIdle()] : WIDGET_WINDOW_SIZES[size];
     if (!alvo) return;
     if (window.innerWidth === alvo[0] && window.innerHeight === alvo[1]) return;
     const chaveResize = size + ":" + alvo.join("x");
@@ -125,7 +145,8 @@ function tamanhoJanelaAtual() {
     if (island?.classList.contains("error")) return "error";
     if (compact)
         return document.body.dataset.musicPlayerVisible === "on" ? "compact-playing"
-            : document.body.dataset.balloon === "on" ? "compact-hover" : "compact";
+            : document.body.dataset.timer === "on" ? "compact-timer"
+            : document.body.dataset.showClock === "off" ? "compact-no-clock" : "compact";
     if (document.body.dataset.musicOpen === "on") return "music";
     return document.body.dataset.history === "on" ? "idle-history" : "idle";
 }
@@ -160,12 +181,21 @@ document.addEventListener("visibilitychange", () => {
             .observe(document.body, { attributes: true,
                 attributeFilter: ["data-compact", "data-music-playing", "data-music-track", "data-music-player-visible",
                                   "data-music-open", "data-music-clip", "data-music-player-hidden",
-                                  "data-running-mode", "data-balloon", "data-history"] });
+                                  "data-running-mode", "data-balloon", "data-history", "data-show-clock", "data-timer"] });
         if (window.ResizeObserver) {
             const ro = new ResizeObserver(() =>
                 requestAnimationFrame(sincronizarJanelaComIlha));
             document.querySelectorAll(".view-idle > *")
                 .forEach(el => ro.observe(el));
+            // Resultados inseridos sao netos da view: sem observar a
+            // lista, a janela nao crescia e ficavam abaixo do corte.
+            const resultados = document.getElementById("music-results");
+            if (resultados) {
+                ro.observe(resultados);
+                new MutationObserver(() =>
+                    requestAnimationFrame(sincronizarJanelaComIlha))
+                    .observe(resultados, { childList: true });
+            }
         }
     };
     if (document.getElementById("island")) ligar();
@@ -303,7 +333,14 @@ function renderExecucao(snapshot, destaque) {
     }
     renderRecentActions(snapshot);
     const tool = document.getElementById("tool-name");
-    if (tool) tool.textContent = task.ferramenta || task.passo_atual || "—";
+    const actKind = window.myraActivityReflect ? window.myraActivityReflect(task) : null;
+    if (tool) {
+        const act = actKind && window.myraActivity?.labels?.[actKind];
+        tool.textContent = act ? act.icon + " " + act.label +
+            (task.ferramenta ? " · " + task.ferramenta : "")
+            : task.ferramenta || task.passo_atual || "—";
+        tool.style.color = act ? act.cor : "";
+    }
     const tempo = document.getElementById("meta-tempo");
     if (tempo && task.iniciado_em) {
         const fim = task.terminado_em || Date.now() / 1000;
@@ -1563,6 +1600,9 @@ function remiraSetState(state, transcript) {
             String(state !== "off" && state !== "error"));
         callBtn.title = aria;
     }
+    document.body.dataset.call =
+        (state === "listening" || state === "thinking" || state === "speaking")
+            ? "on" : "off";
     const settingsBtn = document.getElementById("btn-remira-settings");
     if (settingsBtn) {
         settingsBtn.dataset.state = state;
@@ -1581,20 +1621,80 @@ function remiraSetState(state, transcript) {
         if (el) el.textContent = transcript;
     }
 }
-function remiraSpeak(text) {
-    return new Promise((resolve) => {
-        if (!("speechSynthesis" in window)) { resolve(false); return; }
-        window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(text);
-        utterance.lang = "pt-BR";
-        const voices = window.speechSynthesis.getVoices().filter(v => /^pt[-_]BR/i.test(v.lang));
-        const voice = voices.find(v => /natural|neural|francisca|antonio|antônio/i.test(v.name)) || voices[0];
-        if (voice) utterance.voice = voice;
-        remira.speaking = true;
-        remiraSetState("speaking", text);
-        utterance.onend = utterance.onerror = () => { remira.speaking = false; resolve(true); };
-        window.speechSynthesis.speak(utterance);
-    });
+// Barge-in por voz: microfone aberto (com cancelamento de eco) durante
+// toda a fala da Myra; se o usuário falar por cima, o TTS para na hora e
+// a frase dele é transcrita e vira o próximo turno. Eco da própria voz
+// dela não interrompe (AEC + VAD adaptativo + filtro de transcrição).
+function remiraInterruptSpeech() {
+    remira._turnGen = (remira._turnGen || 0) + 1;
+    remira._bargeCapturing = true;
+    remira._speakAbort?.abort();
+    remira._audio?.pause();
+    window.speechSynthesis?.cancel();
+    try { remira._reader?.cancel(); } catch (_) {}
+    remira.speaking = false;
+    remiraSetState("listening", "Ouvindo…");
+}
+async function remiraBargeUtterance(blob, spokenText) {
+    let text = "";
+    try {
+        const response = await myraAuthFetch("http://127.0.0.1:8000/voice/transcribe", {
+            method: "POST", headers: {"Content-Type": "audio/wav"}, body: blob});
+        const data = await response.json().catch(() => ({}));
+        if (response.ok) text = String(data.text || "").trim();
+    } catch (_) {}
+    remira._bargeCapturing = false;
+    if (!remira.active) return;
+    if (!text || window.MyraBargeIn?.isEchoTranscript(text, spokenText)) {
+        remiraListen();  // era eco/ruído: volta a ouvir sem responder a si mesma
+        return;
+    }
+    void remiraTurn(text);
+}
+function remiraBargeMonitor() {
+    if (!remira._barge && window.MyraBargeIn) {
+        remira._barge = new window.MyraBargeIn.Monitor({
+            onBargeIn: () => remiraInterruptSpeech(),
+            onUtterance: (blob, spoken) => { void remiraBargeUtterance(blob, spoken); },
+        });
+    }
+    return remira._barge || null;
+}
+async function remiraSpeak(text) {
+    // Voz humana local (Kokoro) por frase; speechSynthesis só como reserva.
+    remira.speaking = true; remiraSetState("speaking", text);
+    const controller = new AbortController(); remira._speakAbort = controller;
+    await remiraBargeMonitor()?.arm(text);
+    try {
+        const response = await myraAuthFetch("http://127.0.0.1:8000/voice/speak", {
+            method:"POST", headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({text, language:"pt-br", voice:"pm_santa", speed:0.98, estilo:"natural", tom:-1.5}),
+            signal:controller.signal});
+        if (!response.ok) throw new Error("Kokoro indisponível");
+        const url = URL.createObjectURL(await response.blob());
+        await new Promise((resolve) => {
+            const audio = new Audio(url); remira._audio = audio;
+            audio.onended = audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
+            controller.signal.addEventListener("abort", () => { audio.pause(); resolve(); });
+            audio.play().catch(resolve);
+        });
+    } catch (_) {
+        if (!controller.signal.aborted && "speechSynthesis" in window) {
+            await new Promise((resolve) => {
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = "pt-BR"; u.rate = 0.96; u.pitch = 0.82;
+                const voices = window.speechSynthesis.getVoices().filter(v => /^pt[-_]BR/i.test(v.lang));
+                u.voice = voices.find(v => /natural|neural|francisca|antonio|antônio/i.test(v.name)) || voices[0] || null;
+                u.onend = u.onerror = resolve;
+                controller.signal.addEventListener("abort", () => resolve());
+                window.speechSynthesis.speak(u);
+            });
+        }
+    } finally {
+        remira.speaking = false; remira._audio = null;
+        if (!remira._bargeCapturing) remira._barge?.disarm();
+    }
+    return true;
 }
 async function remiraTurn(text) {
     // Guard anti-duplo-turno: o timer de silêncio e o resultado final do
@@ -1603,6 +1703,20 @@ async function remiraTurn(text) {
     if (remira._lastTurnText === text && now - (remira._lastTurnAt || 0) < 3000) return;
     if (remira.state === "thinking") return;
     remira._lastTurnText = text; remira._lastTurnAt = now;
+    // Comando local do timer por voz (criar/pausar/reiniciar/cancelar).
+    if (window.myraMusicCommand?.(text)) {
+        remiraSetState("speaking", "Tocando no widget.");
+        await remiraSpeak("Tocando no widget.");
+        if (remira.active && !remira._bargeCapturing) remiraListen();
+        return;
+    }
+    if (window.myraTimer?.command?.(text)) {
+        remiraSetState("speaking", "Pronto.");
+        await remiraSpeak("Pronto.");
+        if (remira.active && !remira._bargeCapturing) remiraListen();
+        return;
+    }
+    const turnGen = remira._turnGen || 0;
     remiraSetState("thinking", "Você: " + text);
     const priorHistory = remira.history.slice(-12);
     remira.history.push({role:"user",content:text});
@@ -1614,7 +1728,7 @@ async function remiraTurn(text) {
             body: JSON.stringify({text, history: priorHistory})
         });
         if (!response.ok || !response.body) throw new Error("HTTP " + response.status);
-        const reader = response.body.getReader();
+        const reader = response.body.getReader(); remira._reader = reader;
         const decoder = new TextDecoder();
         let buffer = "", reply = "", pendingSpeech = "";
         const speakQueue = [];
@@ -1625,7 +1739,7 @@ async function remiraTurn(text) {
             for (const sentence of parts) if (sentence.trim()) speakQueue.push(sentence.trim());
             if (flush && pendingSpeech.trim()) speakQueue.push(pendingSpeech.trim());
             speakingPromise = speakingPromise.then(async () => {
-                while (speakQueue.length && remira.active) await remiraSpeak(speakQueue.shift());
+                while (speakQueue.length && remira.active && (remira._turnGen || 0) === turnGen) await remiraSpeak(speakQueue.shift());
                 return true;
             });
         };
@@ -1651,7 +1765,7 @@ async function remiraTurn(text) {
     } catch (err) {
         remiraSetState("error", String(err.message || err));
     }
-    if (remira.active) remiraListen();
+    if (remira.active && !remira._bargeCapturing) remiraListen();
 }
 function remiraListen() {
     if (!remira.active || remira.speaking) return;
@@ -1715,8 +1829,9 @@ function remiraListen() {
 async function toggleRemira() {
     // Barge-in: durante a fala, um toque interrompe e volta a ouvir.
     if (remira.active && remira.speaking) {
-        window.speechSynthesis?.cancel();
-        remira.speaking = false;
+        remiraInterruptSpeech();
+        remira._bargeCapturing = false;
+        remira._barge?.disarm();
         remiraListen();
         return;
     }
@@ -1724,7 +1839,8 @@ async function toggleRemira() {
         remira.active = false;
         clearTimeout(remira._idleTimer); clearTimeout(remira._silenceTimer);
         try { remira.recognition?.stop(); } catch (_) {}
-        window.speechSynthesis?.cancel();
+        remira._speakAbort?.abort(); remira._audio?.pause(); window.speechSynthesis?.cancel();
+        remira._barge?.dispose(); remira._barge = null; remira._bargeCapturing = false;
         remira.speaking = false;
         remiraSetState("off", "Chamada encerrada.");
         return;
@@ -1735,8 +1851,11 @@ async function toggleRemira() {
     // Um toque: pede microfone (permissão do sistema) e já entra na chamada.
     try {
         if (navigator.mediaDevices?.getUserMedia) {
-            const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+            const stream = await navigator.mediaDevices.getUserMedia(
+                window.MyraBargeIn?.MIC_CONSTRAINTS || {audio:true});
             stream.getTracks().forEach(track => track.stop());
+            await remiraBargeMonitor()?.arm("");  // abre mic+AEC antes da saudação
+            remira._barge?.disarm();
         }
     } catch (_) {
         remira.active = false;
@@ -1744,7 +1863,7 @@ async function toggleRemira() {
         return;
     }
     await remiraSpeak(window.MyraI18n ? window.MyraI18n.greeting() : "Oi. Estou ouvindo.");
-    if (remira.active) remiraListen();
+    if (remira.active && !remira._bargeCapturing) remiraListen();
 }
 window.toggleRemira = toggleRemira;
 window.addEventListener("DOMContentLoaded", () => {

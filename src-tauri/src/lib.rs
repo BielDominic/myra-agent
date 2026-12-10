@@ -211,13 +211,22 @@ fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
         "idle" => (380.0, 196.0),
         "pill" => (252.0, 44.0),
         "running" | "done" | "error" => (340.0, 340.0),
-        "compact" => (56.0, 56.0),
-        "compact-hover" => (252.0, 56.0),
-        "compact-playing" => (484.0, 56.0),
+        "compact" => (264.0, 64.0),
+        "compact-timer" => (296.0, 64.0),
+        "compact-no-clock" => (196.0, 64.0),
+        "compact-hover" => (264.0, 64.0),
+        "compact-playing" => (540.0, 64.0),
         _ => return Err(format!("unknown widget size: {size}")),
     };
     window
         .set_size(tauri::LogicalSize::new(width, height))
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn set_widget_position(window: tauri::Window, x: f64, y: f64) -> Result<(), String> {
+    window
+        .set_position(tauri::LogicalPosition::new(x, y))
         .map_err(|e| e.to_string())
 }
 
@@ -590,6 +599,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             resize_window,
             set_widget_size,
+            set_widget_position,
             get_task_status,
             cancel_task,
             get_gpu_info,

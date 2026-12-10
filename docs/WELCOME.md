@@ -1,10 +1,10 @@
-# Boas-vindas à Myra 0.26.41
+# Boas-vindas à Myra 0.26.42
 
-![MYRA](assets/myra-logo.svg)
+![MYRA](assets/myra-logo.png)
 
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 
-Eu sou a Myra (versão 0.26.41), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
+Eu sou a Myra (versão 0.26.42), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
 
 ## O que a Myra sabe fazer
 
@@ -50,6 +50,11 @@ Eu sou a Myra (versão 0.26.41), uma agente pessoal local-first que roda no seu 
 - **Plataforma MYRA Desktop** (`desktop-platform`): Janela completa com Chat, Atividades, Projetos, Code Studio com código ao vivo na conversa, Multiagentes, Música, Biblioteca de plugins e configurações da plataforma, junto do widget flutuante com mascote.
 - **Player de música por busca** (`music`): Buscar por nome/artista e tocar pelo YouTube, sem conta nem link; clipe vira o player principal no widget.
 - **Laboratório local** (`lab`): Traces consentidos (desligados por omissão; ver/corrigir/apagar/exportar), otimização de prompt/ferramenta/skill/modelo avaliada em casos com rollback, benchmarks de qualidade/latência/custo dos modelos instalados (energia só com sensor real), skills importáveis SKILL.md do catálogo/GitHub sem executar código não confiável, presets (pesquisa citada, resumo diário falado, monitor contínuo, CodeAct em sandbox com aprovação, orquestrador), doctor com instalação de um clique aprovada e motores Ollama/LM Studio/llama.cpp/OpenAI-compatível local.
+- **Agenda e planner** (`agenda`): Calendário com histórico meses/anos, lembretes, agendamentos, trabalhos a Myra faz/você faz, reuniões com link e convites do e-mail; criar/editar/consultar por prompt, widget ou voz e sugestão ao perceber um compromisso na conversa.
+- **GPS e rotas (skill)** (`gps`): Tempo até um lugar saindo agora, hora de chegada/saída, distância, alternativas, clima e obras no caminho e planeamento; trânsito ao vivo exige fonte paga e ela diz isso.
+- **Resumo diário** (`daily-briefing`): Resumo configurável com e-mails, agenda, trânsito/GPS, clima, tarefas e notícias, no horário e superfícies escolhidos, só com consentimento.
+- **Mídias e Documentos** (`media-library`): Tudo o que a Myra gera (documentos, planilhas, apresentações, imagens, áudio, vídeo) numa aba para acessar, baixar e excluir.
+- **Ver o navegador ao vivo** (`browser-live`): Imagem ao vivo do navegador da Myra na plataforma e no widget enquanto ela trabalha, com pausar, retomar, cancelar e assumir.
 - **Controle dos próprios dados** (`data-control`): Exportar e apagar (reset) os próprios dados locais; memória e histórico começam vazios para cada usuário.
 
 ## Limites e privacidade
@@ -68,22 +73,24 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## Novidades (trecho do changelog)
 
-## [Unreleased] — 0.26.41 local (não publicado, aguardando aprovação)
+## [Unreleased]
 
-- Sugestões de resposta clicáveis na plataforma e no widget expandido,
-  derivadas da última fala da Myra: opções explícitas, escolha entre
-  alternativas, sim/não, aprovação, erro e próximo passo evidente.
-  Sem pergunta nem próximo passo claro, nenhuma sugestão aparece.
-  Clique envia; resposta incompleta (nome, idade) só preenche o campo.
-- Campo de comentário livre sempre junto às sugestões (plataforma e widget
-  expandido), placeholder PT/EN e envio pelo caminho real. Escrever não
-  esconde os chips: clicar num chip com texto escrito combina sugestão +
-  comentário para rever antes de enviar. Na pergunta pendente do widget o
-  campo livre já existente é reutilizado, sem duplicar.
-  PT/EN, acessível por teclado e leitor de ecrã.
-- Auditoria pré-publicação (evitar versões seguidas): corrigida sintaxe
-  JS quebrada em modal, bloqueio local, fluxo de instalação e
-  boas-vindas (aspas no fallback da logo); versão sincronizada em
-  README/changelog/roadmap/trilha/boas-vindas e testes sem versão
-  hardcoded; callbacks/auth OAuth de música exigem escopo write;
-  release notes e boas-vindas só com a secção da versão atual.
+### Planejador geral, documentos locais, Telegram/iOS hardening e modularização
+- **Planejador geral** (`tasks/general_planner.py`, `POST /planner`): objetivo livre decomposto em passos verificáveis (heurística pt-BR/en + decider de modelo injetável), ferramentas reais com escopo por papel, checkpoints persistidos, steering em ponto seguro, interrupção reconhecida, retomada sem repetir passo verificado, aprovação para sensível e conclusão só com evidência por passo; botões no painel Objetivos. Sem rede por padrão e sem código arbitrário.
+- **Documentos locais** (`tasks/local_documents.py`, `POST /documents/generate`, `GET /documents`, `GET /documents/preview`): apresentação HTML navegável/imprimível preto/branco, planilha CSV+HTML e documento HTML/Markdown, só stdlib, confinados ao workspace, escape XSS, sem sobrescrever ficheiro alheio e preview na conversa. Não gera PPTX/XLSX/DOCX binários.
+- **Telegram/iOS hardening**: limite de tentativas/expiração no pareamento, allowlist só do dono, token nunca exposto, escopos/expiração do acesso remoto e cliente iOS alinhados, com testes dedicados. Validação com bot/aparelho reais continua pendente.
+- **Modularização**: rotas código/preview+música extraídas de `agent.py` para `tasks/routes_media.py` com paridade (caminhos/métodos/respostas) e testes ajustados ao router do FastAPI.
+- Evals: 13 tarefas (planejador geral, documento local, Telegram próprio). Suíte completa: **1341 passed, 15 skipped, 60 xfailed, 0 failed** (antes: 1283 verde confirmado após regeneração das boas-vindas).
+
+### Executor multiagente real, consolidação de memória, tarefa longa local e modularização
+- **Multiagentes com executor real por papel** (`tasks/multiagent_executor.py`, `POST /multiagent/plans/{id}/run`): pesquisa/código/desktop/revisão ligados às ferramentas existentes do planner, escopos por papel, aprovação para sensível/destrutivo, planos persistidos; sem modelo/ferramenta/aprovação, estado `aguardando_*` honesto.
+- **Consolidação automática de memória** (`POST /learning/consolidate`, relatório e desfazer): só com consentimento, duplicatas/quase-duplicatas fundidas preservando fontes/datas/confiança, conflitos viram pendentes nunca fundidos em silêncio, idempotente e reversível; botões de prévia/consolidar no painel Objetivos.
+- **Tarefa complexa local verificada** (`tasks/long_task.py`, `POST /long-task/loja-local`): monta loja local de celulares/tablets sem publicar, confinada ao workspace, checkpoints persistidos, steering em ponto seguro, interrupção reconhecida, retomada sem repetir e conclusão só com verificação de conteúdo/links; botões no painel Objetivos. Não é validação de horas reais.
+- **Modularização segura**: rotas das fases extraídas de `agent.py` para `tasks/routes_phases.py` (APIRouter) com paridade de rotas testada; canal de atualização padrão passa a `main`.
+- **Release preparada sem publicar** (`scripts/prepare_release.py`): sincronia de versão, notas do changelog, manifest e SHA-256 de artefatos; evals ganham identidade, loja local, consolidação e música (10 tarefas).
+- Correção: `requirements/requirements-test.txt` apontava para caminho aninhado inexistente.
+
+### Atualizar e abrir um-clique (correção: interface velha após pull)
+- Causa: a interface do widget fica embutida no executável Tauri; `git pull` + `start.ps1` subia backend/Open WebUI mas não recompilava/abria o widget, e `abrir_tudo.ps1` abria o `.exe` antigo.
+- Novo `ATUALIZAR-E-ABRIR.bat` + `scripts/atualizar_e_abrir.ps1` (Windows) e `scripts/atualizar_e_abrir.sh` (macOS/Linux): stash seguro das alterações locais, `git pull --ff-only origin main`, restaura alterações (conflito = para e avisa, nada perdido), dependências, recompila o widget se `src/`/`src-tauri/` mudaram depois do binário (sem cargo, erro claro com link do rustup em vez de abrir interface velha), para só backend/widget antigos (não mata todo o Python), sobe backend+widget, espera health em `127.0.0.1:8000`, logs e commit aberto.
+- `scri

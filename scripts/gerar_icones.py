@@ -94,6 +94,14 @@ def gerar(logo, sha):
         alvo.parent.mkdir(parents=True, exist_ok=True)
         logo.resize((size, size), Image.LANCZOS).save(alvo)
         gerados.append(destino)
+    # Variante clara: mesma geometria oficial, cores invertidas
+    # (M preto sobre fundo branco) derivada da fonte, nunca redesenho.
+    from PIL import ImageOps
+    claro = ImageOps.invert(logo.convert("RGB")).convert("RGBA")
+    claro.putalpha(logo.getchannel("A"))
+    claro.resize((512, 512), Image.LANCZOS).save(
+        ROOT / "src/assets/myra-logo-light.png")
+    gerados.append("src/assets/myra-logo-light.png")
     logo.save(ROOT / "src/assets/favicon.ico", sizes=ICO_SIZES)
     gerados.append("src/assets/favicon.ico")
     # Selo conferido pelo build.rs: prova que os icones em disco

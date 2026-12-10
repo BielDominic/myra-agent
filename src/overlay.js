@@ -140,7 +140,7 @@
         for (const eventText of events) {
           for (const line of eventText.split("\n")) {
             if (!line.startsWith("data:")) continue;
-            try { setState(JSON.parse(line.slice(5).trim())); }
+            try { const dados = JSON.parse(line.slice(5).trim()); setState(dados.snapshot || dados); }
             catch (e) { console.warn("[MYRA overlay] evento invalido", e); }
           }
         }

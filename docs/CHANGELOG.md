@@ -1,6 +1,67 @@
 # Changelog
 
-## [Unreleased] — 0.26.41 local (não publicado, aguardando aprovação)
+## 0.26.42 — design vidro, widget relógio/timer/música, índice de modelos
+
+- Índice por modelo local baixado na lista de modelos: nota geral
+  transparente (metadados reais — parâmetros, quantização, tamanho,
+  contexto reportado, visão detetada — mais o benchmark local guardado
+  quando existir; sem dados, "sem dados", nunca número inventado),
+  habilidades conversa/código/visão/ferramentas/contexto/velocidade/
+  memória, forças e fraquezas em PT/EN e selo de recomendado por tarefa
+  (geral, conversa, código, visão, ferramentas, contexto longo, rápido,
+  pouca memória). Um modelo com menos contexto pode vencer em código.
+- Fallback automático: se o modelo em uso não responder (erro, timeout
+  ou resposta vazia) no chat, na leitura de imagem ou na voz, a Myra
+  tenta o próximo modelo compatível e informa o utilizador da troca.
+  Só geração de texto entra no fallback — nenhuma ação/ferramenta é
+  repetida.
+
+- Design aprovado aplicado: sidebar flutuante de vidro (expandida e
+  recolhida, conteúdo recentrando), home centrada com título maior,
+  abas redesenhadas no mesmo padrão, claro com degradê contínuo e logo
+  oficial invertida (M preto em fundo branco); sem M genérico.
+- Widget: compacto em pílula maior (mascote afastado da borda, horário
+  no centro com opção de esconder, estado menor, engrenagem), expandido
+  maior e legível sem espaço preto, cronômetro substituindo o horário
+  nos dois modos (verde → amarelo/laranja/vermelho, pausar/reiniciar/
+  encerrar discretos), atividade do navegador/manual refletida com
+  cores, música pedida por texto/voz pesquisada e tocada no YouTube do
+  widget, volume dentro da pílula sincronizado com o volume real do
+  computador e telefone vermelho em chamada.
+- Mascote sem boca, só olhos, com todas as expressões do quadro
+  aprovado (ociosa/pronta, ouvindo, pensando, executando, aguardando
+  aprovação, pausada, sucesso, erro, dormindo, dançando música e
+  atenção) em claro/escuro, personalização de forma/olhos/cor/tamanho
+  e reações/brincadeiras quando ocioso, sem quebrar o widget.
+- Corrigido: boas-vindas com a lista real de mudanças visível e aceite
+  de termos/boas-vindas persistido fora do código (só primeira vez,
+  atualização ou termos mudados); updater reconstrói o frontend
+  embutido (Tauri) e valida os assets antes de dizer aplicado, para a
+  interface nova aparecer sem terminal.
+
+- Agenda premium/planner com calendário histórico, Lembretes próprios,
+  agendamentos, divisão Myra/utilizador, cidade manual e localização,
+  Editar visível em tudo, convites de reunião do e-mail com link, criar
+  reuniões/links e criar/editar/consultar por prompt, widget e voz;
+  eventos percebidos na conversa são sugeridos para a Agenda.
+- Resumo diário configurável: e-mails resumidos, trânsito da região,
+  clima, agenda, tarefas e notícias, com opções ligáveis/desligáveis.
+- GPS como skill própria (fora da Agenda): tempo saindo agora, rotas
+  alternativas, trânsito típico/eventos/obras, clima no caminho,
+  distâncias, hora de sair e planeamento, com limite honesto de
+  trânsito ao vivo sem fonte paga.
+- Aba Mídias e Documentos: tudo o que a Myra gerar acessível para
+  abrir, baixar ou excluir. Navegador ao vivo visível durante tarefas.
+- Voz Kokoro local mais humana, padrão masculino grave, prosódia e
+  pausas naturais, estilo/tom configuráveis e barge-in real: falar
+  enquanto ela fala para o áudio e transcreve a nova fala, com
+  cancelamento de eco para não se autointerromper.
+- Resultados de música do YouTube no widget com capa/título/artista e
+  seleção direta; ação nova durante tarefa entra como steering sem
+  bloquear; auditoria completa de UI/chat e segurança das novas
+  implementações, sem Spotify/Deezer e sem terminais visíveis.
+
+## 0.26.41 — sugestões de resposta + campo livre + auditoria
 
 - Sugestões de resposta clicáveis na plataforma e no widget expandido,
   derivadas da última fala da Myra: opções explícitas, escolha entre

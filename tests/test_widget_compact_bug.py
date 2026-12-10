@@ -21,13 +21,13 @@ class CompactBugTest(unittest.TestCase):
 
     def test_full_size_fits_miniplayer(self):
         self.assertIn('"idle" => (380.0, 196.0)', RUST)
-        self.assertIn("idle:     { w: 380, h: 196 }", FEATURES)
-        self.assertIn("idle: [380, 196]", MAIN)
+        self.assertIn("idle:     { w: 540, h: 210 }", FEATURES)
+        self.assertIn("idle: [540, 210]", MAIN)
 
     def test_compact_hides_miniplayer_unless_playing(self):
         self.assertIn('body[data-compact="on"] .music-miniplayer{display:none!important}', CSS)
-        self.assertIn('body[data-compact="on"][data-music-track="on"] .island.idle{width:min(484px,100%);height:min(56px,100dvh)}', CSS)
-        self.assertIn('"compact-playing" => (484.0, 56.0)', RUST)
+        self.assertIn('body[data-compact="on"][data-music-track="on"] .island.idle{width:min(540px,100%);height:min(64px,100dvh)}', CSS)
+        self.assertIn('"compact-playing" => (540.0, 64.0)', RUST)
         self.assertIn("dataset.musicPlaying", MUSIC)
         self.assertIn("compact-playing", MAIN)
 

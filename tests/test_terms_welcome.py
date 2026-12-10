@@ -77,3 +77,86 @@ class TermsWelcomeTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TermosMinimosWelcomeUsuarioTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        patcher = mock.patch.dict(os.environ, {"MYRA_DATA_DIR": self.tmp.name})
+        patcher.start(); self.addCleanup(patcher.stop)
+
+    def test_um_obrigatorio_opcionais_separados(self):
+        consents = terms.terms("pt-BR")["consents"]
+        self.assertEqual([c["id"] for c in consents if c["required"]], ["terms"])
+        self.assertEqual([c["id"] for c in consents if not c["required"]],
+                         ["learning", "diagnostics"])
+        label = consents[0]["label"]
+        for tema in ("Termos de Uso", "titularidade", "neste computador",
+                     "ações sensíveis"):
+            self.assertIn(tema, label)
+
+    def test_aceite_unico_e_legado_sem_repedir(self):
+        r = terms.accept_terms(terms.TERMS_VERSION, {"terms": True})
+        self.assertEqual(r["status"], "ok")
+        self.assertFalse(terms.consent_status()["needs_acceptance"])
+        self.assertTrue(all(r["consents"][i] for i in
+                            ("terms", "ownership", "local_data", "responsibility")))
+        self.assertFalse(r["consents"]["learning"])
+        # payload antigo (4 obrigatorios) tambem aceita
+        r2 = terms.accept_terms(terms.TERMS_VERSION,
+                                {"terms": True, "ownership": True,
+                                 "local_data": True, "responsibility": True,
+                                 "learning": True})
+        self.assertEqual(r2["status"], "ok"); self.assertTrue(r2["consents"]["learning"])
+        self.assertEqual(terms.accept_terms(terms.TERMS_VERSION, {})["status"], "erro")
+
+    def test_welcome_so_usuario_com_layout_novo(self):
+        for lang in ("pt-BR", "en"):
+            rel = terms.release_notes(lang)
+            tudo = " ".join(rel["novidades"] + rel["corrigido"] + rel["ajustes"]).lower()
+            self.assertIn("layout" if lang == "en" else "layout novo", tudo)
+            for proibido in ("auth", "token", "callback", "tauri", "backend",
+                             "asset", ".py", ".js", "scripts/", "consent.json",
+                             "escopo", "oauth"):
+                self.assertNotIn(proibido, tudo, (lang, proibido))
+
+    def test_filtro_descarta_interno(self):
+        itens = ["Nova função de agenda para o utilizador.",
+                 "Callbacks OAuth deixam de ser isentos de auth.",
+                 "Corrigido sintaxe em src/desktop.js (aspas)."]
+        self.assertEqual(terms._welcome_filtro(itens),
+                         ["Nova função de agenda para o utilizador."])
+
+    def test_ui_opcionais_agrupados_recolhidos(self):
+        js = (ROOT / "src" / "install-flow.js").read_text(encoding="utf-8")
+        self.assertIn("consent-optional", js)
+        self.assertIn("optionalGroup", js)
+        welcome = (ROOT / "src" / "desktop-welcome.js").read_text(encoding="utf-8")
+        self.assertIn("Ajustes", welcome)
+        self.assertNotIn("Implementado", welcome)
+
+
+class TermosTextoVisivelTests(unittest.TestCase):
+    def test_texto_completo_antes_checkbox_sem_recolher(self):
+        desktop = (ROOT / "src" / "desktop-welcome.js").read_text(encoding="utf-8")
+        # ownership + secoes renderizados, scroll antes do checkbox
+        self.assertIn("welcome-terms-scroll", desktop)
+        self.assertIn("termos.ownership", desktop)
+        self.assertIn("termos.secoes", desktop)
+        self.assertLess(desktop.index("welcome-terms-scroll"),
+                        desktop.index("welcome-release-accept"))
+        self.assertNotIn("<details", desktop)
+        html = (ROOT / "src" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn('<details class="welcome-terms">', html)
+        self.assertIn('<section class="welcome-terms">', html)
+        first = (ROOT / "src" / "first-run.js").read_text(encoding="utf-8")
+        self.assertIn("termos.ownership", first)
+        install = (ROOT / "src" / "install-flow.js").read_text(encoding="utf-8")
+        self.assertIn("terms-scroll", install)
+        self.assertLess(install.index("terms-scroll"),
+                        install.index("install-consents"))
+        for lang in ("pt-BR", "en"):
+            t = terms.terms(lang)
+            self.assertEqual(len(t["secoes"]), 12)
+            self.assertIn("GABRIEL ENRIQUE S.C.", t["ownership"])

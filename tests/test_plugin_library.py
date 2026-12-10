@@ -71,8 +71,10 @@ class ConnectorsTests(unittest.TestCase):
             def __exit__(self, *exc):
                 return False
 
-        with mock.patch("urllib.request.urlopen",
-                        return_value=FakeResponse(xml)):
+        with mock.patch("tasks.connectors_free.socket.getaddrinfo",
+                        return_value=[(2, 1, 6, "", ("93.184.216.34", 443))]), \
+                mock.patch("urllib.request.OpenerDirector.open",
+                           return_value=FakeResponse(xml)):
             items = connectors_free.rss_read("https://example.com/feed")
         self.assertEqual(items[0]["titulo"], "Oi")
 

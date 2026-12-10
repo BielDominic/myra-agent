@@ -1,0 +1,282 @@
+/* 0.26.42 local — Sidebar A flutuante de vidro (escolha aprovada, igual à proposta).
+   Sidebar solta das bordas, vidro fosco sobre o degradê contínuo, ativo em pílula,
+   recolhida = cápsula de ícones. Claro: vidro branco, ativo preto, logo invertida. */
+:root{--gl-line:rgba(255,255,255,.13);--gl-ink:#fafafa;--gl-dim:#a3a3ad;
+  --gl-glass:rgba(24,24,27,.72);--gl-pill:#fafafa;--gl-pill-ink:#09090b}
+body[data-theme="light"]{--gl-line:rgba(9,9,11,.12);--gl-ink:#09090b;--gl-dim:#52525b;
+  --gl-glass:rgba(255,255,255,.66);--gl-pill:#09090b;--gl-pill-ink:#fafafa}
+
+/* Degradê contínuo no shell inteiro: sem faixa cortando no topo */
+.app-shell{padding:14px;gap:14px;
+  background:radial-gradient(ellipse 90% 60% at 50% 115%,rgba(124,92,246,.20),transparent 60%),
+             linear-gradient(180deg,#0b0b0d 0%,#0a0a0c 55%,#100d18 100%)!important}
+body[data-theme="light"] .app-shell{
+  background:radial-gradient(ellipse 90% 60% at 50% 115%,rgba(124,92,246,.16),transparent 60%),
+             linear-gradient(180deg,#fbfbfc 0%,#f6f5fa 45%,#ece6f8 100%)!important}
+.main-panel{background:transparent!important}
+.topbar{background:transparent!important;border-bottom:0!important;box-shadow:none!important}
+body[data-theme="light"] .topbar{background:transparent!important}
+#view-chat .chat-scroll{background:transparent!important}
+.statusbar{background:transparent!important;border-top:0!important}
+
+/* Sidebar flutuante de vidro */
+.sidebar{margin:0;border:1px solid var(--gl-line)!important;border-radius:22px!important;
+  background:var(--gl-glass)!important;backdrop-filter:blur(22px) saturate(1.3);
+  -webkit-backdrop-filter:blur(22px) saturate(1.3);
+  box-shadow:0 24px 60px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.07)!important;
+  padding:18px 14px 14px!important;transition:width .25s ease,min-width .25s ease,flex-basis .25s ease}
+body[data-theme="light"] .sidebar{box-shadow:0 24px 55px rgba(60,40,110,.16),inset 0 1px 0 rgba(255,255,255,.8)!important}
+.sidebar .brand{padding:2px 6px 16px!important;border-bottom:0}
+.sidebar .brand-mark{background:#0a0a0b!important;border:1px solid var(--gl-line)!important;
+  border-radius:10px;box-shadow:none!important;overflow:hidden}
+.sidebar .brand-mark img{width:100%;height:100%;object-fit:cover;display:block}
+.sidebar .brand strong{font-size:15px;letter-spacing:.32em;color:var(--gl-ink)}
+.sidebar .brand small{color:var(--gl-dim);letter-spacing:.04em;text-transform:none;font-size:10px}
+.sidebar .sidebar-collapse-toggle{margin-left:auto;background:transparent;border:0;color:var(--gl-dim);cursor:pointer}
+.sidebar .new-chat{margin:2px 0 10px!important;background:var(--gl-pill)!important;color:var(--gl-pill-ink)!important;
+  border:0!important;border-radius:12px!important;box-shadow:none!important;min-height:42px;
+  font-weight:700;justify-content:flex-start;padding:0 14px!important;gap:8px}
+.sidebar .new-chat *{color:var(--gl-pill-ink)!important}
+.sidebar .new-chat kbd{margin-left:auto;opacity:.5;background:transparent!important;border:0!important}
+.sidebar .nav-group-label{display:none!important}
+.sidebar .nav-item{background:transparent!important;border:0!important;box-shadow:none!important;
+  border-radius:12px!important;min-height:42px!important;padding:0 14px!important;gap:11px;
+  font-size:14px!important;font-weight:500;color:var(--gl-dim)!important}
+.sidebar .nav-item .nav-icon{opacity:.8}
+.sidebar .nav-item:hover{color:var(--gl-ink)!important;background:rgba(127,127,140,.12)!important;transform:none!important}
+.sidebar .nav-item.active{background:var(--gl-pill)!important;color:var(--gl-pill-ink)!important;font-weight:700}
+.sidebar .nav-item.active *{color:var(--gl-pill-ink)!important}
+.sidebar .nav-item.active::before{content:none!important}
+.sidebar .history-heading{border-top:0;margin-top:18px;padding:0 8px 8px!important;
+  color:var(--gl-dim);letter-spacing:.26em;font-size:9px;text-transform:uppercase}
+.sidebar .history-search{background:rgba(127,127,140,.10)!important;border:1px solid var(--gl-line)!important;
+  border-radius:10px!important;padding:8px 10px!important;color:var(--gl-ink)!important;box-shadow:none!important}
+.sidebar .conversation-row{background:transparent!important;border-radius:10px!important;color:var(--gl-dim)!important;
+  padding:8px 10px!important;font-size:13px!important}
+.sidebar .conversation-row:hover{color:var(--gl-ink)!important;background:rgba(127,127,140,.10)!important}
+.sidebar .conversation-row.active{color:var(--gl-ink)!important;font-weight:600}
+.sidebar .sidebar-bottom{border-top:0!important;padding-top:12px!important}
+.sidebar .service-card{background:transparent!important;border:0!important;border-radius:0!important;padding:0 8px!important;height:auto!important}
+.sidebar .service-card strong{color:var(--gl-ink);font-size:12px}
+.sidebar .service-card small{color:var(--gl-dim)}
+
+/* Recolhida: cápsula de ícones, + e ativo em quadrado preenchido */
+.sidebar.sidebar-collapsed{flex:0 0 68px!important;width:68px!important;min-width:68px!important;max-width:68px!important;
+  border-radius:34px!important;padding:16px 10px 14px!important}
+.sidebar.sidebar-collapsed .brand{justify-content:center;padding:0 0 12px!important}
+.sidebar.sidebar-collapsed .new-chat{width:44px;height:42px;min-height:42px;margin:0 auto 8px!important;
+  padding:0!important;justify-content:center;border-radius:13px!important}
+.sidebar.sidebar-collapsed .new-chat span{font-size:20px}
+.sidebar.sidebar-collapsed .nav-item{width:44px;height:42px;min-height:42px!important;margin:1px auto;
+  padding:0!important;justify-content:center;border-radius:13px!important}
+.sidebar.sidebar-collapsed .service-card{justify-content:center;padding:0!important}
+
+/* Prompt igual à proposta: vidro arredondado, enviar em círculo preenchido */
+.composer,.metal-prompt-bar{background:var(--gl-glass)!important;backdrop-filter:blur(22px) saturate(1.3);
+  -webkit-backdrop-filter:blur(22px) saturate(1.3);
+  border:1px solid var(--gl-line)!important;border-radius:18px!important;
+  box-shadow:0 20px 50px rgba(0,0,0,.35)!important}
+body[data-theme="light"] .composer,body[data-theme="light"] .metal-prompt-bar{box-shadow:0 20px 45px rgba(60,40,110,.14)!important}
+.composer:focus-within,.metal-prompt-bar:focus-within{border-color:var(--gl-ink)!important}
+#send-button{background:var(--gl-pill)!important;color:var(--gl-pill-ink)!important;border:0!important;
+  border-radius:50%!important;width:36px;height:36px;box-shadow:none!important}
+#send-button:disabled{opacity:.45}
+.welcome-chip,.suggestion{border:1px solid var(--gl-line)!important;background:var(--gl-glass)!important;
+  backdrop-filter:blur(14px);color:var(--gl-ink)!important;border-radius:999px!important;box-shadow:none!important}
+.suggestion{border-radius:16px!important}
+.welcome-chip:hover,.suggestion:hover{border-color:var(--gl-ink)!important;transform:translateY(-2px)}
+.surface,.integration-card,.project-card,.tool-tile,.model-row,.setting-row{
+  border:1px solid var(--gl-line)!important;border-radius:16px!important;box-shadow:none!important}
+.eyebrow,.page-tag{letter-spacing:.28em!important;text-transform:uppercase}
+
+/* Logo invertida no claro: M preto, fundo branco, geometria oficial */
+body[data-theme="light"] img[src$="assets/myra-logo.png"]{content:url("assets/myra-logo-light.png")}
+body[data-theme="light"] .brand-mark{background:#fff!important}
+body[data-theme="light"] .welcome-logo-official{box-shadow:0 0 0 1px rgba(9,9,11,.10),0 14px 34px rgba(60,40,110,.16)!important}
+
+@media (max-width:820px){
+  .app-shell{padding:8px;gap:8px}
+  .sidebar{border-radius:26px!important;padding:14px 8px 12px!important}
+  .sidebar .nav-item{font-size:0!important;justify-content:center;padding:0!important}
+  .sidebar .brand-text,.sidebar .new-chat kbd{display:none!important}
+  .sidebar .new-chat{justify-content:center;padding:0!important;font-size:0}
+  .sidebar .new-chat span{font-size:20px}
+}
+@media (prefers-reduced-motion:reduce){
+  .sidebar{transition:none}.welcome-chip:hover,.suggestion:hover{transform:none}
+}
+
+/* Força o layout novo sobre folhas antigas (claro incluído) */
+.main-panel,.view,.chat-scroll,.topbar{background:transparent!important}
+body[data-theme="light"] .main-panel,body[data-theme="light"] .view,
+body[data-theme="light"] .chat-scroll,body[data-theme="light"] .topbar{background:transparent!important}
+body[data-theme="light"] .sidebar .nav-item.active{background:#09090b!important;color:#fafafa!important}
+body[data-theme="light"] .sidebar .nav-item.active *{color:#fafafa!important}
+body[data-theme="light"] .sidebar .conversation-row,
+body[data-theme="light"] .sidebar .conversation-row.active{color:#09090b!important;background:rgba(9,9,11,.05)!important}
+body[data-theme="light"] .suggestion>span,body[data-theme="light"] .suggestion>i{color:#52525b!important}
+body[data-theme="light"] .sidebar .history-search{background:rgba(255,255,255,.7)!important}
+.welcome{background:transparent!important;box-shadow:none!important}
+.sidebar.sidebar-collapsed .nav-item{font-size:0!important;overflow:hidden}
+.sidebar.sidebar-collapsed .service-text,.sidebar.sidebar-collapsed .service-reconnect{display:none!important}
+.sidebar.sidebar-collapsed .sidebar-bottom{overflow:hidden}
+body[data-theme="light"] .sidebar .conversation-row *{color:#09090b!important}
+
+/* Referência aprovada (imagem 2026-12-10): exatamente este layout.
+   Sem halo retangular atrás do logo, sem topbar pesada, chips em pílula,
+   prompt de uma linha que expande ao focar (funções preservadas). */
+#view-chat .welcome::after{content:none!important;background:none!important}
+.app-shell{padding:10px;gap:10px;
+  background:radial-gradient(ellipse 70% 55% at 62% 42%,rgba(255,255,255,.045),transparent 65%),#080809!important}
+body[data-theme="light"] .app-shell{
+  background:radial-gradient(ellipse 70% 55% at 62% 42%,rgba(9,9,11,.05),transparent 65%),#f7f7f8!important}
+.sidebar{flex:0 0 232px;width:232px;min-width:232px;border-radius:18px!important;padding:16px 12px 12px!important;
+  display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none}
+.sidebar::-webkit-scrollbar{display:none}
+.sidebar .brand{padding:0 4px 14px!important;align-items:center;gap:9px}
+.sidebar .brand-mark{width:32px;height:32px;flex:0 0 32px;border-radius:9px}
+.sidebar .brand strong{font-size:13px;letter-spacing:.34em}
+.sidebar .brand small{font-size:9.5px}
+.sidebar .sidebar-collapse-toggle{opacity:0;transition:opacity .15s}
+.sidebar:hover .sidebar-collapse-toggle,.sidebar .sidebar-collapse-toggle:focus-visible{opacity:.7}
+.sidebar .new-chat{min-height:36px;border-radius:9px!important;font-size:13px;margin:0 0 8px!important}
+.sidebar .new-chat kbd{display:none!important}
+.sidebar .nav{display:flex;flex-direction:column;gap:2px}
+.sidebar .nav-item{min-height:34px!important;border-radius:9px!important;font-size:13px!important;padding:0 12px!important;gap:10px}
+.sidebar .nav-item .nav-icon svg{width:16px;height:16px}
+.sidebar .nav-item[data-view="plugins"] .nav-icon{color:#4ade80;opacity:1}
+body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .nav-icon{color:#16a34a}
+.sidebar .history-heading{margin-top:auto;padding:14px 6px 6px!important}
+.sidebar .history-tools{opacity:0}.sidebar:hover .history-tools{opacity:.7}
+.sidebar .history-search{padding:6px 10px!important;font-size:12px}
+.sidebar .conversation-list{max-height:132px;overflow-y:auto;scrollbar-width:none}
+.sidebar .sidebar-bottom{padding-top:8px!important}
+.sidebar .service-card small{display:none}
+.sidebar.sidebar-collapsed{flex:0 0 60px!important;width:60px!important;min-width:60px!important;max-width:60px!important;
+  border-radius:18px!important;padding:14px 8px 12px!important;align-items:center}
+.sidebar.sidebar-collapsed .brand{padding:0 0 12px!important}
+.sidebar.sidebar-collapsed .brand-mark{width:32px;height:32px;flex-basis:32px}
+.sidebar.sidebar-collapsed .new-chat,.sidebar.sidebar-collapsed .nav-item{width:40px;height:36px;min-height:36px!important;border-radius:10px!important}
+.sidebar.sidebar-collapsed .history-heading,.sidebar.sidebar-collapsed .history-search,
+.sidebar.sidebar-collapsed .conversation-list{display:none!important}
+.sidebar.sidebar-collapsed .sidebar-bottom{margin-top:auto}
+.sidebar.sidebar-collapsed .service-card{justify-content:center}
+.sidebar.sidebar-collapsed .service-light{width:8px;height:8px;border-radius:50%}
+/* Topbar discreta: controles preservados, sem faixa nem título duplicado */
+.topbar{position:absolute;top:14px;right:18px;z-index:30;padding:0!important;min-height:0!important}
+.topbar .breadcrumbs,.topbar .model-quick,.topbar .local-chip,.topbar #settings-button{display:none!important}
+.topbar .top-actions{opacity:.5;transition:opacity .15s;transform:scale(.88);transform-origin:top right}
+.topbar:hover .top-actions,.topbar:focus-within .top-actions{opacity:1}
+.main-panel{position:relative}
+#view-chat .chat-scroll{padding:24px 24px 8px}
+#view-chat .welcome{width:min(640px,100%)!important;margin:auto auto 20px!important;padding-top:0!important}
+.welcome-logo-wrap{margin-bottom:16px}
+.welcome-logo-wrap .welcome-logo-official{width:42px;height:42px;border-radius:11px;animation:none;
+  box-shadow:0 0 0 1px var(--gl-line),0 0 34px rgba(255,255,255,.10)}
+body[data-theme="light"] .welcome-logo-wrap .welcome-logo-official{box-shadow:0 0 0 1px var(--gl-line),0 10px 28px rgba(9,9,11,.12)!important}
+#view-chat .welcome h1{font-size:30px!important;font-weight:650;letter-spacing:-.02em;margin:0 0 8px!important;color:var(--gl-ink)!important}
+#view-chat .welcome p{font-size:13px;color:var(--gl-dim)!important;margin:0}
+#view-chat .suggestions{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:26px}
+#view-chat .suggestion{min-height:0;padding:8px 15px;border-radius:999px!important;background:transparent!important}
+#view-chat .suggestion b{font-size:12.5px;font-weight:500;color:var(--gl-dim)}
+#view-chat .suggestion:hover b{color:var(--gl-ink)}
+#view-chat .suggestion:hover{transform:none;background:rgba(127,127,140,.10)!important}
+/* Prompt de uma linha igual à referência; expande ao focar */
+.composer-wrap{width:min(640px,100%);margin:0 auto;padding:0 0 18px}
+.composer,.metal-prompt-bar{position:relative;border-radius:14px!important;padding:7px 7px 7px 16px!important}
+#message-input{width:100%;min-height:38px;max-height:38px;padding:9px 46px 9px 0!important;
+  font-size:13.5px;background:transparent!important;border:0!important;resize:none}
+.composer:focus-within #message-input{max-height:140px}
+.metal-prompt-footer{position:absolute;right:7px;bottom:7px;display:flex;align-items:center}
+.metal-prompt-chips,.metal-prompt-actions .voice-action-button{display:none!important}
+.composer:focus-within .metal-prompt-footer{position:static;margin-top:6px;justify-content:space-between}
+.composer:focus-within .metal-prompt-chips{display:flex!important;gap:6px;flex-wrap:wrap}
+.composer:focus-within .metal-prompt-actions{display:flex;gap:6px}
+.composer:focus-within .metal-prompt-actions .voice-action-button{display:inline-flex!important}
+.metal-prompt-hint,.privacy-note{display:none!important}
+#send-button{width:34px;height:34px;font-size:15px}
+#send-button:disabled{opacity:1}
+.statusbar{opacity:.55;font-size:10px;min-height:22px}
+@media(max-width:820px){.sidebar{flex-basis:60px;width:60px;min-width:60px}
+  #view-chat .welcome h1{font-size:24px!important}.topbar{right:10px}}
+
+/* Ajustes finos vs referência + tools sempre acessíveis */
+.main-panel,#view-chat{background:transparent!important}
+#view-chat .chat-scroll{background:transparent!important}
+.composer-wrap{width:min(640px,calc(100% - 32px))!important}
+#view-chat:has(#welcome:not([hidden])){justify-content:center}
+#view-chat:has(#welcome:not([hidden])) .chat-scroll{flex:0 1 auto;overflow:visible}
+#view-chat:has(#welcome:not([hidden])) .welcome{margin:0 auto 18px!important}
+#view-chat .suggestion b{color:var(--gl-dim)!important;font-weight:500!important}
+.sidebar .nav-item[data-view="plugins"] .nav-icon,.sidebar .nav-item[data-view="plugins"] .nav-icon svg{color:#4ade80!important;stroke:#4ade80}
+body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .nav-icon svg{stroke:#16a34a}
+.sidebar.sidebar-collapsed .new-chat{font-size:0!important;overflow:hidden}
+.sidebar.sidebar-collapsed .new-chat span{font-size:18px!important}
+/* Tools integradas: anexar + microfone + telefone + enviar visíveis;
+   Ferramentas/modelo/narrar aparecem ao focar; stop substitui enviar */
+.metal-prompt-footer{position:static!important;margin-top:2px;justify-content:space-between;width:100%}
+.metal-prompt-chips{display:flex!important;gap:6px;align-items:center}
+.metal-prompt-chips #prompt-tools-toggle,.metal-prompt-chips .composer-model-chip,
+.metal-prompt-chips #composer-model-refresh{display:none!important}
+.composer:focus-within .metal-prompt-chips #prompt-tools-toggle,
+.composer:focus-within .metal-prompt-chips .composer-model-chip,
+.composer:focus-within .metal-prompt-chips #composer-model-refresh{display:inline-flex!important}
+.metal-prompt-actions{display:flex!important;gap:6px;align-items:center;margin-left:auto}
+.metal-prompt-actions .voice-action-button{display:inline-flex!important}
+.metal-prompt-actions #voice-read{display:none!important}
+.composer:focus-within .metal-prompt-actions #voice-read{display:inline-flex!important}
+.metal-chip,.voice-action-button{background:transparent!important;border:1px solid transparent!important;
+  color:var(--gl-dim)!important;border-radius:999px!important;box-shadow:none!important}
+.metal-chip:hover,.voice-action-button:hover{color:var(--gl-ink)!important;background:rgba(127,127,140,.12)!important}
+#attach-files-main{font-size:18px;width:34px;height:34px;padding:0!important}
+.voice-action-button{width:34px;height:34px;padding:0!important;align-items:center;justify-content:center}
+.voice-action-button svg{width:17px;height:17px}
+#message-input{padding-right:0!important;min-height:34px}
+#send-button.is-stop{background:var(--gl-pill)!important;color:var(--gl-pill-ink)!important}
+#send-button.is-stop svg{width:13px;height:13px}
+#view-chat .composer-wrap{width:min(640px,calc(100% - 32px))!important;margin-left:auto!important;margin-right:auto!important}
+.composer,.metal-prompt-bar{background:rgba(19,19,21,.88)!important;box-shadow:none!important}
+body[data-theme="light"] .composer,body[data-theme="light"] .metal-prompt-bar{background:rgba(255,255,255,.92)!important}
+.metal-prompt-actions .voice-action-button[hidden]{display:none!important}
+#view-chat:has(#welcome:not([hidden])) .composer-wrap{margin-bottom:7vh}
+.view-chat .chat-scroll,.view-chat,body{background-image:none!important}
+body{background-color:#080809!important}
+body[data-theme="light"]{background-color:#f7f7f8!important}
+#view-chat .composer-wrap{max-width:640px!important}
+#view-chat.view-chat.active>.composer-wrap{width:min(640px,calc(100% - 32px))!important;max-width:640px!important}
+body .app-shell{background:#080809!important}
+body[data-theme="light"] .app-shell{background:#f7f7f8!important}
+body .main-panel,body #view-chat,body #view-chat .chat-scroll{background-color:transparent!important;background-image:none!important}
+body #view-chat .chat-scroll{background-color:#080809!important}
+body[data-theme="light"] #view-chat .chat-scroll{background-color:#f7f7f8!important}
+
+/* Home centrada: bloco logo+título+chips+prompt no meio da tela (pedido aprovado) */
+#view-chat:has(#welcome:not([hidden])){justify-content:center;padding-top:6vh}
+#view-chat:has(#welcome:not([hidden])) .chat-scroll{padding:0 24px}
+#view-chat:has(#welcome:not([hidden])) .welcome{margin:0 auto 22px!important}
+#view-chat .welcome-logo-wrap{margin-bottom:18px}
+#view-chat .welcome-logo-wrap .welcome-logo-official{width:48px;height:48px;border-radius:13px}
+#view-chat .welcome h1{font-size:clamp(34px,3.4vw,40px)!important;line-height:1.15}
+#view-chat .welcome p{font-size:14px}
+#view-chat .suggestions{margin-top:28px}
+#view-chat:has(#welcome:not([hidden])) .composer-wrap{margin-bottom:0}
+@media(max-width:820px){#view-chat .welcome h1{font-size:28px!important}
+  #view-chat:has(#welcome:not([hidden])){padding-top:3vh}}
+#view-chat:has(#welcome:not([hidden])) .chat-scroll{flex:0 0 auto!important;height:auto!important;min-height:0!important;overflow:visible!important}
+#view-chat:has(#welcome:not([hidden])){padding-top:4vh}
+#view-chat:has(#welcome:not([hidden])) .chat-scroll{height:fit-content!important;max-height:fit-content!important}
+#view-chat:has(#welcome:not([hidden])){padding-top:9vh}
+#view-chat:has(#welcome:not([hidden])) .chat-scroll{padding:0 24px!important;background:transparent!important}
+#view-chat:has(#welcome:not([hidden])){background-image:radial-gradient(ellipse 100% 70% at 50% 100%,rgba(124,58,237,.30) 0%,rgba(76,45,128,.14) 38%,transparent 78%)!important;background-size:100% 100%!important}
+body[data-theme="light"] #view-chat:has(#welcome:not([hidden])){background-image:radial-gradient(ellipse 100% 70% at 50% 100%,rgba(167,139,250,.22) 0%,rgba(196,181,253,.10) 38%,transparent 78%)!important}
+.sidebar .nav-icon svg{width:17px;height:17px}
+.sidebar .nav-item[data-view="plugins"] .puzzle-fill{fill:#4ade80;stroke:#22c55e;stroke-width:1.2}
+body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .puzzle-fill{fill:#22c55e;stroke:#16a34a}
+.sidebar .nav-item[data-view="autonomy"] .nav-icon svg path{fill:currentColor}
+#view-chat.view-chat.active:has(#welcome:not([hidden]))>.composer-wrap{position:static!important;transform:none!important;margin:0 auto!important;bottom:auto!important}
+#view-chat:has(#welcome:not([hidden])){padding-top:5vh}
+
+/* chamada Hey Myra ativa na plataforma: telefone vermelho de desligar */
+#top-wake-toggle.is-calling,#composer-call.is-calling{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important}
+#top-wake-toggle.is-calling svg,#composer-call.is-calling svg{transform:rotate(135deg)}
+#voice-wake-toggle.recording{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important}

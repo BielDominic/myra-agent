@@ -40,8 +40,7 @@ def test_rotas_music():
     from tasks.routes_media import router as _media_router
     rotas = {getattr(r, "path", "") for r in agent.app.routes}
     rotas |= {getattr(r, "path", "") for r in _media_router.routes}
-    assert {"/music/status", "/music/spotify/search",
-            "/music/spotify/control", "/music/youtube/embed",
+    assert {"/music/status", "/music/youtube/embed",
             "/music/queue"} <= rotas
 
 
@@ -69,5 +68,6 @@ def test_login_sem_app_desenvolvedor_para_usuario(tmp_path, monkeypatch):
     assert music.status()["spotify"]["configuracao_origem"] == "projeto"
     html = (music.Path(__file__).resolve().parent.parent
             / "src/desktop.html").read_text(encoding="utf-8")
-    assert "Não precisa criar app de desenvolvedor" in html
+    # Só YouTube por hora: nada de Spotify/Deezer na interface.
+    assert "Conectar Spotify" not in html and "Conectar Deezer" not in html
     assert "Primeira vez? Passo a passo" not in html

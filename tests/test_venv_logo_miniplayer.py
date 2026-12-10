@@ -22,15 +22,15 @@ def test_sem_guia_desenvolvedor_na_ui_comum():
     assert 'data-music-config' not in rd('src/desktop-platform.js')
 
 def test_miniplayer_compacto_sem_corte_tamanhos_sincronizados():
-    assert '"compact-playing": [484, 56]' in rd('src/main.js')
-    assert "'compact-playing': { w: 484, h: 56 }" in rd('src/features.js')
-    assert '"compact-playing" => (484.0, 56.0)' in rd('src-tauri/src/lib.rs')
+    assert '"compact-playing": [540, 64]' in rd('src/main.js')
+    assert "'compact-playing': { w: 540, h: 64 }" in rd('src/features.js')
+    assert '"compact-playing" => (540.0, 64.0)' in rd('src-tauri/src/lib.rs')
     css = rd('src/style.css')
-    assert 'width:min(484px,100%)' in css
+    assert 'width:min(540px,100%)' in css
     assert '.music-compact-bar .music-cover' in css
     assert 'class="music-cover"' in rd('src/index.html')
     # orçamento: padding20+mascote36+gap6+capa32+gap6+faixa>=48+3*28+2*6+volume52+gap6+engrenagem<=36
-    assert 20+36+6+32+6+48+84+12+52+6+36 <= 484
+    assert 20+36+6+32+6+48+84+12+52+6+36 <= 540
 
 def test_topo_expandido_controles_direita():
     assert 'body:not([data-compact="on"]) .idle-row #btn-remira{margin-left:auto}' in rd('src/style.css')
@@ -42,6 +42,7 @@ def test_mascote_danca_ocioso_musica_trabalho_prioridade():
     assert 'prefers-reduced-motion: reduce' in css.split('myra-danca')[-1]
 
 def test_logo_real_fita_dobrada():
-    svg = rd('src/assets/myra-logo.svg')
-    assert 'M21 31 50 47 79 31v35l-9-5V42L50 57 30 42v19l-9 5z' in svg
+    # Logo oficial do Gabriel: PNG gerado da fonte, nunca SVG redesenhado.
+    assert 'myra-logo.svg' not in rd('src/desktop.html')
+    assert 'assets/myra-logo.png' in rd('src/desktop.html')
     assert 'myra-logo-official' in rd('assets/brand/manifest.json')

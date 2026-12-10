@@ -8,8 +8,10 @@ cada conector reporta conectado/desconectado e o motivo.
 """
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
+import socket
 import re
 import shutil
 import subprocess
@@ -24,13 +26,41 @@ UA = {"User-Agent": "MyraAgent/1.0 (local personal assistant)"}
 def _get_json(url, timeout=20):
     req = urllib.request.Request(url, headers=UA)
     with urllib.request.urlopen(req, timeout=timeout) as response:
-        return json.loads(response.read().decode("utf-8"))
+        return json.loads(response.read(2_000_000).decode("utf-8"))
+
+
+def _url_publica_https(url):
+    """Anti-SSRF: só https público; bloqueia loopback/privado/link-local
+    (inclui metadata 169.254.169.254) após resolução DNS."""
+    p = urllib.parse.urlparse(str(url or ""))
+    if p.scheme != "https" or not p.hostname or p.username or p.password:
+        raise ValueError("URL deve ser https pública")
+    try:
+        infos = socket.getaddrinfo(p.hostname, 443, proto=socket.IPPROTO_TCP)
+    except OSError as exc:
+        raise ValueError("host não resolve") from exc
+    for info in infos:
+        ip = ipaddress.ip_address(info[4][0])
+        if ip.is_private or ip.is_loopback or ip.is_link_local \
+                or ip.is_multicast or ip.is_reserved or ip.is_unspecified:
+            raise ValueError("URL aponta para rede interna (bloqueado)")
+    return p.geturl()
+
+
+class _RedirectSeguro(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        _url_publica_https(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
 def rss_read(url, limit=10):
-    req = urllib.request.Request(str(url), headers=UA)
-    with urllib.request.urlopen(req, timeout=20) as response:
+    url = _url_publica_https(url)
+    req = urllib.request.Request(url, headers=UA)
+    opener = urllib.request.build_opener(_RedirectSeguro)
+    with opener.open(req, timeout=15) as response:
         raw = response.read(2_000_000)
+    if b"<!DOCTYPE" in raw[:4096] or b"<!ENTITY" in raw[:8192]:
+        raise ValueError("feed com entidades XML recusado")
     root = ET.fromstring(raw)
     items = []
     for item in root.iter("item"):
@@ -438,6 +468,19 @@ def clima(cidade="Lisboa"):
                           "forecast_days": 3, "timezone": "auto"}))
     return {"cidade": lugar.get("name"), "pais": lugar.get("country"),
             "agora": dados.get("current"), "dias": dados.get("daily")}
+
+
+
+def clima_coords(latitude, longitude, nome="sua localização"):
+    """Clima por coordenadas (serviço de localização), sem cidade manual."""
+    dados = _get_json("https://api.open-meteo.com/v1/forecast?"
+                      + urllib.parse.urlencode({
+                          "latitude": latitude, "longitude": longitude,
+                          "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+                          "daily": "temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+                          "forecast_days": 3, "timezone": "auto"}))
+    return {"cidade": nome, "pais": "", "agora": dados.get("current"),
+            "dias": dados.get("daily")}
 
 
 def cambio(de="EUR", para="BRL", valor=1):

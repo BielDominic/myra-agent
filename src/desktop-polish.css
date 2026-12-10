@@ -285,3 +285,42 @@ body[data-theme="light"] #view-chat .suggestion:hover{background:#00000006!impor
   .welcome-release .myra-modal-actions{padding:14px 18px 18px}
   .welcome-release .myra-modal-btn{flex:1}
 }
+
+/* Home acolhedora (0.26.42): degradê mantido, logo com halo sutil,
+   cards vivos e começos rápidos reais. */
+#view-chat .welcome{position:relative}
+#view-chat .welcome::after{content:"";position:absolute;inset:-70px -40px auto;height:300px;background:radial-gradient(ellipse 55% 70% at 50% 0%,rgba(167,139,250,.16),transparent 70%);pointer-events:none;z-index:-1}
+body[data-theme="light"] #view-chat .welcome::after{background:radial-gradient(ellipse 55% 70% at 50% 0%,rgba(167,139,250,.20),transparent 70%)}
+.welcome-logo-wrap{display:grid;place-items:center;margin-bottom:14px}
+.welcome-logo-wrap .welcome-logo-official{width:54px;height:54px;border-radius:15px;margin:0;box-shadow:0 0 0 1px rgba(255,255,255,.14),0 14px 38px rgba(124,58,237,.28);animation:welcome-float 6s ease-in-out infinite}
+@keyframes welcome-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+#view-chat .suggestion{background:linear-gradient(150deg,rgba(255,255,255,.07),rgba(255,255,255,.015))!important;border:1px solid rgba(255,255,255,.10)!important;transition:transform .18s,border-color .18s,background .18s}
+#view-chat .suggestion:hover{transform:translateY(-3px);border-color:rgba(167,139,250,.45)!important;background:linear-gradient(150deg,rgba(167,139,250,.14),rgba(255,255,255,.02))!important}
+body[data-theme="light"] #view-chat .suggestion{background:linear-gradient(150deg,#fff,#faf9fc)!important;border-color:rgba(60,40,110,.13)!important;box-shadow:0 6px 18px rgba(60,40,110,.06)}
+body[data-theme="light"] #view-chat .suggestion:hover{border-color:rgba(124,58,237,.38)!important}
+#view-chat .suggestion:focus-visible,.welcome-chip:focus-visible{outline:2px solid #a78bfa;outline-offset:2px}
+.welcome-quick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:16px}
+.welcome-chip{padding:7px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.14);background:rgba(255,255,255,.04);color:inherit;font:inherit;font-size:12px;cursor:pointer;transition:background .15s,transform .15s}
+.welcome-chip:hover{background:rgba(167,139,250,.16);transform:translateY(-1px)}
+body[data-theme="light"] .welcome-chip{border-color:rgba(60,40,110,.18);background:#fff}
+body[data-theme="light"] .welcome-chip:hover{background:rgba(167,139,250,.16)}
+@media(max-width:700px){.welcome-logo-wrap .welcome-logo-official{width:46px;height:46px}.welcome-quick{gap:6px}.welcome-chip{font-size:11.5px;padding:6px 11px}}
+@media(prefers-reduced-motion:reduce){.welcome-logo-wrap .welcome-logo-official{animation:none}#view-chat .suggestion,.welcome-chip{transition:none}}
+.welcome-chip{text-transform:none;letter-spacing:0}
+
+/* Termos completos visiveis e rolaveis antes do aceite (nunca recolhidos) */
+.welcome-terms-full{margin:14px 28px 0;text-align:left}
+.welcome-terms-full h3{margin:0 0 8px;font-size:15px}
+.welcome-terms-scroll{max-height:38vh;overflow-y:auto;overscroll-behavior:contain;
+  border:1px solid var(--border,#333);border-radius:16px;padding:16px 18px;
+  background:color-mix(in srgb,currentColor 4%,transparent);
+  font-size:13.5px;line-height:1.65}
+.welcome-terms-scroll pre{white-space:pre-wrap;font:inherit;margin:0 0 14px;
+  border:1px solid var(--border,#444);border-radius:12px;padding:14px}
+.welcome-terms-scroll h4{margin:16px 0 4px;font-size:13.5px}
+.welcome-terms-scroll p{margin:0}
+@media (max-width:640px){.welcome-terms-full{margin:12px 18px 0}
+  .welcome-terms-scroll{max-height:34vh;padding:14px}}
+
+.welcome-release.has-terms .welcome-release-cols{max-height:15vh;overflow-y:auto;overscroll-behavior:contain}
+.welcome-release.has-terms .welcome-terms-scroll{max-height:19vh}

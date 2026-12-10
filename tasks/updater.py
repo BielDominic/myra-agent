@@ -29,6 +29,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
+from tasks.console import sem_janela
 from tasks.user_data import data_dir, load_settings, save_settings
 from tasks.version import DEFAULT_UPDATE_BRANCH, DEFAULT_UPDATE_REPO, VERSION
 
@@ -146,7 +147,7 @@ def _remote_branch_sha(repo, branch):
         out = subprocess.run(
             ["git", "ls-remote", f"https://github.com/{repo}.git",
              f"refs/heads/{branch}"],
-            capture_output=True, text=True, timeout=30)
+            capture_output=True, text=True, timeout=30, **sem_janela())
         sha = (out.stdout or "").split()[0] if out.stdout.strip() else ""
         return sha if len(sha) == 40 else ""
     except (OSError, subprocess.TimeoutExpired, IndexError):
@@ -156,7 +157,7 @@ def _remote_branch_sha(repo, branch):
 def _local_commit(root: Path):
     try:
         out = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
-                             capture_output=True, text=True, timeout=15)
+                             capture_output=True, text=True, timeout=15, **sem_janela())
         return out.stdout.strip() or None
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -369,7 +370,8 @@ def _apply_zip(zip_path: Path, root: Path) -> None:
 
 def _git(root, *args, timeout=60):
     return subprocess.run(["git", "-C", str(root), *args],
-                          capture_output=True, text=True, timeout=timeout)
+                          capture_output=True, text=True, timeout=timeout,
+                          **sem_janela())
 
 
 def _preserve_dirty(root: Path):
@@ -390,7 +392,7 @@ def _preserve_dirty(root: Path):
     try:
         patch.parent.mkdir(parents=True, exist_ok=True)
         diff = subprocess.run(["git", "-C", str(root), "diff", "--binary",
-                               "HEAD"], capture_output=True, timeout=60)
+                               "HEAD"], capture_output=True, timeout=60, **sem_janela())
         patch.write_bytes(diff.stdout or b"")
     except OSError:
         patch = None
@@ -427,6 +429,57 @@ def _apply_zip_url(url, root, download, info):
     return backup
 
 
+def _frontend_hash(root: Path) -> str:
+    """Hash dos assets embutidos no Tauri (prova da interface nova)."""
+    digest = hashlib.sha256()
+    for nome in ("src/desktop.html", "src/index.html",
+                 "src/widget-design.css", "src/desktop-design.css",
+                 "src/assets/myra-logo.png"):
+        f = root / nome
+        digest.update(nome.encode())
+        digest.update(f.read_bytes() if f.exists() else b"<missing>")
+    return digest.hexdigest()
+
+
+def _schedule_frontend_rebuild(root: Path) -> dict:
+    """Frontend fica embutido no .exe Tauri: sem rebuild a interface
+    antiga continua (defeito da 0.26.41). No Windows agenda o script
+    oficial oculto (sem terminal): ele fecha widget/backend, regenera
+    logo oficial, recompila, valida hash e reabre. Fora do Windows,
+    cargo build direto quando disponivel."""
+    if not (root / "src-tauri" / "Cargo.toml").exists():
+        return {"frontend_rebuild": "skipped-no-tauri",
+                "frontend_hash": _frontend_hash(root)}
+    if os.name == "nt":
+        script = root / "scripts" / "atualizar_e_abrir.ps1"
+        if not script.exists():
+            return {"frontend_rebuild": "error",
+                    "frontend_hash": _frontend_hash(root),
+                    "error": "script de rebuild ausente"}
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        subprocess.Popen(
+            ["powershell", "-NoProfile", "-WindowStyle", "Hidden",
+             "-ExecutionPolicy", "Bypass", "-Command",
+             f"Start-Sleep -Seconds 3; & '{script}' -SemPull -ForcarRebuild"],
+            cwd=str(root), creationflags=flags,
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"frontend_rebuild": "scheduled-hidden",
+                "frontend_hash": _frontend_hash(root),
+                "auto_restart": True}
+    import shutil as _sh
+    if _sh.which("cargo"):
+        r = subprocess.run(
+            ["cargo", "build", "--manifest-path",
+             str(root / "src-tauri" / "Cargo.toml")],
+            capture_output=True, text=True, timeout=1800, **sem_janela())
+        return {"frontend_rebuild": "built" if r.returncode == 0 else "error",
+                "frontend_hash": _frontend_hash(root),
+                "error": (r.stderr or "")[-300:] if r.returncode else ""}
+    return {"frontend_rebuild": "error",
+            "frontend_hash": _frontend_hash(root),
+            "error": "cargo nao encontrado para recompilar o frontend"}
+
+
 def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = None,
           runner=None) -> dict:
     if confirm is not True:
@@ -457,7 +510,7 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
                 raise
         elif latest["kind"] == "branch":
             run = runner or (lambda cmd: subprocess.run(
-                cmd, capture_output=True, text=True, timeout=600))
+                cmd, capture_output=True, text=True, timeout=600, **sem_janela()))
             preserved = _preserve_dirty(root)
             if preserved:
                 info = {**info, "preserved_local_changes": preserved}
@@ -536,20 +589,42 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
                                      root / "venv" / "bin" / "python",
                                      root / ".venv" / "bin" / "python")
                     if c.exists()), _sys.executable)
-        subprocess.run([_py, str(root / "scripts" / "gerar_icones.py")],
-                       capture_output=True, timeout=120)
+        _icones = subprocess.run(
+            [_py, str(root / "scripts" / "gerar_icones.py")],
+            capture_output=True, text=True, timeout=120, **sem_janela())
+        if (root / "scripts" / "gerar_icones.py").exists() and (
+                _icones.returncode != 0 or not (
+                    root / "src" / "assets" / "myra-logo.png").exists()):
+            return _save_state({**info, "state": "error", "progress": None,
+                                "update_available": True,
+                                "message": ("Codigo atualizado mas a logo "
+                                            "oficial nao foi gerada; nao vou "
+                                            "dizer aplicado com M generico. "
+                                            + (_icones.stderr or "")[-200:])})
         if os.name == "nt":
             subprocess.run(
-                ["powershell", "-ExecutionPolicy", "Bypass", "-File",
+                ["powershell", "-NoProfile", "-WindowStyle", "Hidden",
+                 "-ExecutionPolicy", "Bypass", "-File",
                  str(root / "scripts" / "reparar-atalhos-windows.ps1")],
-                capture_output=True, timeout=180)
-    except Exception:
-        pass
-    return _save_state({**info, "state": "applied", "progress": 100,
+                capture_output=True, timeout=180,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except Exception as exc:
+        return _save_state({**info, "state": "error", "progress": None,
+                            "update_available": True,
+                            "message": f"Identidade pos-update falhou: {exc}"})
+    rebuild = _schedule_frontend_rebuild(root)
+    if rebuild.get("frontend_rebuild") == "error":
+        return _save_state({**info, **rebuild, "state": "error",
+                            "progress": None, "update_available": True,
+                            "message": ("Codigo novo no disco, mas o "
+                                        "frontend embutido nao foi "
+                                        "reconstruido: "
+                                        + str(rebuild.get("error") or ""))})
+    return _save_state({**info, **rebuild, "state": "applied", "progress": 100,
                         "update_available": False, "restart_required": True,
                         "message": ("Atualização aplicada preservando dados e configurações. "
-                                    "Reinicie a Myra (feche e abra o backend/widget) para "
-                                    "usar a nova versão."
+                                    "A Myra vai fechar, recompilar a interface nova e "
+                                    "reabrir sozinha, sem terminal."
                                     + (f" Alterações locais preservadas no stash "
                                        f"{info['preserved_local_changes']['stash']}."
                                        if info.get("preserved_local_changes") else ""))})

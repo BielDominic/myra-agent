@@ -10,6 +10,7 @@ se os termos mudarem (nova TERMS_VERSION), a Myra pede novo aceite.
 from __future__ import annotations
 
 import json
+import os
 import time
 
 from tasks.identity import CAPABILITY_REGISTRY, normalize_lang
@@ -72,26 +73,25 @@ Função: Fundador, Desenvolvedor Original e Titular dos Direitos de Propriedade
 Projeto: MYRA
 Aviso de direitos autorais: © 2026 GABRIEL ENRIQUE S.C. — Todos os direitos reservados, observadas as licenças e os direitos aplicáveis de terceiros."""
 
+# Um unico aceite obrigatorio consolidado (termos + aviso de
+# titularidade + dados locais + responsabilidade, texto completo
+# acima). Opcionais ficam separados por finalidade (aprendizagem e
+# diagnostico nao se agrupam num so consentimento), recolhidos na UI.
 CONSENTS = [
     {"id": "terms", "required": True,
-     "pt": "Li e aceito os Termos de Uso desta versão.",
-     "en": "I have read and accept this version of the Terms of Use."},
-    {"id": "ownership", "required": True,
-     "pt": "Reconheço o aviso de fundação, desenvolvimento e titularidade da propriedade intelectual da MYRA acima.",
-     "en": "I acknowledge the MYRA founder, development and intellectual-property ownership notice above."},
-    {"id": "local_data", "required": True,
-     "pt": "Entendo que meus dados ficam neste computador por padrão e que conectores/modelos externos só são usados se eu os ativar.",
-     "en": "I understand my data stays on this computer by default and external connectors/models are only used if I enable them."},
-    {"id": "responsibility", "required": True,
-     "pt": "Entendo que devo revisar e aprovar ações sensíveis e que sou responsável pelo uso da Myra nas minhas contas e neste computador.",
-     "en": "I understand I must review and approve sensitive actions and that I am responsible for using Myra with my accounts and on this computer."},
+     "pt": "Li e aceito os Termos de Uso desta versão, incluindo o aviso de fundação e titularidade da MYRA acima. Entendo que meus dados ficam neste computador por padrão, que conectores/modelos externos só são usados se eu os ativar e que devo revisar e aprovar ações sensíveis, sendo responsável pelo uso da Myra nas minhas contas e neste computador.",
+     "en": "I have read and accept this version of the Terms of Use, including the MYRA founder and ownership notice above. I understand my data stays on this computer by default, external connectors/models are only used if I enable them, and I must review and approve sensitive actions and am responsible for using Myra with my accounts and on this computer."},
     {"id": "learning", "required": False,
-     "pt": "Opcional: permitir aprendizagem local de preferências para personalizar a Myra. Posso desligar e apagar depois.",
-     "en": "Optional: allow local preference learning to personalize Myra. I can turn it off and erase it later."},
+     "pt": "Permitir aprendizagem local de preferências para personalizar a Myra. Posso desligar e apagar depois.",
+     "en": "Allow local preference learning to personalize Myra. I can turn it off and erase it later."},
     {"id": "diagnostics", "required": False,
-     "pt": "Opcional: permitir preparar diagnósticos de suporte. Nada é enviado sem minha confirmação.",
-     "en": "Optional: allow preparing support diagnostics. Nothing is sent without my confirmation."},
+     "pt": "Permitir preparar diagnósticos de suporte. Nada é enviado sem minha confirmação.",
+     "en": "Allow preparing support diagnostics. Nothing is sent without my confirmation."},
 ]
+
+# Ids obrigatorios antigos (pre-consolidacao): payloads e registros
+# antigos continuam validos, sem pedir novo aceite so por isto.
+_LEGACY_REQUIRED = ("ownership", "local_data", "responsibility")
 
 
 _SECTIONS = [
@@ -292,9 +292,15 @@ def _write_state(state: dict) -> None:
     path = _consent_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(".json.tmp")
-    tmp.write_text(json.dumps(state, ensure_ascii=False, indent=2),
-                   encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as fh:
+        fh.write(json.dumps(state, ensure_ascii=False, indent=2))
+        fh.flush()
+        os.fsync(fh.fileno())
     tmp.replace(path)
+    # Le de volta: aceite so conta se persistiu fora do codigo.
+    if _read_state().get("accepted_terms_version") != \
+            state.get("accepted_terms_version"):
+        raise OSError("consentimento nao persistiu em " + str(path))
 
 
 def consent_status() -> dict:
@@ -317,7 +323,9 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
                 "erro_pt": "Versão dos termos desatualizada. Recarregue e leia a versão atual.",
                 "erro_en": "Outdated terms version. Reload and read the current version."}
     given = consents if isinstance(consents, dict) else {}
-    missing = [c["id"] for c in CONSENTS if c["required"] and given.get(c["id"]) is not True]
+    aceite = given.get("terms") is True or all(
+        given.get(i) is True for i in ("terms",) + _LEGACY_REQUIRED)
+    missing = [] if aceite else ["terms"]
     if missing:
         return {"status": "erro", "missing_consents": missing,
                 "result": "Mark every required consent to continue." if en else "Marque todos os consentimentos obrigatórios para continuar."}
@@ -326,13 +334,95 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
     state["accepted_at"] = time.time()
     state["accepted_language"] = "en" if en else "pt-BR"
     state["consents"] = {c["id"]: bool(given.get(c["id"])) for c in CONSENTS}
+    state["consents"]["terms"] = True
+    for _legacy in _LEGACY_REQUIRED:
+        state["consents"][_legacy] = True
     state["seen_app_version"] = VERSION
     _write_state(state)
     return {"status": "ok", **consent_status()}
 
 
-def release_notes() -> dict:
-    """Novidades/corrigido/implementado da versão atual (CHANGELOG)."""
+# Novidades do welcome em linguagem de utilizador: so funcoes novas,
+# correcoes e ajustes que o utilizador precisa saber. Nunca detalhes
+# internos/criticos (seguranca, auth, tokens, arquivos, testes,
+# arquitetura). O CHANGELOG tecnico continua completo no repo; o
+# welcome usa estas notas curadas e, sem nota curada, um filtro que
+# descarta itens internos em vez de os expor.
+_WELCOME_NOTES = {
+    "0.26.42": {
+        "pt": {
+            "novidades": [
+                "Layout novo: barra lateral flutuante de vidro, página inicial centrada e abas redesenhadas, no claro e no escuro.",
+                "Widget novo: relógio no modo compacto, cronômetro, música pedida por texto ou voz tocando no próprio widget e volume sincronizado com o computador.",
+                "Mascote sem boca, só olhos, com todas as expressões e personalização de forma, olhos, cor e tamanho.",
+                "Índice de modelos locais: veja pontos fortes e fracos de cada modelo baixado e qual é recomendado para cada tarefa.",
+                "Se um modelo não responder, a Myra tenta outro automaticamente e avisa você da troca.",
+            ],
+            "corrigido": [
+                "A lista do que mudou volta a aparecer nas boas-vindas.",
+                "Aceitar os termos uma vez chega: não pede de novo a cada entrada.",
+                "Atualizar pela própria Myra passa a trazer a interface nova, sem abrir terminais.",
+            ],
+            "ajustes": [
+                "Termos com um único aceite obrigatório; opcionais agrupados e recolhidos.",
+            ],
+        },
+        "en": {
+            "novidades": [
+                "New layout: floating glass sidebar, centered home page and redesigned tabs, in light and dark mode.",
+                "New widget: clock in compact mode, timer, music requested by text or voice playing in the widget itself, and volume synced with your computer.",
+                "Mascot with no mouth, eyes only, with every expression and shape, eye, color and size personalization.",
+                "Local model index: see each downloaded model's strengths and weaknesses and which one is recommended per task.",
+                "If a model does not respond, Myra automatically tries another one and tells you about the switch.",
+            ],
+            "corrigido": [
+                "The what-changed list shows up in the welcome again.",
+                "Accepting the terms once is enough: no more asking on every entry.",
+                "Updating from within Myra now brings the new interface, without opening terminals.",
+            ],
+            "ajustes": [
+                "Terms with a single required acceptance; optional choices grouped and collapsed.",
+            ],
+        },
+    },
+}
+
+# Termos que denunciam detalhe interno/critico: item do changelog com
+# qualquer um deles nunca entra no welcome.
+_WELCOME_BLOCK = (
+    "auth", "token", "callback", "escopo", "oauth", "backend", "tauri",
+    "asset", "updater", "rollback", "hash", "endpoint", "rota", "api",
+    "teste", "test_", "sintaxe", "hardcoded", "branch", "commit",
+    "segurança:", "vulnerab", "credencial", "senha", ".py", ".js",
+    "scripts/", "tasks/", "src/", "docs/", "changelog", "readme",
+    "consent.json", "frontend", "cargo", "git ",
+)
+
+
+def _welcome_filtro(itens):
+    limpos = []
+    for item in itens:
+        baixo = item.lower()
+        if any(t in baixo for t in _WELCOME_BLOCK):
+            continue
+        # Frase curta e direta para o utilizador, sem parentese tecnico.
+        texto = item.split(" (")[0].strip().rstrip(";")
+        if len(texto) > 180:
+            texto = texto[:177].rsplit(" ", 1)[0] + "…"
+        if texto and texto not in limpos:
+            limpos.append(texto)
+    return limpos[:6]
+
+
+def release_notes(lang="pt-BR") -> dict:
+    """O que mudou, para o utilizador: novidades/corrigido/ajustes."""
+    en = normalize_lang(lang) == "en"
+    curado = _WELCOME_NOTES.get(VERSION, {}).get("en" if en else "pt")
+    if curado:
+        return {"novidades": curado["novidades"],
+                "corrigido": curado["corrigido"],
+                "ajustes": curado["ajustes"],
+                "implementado": curado["ajustes"]}
     from pathlib import Path as _P
     texto = ""
     try:
@@ -341,9 +431,9 @@ def release_notes() -> dict:
     except OSError:
         pass
     secao = ""
-    partes = texto.split("\n## ")
-    for parte in partes[1:]:
-        if parte.startswith(VERSION):
+    for parte in texto.split("\n## ")[1:]:
+        cabecalho = parte.splitlines()[0] if parte.splitlines() else ""
+        if VERSION in cabecalho:
             secao = parte
             break
     itens, atual = [], ""
@@ -357,11 +447,12 @@ def release_notes() -> dict:
             atual += " " + linha
     if atual:
         itens.append(atual)
-    corrigido = [i for i in itens if any(
+    limpos = _welcome_filtro(itens)
+    corrigido = [i for i in limpos if any(
         k in i.lower() for k in ("corrig", "nunca", "sem ", "não ", "fix"))]
-    implementado = [i for i in itens if i not in corrigido]
-    return {"novidades": itens, "corrigido": corrigido,
-            "implementado": implementado}
+    novidades = [i for i in limpos if i not in corrigido]
+    return {"novidades": novidades, "corrigido": corrigido,
+            "ajustes": [], "implementado": []}
 
 
 def welcome_popup(lang="pt-BR") -> dict:
@@ -384,7 +475,7 @@ def welcome_popup(lang="pt-BR") -> dict:
         "needs_acceptance": consent["needs_acceptance"],
         "titulo": ("Welcome to Myra " if en else "Boas-vindas à Myra ") + VERSION,
         "novidades": [cap[key][0] for cap in CAPABILITY_REGISTRY],
-        "release": release_notes(),
+        "release": release_notes(lang),
         "termos": terms(lang),
     }
 
