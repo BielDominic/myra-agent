@@ -12,6 +12,10 @@ import tempfile
 import datetime
 import time
 import threading
+# Import com efeito: no Windows, todo subprocesso filho (git, pip,
+# powershell, cargo...) nasce sem janela de terminal. Sem isto o
+# backend oculto (pythonw) abria 3-4 terminais durante a atualizacao.
+from tasks import console as _console  # noqa: F401
 from tasks.cancel_state import marcar_cancelada, marcar_pausada, resetar, resetar_pausa
 from tasks import execution as _execution
 from tasks import task_store as _task_store

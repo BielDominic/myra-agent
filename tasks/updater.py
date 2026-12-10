@@ -601,9 +601,11 @@ def apply(confirm: bool, fetch_json=None, download=None, root: Path | None = Non
                                             + (_icones.stderr or "")[-200:])})
         if os.name == "nt":
             subprocess.run(
-                ["powershell", "-ExecutionPolicy", "Bypass", "-File",
+                ["powershell", "-NoProfile", "-WindowStyle", "Hidden",
+                 "-ExecutionPolicy", "Bypass", "-File",
                  str(root / "scripts" / "reparar-atalhos-windows.ps1")],
-                capture_output=True, timeout=180)
+                capture_output=True, timeout=180,
+                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except Exception as exc:
         return _save_state({**info, "state": "error", "progress": None,
                             "update_available": True,
