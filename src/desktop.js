@@ -30,7 +30,9 @@
   };
   let activeFile = "index.html", previewTimer = null;
   function load(key, fallback) { try { const v = JSON.parse(localStorage.getItem(key)); return v ?? fallback; } catch (_) { return fallback; } }
-  function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.warn("[MYRA] storage",e); } }
+  let _convSyncTimer=null;
+  function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.warn("[MYRA] storage",e); }
+    if(key===STORAGE_KEY){clearTimeout(_convSyncTimer);_convSyncTimer=setTimeout(()=>{fetch(API+"/conversations/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({conversations:value})}).catch(()=>{})},400);} }
   function activeConversation(){return conversations.find(x=>x.id===activeId)}
   function createConversation(render=true){const item={id:"chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),title:"Nova conversa",messages:[],agentId:$("chat-agent")?.value||"general",updatedAt:Date.now()};conversations.unshift(item);activeId=item.id;if(render){save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();renderMessages()}return item.id}
   let sidebarUndoTimer=null,sidebarUndoPayload=null;

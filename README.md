@@ -7,7 +7,7 @@ conversa, usa ferramentas reais e executa tarefas em vários passos,<br>
 com você no controlo.</strong></p>
 
 <p align="center">
-[![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.26.20-111111?style=flat-square)](docs/CHANGELOG.md)
+[![Versão](https://img.shields.io/badge/Vers%C3%A3o-0.26.22-111111?style=flat-square)](docs/CHANGELOG.md)
 [![Python](https://img.shields.io/badge/Python-3.14-111111?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-111111?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Ollama](https://img.shields.io/badge/LLM-Ollama_local-111111?style=flat-square&logo=ollama&logoColor=white)](https://ollama.com/)
@@ -24,7 +24,7 @@ objetivo foi atingido e recupera de falhas, usando ferramentas reais de
 navegador, ficheiros, documentos, código, e-mail, YouTube, rotinas e, com a
 sua permissão, **teclado, rato e visão da tela**.
 
-> **Estado do projeto:** desenvolvimento ativo, versão **0.26.20**. O estado
+> **Estado do projeto:** desenvolvimento ativo, versão **0.26.22**. O estado
 > honesto de cada função — o que está testado, o que falta validar na
 > máquina real e o que está planeado — está na
 > **[trilha completa](docs/MYRA-COMPLETE-TRAIL.md)**, o roadmap único do
@@ -108,7 +108,7 @@ ferramentas: [docs/TOOLS.md](docs/TOOLS.md).
 Pré-requisitos: Python, Git e [Ollama](https://ollama.com/) com um modelo
 local (ex.: `ollama pull qwen2.5:7b`) para conversa/voz/tarefas. Chrome é
 necessário apenas para a extensão do navegador; Docker apenas para a
-interface Open WebUI opcional.
+interface própria MYRA Desktop.
 
 > **Plataforma MYRA Desktop integrada:** sidebar Chat/Atividades/
 > Projetos/Code Studio/Multiagentes/Música/Biblioteca vive em
@@ -273,7 +273,7 @@ até ser revisto.
 
 ## Versão e atualização
 
-- Versão atual: **0.26.20** (fonte única: `tasks/version.py`); histórico em
+- Versão atual: **0.26.22** (fonte única: `tasks/version.py`); histórico em
   [docs/CHANGELOG.md](docs/CHANGELOG.md).
 - **Botão de atualização na interface**: procura a versão mais recente no
   GitHub, mostra as novidades, aplica preservando dados e configurações,
@@ -317,8 +317,8 @@ Detalhe: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ·
 ```text
 agent.py, tasks/, computer/   backend, planner, execução, desktop/visão
 src/, src-tauri/              widget oficial + mascote open-mascot
-clients/                      extensão Chrome MV3, iOS, Open WebUI, legados
-tools/                        ferramentas Open WebUI (browser/code/visuals)
+clients/                      extensão Chrome MV3, iOS, legados
+tools/                        (removido: ferramentas vivem no backend/plataforma)
 docs/                         trilha, arquitetura, segurança, guias, licenças
 requirements/, requirements.txt  dependências por grupo/plataforma
 scripts/                      arranque, setup, diagnóstico, atualização

@@ -138,7 +138,7 @@ This document inventories public tools and bridge actions found in `tools/browse
 
 ## Visualização
 
-`tools/visuals_core.py` expõe ferramentas Open WebUI para renderização de dados. Os nomes abaixo são os métodos públicos identificados no código; confirme os parâmetros completos no schema do próprio Open WebUI antes de chamadas programáticas.
+As ferramentas vivem no backend e na plataforma própria (sem OpenWebUI).
 
 | Tool | Descrição | Parâmetros principais | Exemplo conceptual |
 |---|---|---|---|

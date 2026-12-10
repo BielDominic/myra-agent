@@ -8,7 +8,7 @@
                           v
        +--------------------------------------+
        | Frontend                             |
-       | Open WebUI / local proxy             |
+       | MYRA Desktop (interface própria)     |
        | Tauri widget                         |
        | Chrome MV3 extension                 |
        +------------------+-------------------+
@@ -54,8 +54,8 @@
 
   agent.py ---- HTTP :11434 ----> Ollama (local LLM)
   computer/vision tools -- HTTP :8081 --> llm-eyes / llama-server
-  Open WebUI -- Docker network / local proxy :8082 --> FastAPI :8000
-  Open WebUI ---- SQLite volume ----> Open WebUI database
+  MYRA Desktop/widget -- local --> FastAPI :8000
+  MYRA Desktop ---- local data dir ----> conversations/memory
 
   Optional:
   Tauri widget <---- task state / SSE events ----> FastAPI
@@ -65,7 +65,7 @@
 
 | Component | Responsibility |
 |---|---|
-| Open WebUI | Chat interface and tool integration, usually in Docker. |
+| MYRA Desktop | Own chat/platform interface (Tauri), no OpenWebUI/Docker. |
 | Tauri widget | Desktop mascot/widget and task status UI; optional local build. |
 | Chrome extension (Manifest V3) | Executes browser commands in the user's active authenticated browser context. |
 | `agent.py` | FastAPI application, API routes, tool registration, task endpoints and OpenAI-compatible chat endpoint. |
@@ -81,7 +81,7 @@
 | `computer/vision_locate.py` | Locates screen elements from descriptions and exposes locate/click/type operations. |
 | Ollama | Runs the configured local language model. |
 | llm-eyes | Separate local vision inference service. |
-| Docker | Runs Open WebUI and supports its local networking/volume persistence. |
+| Docker | Optional plugin only; not required for the interface. |
 
 ## Default local ports
 
@@ -90,14 +90,14 @@
 | 8000 | MYRA FastAPI | Local backend API; Docker clients may use `host.docker.internal:8000`. |
 | 8081 | llm-eyes / vision server | Local vision inference endpoint, when enabled. |
 | 11434 | Ollama | Local LLM inference endpoint. |
-| 8082 | Open WebUI / local proxy | Documented local chat entry point; actual Docker port mapping can vary. |
+| — | (removed) | No OpenWebUI/proxy port; interface is the desktop app. |
 
 These are documented defaults, not a guarantee that every service is running or mapped to these ports. Check local environment variables, Docker port mappings and launch scripts.
 
 ## Request flow
 
-1. The user sends a message through Open WebUI or another configured MYRA interface.
-2. Open WebUI calls the FastAPI-compatible endpoint or invokes registered tools.
+1. The user sends a message through the MYRA Desktop interface.
+2. MYRA Desktop calls the FastAPI endpoint; tools run in the backend.
 3. `agent.py` passes a task to `tasks/simple_task.py`, which selects a tool and parses its result.
 4. Planner browser actions keep the published browser_* tool names but execute through Playwright wrappers in agent.py, isolated from the user's real Chrome session.
 5. The separate Browser Bridge routes remain available to clients that explicitly use them; in that flow, the Chrome extension polls the bridge, executes the allowed action in Chrome, and posts the result.
@@ -108,13 +108,13 @@ These are documented defaults, not a guarantee that every service is running or 
 
 ### OpenAI-compatible chat routing
 
-POST /v1/chat/completions is the single chat entry point for the myra-agent model; the Open WebUI Pipe is not required. Ordinary questions use the configured local Ollama chat model, while explicit computer actions go through the existing POST /task_simple route so task state, cancellation, persistence, and widget events remain centralized. The planner keeps the existing browser_* tool names, but their registered implementations use the isolated Playwright browser; the Chrome extension/Browser Bridge remains available through its own routes and is not invoked by planner browser actions. Task status/control and current-time requests reuse existing backend routes. A short local chat history is stored per stable user_id/chat_id under %LOCALAPPDATA%\MYRA\myra_openwebui_chat_memory.json; explicit IDs are read from request metadata/body or headers `X-OpenWebUI-Chat-Id` / `X-OpenWebUI-User-Id`. If the provider omits IDs, MYRA falls back to a fingerprint of the first user message in the supplied history. When the client sends a full conversation, that incoming history takes precedence. Important limitation: if the provider sends only the latest message and omits all conversation IDs, reliable per-chat persistence is impossible; callers should forward a stable chat ID rather than using shared per-user history, which could mix conversations.
+POST /v1/chat/completions is the single chat entry point for the myra-agent model; no external chat UI is required. Ordinary questions use the configured local Ollama chat model, while explicit computer actions go through the existing POST /task_simple route so task state, cancellation, persistence, and widget events remain centralized. The planner keeps the existing browser_* tool names, but their registered implementations use the isolated Playwright browser; the Chrome extension/Browser Bridge remains available through its own routes and is not invoked by planner browser actions. Task status/control and current-time requests reuse existing backend routes. A short local chat history is stored per stable user_id/chat_id under %LOCALAPPDATA%\MYRA\myra_chat_memory.json (legacy file migrated by copy, never deleted); explicit IDs are read from request metadata/body or headers `X-Myra-Chat-Id` / `X-Myra-User-Id`. If the provider omits IDs, MYRA falls back to a fingerprint of the first user message in the supplied history. When the client sends a full conversation, that incoming history takes precedence. Important limitation: if the provider sends only the latest message and omits all conversation IDs, reliable per-chat persistence is impossible; callers should forward a stable chat ID rather than using shared per-user history, which could mix conversations.
 
 ## Databases and persistence
 
 - **Browser bridge SQLite:** stores queued browser commands and completion results. Default location is under `%LOCALAPPDATA%\MYRA\browser_bridge.sqlite3` (or `~/.myra/browser_bridge.sqlite3` when `LOCALAPPDATA` is unavailable); `MYRA_BROWSER_BRIDGE_DB` can override it.
 - **Task store SQLite:** stores task goal, current step, history, state, timestamps and audit events for pause/resume and crash recovery. Default location is `%LOCALAPPDATA%\MYRA\myra_tasks.sqlite3` (or `~/.myra/myra_tasks.sqlite3`); `MYRA_TASK_DB` can override it (used by the tests).
-- **Open WebUI SQLite:** Open WebUI persists its own application data in its configured Docker volume/database. The precise path depends on the container configuration; inspect Docker volumes rather than assuming a fixed host path.
+- **Conversations:** MYRA Desktop syncs conversations to `myra_conversations.json` in the local data dir. Any old OpenWebUI Docker volume is untouched and no longer used.
 - **Other state:** some features use JSON files or local workspace files, depending on the module.
 
 ## Security and operational notes

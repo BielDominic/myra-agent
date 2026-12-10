@@ -73,10 +73,6 @@ app.add_middleware(LocalAuthMiddleware)
 # CORS restrito às origens locais reais. Clientes não-navegador não dependem
 # de CORS. MYRA_CORS_ORIGINS aceita lista separada por vírgulas para ajustes.
 _default_cors_origins = [
-    "http://127.0.0.1:8080",
-    "http://localhost:8080",
-    "http://127.0.0.1:3000",
-    "http://localhost:3000",
     "tauri://localhost",
     "http://tauri.localhost",
     "https://tauri.localhost",
@@ -128,8 +124,6 @@ def caminho_no_workspace(caminho: str, base: str | None = None) -> str:
 SCREENSHOTS_DIR = os.environ.get("MYRA_SCREENSHOTS_DIR", str(_LEGACY_BASE / "screenshots"))
 LLM_EYES_URL = "http://127.0.0.1:8081/v1/chat/completions"
 
-OPENWEBUI_URL = "http://127.0.0.1:8080"
-OPENWEBUI_API_KEY = os.environ.get("OPENWEBUI_API_KEY", "")
 
 GMAIL_USER = os.environ.get("GMAIL_USER", "")
 GMAIL_APP_PASSWORD = os.environ.get("GMAIL_APP_PASSWORD", "")
@@ -2397,150 +2391,46 @@ def pc_focus_window(data: PCFocusWindow):
     return _pc_focus_window(data.titulo)
 
 
-def _owui_request(method: str, path: str, json_body: dict = None):
-    url = f"{OPENWEBUI_URL}{path}"
-    headers = {
-        "Authorization": f"Bearer {OPENWEBUI_API_KEY}",
-        "Content-Type": "application/json",
-    }
-    data = json.dumps(json_body).encode() if json_body else None
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            body = r.read().decode()
-            return {"ok": True, "data": json.loads(body) if body else None}
-    except urllib.error.HTTPError as e:
-        return {"ok": False, "status": e.code, "error": e.read().decode()[:500]}
-    except Exception as e:
-        return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+# Conversas da interface própria MYRA Desktop (sem OpenWebUI).
+from tasks import conversations as _conversations
+
+
+@app.get("/conversations")
+def conversations_list():
+    return {"status": "ok", "conversations": _conversations.list_chats(200)}
+
+
+@app.post("/conversations/sync")
+async def conversations_sync(request: Request):
+    data = await request.json()
+    return _conversations.sync(data.get("conversations") or [])
 
 
 @app.post("/pc_get_chats")
 def pc_get_chats(data: ChatList):
-    global _chat_cache
-    print(f"[PC_GET_CHATS] quantidade={data.quantidade}")
-
-    agora = time.time()
-    if _chat_cache["data"] is None or (agora - _chat_cache["timestamp"]) > CHAT_CACHE_TTL:
-        r = _owui_request("GET", "/api/v1/chats/")
-        if not r["ok"]:
-            return {"status": "erro", "result": f"Erro ao listar: {r.get('error')}"}
-        _chat_cache["data"] = r["data"]
-        _chat_cache["timestamp"] = agora
-        print(f"[PC_GET_CHATS] cache atualizado ({len(r['data'])} chats)")
-    else:
-        print(f"[PC_GET_CHATS] usando cache")
-
-    chats = _chat_cache["data"][:data.quantidade]
-    titulos = []
-    for c in chats:
-        titulos.append(_fix_encoding(c['title'])[:60])
-    texto = "\n".join(titulos) if titulos else "(nenhum chat)"
-    return {"status": "ok", "result": texto}
+    chats = _conversations.list_chats(data.quantidade)
+    titulos = [_fix_encoding(c.get("title", ""))[:60] for c in chats]
+    return {"status": "ok", "result": "\n".join(titulos) if titulos else "(nenhum chat)"}
 
 
 @app.post("/pc_remove_chat")
 def pc_remove_chat(data: ChatDelete):
-    global _chat_cache
-    print(f"[PC_REMOVE_CHAT] indice={data.indice} chat_id={data.chat_id}")
-
-    if data.chat_id:
-        cid = data.chat_id
-    else:
-        r = _owui_request("GET", "/api/v1/chats/")
-        if not r["ok"]:
-            return {"status": "erro", "result": f"Erro ao listar: {r.get('error')}"}
-        chats = r["data"]
-        if data.indice >= len(chats):
-            return {"status": "erro", "result": f"Indice {data.indice} fora do range (tem {len(chats)})"}
-        cid = chats[data.indice]["id"]
-
-    r = _owui_request("DELETE", f"/api/v1/chats/{cid}")
-    if not r["ok"]:
-        return {"status": "erro", "result": f"Erro ao apagar: {r.get('error')}"}
-    _chat_cache["data"] = None
-    return {"status": "ok", "result": f"Chat apagado: {cid[:8]}..."}
+    return _conversations.remove(data.indice, data.chat_id)
 
 
 @app.post("/pc_remove_chats_by_search")
 def pc_remove_chats_by_search(data: ChatDeleteBySearch):
-    global _chat_cache
-    print(f"[PC_REMOVE_CHATS_BY_SEARCH] termo={data.termo!r} limite={data.limite}")
-    r = _owui_request("GET", "/api/v1/chats/")
-    if not r["ok"]:
-        return {"status": "erro", "result": f"Erro ao listar: {r.get('error')}"}
-
-    termo_lower = data.termo.lower()
-    alvos = [c for c in r["data"] if termo_lower in _fix_encoding(c["title"]).lower()][:data.limite]
-
-    if not alvos:
-        return {"status": "ok", "result": f"Nenhum chat com {data.termo!r}"}
-
-    apagados = 0
-    for c in alvos:
-        rr = _owui_request("DELETE", f"/api/v1/chats/{c['id']}")
-        if rr["ok"]:
-            apagados += 1
-
-    _chat_cache["data"] = None
-    return {"status": "ok", "result": f"{apagados} chat(s) apagados (busca: {data.termo!r})"}
+    return _conversations.remove_by_search(data.termo, data.limite)
 
 
 @app.post("/pc_remove_all_chats")
 def pc_remove_all_chats(data: ChatDeleteAll):
-    global _chat_cache
-    print(f"[PC_REMOVE_ALL_CHATS] confirmar={data.confirmar}")
-
-    if not data.confirmar:
-        return {"status": "erro", "result": "ATENCAO: para apagar TODOS os chats, chame de novo com confirmar=true"}
-
-    r = _owui_request("GET", "/api/v1/chats/")
-    if not r["ok"]:
-        return {"status": "erro", "result": f"Erro ao listar: {r.get('error')}"}
-
-    apagados = 0
-    for c in r["data"]:
-        rr = _owui_request("DELETE", f"/api/v1/chats/{c['id']}")
-        if rr["ok"]:
-            apagados += 1
-
-    _chat_cache["data"] = None
-    return {"status": "ok", "result": f"{apagados} chat(s) apagados (TODOS)"}
+    return _conversations.remove_all(data.confirmar)
 
 
 @app.post("/pc_rename_chat")
 def pc_rename_chat(data: ChatRename):
-    global _chat_cache
-    print(f"[PC_RENAME_CHAT] indice={data.indice} novo={data.novo_titulo!r}")
-
-    if data.chat_id:
-        cid = data.chat_id
-    else:
-        r = _owui_request("GET", "/api/v1/chats/")
-        if not r["ok"]:
-            return {"status": "erro", "result": f"Erro ao listar: {r.get('error')}"}
-        chats = r["data"]
-        if data.indice >= len(chats):
-            return {"status": "erro", "result": f"Indice {data.indice} fora do range"}
-        cid = chats[data.indice]["id"]
-
-    r_get = _owui_request("GET", f"/api/v1/chats/{cid}")
-    if not r_get["ok"] or not r_get.get("data"):
-        return {"status": "erro", "result": f"Erro ao carregar chat: {r_get.get('error')}"}
-
-    chat_obj = r_get["data"]
-
-    if "chat" in chat_obj and isinstance(chat_obj["chat"], dict):
-        chat_obj["chat"]["title"] = data.novo_titulo
-    chat_obj["title"] = data.novo_titulo
-
-    payload = {"chat": chat_obj.get("chat", chat_obj), "title": data.novo_titulo}
-
-    r_post = _owui_request("POST", f"/api/v1/chats/{cid}", payload)
-    if not r_post["ok"]:
-        return {"status": "erro", "result": f"Erro ao renomear: {r_post.get('error')}"}
-    _chat_cache["data"] = None
-    return {"status": "ok", "result": f"Chat renomeado para {data.novo_titulo!r}"}
+    return _conversations.rename(data.novo_titulo, data.indice, data.chat_id)
 
 
 CODE_MODEL_PRIMARY = "R4C3R/qwen2.5-coder-3b-heretic:latest"
@@ -3769,7 +3659,7 @@ def telegram_setup_revoke():
 
 
 # ============================================================
-# FASE 24.5 - Rota OpenAI-compatible (integracao com Open WebUI)
+# Rota OpenAI-compatible (interface própria MYRA Desktop e clientes locais)
 # ============================================================
 
 from fastapi.responses import JSONResponse
@@ -3777,7 +3667,7 @@ from fastapi.responses import JSONResponse
 
 @app.post("/v1/chat/completions")
 async def openai_chat_completions(request: Request):
-    """Rota OpenAI-compatible. Recebe mensagem do Open WebUI, executa via executar_task, devolve no formato OpenAI."""
+    """Rota OpenAI-compatible da interface própria: executa e devolve no formato OpenAI."""
     try:
         data = await request.json()
     except Exception:
@@ -3802,7 +3692,7 @@ async def openai_chat_completions(request: Request):
 
     print(f"[OPENAI] model={model} msg={user_msg!r}")
 
-    # Open WebUI envia prompts auxiliares para título, follow-ups e tags.
+    # Clientes podem enviar prompts auxiliares de título/follow-ups/tags.
     # Eles não são tarefas do usuário e não devem sobrescrever o estado do widget.
     _msg_lower = user_msg.lower()
     _marcadores_internos = [
@@ -3856,7 +3746,16 @@ async def openai_chat_completions(request: Request):
 
 
 # FASE 29 — roteamento central do chat MYRA (substitui o Pipe removido)
-_MYRA_CHAT_MEMORY_PATH = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "MYRA" / "myra_openwebui_chat_memory.json"
+_MYRA_DATA_DIR = Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "MYRA"
+_MYRA_CHAT_MEMORY_PATH = _MYRA_DATA_DIR / "myra_chat_memory.json"
+# Migração sem apagar dados: copia a memória antiga (nome legado) uma vez.
+_LEGACY_CHAT_MEMORY_PATH = _MYRA_DATA_DIR / "myra_openwebui_chat_memory.json"
+if not _MYRA_CHAT_MEMORY_PATH.exists() and _LEGACY_CHAT_MEMORY_PATH.exists():
+    try:
+        _MYRA_DATA_DIR.mkdir(parents=True, exist_ok=True)
+        _MYRA_CHAT_MEMORY_PATH.write_bytes(_LEGACY_CHAT_MEMORY_PATH.read_bytes())
+    except OSError:
+        pass
 _MYRA_CHAT_MEMORY_LOCK = threading.RLock()
 _MYRA_CHAT_MAX_TURNS = 12
 _MYRA_CHAT_MODEL = os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M")
@@ -3888,14 +3787,14 @@ def _myra_apply_identity_headers(data, headers):
     user_id = metadata.get("user_id") or metadata.get("user") or data.get("user")
     if not chat_id:
         chat_id = (
-            headers.get("x-openwebui-chat-id")
+            headers.get("x-myra-chat-id")
             or headers.get("x-chat-id")
             or headers.get("x-conversation-id")
         )
         if chat_id:
             metadata["chat_id"] = str(chat_id)[:256]
     if not user_id:
-        user_id = headers.get("x-openwebui-user-id") or headers.get("x-user-id")
+        user_id = headers.get("x-myra-user-id") or headers.get("x-user-id")
         if user_id:
             metadata["user_id"] = str(user_id)[:256]
     if metadata:
@@ -3918,7 +3817,7 @@ def _myra_chat_key(data, messages=None):
     if chat_id:
         return f"{user_id}:{chat_id}"
 
-    # A API OpenAI-compatible do Open WebUI pode omitir o ID da conversa.
+    # Um cliente OpenAI-compatible pode omitir o ID da conversa.
     # Nesse caso, ancoramos a chave na primeira mensagem do usuário, que permanece
     # no histórico enviado em turnos posteriores. Não usamos a última mensagem,
     # pois ela muda a cada turno. Conversas com a mesma abertura podem colidir;
@@ -4132,7 +4031,7 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
 async def _myra_route_message(data, messages, user_msg, model, origem="chat"):
     """Toda mensagem real entra no hub: widget reage pensando ->
     concluída/falhou pela mesma fonte única (SSE), venha da plataforma,
-    Open WebUI, voz ou widget. Sem animação inventada."""
+    interface própria, voz ou widget. Sem animação inventada."""
     task = _hub.registrar(str(user_msg or "Mensagem")[:500], origem=origem)
     task_id = task["task_id"]
     _hub.atualizar(task_id, fase=_execution.PLANEJANDO, tipo="planejando")
@@ -4722,8 +4621,7 @@ if __name__ == "__main__":
     loopback_hosts = {"127.0.0.1", "localhost", "::1"}
     if bind_host not in loopback_hosts and auth_mode() != "enforce":
         raise SystemExit(
-            "MYRA_BIND_HOST não-loopback exige MYRA_AUTH_MODE=enforce. "
-            "Para Open WebUI em Docker, mantenha enforce e configure "
-            "MYRA_LOCAL_TOKEN no container."
+            "MYRA_BIND_HOST não-loopback exige MYRA_AUTH_MODE=enforce "
+            "e MYRA_LOCAL_TOKEN configurado."
         )
     uvicorn.run(app, host=bind_host, port=bind_port, workers=1)

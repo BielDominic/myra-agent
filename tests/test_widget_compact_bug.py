@@ -28,14 +28,14 @@ class CompactBugTest(unittest.TestCase):
 
     def test_compact_hides_miniplayer_unless_playing(self):
         self.assertIn('body[data-compact="on"] .music-miniplayer{display:none!important}', CSS)
-        self.assertIn('body[data-compact="on"][data-music-playing="on"] .island.idle{width:min(152px,100%)}', CSS)
-        self.assertIn('"compact-playing" => (152.0, 44.0)', RUST)
+        self.assertIn('body[data-compact="on"][data-music-track="on"] .island.idle{width:min(392px,100%);height:min(52px,100dvh)}', CSS)
+        self.assertIn('"compact-playing" => (392.0, 52.0)', RUST)
         self.assertIn("dataset.musicPlaying", MUSIC)
         self.assertIn("compact-playing", MAIN)
 
     def test_autostart_and_hide(self):
         self.assertIn('id="btn-widget-autostart"', HTML)
-        self.assertIn('id="btn-widget-hide"', HTML)
+        self.assertNotIn('id="btn-widget-hide"', HTML)  # só toggle da interface fecha
         self.assertIn("myra-widget-autostart", FEATURES)
         self.assertIn("/widget/preferences", FEATURES)
         self.assertIn("fn set_widget_visible", RUST)

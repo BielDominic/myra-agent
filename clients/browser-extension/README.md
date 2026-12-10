@@ -33,7 +33,7 @@ Se o MYRA estiver rodando como serviço ou iniciado por outro shell, configure a
 ## 3. Como a aba-alvo é escolhida
 
 - Se a aba ativa for uma página normal HTTP/HTTPS, MYRA usa essa aba.
-- Se a aba ativa for o Open WebUI local em `localhost:8080`, `127.0.0.1:8080` ou `[::1]:8080`, MYRA ignora essa interface e seleciona a página HTTP/HTTPS mais recentemente acessada na mesma janela do Chrome.
+- Se a aba ativa for a interface local da MYRA em `127.0.0.1:8000`, MYRA ignora essa interface e seleciona a página HTTP/HTTPS mais recentemente acessada na mesma janela do Chrome.
 - Se não houver outra página web elegível, MYRA retorna um erro explicativo em vez de ler o texto do próprio comando.
 - A mesma seleção é aplicada à leitura, navegação e clique.
 
@@ -41,7 +41,7 @@ Se o MYRA estiver rodando como serviço ou iniciado por outro shell, configure a
 
 - `browser_read_active_tab()`: devolve título, URL e texto visível da aba-alvo (até 12.000 caracteres).
 - `browser_read_active_tab(url_contains="github.com")`: procura em todas as janelas do Chrome uma aba cuja URL contenha esse trecho, sem diferenciar maiúsculas/minúsculas. Se várias abas corresponderem, lê a mais recentemente acessada. O trecho pode ser domínio, parte do caminho ou outro fragmento da URL; não precisa incluir o protocolo.
-- Se `url_contains` não for informado, mantém o comportamento padrão: usa a aba ativa ou, se ela for o Open WebUI, a página web mais recentemente acessada na mesma janela.
+- Se `url_contains` não for informado, mantém o comportamento padrão: usa a aba ativa ou, se ela for a interface MYRA, a página web mais recentemente acessada na mesma janela.
 - Se nenhuma aba corresponder a `url_contains`, retorna um erro claro e não lê outra aba por engano.
 - `browser_navigate_active_tab(url)`: navega a aba-alvo para uma URL HTTP/HTTPS.
 - `browser_click_text(text)`: clica em um botão/link visível com texto exato.

@@ -54,8 +54,8 @@ def test_openai_endpoint_forwards_identity_headers_to_memory_key(monkeypatch):
         response = client.post(
             "/v1/chat/completions",
             headers={
-                "x-openwebui-chat-id": "endpoint-chat",
-                "x-openwebui-user-id": "endpoint-user",
+                "x-myra-chat-id": "endpoint-chat",
+                "x-myra-user-id": "endpoint-user",
             },
             json={"model": "myra-agent", "messages": [{"role": "user", "content": "Olá"}]},
         )
@@ -68,7 +68,7 @@ def test_identity_headers_are_used_when_provider_sends_them():
     payload = {"model": "myra-agent", "messages": []}
     enriched = agent._myra_apply_identity_headers(
         payload,
-        {"x-openwebui-chat-id": "chat-from-header", "x-openwebui-user-id": "user-from-header"},
+        {"x-myra-chat-id": "chat-from-header", "x-myra-user-id": "user-from-header"},
     )
     assert agent._myra_chat_key(enriched, []) == "user-from-header:chat-from-header"
 

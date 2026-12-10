@@ -20,7 +20,7 @@ const state = {
 const SZ = {
     idle:     { w: 320, h: 144 },
     compact:  { w: 84,  h: 44  },
-    'compact-playing': { w: 152, h: 44 },
+    'compact-playing': { w: 392, h: 52 },
     settings: { w: 380, h: 550 },
     card:     { w: 340, h: 340 },
 };
@@ -28,10 +28,10 @@ const SZ = {
 async function applyWindowSize(mode) {
     const compact = document.body.dataset.compact === 'on';
     let s;
-    if (mode === 'idle')          s = compact ? (document.body.dataset.musicPlaying === 'on' ? SZ['compact-playing'] : SZ.compact) : SZ.idle;
+    if (mode === 'idle')          s = compact ? ((document.body.dataset.musicPlaying === 'on' || document.body.dataset.musicTrack === 'on') ? SZ['compact-playing'] : SZ.compact) : SZ.idle;
     else if (mode === 'settings') s = SZ.settings;
     else                          s = SZ.card;
-    const size = mode === 'idle' ? (compact ? (document.body.dataset.musicPlaying === 'on' ? 'compact-playing' : 'compact') : 'idle')
+    const size = mode === 'idle' ? (compact ? ((document.body.dataset.musicPlaying === 'on' || document.body.dataset.musicTrack === 'on') ? 'compact-playing' : 'compact') : 'idle')
         : mode === 'settings' ? null
         : (document.body.dataset.runningMode === 'pill' ? 'pill' : 'running');
     // Sem atraso: pedido atrasado com modo antigo encolhia a janela

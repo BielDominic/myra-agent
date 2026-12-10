@@ -164,7 +164,7 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 
 | Capacidade | Estado | Notas |
 |---|---|---|
-| Chat (Open WebUI/Docker ou interface própria) com identidade P&B | 🧪 | Proxy local; ver arquitetura §5 |
+| Chat na interface própria MYRA Desktop com identidade P&B | 🧪 | Sem OpenWebUI/Docker |
 | Plataforma "MYRA Desktop" (Chat/Atividades/Projetos/Code Studio/Multiagentes/Música/Biblioteca) | ✅ integrada / 🧪 validar Windows | Fonte da branch `plataforma-myra-desktop` integrada em `src/desktop.*` + janela `desktop` no mesmo Tauri; auth local injetada (causa do "Biblioteca indisponível" era 401 sem token), catálogo/instalação reais, rotas de compatibilidade em `tasks/routes_platform.py`, botão topo widget, telefone só ícone, PT/EN, P&B responsivo. Ver [PLATAFORMA-MYRA-DESKTOP.md](PLATAFORMA-MYRA-DESKTOP.md) |
 | Widget Tauri (`src/` + `src-tauri/`), always-on-top sem roubar foco | 🧪 | Modos minimizado (mascote + engrenagens) e expandido |
 | **Mascote/Orb novo**: motor vetorial **open-mascot-studio (MIT)** vendorizado em `src/vendor/open-mascot` com licença; 15 expressões/11 movimentos mapeados a estados reais (ociosa, ouvindo, pensando, executando, aguardando aprovação, pausada, sucesso, erro, dormindo); olhos seguem o cursor global (Windows/macOS); personalização com prévia ao vivo; clique/duplo clique/clique direito com ações rápidas | ✅ testado / 🧪 validar na máquina | Commit `4df6805`; Orb WebGL antigo fica no repo sem carregar, para reversão |
@@ -196,8 +196,7 @@ Detalhe em [SECURITY.md](SECURITY.md). Resumo canónico:
   (`MYRA_READ_TOKEN` etc.); nenhum substitui o token principal. Bridge e
   `/remote/v1/*` têm autenticação própria.
 - Bind não-loopback com autenticação desligada é **recusado** na arranque.
-  Open WebUI em Docker exige `MYRA_BIND_HOST=0.0.0.0` **só** com
-  `enforce` + token no ambiente do container.
+  Backend em loopback; bind externo só com auth enforce.
 - **Segredos fora da árvore**: scanning no GitHub
   (`.github/workflows/secret-scanning.yml`); segredo que entrou no Git é
   considerado comprometido — rotacionar primeiro. ✅ (commit `d866965`)
@@ -235,13 +234,13 @@ Persistência: SQLite (tarefas, bridge) + JSON na pasta de dados do utilizador
 | `tasks/` | Planner, autonomia, execução/steering, memória, plugins, conectores, identidade, versão |
 | `computer/` | Controlo de desktop, screenshot, janelas, localização visual |
 | `src/` + `src-tauri/` | Widget oficial Tauri + mascote open-mascot |
-| `clients/` | Extensão Chrome MV3, iOS, Open WebUI, widgets antigos (mantidos até cobertura provada) |
-| `tools/` | Ferramentas Open WebUI (browser/code/visuals) |
+| `clients/` | Extensão Chrome MV3, iOS, widgets antigos |
+| `tools/` | Removido (wrappers OpenWebUI) |
 | `requirements/` | Dependências por grupo/plataforma (ver [LIBRARIES.md](LIBRARIES.md)) |
 | `tests/` + `evals/` | Testes automatizados e tarefas de referência |
 
 Portas padrão: backend **8000**, visão **8081**, Ollama **11434**,
-Open WebUI/proxy **8082** (ou mapeamento configurado). Não expor à rede
+Sem porta de interface web. Não expor à rede
 pública.
 
 ## 6. Interfaces
@@ -575,3 +574,15 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   Pendente: proprietário registar o app Myra no Spotify (allowlist/
   quota em modo dev; quota estendida para abrir a todos) e Deezer,
   preencher IDs uma vez e validar com contas reais.
+
+- [x] 0.26.21 OpenWebUI removido (arquivos/referências/startup/docs;
+  conversas e memória migradas sem apagar dados; histórico no Git
+  como registro) e ícone oficial persistente no update com backend
+  MyraBackend.exe. Validação Windows pendente.
+- [x] 0.26.22 Backend descobre venv/.venv + auto-reparo; widget abre
+  com backend recuperando; guia dev removido da UI comum; logo real
+  (fita dobrada) interface/ícones; miniplayer compacto 392×52 sem
+  corte (capa/faixa/controles/volume/engrenagem/mascote); topo
+  expandido controles à direita; mascote dança ocioso com música
+  (trabalho prioridade, reduzir movimento). Validação Windows
+  (escala real) pendente.

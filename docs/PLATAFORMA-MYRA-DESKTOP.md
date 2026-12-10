@@ -62,15 +62,15 @@ app/fork não versionado. Não é gerado por nada que esteja neste repo.
 | Pasta | O que é | Estado |
 |---|---|---|
 | `src/` + `src-tauri/` | **Widget oficial Tauri** (`frontendDist: ../src`, janela 320×144, always-on-top). `src/index.html` é a ilha do widget: mascote, Hey Myra, miniplayer, configurações **Widget \| Plataforma** e painéis (Biblioteca, Conectores, Aprovações, Documentos, Objetivos, …). É aqui que identidade P&B, mascote e configurações separadas vivem hoje. | Ativo, é o que mudou |
-| `clients/webui-custom/` | **Não é uma plataforma própria**: é customização do **Open WebUI** de terceiros — `nginx.conf` faz proxy para `open-webui-custom:8080` e injeta título/favicon via `sub_filter`, `static/custom.css`, favicons e scripts Python legados de patch. Não há fonte de sidebar/chat aqui. | Legado/opcional (Docker) |
+| `clients/webui-custom/` | **Removido** (era customização do OpenWebUI). A plataforma é `src/desktop.*`. | Removido |
 | `clients/mobile-ios/` | Scaffold SwiftUI (`MyraMobileApp.swift`, `ContentView.swift`, `RemoteAPI.swift`); nem é projeto Xcode ainda. Fala com `/remote/v1/*` (auth própria). | Scaffold |
 | `clients/browser-extension/` | Extensão Chrome MV3 (bridge). | Ativo |
 | `clients/widget/`, `clients/widget-tauri/` | Widgets antigos, mantidos até cobertura provada do oficial. | Legado |
-| `tools/` | Ferramentas no formato Open WebUI (browser/code/visuals), não UI. | Ativo |
+| `tools/` | **Removido** (wrappers OpenWebUI); ferramentas vivem no backend/plataforma. | Removido |
 
 Ou seja: **não há nenhuma pasta de "plataforma desktop"** (sem
 `platform/`, `desktop/`, `frontend/`). Se a "MYRA Desktop" for um fork
-local do Open WebUI ou um app Tauri/Electron separado, a fonte dele
+local ou um app Tauri separado, a fonte dele
 nunca entrou aqui.
 
 ## 2. O que mudou recentemente (e o que não mudou)
@@ -200,7 +200,7 @@ Relacionadas: `POST /long-task/loja-local`, `GET|POST /multiagent/plans`,
 | `GET /approvals` · `POST /approvals` · `POST /approvals/{approval_id}/decide` | read/write | aprovações de ações sensíveis |
 | `GET /notifications` · `POST /notifications/read` | read/write | notificações |
 | `GET /code/panel?task_id=` · `GET /code/preview` | read | painel código/preview ao vivo (preview = HTML autenticado) |
-| `POST /v1/chat/completions` · `GET /v1/models` | execute/read | formato OpenAI (é assim que o Open WebUI conversa com o backend) |
+| `POST /v1/chat/completions` · `GET /v1/models` | execute/read | formato OpenAI (é assim que a interface própria conversa com o backend) |
 | `GET /hey-myra/status` · `POST /hey-myra/turn`, `/hey-myra/stream` | read/execute | chamada de voz Hey Myra |
 
 ### 3.7 Identidade / configurações / atualização
@@ -227,8 +227,7 @@ de probabilidade:
 
 1. **Backend parado ou porta errada** — a plataforma aponta para
    `127.0.0.1:8000` mas o `agent.py` não está a correr (ou corre noutra
-   porta via `MYRA_BIND_PORT`), ou aponta para a porta do Open WebUI
-   (3000/8080) em vez do backend (8000). Sintoma: *connection refused*.
+   porta via `MYRA_BIND_PORT`), em vez do backend (8000). Sintoma: *connection refused*.
 2. **Sem token / token errado** — a plataforma não lê
    `%LOCALAPPDATA%\Myra\local_token` (ou lê de outro utilizador/perfil,
    ou tem um token antigo hardcoded de antes de o arquivo ser

@@ -66,7 +66,7 @@ def sem_rede_http():
     """Bloqueador local: delega em ``helpers.sem_rede()``.
 
     ``helpers.sem_rede()`` bloqueia a Internet e as portas dos servicos reais
-    (Ollama 11434, backend 8000, visao 8081, Open WebUI 8080/8082/3000, email)
+    (Ollama 11434, backend 8000, visao 8081, interface local, email)
     e permite loopback em portas efemeras — necessario porque o asyncio do
     Windows cria o self-pipe do ProactorEventLoop com ``socket.socketpair()``
     (connect AF_INET a 127.0.0.1:<porta alta>). A implementacao anterior testava

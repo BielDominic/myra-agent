@@ -30,6 +30,7 @@
   let faixaAtual = null;
   let fila = [], filaIndice = -1; // resultados p/ anterior/próxima local
   const rotuloFaixa = box.querySelector('.music-track-label');
+  const capaCompacta = box.querySelector('.music-cover');
   const pintarFaixa = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
     document.body.dataset.musicTrack = tem ? 'on' : 'off';
@@ -38,6 +39,11 @@
          (faixaAtual.artista ? ' — ' + faixaAtual.artista : '') +
          ' · ' + (ROTULO[tocandoFonte] || tocandoFonte || ''))
       : '';
+    if (capaCompacta) {
+      const capa = faixaAtual && faixaAtual.capa_url;
+      if (capa && /^https?:\/\//.test(capa)) { capaCompacta.src = capa; capaCompacta.hidden = false; }
+      else { capaCompacta.removeAttribute('src'); capaCompacta.hidden = true; }
+    }
     const btn = box.querySelector('.music-compact-bar [data-music="pause"]');
     if (btn) btn.innerHTML = document.body.dataset.musicPlaying === 'on'
       ? '&#10073;&#10073;' : '&#9654;';

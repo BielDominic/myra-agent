@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Identidade canônica da Myra + registro real de capacidades.
 
-Fonte única usada por chat (Open WebUI/widget), planner, Remira (voz),
+Fonte única usada por chat (interface própria/widget), planner, Remira (voz),
 Telegram, overlay/WebUI, primeira execução e documento de boas-vindas.
 Sem rede e sem imports pesados: determinístico e testável em qualquer
 ambiente. Nada aqui promete capacidade que o código não tem; funções que

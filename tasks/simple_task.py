@@ -68,7 +68,7 @@ def _is_computer_activity_tool(name: str) -> bool:
 # Ferramentas legadas que deixam de ser expostas ao planner quando
 # a ferramenta equivalente do Browser Bridge estiver registrada.
 # Isso altera somente o registro usado pelo planner; as rotas HTTP do agent.py
-# permanecem intactas para clientes legados, incluindo o Open WebUI.
+# permanecem intactas para clientes legados, incluindo clientes locais.
 _FERRAMENTAS_LEGADAS_COM_BRIDGE = {
     "open_url": {"browser_new_tab", "browser_navigate_active_tab"},
     "read_page": {"browser_read_page", "browser_read_active_tab"},

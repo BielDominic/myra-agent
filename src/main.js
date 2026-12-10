@@ -32,7 +32,7 @@ window.addEventListener("myra-music-playing", () => setWindowSize(lastState || "
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [320, 144], compact: [84, 44], "compact-playing": [308, 44],
+    idle: [320, 144], compact: [84, 44], "compact-playing": [392, 52],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.

@@ -54,7 +54,7 @@ async function getTargetTab(urlContains = "") {
     })
     .sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0));
   if (candidates.length) return candidates[0];
-  throw new Error("Aba ativa eh o Open WebUI e nao ha outra pagina HTTP/HTTPS.");
+  throw new Error("Aba ativa eh a interface MYRA e nao ha outra pagina HTTP/HTTPS.");
 }
 
 async function getSettings() {
@@ -135,7 +135,7 @@ async function executeBridgeCommand(command) {
           if (url.protocol !== "http:" && url.protocol !== "https:") return false;
           const host = url.hostname.toLowerCase();
           if (host === "::1" || host === "[::1]") return false;
-          if (["localhost", "127.0.0.1"].includes(host) && ["8080", "3000"].includes(url.port)) return false;
+          if (["localhost", "127.0.0.1"].includes(host) && ["8000"].includes(url.port)) return false;
           return true;
         } catch {
           return false;

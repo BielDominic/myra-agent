@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.26.22 — Backend venv, logo real, miniplayer sem corte, mascote dança
+
+- Backend descobre `venv` e `.venv` (Windows/Mac/Linux); sem nenhum,
+  o atualizador cria o ambiente sozinho (auto-reparo). O widget abre
+  mesmo com o backend ainda recuperando (thread separada).
+- Guia de desenvolvedor (dashboard/Client ID/App ID/segredo) removido
+  por completo da interface comum: só Conectar → login da própria
+  conta → autorizar → usar. Client ID do projeto fica em
+  `config/oauth_apps.json`/ambiente do proprietário.
+- Logo real do Gabriel (M de fita dobrada prateado, quadrado preto
+  arredondado) na interface e regenerada por código nos ícones do
+  executável/instalador/atalhos/barra de tarefas — sem M genérico.
+- Miniplayer minimizado premium sem cortes: janela nativa sincronizada
+  392×52 lógicos (escala DPI do Tauri; antes o nativo pedia 152px e
+  cortava à direita), capa, faixa truncada, anterior/play/próxima,
+  volume, engrenagem e mascote dentro da pílula.
+- Expandido: mascote+MYRA à esquerda; telefone, minimizar e
+  engrenagem alinhados à direita, sem vazio sobrando.
+- Mascote dança/balança no ritmo com música tocando e Myra ociosa;
+  pausar para; trabalhando, a expressão de trabalho tem prioridade;
+  respeita reduzir movimento.
+
+## 0.26.21 — Sem OpenWebUI; ícone oficial persistente
+
+- OpenWebUI desvinculado por completo: sem Docker/container na
+  inicialização, sem `OPENWEBUI_API_KEY`, sem CORS/portas dele, sem
+  `clients/webui-custom/` nem wrappers `tools/` (removidos do repo;
+  histórico antigo permanece no Git como registro).
+- Funções migradas para a interface própria: conversas sincronizam
+  para `myra_conversations.json` local e as ferramentas de listar/
+  apagar/renomear conversas operam nela; memória de chat migrada
+  por cópia para `myra_chat_memory.json`, sem apagar o arquivo
+  antigo nem dados do usuário. Volume/container antigo, se existir,
+  não é tocado.
+- Ícone não volta a ser Python/genérico ao atualizar: ícones
+  oficiais gerados sempre antes de decidir recompilar, rebuild se
+  ícones mudarem, atalhos reparados + cache refrescado no update, e
+  backend sobe como `MyraBackend.exe` (identidade MYRA, sem janela
+  nem ícone Python na barra de tarefas).
+
 ## 0.26.20 — Login Spotify/Deezer sem app de desenvolvedor para o usuário
 
 - Usuário comum só clica em Conectar, entra com a própria conta,

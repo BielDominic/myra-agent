@@ -212,7 +212,7 @@ fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
         "pill" => (252.0, 44.0),
         "running" | "done" | "error" => (340.0, 340.0),
         "compact" => (84.0, 44.0),
-        "compact-playing" => (152.0, 44.0),
+        "compact-playing" => (392.0, 52.0),
         _ => return Err(format!("unknown widget size: {size}")),
     };
     window
@@ -269,9 +269,26 @@ fn ensure_backend() -> Result<bool, String> {
         *slot = None;
     }
     let root = project_root();
-    let venv_py = if cfg!(windows) { root.join(".venv/Scripts/pythonw.exe") } else { root.join(".venv/bin/python") };
-    let venv_py2 = if cfg!(windows) { root.join(".venv/Scripts/python.exe") } else { venv_py.clone() };
-    let exe = if venv_py.exists() { venv_py } else if venv_py2.exists() { venv_py2 }
+    // Descoberta do ambiente: "venv" E ".venv" (Windows usa venv;
+    // procurar so .venv deixava o backend morto e o widget ausente).
+    let candidatos: Vec<std::path::PathBuf> = if cfg!(windows) {
+        vec![root.join("venv/Scripts/pythonw.exe"), root.join(".venv/Scripts/pythonw.exe"),
+             root.join("venv/Scripts/python.exe"), root.join(".venv/Scripts/python.exe")]
+    } else {
+        vec![root.join("venv/bin/python"), root.join(".venv/bin/python"),
+             root.join("venv/bin/python3"), root.join(".venv/bin/python3")]
+    };
+    let venv_py = candidatos.iter().find(|c| c.exists()).cloned()
+        .unwrap_or_else(|| candidatos[0].clone());
+    let venv_py2 = venv_py.clone();
+    // Identidade MYRA do backend: nunca processo/icone "Python" na
+    // barra de tarefas. No Windows usa copia do pythonw do venv como
+    // MyraBackend.exe (criada/refrescada aqui e no updater).
+    let exe = if cfg!(windows) && venv_py.exists() {
+        let myra_backend = venv_py.with_file_name("MyraBackend.exe");
+        let _ = std::fs::copy(&venv_py, &myra_backend);
+        if myra_backend.exists() { myra_backend } else { venv_py }
+    } else if venv_py.exists() { venv_py } else if venv_py2.exists() { venv_py2 }
         else { std::path::PathBuf::from(if cfg!(windows) { "pythonw" } else { "python3" }) };
     let mut cmd = std::process::Command::new(exe);
     cmd.args(["-m", "uvicorn", "agent:app", "--host", "127.0.0.1", "--port", "8000"])
@@ -462,6 +479,8 @@ pub fn run() {
             WIDGET_USER_HIDDEN.store(false, Ordering::SeqCst);
             apply_widget_visibility(app.handle());
             // Backend automático em segundo plano, sem terminal e sem duplicar.
+            // widget abre mesmo com backend recuperando: ensure_backend roda em
+            // thread separada e nunca bloqueia mostrar desktop/widget.
             std::thread::spawn(|| { let _ = ensure_backend(); });
             // Instância única: segunda abertura só traz esta janela à frente.
             let handle = app.handle().clone();
