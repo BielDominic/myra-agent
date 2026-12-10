@@ -21,7 +21,7 @@
       importB: "Importar", enable: "Ativar", disable: "Desativar", test: "Testar (seco)", remove: "Remover",
       presets: "Presets / agentes", run: "Executar", input: "entrada (tema, objetivo, código…)",
       engines: "Motores e spec modular", refresh: "Atualizar", loading: "A carregar…",
-      confirmFix: "Aplicar as correções disponíveis agora?",
+      overview:"Visão geral", learning:"Aprendizado", agents:"Agentes / presets", details:"Detalhes e opções avançadas", open:"Abrir", ovDoctor:"Saúde da instalação e correções guiadas.", ovLearn:"Traces consentidos e otimização avaliada com rollback.", ovBench:"Compare modelos locais por qualidade e latência.", ovSkills:"Importe skills abertas com permissões explícitas.", ovAgents:"Pesquisa, resumo, monitor e CodeAct prontos.", ovEngines:"Motores locais e arquitetura modular.", confirmFix: "Aplicar as correções disponíveis agora?",
       confirmEnable: "Conceder as permissões pedidas e ativar esta skill?",
       confirmPreset: "Este preset precisa da sua aprovação. Continuar?",
       error: "Erro: ", noModel: "Nenhum modelo local a responder."
@@ -42,7 +42,7 @@
       importB: "Import", enable: "Enable", disable: "Disable", test: "Test (dry run)", remove: "Remove",
       presets: "Presets / agents", run: "Run", input: "input (topic, objective, code…)",
       engines: "Engines and modular spec", refresh: "Refresh", loading: "Loading…",
-      confirmFix: "Apply the available fixes now?",
+      overview:"Overview", learning:"Learning", agents:"Agents / presets", details:"Details and advanced options", open:"Open", ovDoctor:"Install health and guided fixes.", ovLearn:"Consented traces and evaluated optimization with rollback.", ovBench:"Compare local models by quality and latency.", ovSkills:"Import open skills with explicit permissions.", ovAgents:"Research, digest, monitor and CodeAct ready to run.", ovEngines:"Local engines and modular architecture.", confirmFix: "Apply the available fixes now?",
       confirmEnable: "Grant the requested permissions and enable this skill?",
       confirmPreset: "This preset needs your approval. Continue?",
       error: "Error: ", noModel: "No local model responding."
@@ -73,45 +73,77 @@
     return Promise.resolve(false);
   }
 
+  var activeTab = "overview";
   function render() {
     var root = document.getElementById("view-lab");
     if (!root) return;
     var s = t();
+    var tabs = [["overview", s.overview], ["learning", s.learning],
+      ["bench", s.bench], ["skills", s.skills], ["presets", s.agents],
+      ["doctor", "Doctor"], ["engines", s.engines]];
+    function panel(id, inner) {
+      return '<div class="lab-panel" data-lab-panel="' + id + '"' +
+        (activeTab === id ? "" : " hidden") + ">" + inner + "</div>";
+    }
+    function ovCard(tab, title, text) {
+      return '<button type="button" class="lab-ov-card" data-lab-tab="' + tab +
+        '"><strong>' + esc(title) + "</strong><span>" + esc(text) +
+        '</span><em>' + esc(s.open) + " →</em></button>";
+    }
     root.innerHTML =
-      '<div class="lab-wrap"><header class="lab-head"><h1>' + s.title +
-      "</h1><p>" + s.sub + '</p></header><div class="lab-grid">' +
-      card("doctor", s.doctor, s.doctorP,
-        '<div class="lab-row"><button class="primary" data-lab="diagnose">' + s.diagnose +
-        '</button><button data-lab="one-click">' + s.oneClick + '</button></div><div class="lab-out" id="lab-doctor-out"></div>') +
-      card("traces", s.traces, s.tracesP,
-        '<div class="lab-row"><button class="primary" data-lab="consent">' + s.consentOn +
-        '</button><button data-lab="export">' + s.exportT +
-        '</button><button data-lab="delete-all">' + s.deleteAll +
-        '</button></div><div class="lab-out" id="lab-traces-out"></div>') +
-      card("optimize", s.optimize, s.optimizeP,
-        '<select id="lab-opt-kind"><option>prompt</option><option>tool</option>' +
-        '<option>skill</option><option>model</option></select>' +
-        '<input id="lab-opt-name" placeholder="' + s.name + '">' +
-        '<textarea id="lab-opt-content" placeholder="' + s.content + '"></textarea>' +
-        '<textarea id="lab-opt-cases" aria-label="' + s.cases + '">[{"input":"diz olá","expected_contains":["olá"]}]</textarea>' +
-        '<div class="lab-row"><button data-lab="candidate">' + s.create +
-        '</button><button class="primary" data-lab="optimize">' + s.runOpt +
-        '</button><button data-lab="rollback">' + s.rollback +
-        '</button></div><div class="lab-out" id="lab-opt-out"></div>') +
-      card("bench", s.bench, s.benchP,
+      '<div class="lab-wrap"><header class="lab-head"><p class="lab-eyebrow">MYRA · 0.26.39</p><h1>' + s.title +
+      "</h1><p>" + s.sub + '</p></header>' +
+      '<nav class="lab-tabs" role="tablist" aria-label="' + esc(s.title) + '">' +
+      tabs.map(function (x) {
+        return '<button type="button" role="tab" data-lab-tab="' + x[0] +
+          '" aria-selected="' + (activeTab === x[0]) + '" class="' +
+          (activeTab === x[0] ? "active" : "") + '">' + esc(x[1]) + "</button>";
+      }).join("") + "</nav>" +
+      panel("overview", '<div class="lab-overview">' +
+        ovCard("doctor", s.doctor, s.ovDoctor) +
+        ovCard("learning", s.learning, s.ovLearn) +
+        ovCard("bench", s.bench, s.ovBench) +
+        ovCard("skills", s.skills, s.ovSkills) +
+        ovCard("presets", s.agents, s.ovAgents) +
+        ovCard("engines", s.engines, s.ovEngines) + "</div>") +
+      panel("learning", '<div class="lab-stack">' +
+        card("traces", s.traces, s.tracesP,
+          '<div class="lab-row"><button class="primary" data-lab="consent">' + s.consentOn +
+          '</button><button data-lab="export">' + s.exportT +
+          '</button><button data-lab="delete-all">' + s.deleteAll +
+          '</button></div><div class="lab-out" id="lab-traces-out"></div>') +
+        card("optimize", s.optimize, s.optimizeP,
+          '<details class="lab-details"><summary>' + esc(s.details) + "</summary>" +
+          '<div class="lab-form"><select id="lab-opt-kind" aria-label="kind"><option>prompt</option><option>tool</option>' +
+          '<option>skill</option><option>model</option></select>' +
+          '<input id="lab-opt-name" placeholder="' + s.name + '">' +
+          '<textarea id="lab-opt-content" placeholder="' + s.content + '"></textarea>' +
+          '<textarea id="lab-opt-cases" aria-label="' + s.cases + '">[{"input":"diz olá","expected_contains":["olá"]}]</textarea></div></details>' +
+          '<div class="lab-row"><button data-lab="candidate">' + s.create +
+          '</button><button class="primary" data-lab="optimize">' + s.runOpt +
+          '</button><button data-lab="rollback">' + s.rollback +
+          '</button></div><div class="lab-out" id="lab-opt-out"></div>') + "</div>") +
+      panel("bench", card("bench", s.bench, s.benchP,
         '<div class="lab-row"><button class="primary" data-lab="benchmark">' + s.runBench +
-        '</button></div><div class="lab-out" id="lab-bench-out"></div>') +
-      card("skills", s.skills, s.skillsP,
+        '</button></div><div class="lab-out" id="lab-bench-out"></div>')) +
+      panel("skills", card("skills", s.skills, s.skillsP,
         '<div id="lab-skills-list"></div>' +
+        '<details class="lab-details"><summary>' + esc(s.importGh) + "</summary>" +
         '<input id="lab-skill-github" placeholder="' + s.github + '">' +
         '<div class="lab-row"><button data-lab="import-github">' + s.importGh +
-        '</button></div><div class="lab-out" id="lab-skills-out"></div>') +
-      card("presets", s.presets, "",
-        '<div id="lab-presets-list"></div><div class="lab-out" id="lab-presets-out"></div>') +
-      card("engines", s.engines, "",
+        '</button></div></details><div class="lab-out" id="lab-skills-out"></div>')) +
+      panel("presets", card("presets", s.agents, "",
+        '<div id="lab-presets-list"></div><div class="lab-out" id="lab-presets-out"></div>')) +
+      panel("doctor", card("doctor", s.doctor, s.doctorP,
+        '<div class="lab-row"><button class="primary" data-lab="diagnose">' + s.diagnose +
+        '</button><button data-lab="one-click">' + s.oneClick + '</button></div><div class="lab-out" id="lab-doctor-out"></div>')) +
+      panel("engines", card("engines", s.engines, "",
         '<div class="lab-row"><button data-lab="refresh-engines">' + s.refresh +
-        '</button></div><div class="lab-out" id="lab-engines-out"></div>') +
-      "</div></div>";
+        '</button></div><div class="lab-out" id="lab-engines-out"></div>')) +
+      "</div>";
+    root.querySelectorAll("[data-lab-tab]").forEach(function (b) {
+      b.addEventListener("click", function () { activeTab = b.dataset.labTab; render(); });
+    });
     root.querySelectorAll("[data-lab]").forEach(function (b) {
       b.addEventListener("click", function () { action(b.dataset.lab, b); });
     });

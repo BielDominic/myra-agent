@@ -301,10 +301,7 @@
     }
     expandir(true);
     const fonte = 'youtube'; // só YouTube por hora
-    state.textContent = 'Buscando “' + q + '”' +
-      (fonte === 'auto'
-        ? ' no ' + ROTULO[predominante] + ' (fonte predominante)…'
-        : ' no ' + ROTULO[fonte] + '…');
+    state.textContent = 'Buscando “' + q + '” no YouTube…';
     const r = await api('/music/search?limit=10&fonte=' + fonte +
       '&q=' + encodeURIComponent(q));
     mostrarResultados(r);
@@ -552,6 +549,7 @@
       }
       if (st.seq === estadoSeq) return;
       estadoSeq = st.seq;
+      if (st.fonte && st.fonte !== 'youtube') return; // só YouTube por hora
       if (!st.fonte && !st.titulo) {
         if (faixaAtual) { faixaAtual = null; donoAtual = '';
           setPlaying(false); pintarFaixa(); }

@@ -328,3 +328,17 @@ def test_lab_escopos_auth():
     assert local_auth.required_scope("POST", "/lab/presets/run") == "execute"
     assert local_auth.required_scope("POST", "/lab/doctor/fix") == "execute"
     assert local_auth.required_scope("POST", "/lab/traces/consent") == "write"
+
+
+def test_widget_sem_spotify_deezer_visivel():
+    for path in ("src/index.html", "src/desktop.html"):
+        html = read(path).lower()
+        assert "spotify" not in html and "deezer" not in html
+        assert "predominante" not in html and "music-tab" not in html
+    music_js = read("src/music.js")
+    assert "fonte predominante)…" not in music_js
+    assert "st.fonte !== 'youtube'" in music_js
+    lab_js = read("src/lab.js")
+    for tab in ("overview", "learning", "bench", "skills", "presets",
+                "doctor", "engines"):
+        assert f'data-lab-panel' in lab_js and f'"{tab}"' in lab_js

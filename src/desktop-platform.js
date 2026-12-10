@@ -241,9 +241,7 @@
       const items = d.resultados || d.result?.resultados || d.results || [];
       if (!items.length) {
         host.innerHTML = '<p class="muted-note">' +
-          esc(d.aviso || d.result?.aviso || "Nenhum resultado. " +
-            "Se a fonte predominante estiver desconectada, conecte-a " +
-            "ou troque a fonte acima.") + "</p>";
+esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         return;
       }
       host.replaceChildren();
