@@ -1317,7 +1317,7 @@ async function copyError() {
         if (btn) {
             const old = btn.textContent;
             btn.textContent = "Copiado";
-            setTimeout(() => { btn.textContent = old; }, 1200);
+            setTimeout(() => { btn.textContent = old; }, 700);
         }
     } catch (err) {
         console.warn("[COPY ERROR]", err);
@@ -1701,7 +1701,14 @@ async function remiraTurn(text) {
     // reconhecimento podem disparar o mesmo texto; só um turno por fala.
     const now = Date.now();
     if (remira._lastTurnText === text && now - (remira._lastTurnAt || 0) < 3000) return;
-    if (remira.state === "thinking") return;
+    if (remira.state === "thinking" || remira.speaking) {
+        // Fila, nunca descartar: prompt novo (incl. barge-in) espera o
+        // turno atual e entra logo a seguir.
+        remira._queue = remira._queue || [];
+        if (!remira._queue.includes(text)) remira._queue.push(text);
+        remiraSetState(remira.state, "Na fila: " + text);
+        return;
+    }
     remira._lastTurnText = text; remira._lastTurnAt = now;
     // Comando local do timer por voz (criar/pausar/reiniciar/cancelar).
     if (window.myraMusicCommand?.(text)) {
@@ -1765,6 +1772,8 @@ async function remiraTurn(text) {
     } catch (err) {
         remiraSetState("error", String(err.message || err));
     }
+    const queued = (remira._queue || []).shift();
+    if (queued && remira.active) { void remiraTurn(queued); return; }
     if (remira.active && !remira._bargeCapturing) remiraListen();
 }
 function remiraListen() {
@@ -1798,7 +1807,7 @@ function remiraListen() {
         clearTimeout(remira._idleTimer);
         if (interim) {
             // Transcrição parcial em tempo real + detecção de silêncio:
-            // 1,2s sem fala nova envia automaticamente, sem apertar botão.
+            // 0,7s sem fala nova envia automaticamente, sem apertar botão.
             remiraSetState("listening", interim);
             clearTimeout(remira._silenceTimer);
             const snapshot = interim.trim();
@@ -1807,7 +1816,7 @@ function remiraListen() {
                     try { recognition.stop(); } catch (_) {}
                     void remiraTurn(snapshot);
                 }
-            }, 1200);
+            }, 700);
         }
         if (finalText.trim()) { clearTimeout(remira._silenceTimer); recognition.stop(); void remiraTurn(finalText.trim()); }
     };

@@ -4951,6 +4951,16 @@ async def remira_stream(payload: dict):
     if not text:
         return JSONResponse({"status": "erro", "result": "transcrição vazia"}, status_code=422)
     history = payload.get("history") if isinstance(payload.get("history"), list) else []
+    if _myra_explicit_action(text) or _myra_control_intent(text):
+        # Ack imediato: ela confirma que ouviu ANTES de executar, em vez
+        # de silêncio até a ação terminar.
+        async def _gen_ack():
+            yield "data: " + json.dumps({"token": "Já vou. "}, ensure_ascii=False) + "\n\n"
+            reply = await _remira_tool_reply(text, history)
+            if reply:
+                yield "data: " + json.dumps({"token": reply}, ensure_ascii=False) + "\n\n"
+            yield "data: [DONE]\n\n"
+        return StreamingResponse(_gen_ack(), media_type="text/event-stream")
     tool_reply = await _remira_tool_reply(text, history)
     if tool_reply:
         from fastapi.responses import StreamingResponse as _SR
