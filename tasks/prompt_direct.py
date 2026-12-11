@@ -55,28 +55,65 @@ def _volume(low):
     return None
 
 
+_NUMEROS = {"um": 1, "uma": 1, "dois": 2, "duas": 2, "tres": 3,
+            "quatro": 4, "cinco": 5, "seis": 6, "sete": 7, "oito": 8,
+            "nove": 9, "dez": 10, "quinze": 15, "vinte": 20,
+            "trinta": 30, "quarenta": 40, "cinquenta": 50,
+            "sessenta": 60, "one": 1, "two": 2, "three": 3, "four": 4,
+            "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9,
+            "ten": 10, "fifteen": 15, "twenty": 20, "thirty": 30}
+
+
 def _timer(t, low):
-    if not re.search(r"\b(timer|cronometro|temporizador|contagem regressiva)\b", low):
+    """Timer/cronometro deterministico: nunca planner/modelo, qualquer
+    caixa/variacao (CRIE UM TIMER DE 10 MINUTOS, dez minutos, 10min,
+    set a timer for 5 minutes, pausa/reinicia/cancela)."""
+    if not re.search(r"\b(timer|cronometro|temporizador|"
+                     r"contagem regressiva|stopwatch|countdown)\b", low):
         return None
     from tasks import music
-    if re.search(r"\b(cancela|cancelar|encerra|desliga|apaga)\b", low):
-        music.enviar_comando_reproducao({"acao": "timer", "destino": "widget",
-                                         "termo": "cancelar"})
-        return {}, "Timer cancelado no widget."
+
+    def comando(termo, texto):
+        music.enviar_comando_reproducao(
+            {"acao": "timer", "destino": "widget", "termo": termo,
+             "origem": "chat"})
+        return {"timer": termo}, texto
+
+    if re.search(r"\b(cancela|cancelar|encerra|encerrar|desliga|"
+                 r"apaga|cancel|stop the timer)\b", low):
+        return comando("cancelar", "Timer cancelado no widget.")
+    if re.search(r"\b(reinicia|reiniciar|recomeca|reset|zera|restart)\b", low):
+        return comando("reiniciar", "Timer reiniciado no widget.")
+    if re.search(r"\b(pausa|pausar|pause)\b", low):
+        return comando("pausar", "Timer pausado no widget.")
+    if re.search(r"\b(continua|continuar|retoma|resume)\b", low):
+        return comando("continuar", "Timer continuando no widget.")
     seg = 0.0
-    for padrao, mult in ((r"(\d+(?:[.,]\d+)?)\s*(?:h|hora|horas)\b", 3600),
-                         (r"(\d+(?:[.,]\d+)?)\s*(?:min|minuto|minutos)\b", 60),
-                         (r"(\d+(?:[.,]\d+)?)\s*(?:seg|segundo|segundos)\b", 1)):
+    if re.search(r"\bmeia hora\b|\bhalf an hour\b", low):
+        seg += 1800
+    num = r"(\d+(?:[.,]\d+)?|" + "|".join(_NUMEROS) + r")"
+    for padrao, mult in (
+            (num + r"\s*(?:h|hora|horas|hour|hours)\b", 3600),
+            (num + r"\s*(?:min|minuto|minutos|minute|minutes)\b", 60),
+            (num + r"\s*(?:seg|segundo|segundos|second|seconds)\b", 1)):
         m = re.search(padrao, low)
         if m:
-            seg += float(m.group(1).replace(",", ".")) * mult
-    music.enviar_comando_reproducao({"acao": "timer", "destino": "widget",
-                                     "termo": str(int(seg)), "origem": "chat"})
+            v = m.group(1)
+            seg += (_NUMEROS.get(v) or float(v.replace(",", "."))) * mult
+    m = re.search(r"\b(\d{1,2}):(\d{2})(?::(\d{2}))?\b", low)
+    if not seg and m:
+        seg = (int(m.group(1)) * 3600 + int(m.group(2)) * 60
+               + int(m.group(3) or 0)) if m.group(3) else \
+            int(m.group(1)) * 60 + int(m.group(2))
     if seg:
         rotulo = (f"{int(seg // 60)} min" if seg >= 60 and seg % 60 == 0
-                  else f"{int(seg)} segundos" if seg < 60 else f"{int(seg // 60)} min {int(seg % 60)}s")
-        return {"segundos": seg}, f"Timer de {rotulo} iniciado no widget — ele substitui o relógio e avisa no fim."
-    return {"segundos": 0}, "Cronômetro iniciado no widget, contando o tempo decorrido."
+                  else f"{int(seg)} segundos" if seg < 60
+                  else f"{int(seg // 60)} min {int(seg % 60)}s")
+        return comando(str(int(seg)),
+                       f"Timer de {rotulo} iniciado no widget — ele "
+                       "substitui o relógio e avisa no fim.")
+    return comando("0", "Cronômetro iniciado no widget, contando o "
+                        "tempo decorrido.")
 
 
 def _resumo(low):

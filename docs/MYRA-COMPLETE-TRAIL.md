@@ -636,8 +636,14 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   tests/test_reply_suggestions_02641.py e
   tests/test_bloco_02641_audit.py; validação Windows pendente.
 
-- 0.26.42 (bloco local, NÃO publicado, aguardando aprovação de
-  Gabriel): índice transparente por modelo local baixado
+- 0.26.43: compacto com música em vidro desfocado (ideia 3 aprovada
+  por Gabriel, engrenagem discreta), sem hover no compacto, resultados
+  YouTube crescem no expandido, largura dinâmica sem corte/sobreposição,
+  composer no fluxo, timer determinístico e voz sem descartar prompt
+  (fila, ack, abrir/focar site em paralelo, PR #50 integrado).
+  Testes em tests/test_hover_resultados_compacto.py e
+  tests/test_voz_google_fila.py; validação Windows pendente.
+- 0.26.42: índice transparente por modelo local baixado
   (tasks/model_index.py — nota/habilidades/forças/fraquezas de
   metadados reais + benchmark local guardado, "sem dados" quando não
   há dados), recomendação por tarefa e fallback automático com aviso

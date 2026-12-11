@@ -105,10 +105,15 @@ function myraDefinition(theme, settings = readMascotSettings()) {
   // escuro = mascote branco, olhos pretos. Personalizado preserva
   // exatamente as cores escolhidas, sem ajuste de contraste.
   const personalizada = settings.colorMode === "personalizada";
-  const blobColor = personalizada ? settings.color
-    : (light ? "#111111" : "#f5f5f4");
-  const eyeColor = personalizada ? (settings.eyeColor || "#0a0a0a")
-    : (light ? "#ffffff" : "#0a0a0a");
+  // Olhos NUNCA somem: contraste garantido contra o corpo e do corpo
+  // contra a ilha (foto: circulo branco sem olhos — cor personalizada
+  // dos olhos igual a do corpo; ensureContrast existia mas nao era
+  // aplicado aqui). Matiz escolhido preserva-se o quanto der.
+  const blobColor = ensureContrast(personalizada ? settings.color
+    : (light ? "#111111" : "#f5f5f4"), light ? "#fafafa" : "#070708", 1.6);
+  const eyeColor = ensureContrast(personalizada
+    ? (settings.eyeColor || "#0a0a0a")
+    : (light ? "#ffffff" : "#0a0a0a"), blobColor, 3);
   // Preserva a proporcao de cada forma (antes width/height 360/360
   // apagavam a diferenca entre formas e o mascote "sumia"/virava
   // circulo generico): escala o preset p/ caber em 340 no palco.
@@ -214,7 +219,12 @@ class MyraOrb extends HTMLElement {
     // Só anima o Orb visível (há um por view); os outros pausam.
     this._visibility = new IntersectionObserver((entries) => {
       for (const entry of entries) {
-        if (entry.isIntersecting) this._mascot.resume();
+        // Compacto/musica: mascote sempre vivo (danca + olhos). Pausar
+        // por interseccao congelava o piscar de olhos fechados e o
+        // mascote virava circulo sem olhos na foto.
+        const vivo = document.body?.dataset.compact === "on"
+          || document.body?.dataset.musicPlaying === "on";
+        if (entry.isIntersecting || vivo) this._mascot.resume();
         else this._mascot.pause();
       }
     });

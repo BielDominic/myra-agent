@@ -198,11 +198,33 @@ fn set_ignore_cursor_events(
 // IPC: widget sizing
 // ============================================================
 
+/// Depois de crescer (resultados YouTube, balao do hover), garante a
+/// janela inteira dentro da area util do monitor: perto da borda
+/// inferior/direita ela sobe/volta em vez de sair da tela e cortar
+/// a lista. Unidades fisicas (DPI real do monitor).
+fn clamp_to_monitor(window: &tauri::Window) {
+    let (Ok(Some(monitor)), Ok(pos), Ok(size)) = (
+        window.current_monitor(),
+        window.outer_position(),
+        window.outer_size(),
+    ) else { return };
+    let area = monitor.work_area();
+    let max_x = area.position.x + area.size.width as i32 - size.width as i32;
+    let max_y = area.position.y + area.size.height as i32 - size.height as i32;
+    let x = pos.x.clamp(area.position.x, max_x.max(area.position.x));
+    let y = pos.y.clamp(area.position.y, max_y.max(area.position.y));
+    if x != pos.x || y != pos.y {
+        let _ = window.set_position(tauri::PhysicalPosition::new(x, y));
+    }
+}
+
 #[tauri::command]
 fn resize_window(window: tauri::Window, width: u32, height: u32) -> Result<(), String> {
     window
         .set_size(tauri::LogicalSize::new(width, height))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    clamp_to_monitor(&window);
+    Ok(())
 }
 
 #[tauri::command]
@@ -214,13 +236,17 @@ fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
         "compact" => (264.0, 64.0),
         "compact-timer" => (296.0, 64.0),
         "compact-no-clock" => (196.0, 64.0),
-        "compact-hover" => (264.0, 64.0),
-        "compact-playing" => (540.0, 64.0),
+        "compact-hover" => (264.0, 106.0),
+        "compact-timer-hover" => (296.0, 106.0),
+        "compact-playing" => (356.0, 58.0),
+        "compact-playing-more" => (356.0, 98.0),
         _ => return Err(format!("unknown widget size: {size}")),
     };
     window
         .set_size(tauri::LogicalSize::new(width, height))
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    clamp_to_monitor(&window);
+    Ok(())
 }
 
 #[tauri::command]

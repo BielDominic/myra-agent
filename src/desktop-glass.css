@@ -280,3 +280,22 @@ body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .puzzle-fill{fi
 #top-wake-toggle.is-calling,#composer-call.is-calling{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important}
 #top-wake-toggle.is-calling svg,#composer-call.is-calling svg{transform:rotate(135deg)}
 #voice-wake-toggle.recording{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important}
+
+/* Conversa acima do prompt (foto plataforma): composer NO FLUXO,
+   nunca absoluto sobre mensagens/painel. Antes: absolute bottom +
+   padding fixo 220px escondia mensagem/chip "Codigo a..." atras da
+   barra quando ela crescia. Agora chat rola no espaco que sobra,
+   painel de codigo fica entre conversa e prompt, nada escondido. */
+#view-chat.view-chat.active{display:flex!important;flex-direction:column!important;min-height:0!important;overflow:hidden!important}
+#view-chat.view-chat.active>.chat-scroll{flex:1 1 0%!important;min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;padding-bottom:24px!important;position:relative!important;z-index:1}
+#view-chat.view-chat.active:has(#welcome:not([hidden]))>.chat-scroll{flex:0 1 auto!important;overflow:visible!important}
+#view-chat.view-chat.active>#code-live-panel{flex:0 1 auto!important;min-height:0;max-height:38dvh;overflow-y:auto;position:relative;z-index:1;margin:0 auto 10px}
+#view-chat.view-chat.active>#code-live-panel[hidden]{display:none!important}
+#view-chat.view-chat.active>.composer-wrap{position:relative!important;left:auto!important;right:auto!important;top:auto!important;bottom:auto!important;transform:none!important;flex:0 0 auto!important;align-self:center!important;margin:0 auto!important;padding:0 0 14px!important;z-index:2}
+/* "Trabalhando..." linha propria dentro da barra, alinhado a
+   esquerda, sem deslocar chips/acoes nem ficar atras de nada. */
+.metal-prompt-footer{flex-wrap:wrap!important;row-gap:4px}
+.composer-task-progress{flex:1 1 100%!important;order:-1;max-width:100%!important;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.composer-task-progress[hidden]{display:none!important}
+/* Primeira mensagem nao nasce atras das acoes do topo (absolute). */
+#view-chat.view-chat.active:not(:has(#welcome:not([hidden])))>.chat-scroll{padding-top:56px!important}

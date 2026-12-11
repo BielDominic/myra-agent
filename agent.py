@@ -3586,11 +3586,9 @@ def task_simple(data: TaskSimple):
     if _hub.obter(task_id) is None:
         _hub.registrar(data.objetivo, origem=origem, task_id=task_id,
                        passo_total=data.max_passos)
-    _hub.atualizar(task_id, fase=_execution.PLANEJANDO, tipo="planejando",
-                   objetivo=data.objetivo, passo_num=0,
-                   passo_total=data.max_passos, historico=[],
-                   resultado=None, erro=None)
     try:
+        # Deterministico ANTES de anunciar "Planejando": timer/volume/
+        # agenda nao podem ficar 77s em planejando (foto do timer).
         _lem = _deterministic_prompt(data.objetivo)
         if _lem:
             _item, _conf = _lem
@@ -3599,6 +3597,10 @@ def task_simple(data: TaskSimple):
             return {"status": "ok", "objetivo": data.objetivo, "task_id": task_id,
                     "origem": origem, "plano": [], "historico": [],
                     "resultado_final": _conf, "agenda_item": _item}
+        _hub.atualizar(task_id, fase=_execution.PLANEJANDO,
+                       tipo="planejando", objetivo=data.objetivo,
+                       passo_num=0, passo_total=data.max_passos,
+                       historico=[], resultado=None, erro=None)
         resultado = executar_task(data.objetivo, max_passos=data.max_passos,
                                   task_id=task_id, origem=origem)
         historico = [{"ferramenta": h.get("ferramenta"), "ok": h.get("ok")}
