@@ -19,8 +19,8 @@ const state = {
 // ---------- Tamanhos ----------
 const SZ = {
     idle:     { w: 540, h: 210 },
-    compact:  { w: 264, h: 64 }, 'compact-no-clock': { w: 196, h: 64 }, 'compact-hover': { w: 264, h: 64 }, 'idle-history': { w: 540, h: 500 },
-    'compact-playing': { w: 540, h: 64 },
+    compact:  { w: 264, h: 64 }, 'compact-no-clock': { w: 196, h: 64 }, 'compact-hover': { w: 264, h: 106 }, 'idle-history': { w: 540, h: 500 },
+    'compact-playing': { w: 356, h: 58 }, 'compact-playing-more': { w: 356, h: 98 },
     settings: { w: 540, h: 700 },
     card:     { w: 340, h: 340 },
 };
@@ -36,7 +36,9 @@ async function applyWindowSize(mode) {
         : (document.body.dataset.runningMode === 'pill' ? 'pill' : 'running');
     // Expandido: altura pelo conteudo real (main.js mede e pede o
     // resize); tamanho fixo aqui cortava a ultima fileira do player.
-    if (mode === 'idle' && !compact && window.myraSyncWidgetSize) {
+    // Compacto tambem: largura dinamica por estado (main.js mede);
+    // set_widget_size fixo cortava "Pensando" e sumia a engrenagem.
+    if (mode === 'idle' && window.myraSyncWidgetSize) {
         window.myraSyncWidgetSize(); return;
     }
     // Sem atraso: pedido atrasado com modo antigo encolhia a janela

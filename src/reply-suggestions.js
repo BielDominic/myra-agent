@@ -106,10 +106,10 @@
   }
   function render(container, text, opts) {
     const o = opts || {};
-    const items = suggestionsFor(text, o.lang);
+    const items = o.freeOnly ? [] : suggestionsFor(text, o.lang);
     container.replaceChildren();
-    container.hidden = !items.length;
-    if (!items.length) return items;
+    container.hidden = !items.length && !o.freeOnly;
+    if (!items.length && !o.freeOnly) return items;
     const lang = langOf(text, o.lang); const en = lang === "en";
     const labels = freeCommentLabels(lang);
     container.setAttribute("role", "group");

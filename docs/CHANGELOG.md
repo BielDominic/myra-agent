@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.26.43 — compacto música vidro desfocado e correções do widget
+
+- Novo compacto com música em vidro desfocado: a capa da faixa vira o
+  fundo colorido da pílula, mascote dançando com olhos visíveis, capa,
+  título/artista, anterior/play/próxima, progresso fino embaixo,
+  engrenagem discreta e menu por clique com buscar, clipe, esconder,
+  encerrar e volume real do computador. Menor e sem perder funções.
+- Sem música, o compacto continua simples: mascote, horário no centro,
+  estado e engrenagem. Passar o mouse por cima não abre mais nada;
+  avisos só aparecem quando algo acontece de verdade.
+- Corrigido: resultados de música no widget expandido agora aparecem
+  inteiros e clicáveis; trabalhando/pensando e cronômetro não ficam
+  mais cortados nem sobrepostos no compacto, que alarga conforme o
+  conteúdo; mensagens e o indicador de trabalho não ficam mais atrás
+  da barra de prompt na plataforma.
+- Cronômetro pedido por texto ou voz começa na hora, sem planejar:
+  pausar, retomar, reiniciar e cancelar também diretos.
+- Chamada de voz: falar enquanto a Myra fala interrompe e o novo
+  pedido entra na fila sem ser descartado; pedir para abrir o Google
+  (ou outro site) foca o navegador já aberto e abre a aba mesmo com
+  outra tarefa em andamento.
+
 ## 0.26.42 — design vidro, widget relógio/timer/música, índice de modelos
 
 - Índice por modelo local baixado na lista de modelos: nota geral

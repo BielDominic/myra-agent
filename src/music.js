@@ -35,6 +35,26 @@
   const tituloFaixa = box.querySelector('.music-track-title');
   const artistaFaixa = box.querySelector('.music-track-artist');
   const capaCompacta = box.querySelector('.music-cover');
+  const progressoCompacto = box.querySelector('.music-progress i');
+  // Progresso real da faixa: duracao conhecida + tempo efetivamente
+  // tocando (pausa congela). Sem duracao, barra some (nada inventado).
+  let progressoBaseMs = 0, progressoDesde = 0, progressoChave = '';
+  const pintarProgresso = () => {
+    const dur = Number(faixaAtual?.duracao_seg || 0) * 1000;
+    const chave = [faixaAtual?.video_id, faixaAtual?.id, faixaAtual?.uri,
+      faixaAtual?.titulo].filter(Boolean).join('|');
+    if (chave !== progressoChave) {
+      progressoChave = chave; progressoBaseMs = 0;
+      progressoDesde = document.body.dataset.musicPlaying === 'on' ? Date.now() : 0;
+    }
+    if (!progressoCompacto) return;
+    if (!dur) { progressoCompacto.style.width = '0%'; return; }
+    const decorrido = progressoBaseMs +
+      (progressoDesde ? Date.now() - progressoDesde : 0);
+    progressoCompacto.style.width =
+      Math.min(100, Math.max(0, decorrido / dur * 100)) + '%';
+  };
+  setInterval(pintarProgresso, 500);
   const selectCompacto = document.getElementById('music-compacto-modo');
   let compactoModo = localStorage.getItem('myra-music-compacto-modo');
   if (!['sempre','tocando','nunca'].includes(compactoModo)) compactoModo = 'sempre';
@@ -47,6 +67,7 @@
     const mostrar=document.getElementById('music-show-player');
     if(mostrar) mostrar.hidden=!(playerOculto&&tem);
     document.body.dataset.musicPlayerVisible = visivel ? 'on' : 'off';
+    if (!visivel) document.body.dataset.musicMore = 'off';
     document.body.dataset.musicCompactMode = compactoModo;
     if (selectCompacto) selectCompacto.value = compactoModo;
     window.dispatchEvent(new CustomEvent('myra-music-visibility',
@@ -61,7 +82,13 @@
   if (selectCompacto) selectCompacto.addEventListener('change', () =>
     definirCompactoModo(selectCompacto.value));
   if (capaCompacta) capaCompacta.addEventListener('error', () => {
+    // hq falhou: tenta mq oficial antes de esconder (nunca placeholder)
+    if (/hqdefault\.jpg/.test(capaCompacta.src || '')) {
+      capaCompacta.src = capaCompacta.src.replace('hqdefault', 'mqdefault');
+      return;
+    }
     capaCompacta.removeAttribute('src'); capaCompacta.hidden = true;
+    document.body.style.removeProperty('--music-cover');
   });
   const pintarTextoMarquee = (el, texto) => {
     if (!el || el.dataset.marqueeTexto === (texto || '')) return;
@@ -88,15 +115,29 @@
     document.body.dataset.musicTrack = tem ? 'on' : 'off';
     pintarVisibilidadeCompacto();
     pintarTextoMarquee(tituloFaixa, tem ? (faixaAtual.titulo || 'Música') : '');
-    pintarTextoMarquee(artistaFaixa, tem
-      ? [faixaAtual.artista, ROTULO[tocandoFonte] || tocandoFonte].filter(Boolean).join(' · ') : '');
+    // Ideia 3: artista curto, sem sufixo da fonte (so "Rick Astley").
+    pintarTextoMarquee(artistaFaixa, tem ? (faixaAtual.artista || '') : '');
     if (rotuloFaixa) rotuloFaixa.title = tem
       ? ((faixaAtual.titulo || 'Música') + (faixaAtual.artista ? ' — ' + faixaAtual.artista : '')) : 'Abrir player';
     if (capaCompacta) {
       let capa = faixaAtual && faixaAtual.capa_url;
-      const vid = faixaAtual && (faixaAtual.video_id || faixaAtual.id);
-      if ((!capa || !/^https?:\/\//.test(capa)) && tocandoFonte === 'youtube' && /^[\w-]{6,}$/.test(vid || ''))
+      // ID do video tambem da uri/link/embed: sem ele a capa caia num
+      // placeholder generico roxo (foto Bohemian). Com ID, a capa e
+      // SEMPRE a miniatura oficial do YouTube, nunca generica.
+      const fonteId = [faixaAtual?.video_id, faixaAtual?.id,
+        faixaAtual?.uri, faixaAtual?.link, frame?.src]
+        .filter(Boolean).join(' ');
+      const mId = fonteId.match(/(?:v=|youtu\.be\/|embed\/)([\w-]{6,})/);
+      const vid = (faixaAtual && (faixaAtual.video_id || faixaAtual.id))
+        || (mId && mId[1]);
+      if (/^[\w-]{6,}$/.test(vid || ''))
         capa = 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg';
+      capaCompacta.referrerPolicy = 'no-referrer';
+      // Ideia 3: a capa real vira fundo de vidro desfocado da pilula.
+      if (capa && /^https?:\/\//.test(capa))
+        document.body.style.setProperty('--music-cover',
+          'url("' + capa.replace(/"/g, '%22') + '")');
+      else document.body.style.removeProperty('--music-cover');
       // Capa é sempre a da faixa. Sem capa real, o espaço some —
       // nunca entra a logo M como se fosse capa.
       if (capa && /^https?:\/\//.test(capa)) {
@@ -107,6 +148,7 @@
         capaCompacta.hidden = true;
       }
     }
+    pintarProgresso();
     const btn = box.querySelector('.music-compact-bar [data-music="pause"]');
     if (btn) btn.innerHTML = document.body.dataset.musicPlaying === 'on'
       ? '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg>' : '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg>';
@@ -121,12 +163,17 @@
         artista: item?.artista || faixaAtual?.artista || '',
         capa_url: item?.capa_url || '', uri: item?.uri || '',
         video_id: item?.video_id || item?.id || '',
+        duracao_seg: item?.duracao_seg || faixaAtual?.duracao_seg || null,
         preview_url: item?.preview_url || '', origem: 'widget' }) });
   };
 
   const setPlaying = (on) => {
+    const estava = document.body.dataset.musicPlaying === 'on';
+    if (estava && !on && progressoDesde) {
+      progressoBaseMs += Date.now() - progressoDesde; progressoDesde = 0;
+    } else if (!estava && on && !progressoDesde) progressoDesde = Date.now();
     document.body.dataset.musicPlaying = on ? 'on' : 'off';
-    pintarFaixa();
+    pintarFaixa(); pintarProgresso();
     window.dispatchEvent(new CustomEvent('myra-music-playing',
       { detail: { playing: !!on } }));
   };
@@ -359,6 +406,19 @@
     let acao = botao && botao.dataset.music;
     if (acao === 'pause' && document.body.dataset.musicPlaying !== 'on' && donoAtual) acao = 'play';
     if (!acao || acao === 'buscar') return;
+    const fecharMais = () => {
+      document.body.dataset.musicMore = 'off';
+      box.querySelector('[data-music="mais-compacto"]')
+        ?.setAttribute('aria-expanded', 'false');
+    };
+    if (acao === 'mais-compacto') {
+      const abrir = document.body.dataset.musicMore !== 'on';
+      document.body.dataset.musicMore = abrir ? 'on' : 'off';
+      botao.setAttribute('aria-expanded', abrir ? 'true' : 'false');
+      return;
+    }
+    if (['buscar-compacto','assistir','ocultar-player','encerrar','configuracoes']
+        .includes(acao)) fecharMais();
     if (acao === 'buscar-compacto') {
       // Do compacto direto para buscar/selecionar, sem parar a faixa.
       document.body.dataset.compact = 'off';
@@ -368,6 +428,10 @@
       expandir(true);
       setTimeout(() => input.focus(), 60);
       return;
+    }
+    if (acao === 'configuracoes') {
+      // Engrenagem mora dentro do menu ⋯ (ideia 3 nao a mostra na pilula).
+      document.getElementById('btn-open-settings')?.click(); return;
     }
     if (acao === 'fechar' || acao === 'fechar-clipe') { expandir(false); return; }
     if (acao === 'ocultar-player') {
@@ -565,6 +629,8 @@
         if (cmd.acao === 'tocar' && cmd.termo) pedirMusica(cmd.termo);
         else if (cmd.acao === 'timer' && window.myraTimer) {
           if (cmd.termo === 'cancelar') window.myraTimer.cancel();
+          else if (cmd.termo === 'reiniciar') window.myraTimer.restart();
+          else if (cmd.termo === 'pausar' || cmd.termo === 'continuar') window.myraTimer.pause();
           else window.myraTimer.start(parseInt(cmd.termo || '0', 10) || 0,
                                      parseInt(cmd.termo || '0', 10) ? 'Timer' : 'Cronômetro');
         }
@@ -590,7 +656,7 @@
       tocandoFonte = st.fonte || tocandoFonte;
       fonteAtiva = tocandoFonte; marcarAbas();
       faixaAtual = { titulo: st.titulo, artista: st.artista,
-                     fonte: st.fonte, capa_url: st.capa_url || '', uri: st.uri, video_id: st.video_id };
+                     fonte: st.fonte, capa_url: st.capa_url || '', uri: st.uri, video_id: st.video_id, duracao_seg: st.duracao_seg || null };
       faixaAtual = faixaAtual; setPlaying(!!st.playing); pintarFaixa();
       state.textContent = (st.playing ? '▶ ' : '⏸ ') +
         (st.titulo || 'Música') +

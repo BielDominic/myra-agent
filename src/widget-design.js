@@ -7,11 +7,11 @@
  mascot.after(clock); clock.after(state);
  let showClock=localStorage.getItem('myra-show-clock')!=='off';
  let play=localStorage.getItem('myra-play-mascot')!=='off';
- const tick=()=>{const d=new Date();clock.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+ const tick=()=>{const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');clock.textContent=t;const rc=document.getElementById('running-clock');if(rc)rc.textContent=t;};
  tick(); setInterval(()=>{if(!timer)tick();},1000);
  let activity=null, timer=null;
  const labels={idle:'Pronta',listening:'Ouvindo',thinking:'Pensando',working:'A trabalhar',waiting:'Precisa de você',paused:'Pausada',success:'Concluído',error:'Erro',sleeping:'Dormindo'};
- const syncState=()=>{const s=mascot.querySelector('myra-orb')?.dataset.state||'idle';if(!timer&&!activity)state.textContent=labels[s]||'Pronta';document.body.dataset.mascotState=s;};
+ const syncState=()=>{const s=mascot.querySelector('myra-orb')?.dataset.state||'idle';if(!timer&&!activity){const novo=labels[s]||'Pronta';if(state.textContent!==novo){state.textContent=novo;window.myraSyncWidgetSize?.();}}document.body.dataset.mascotState=s;};
  new MutationObserver(syncState).observe(mascot,{attributes:true,subtree:true,attributeFilter:['data-state','class']}); syncState();
  // Settings toggles inserted after compact row
  const compactBtn=document.getElementById('btn-compact');
@@ -45,14 +45,14 @@
  // Cronometro/timer: substitui o horario (compacto e expandido), volta no fim.
  let timerInt=null;
  const tBtns=document.createElement('span'); tBtns.className='widget-timer-btns'; tBtns.hidden=true;
- tBtns.innerHTML='<button type="button" id="timer-pause" aria-label="Pausar cronômetro" title="Pausar">❚❚</button><button type="button" id="timer-restart" aria-label="Reiniciar cronômetro" title="Reiniciar">↺</button><button type="button" id="timer-cancel" aria-label="Cancelar cronômetro" title="Cancelar">×</button>';
+ tBtns.innerHTML='<button type="button" id="timer-pause" aria-label="Pausar cronômetro">❚❚</button><button type="button" id="timer-restart" aria-label="Reiniciar cronômetro">↺</button><button type="button" id="timer-cancel" aria-label="Cancelar cronômetro">×</button>';
  clock.after(tBtns);
  const fmt=ms=>{let s=Math.max(0,Math.ceil(ms/1000));const h=Math.floor(s/3600);s%=3600;const m=Math.floor(s/60);const ss=String(s%60).padStart(2,'0');return h?h+':'+String(m).padStart(2,'0')+':'+ss:m+':'+ss;};
  function timerPaint(){
    if(!timer)return;
    const now=Date.now();
    const left=timer.mode==='down'?(timer.paused?timer.left:timer.end-now):(timer.paused?timer.elapsed:now-timer.start);
-   clock.textContent=fmt(left);
+   const txt=fmt(left); if(clock.textContent!==txt){const mudou=clock.textContent.length!==txt.length;clock.textContent=txt;if(mudou)window.myraSyncWidgetSize?.();}
    // verde -> amarelo -> laranja -> vermelho perto do fim
    let cor='verde';
    if(timer.mode==='down'&&timer.total>0){const f=left/timer.total;cor=f<=0.05||left<=10000?'vermelho':f<=0.15||left<=30000?'laranja':f<=0.35||left<=60000?'amarelo':'verde';}
@@ -60,11 +60,10 @@
    state.textContent=timer.paused?'Pausado':(timer.label||'Cronômetro');
    if(timer.mode==='down'&&!timer.paused&&left<=0)timerFinish();
  }
- function timerShow(){document.body.dataset.timer='on';tBtns.hidden=false;clock.setAttribute('aria-label','Tempo do cronômetro');timerPaint();clearInterval(timerInt);timerInt=setInterval(timerPaint,250);}
- function timerHide(){document.body.dataset.timer='off';tBtns.hidden=true;delete clock.dataset.timerColor;clock.setAttribute('aria-label','Horário');clearInterval(timerInt);localStorage.removeItem('myra-widget-timer');tick();syncState();}
+ function timerShow(){document.body.dataset.timer='on';window.myraSyncWidgetSize?.();tBtns.hidden=false;clock.setAttribute('aria-label','Tempo do cronômetro');timerPaint();clearInterval(timerInt);timerInt=setInterval(timerPaint,250);}
+ function timerHide(){document.body.dataset.timer='off';window.myraSyncWidgetSize?.();tBtns.hidden=true;delete clock.dataset.timerColor;clock.setAttribute('aria-label','Horário');clearInterval(timerInt);localStorage.removeItem('myra-widget-timer');tick();syncState();}
  function timerFinish(){const cb=timer?.onFinish,label=timer?.label||'Cronômetro';timer=null;timerHide();
-   const b=document.getElementById('mascot-balloon'),bt=document.getElementById('mascot-balloon-text');
-   if(b&&bt){bt.textContent=label+' terminou!';b.hidden=false;setTimeout(()=>b.hidden=true,6000);}
+   if(window.myraBalloonShow)window.myraBalloonShow(label+' terminou!');
    try{const ctx=new AudioContext(),o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=880;g.gain.value=.08;o.connect(g).connect(ctx.destination);o.start();o.stop(ctx.currentTime+.35);}catch(_){}
    cb?.();}
  function timerStart(segundos,label,onFinish){
@@ -78,14 +77,14 @@
    if(timer.paused){timer.paused=false;if(timer.mode==='down')timer.end=now+timer.left;else timer.start=now-timer.elapsed;}
    else{timer.paused=true;if(timer.mode==='down')timer.left=Math.max(0,timer.end-now);else timer.elapsed=now-timer.start;}
    tBtns.querySelector('#timer-pause').textContent=timer.paused?'▶':'❚❚';
-   tBtns.querySelector('#timer-pause').title=timer.paused?'Continuar':'Pausar';
+   tBtns.querySelector('#timer-pause').setAttribute('aria-label',timer.paused?'Continuar cronômetro':'Pausar cronômetro');
    timerPaint();}
  function timerRestart(){
    if(!timer)return false;
    const now=Date.now(); timer.paused=false;
    if(timer.mode==='down'){timer.end=now+timer.total;timer.left=timer.total;}
    else{timer.start=now;timer.elapsed=0;}
-   const pb=tBtns.querySelector('#timer-pause'); pb.textContent='❚❚'; pb.title='Pausar'; pb.setAttribute('aria-label','Pausar cronômetro');
+   const pb=tBtns.querySelector('#timer-pause'); pb.textContent='❚❚'; pb.setAttribute('aria-label','Pausar cronômetro');
    localStorage.setItem('myra-widget-timer',JSON.stringify({mode:timer.mode,end:timer.end,start:timer.start,total:timer.total,label:timer.label}));
    timerShow(); return true;}
  function timerCancel(){timer=null;timerHide();}
@@ -170,11 +169,26 @@
    const a=kind?ACT[kind]:null;
    document.body.style.setProperty('--activity-cor',a?a.cor:'transparent');
    for(const c of[chip,chipIdle]){c.hidden=!a;if(a){c.textContent=a.icon+' '+a.label;c.style.color=a.cor;c.style.borderColor=a.cor+'66';}}
-   if(a&&!timer)state.textContent=a.label;
+   if(a&&!timer&&state.textContent!==a.label)state.textContent=a.label;
+   window.myraSyncWidgetSize?.(); // ponto/cor do estado mudam a largura
    if(!a)syncState();
    return kind;
  }
  window.myraActivityReflect=reflectActivity;
  window.myraActivity={classify:classifyActivity,reflect:reflectActivity,labels:ACT,get current(){return activity}};
  window.myraWidgetDesign={timer:window.myraTimer,get showClock(){return showClock},get play(){return play}};
+ // Completo opcao 5 (ilha dinamica): cartao Hoje + chips reais.
+ // Botoes pedem a Myra pelo mesmo quick-ask (sem dados inventados);
+ // Buscar musica abre a busca (so entao), Comentar foca o prompt.
+ const pedir=(texto)=>{const form=document.getElementById('quick-ask'),input=document.getElementById('quick-ask-input');
+   if(!form||!input)return; input.value=texto;
+   form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));};
+ document.querySelectorAll('[data-hoje]').forEach(b=>b.addEventListener('click',()=>pedir(b.dataset.hoje)));
+ document.getElementById('chip-buscar-musica')?.addEventListener('click',()=>{
+   document.body.dataset.musicOpen='on';
+   window.dispatchEvent(new CustomEvent('myra-music-open',{detail:{open:true}}));
+   setTimeout(()=>document.getElementById('music-search-input')?.focus(),60);});
+ document.querySelectorAll('[data-running-head]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.runningHead)?.click()));
+ document.getElementById('chip-comentar')?.addEventListener('click',()=>
+   document.getElementById('quick-ask-input')?.focus());
 })();

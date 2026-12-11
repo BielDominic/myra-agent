@@ -491,7 +491,7 @@ _estado_lock = threading.RLock()
 _estado_reproducao = {
     "playing": False, "fonte": "", "titulo": "", "artista": "",
     "capa_url": "", "uri": "", "video_id": "", "preview_url": "",
-    "origem": "", "atualizado_em": 0.0, "seq": 0,
+    "duracao_seg": None, "origem": "", "atualizado_em": 0.0, "seq": 0,
 }
 _comandos: list[dict] = []
 _comando_seq = 0
@@ -516,6 +516,11 @@ def definir_estado_reproducao(payload: dict) -> dict:
             _estado_reproducao["fonte"] = fonte
         if "playing" in payload:
             _estado_reproducao["playing"] = bool(payload.get("playing"))
+        if "duracao_seg" in payload:
+            dur = payload.get("duracao_seg")
+            _estado_reproducao["duracao_seg"] = (
+                max(0, min(int(dur), 86400))
+                if isinstance(dur, (int, float)) and dur else None)
         _estado_reproducao["atualizado_em"] = time.time()
         _estado_reproducao["seq"] += 1
         return {"status": "ok", "tocando_agora": dict(_estado_reproducao),
@@ -562,7 +567,7 @@ def limpar_estado_reproducao() -> None:
         _estado_reproducao.update({
             "playing": False, "fonte": "", "titulo": "", "artista": "",
             "capa_url": "", "uri": "", "video_id": "", "preview_url": "",
-            "origem": "", "atualizado_em": 0.0, "seq": 0})
+            "duracao_seg": None, "origem": "", "atualizado_em": 0.0, "seq": 0})
         _comandos.clear()
         _comando_seq = 0
 

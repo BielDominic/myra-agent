@@ -47,6 +47,20 @@
             <button id="btn-minimize" title="Minimizar (só mascote e engrenagem)" aria-label="Minimizar widget">&#8722;</button>
             <button id="btn-open-settings" title="Configurações e funções" aria-label="Abrir configurações e funções">&#9881;&#65038;</button>
             </div>
+            <section id="widget-hoje" class="widget-hoje" aria-label="Hoje">
+                <strong>Hoje</strong>
+                <p>Agenda, e-mails e resumo do dia num toque.</p>
+                <div class="widget-hoje-actions">
+                    <button type="button" data-hoje="Mostra a minha agenda de hoje">Agenda</button>
+                    <button type="button" data-hoje="Resume os meus e-mails novos">E-mails</button>
+                    <button type="button" data-hoje="Dá-me o resumo do dia">Resumo do dia</button>
+                </div>
+            </section>
+            <div class="widget-quick-chips" aria-label="Ações rápidas">
+                <button type="button" data-hoje="Dá-me o resumo do dia">Ver resumo</button>
+                <button type="button" id="chip-buscar-musica">Buscar música</button>
+                <button type="button" id="chip-comentar">Comentar…</button>
+            </div>
             <form id="quick-ask" class="quick-ask">
                 <input id="quick-ask-input" type="text" autocomplete="off"
                     placeholder="Peça algo à Myra…" aria-label="Pedido rápido para a Myra">
@@ -74,15 +88,15 @@
                         </div>
                     </details>
                 </div>
-                <div class="music-compact-bar">
+                <div class="music-compact-bar"><div class="music-progress" aria-hidden="true"><i></i></div>
                     <img class="music-cover" alt="Capa da faixa" hidden>
                     <button type="button" class="music-track-label" data-music="expandir" title="Abrir player"><strong class="music-track-title"></strong><small class="music-track-artist"></small></button>
                     <button type="button" class="music-ctrl" data-music="anterior" aria-label="Anterior"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14" stroke-width="2.4"/><path d="M19 6.5v11L9.5 12Z" fill="currentColor"/></svg></button>
                     <button type="button" class="music-ctrl music-ctrl-main" data-music="pause" aria-label="Pausar ou tocar"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg></button>
                     <button type="button" class="music-ctrl" data-music="proxima" aria-label="Próxima"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14" stroke-width="2.4"/><path d="m5 6.5 9.5 5.5L5 17.5Z" fill="currentColor"/></svg></button>
-                    <button type="button" class="music-ctrl" data-music="buscar-compacto" aria-label="Buscar música" title="Buscar música"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></button>
+                    <button type="button" class="music-ctrl music-more-btn" data-music="mais-compacto" aria-label="Mais opções da música" aria-expanded="false"><svg class="music-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="music-more-menu" role="group" aria-label="Mais opções da música"><button type="button" class="music-ctrl" data-music="buscar-compacto" aria-label="Buscar música" title="Buscar música"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><span class="music-action-label">Buscar</span></button>
                     <button type="button" class="music-ctrl music-clip" data-music="assistir" aria-label="Assistir clipe" title="Assistir clipe"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.5 9.5 5 2.5-5 2.5Z" fill="currentColor"/></svg> Clipe</button>
-                    <button type="button" class="music-ctrl" data-music="ocultar-player" aria-label="Esconder player, só mascote" title="Esconder player — só mascote"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.9A16.9 16.9 0 0 0 2 12s3 7 10 7c1.5 0 2.9-.3 4.1-.8"/></svg></button><button type="button" class="music-ctrl" data-music="encerrar" aria-label="Encerrar música" title="Encerrar música"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg></button><label class="music-volume-wrap" aria-label="Volume"><span aria-hidden="true"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></svg></span><input type="range" class="music-volume" min="0" max="100" value="50" aria-label="Volume"></label>
+                    <button type="button" class="music-ctrl" data-music="ocultar-player" aria-label="Esconder player, só mascote" title="Esconder player — só mascote"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.9A16.9 16.9 0 0 0 2 12s3 7 10 7c1.5 0 2.9-.3 4.1-.8"/></svg><span class="music-action-label">Esconder</span></button><button type="button" class="music-ctrl" data-music="encerrar" aria-label="Encerrar música" title="Encerrar música"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg><span class="music-action-label">Encerrar</span></button><label class="music-volume-wrap" aria-label="Volume"><span aria-hidden="true"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></svg></span><input type="range" class="music-volume" min="0" max="100" value="50" aria-label="Volume"></label></div>
                 </div>
                 <p class="music-state" role="status">Música: verificando serviços…</p>
             </section>
@@ -655,10 +669,14 @@
         <!-- VIEW: running -->
         <div class="view view-running">
             <div class="header" data-tauri-drag-region>
-                <div class="mascot running" id="mascot-running"><myra-orb data-state="working" data-variant="open-mascot"></myra-orb></div>
+                <div class="mascot running" id="mascot-running"><myra-orb data-state="working" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="status-dot running-dot"></span>
                 <span class="pill-timer" id="pill-timer"></span>
+                <span class="widget-clock running-clock" id="running-clock" aria-label="Horário"></span>
+                <button type="button" class="running-head-btn" data-running-head="btn-remira" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+                <button type="button" class="running-head-btn" data-running-head="btn-minimize" aria-label="Minimizar widget">&#8722;</button>
+                <button type="button" class="running-head-btn running-gear" data-running-head="btn-open-settings" aria-label="Abrir configurações">&#9881;&#65038;</button>
                 <button class="btn-toggle-mode" id="btn-toggle-running-mode" title="Alternar modo" aria-label="Alternar modo da tarefa">&#9660;</button>
                 <button class="btn-cancel-pill" id="btn-cancel-pill" title="Cancelar task" aria-label="Cancelar tarefa">&#10005;</button>
             </div>
@@ -735,6 +753,15 @@
             </div>
         </div>
 
+        <section id="compact-balloon" class="compact-balloon" role="alertdialog" aria-label="Aviso da Myra" hidden>
+            <p id="compact-balloon-text"></p>
+            <div class="compact-balloon-actions">
+                <button type="button" id="compact-balloon-approve" class="is-primary">Aprovar</button>
+                <button type="button" id="compact-balloon-reject" class="is-danger">Recusar</button>
+                <button type="button" id="compact-balloon-open">Detalhes</button>
+                <button type="button" id="compact-balloon-close">Fechar</button>
+            </div>
+        </section>
         <div id="gpu-badge" title="VRAM da GPU">
             <span id="gpu-icon">&#127918;</span>
             <span id="gpu-text">0/4096 MB</span>

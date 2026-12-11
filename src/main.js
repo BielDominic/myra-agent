@@ -37,7 +37,7 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 64], "compact-playing": [540, 64],
+    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 106], "compact-timer-hover": [296, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 470], "compact-balloon": [356, 178],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
@@ -67,8 +67,39 @@ function alturaIdle() {
         // scrollHeight inclui conteudo ainda fora da janela atual
         // (resultados YouTube recem-inseridos): medir so o rect
         // cortado criava um circulo — janela nunca crescia.
-        const h = Math.max(parte.getBoundingClientRect().height,
+        let h = Math.max(parte.getBoundingClientRect().height,
             parte.scrollHeight || 0);
+        // Miniplayer com resultados: os filhos flex encolhem p/ caber
+        // na janela atual, entao rect/scrollHeight do pai = altura ja
+        // cortada e a janela nunca crescia (foto MATUE: 10 resultados
+        // invisiveis). Medir a lista pelo conteudo real (teto p/ rolar
+        // dentro) + resto do player.
+        if (parte.id === "music-miniplayer"
+            && document.body.dataset.musicOpen === "on") {
+            const lista = parte.querySelector("#music-results");
+            const n = lista ? lista.children.length : 0;
+            if (n) {
+                const listaH = Math.min(320, Math.max(
+                    lista.scrollHeight || 0, n * 54));
+                let resto = 0;
+                for (const filho of parte.children) {
+                    const fcs = getComputedStyle(filho);
+                    if (fcs.display === "none" || filho.hidden) continue;
+                    if (filho.classList.contains("music-extra")) {
+                        // extra = resultados (+clipe/advanced se abertos)
+                        let extra = listaH + 6;
+                        const clip = filho.querySelector(".music-clip-wrap");
+                        if (clip && !clip.hidden)
+                            extra += Math.min(220, clip.scrollHeight || 0) + 6;
+                        resto += extra;
+                    } else {
+                        resto += Math.max(filho.getBoundingClientRect().height,
+                            filho.scrollHeight || 0) + 6;
+                    }
+                }
+                h = Math.max(h, resto);
+            }
+        }
         if (!h) continue;
         total += Math.ceil(h) + (parseFloat(cs.marginTop) || 0)
             + (parseFloat(cs.marginBottom) || 0);
@@ -84,19 +115,67 @@ function alturaIdle() {
     if (island) island.style.setProperty("--idle-h", total + "px");
     return total;
 }
+// Largura do compacto medida nos elementos VISIVEIS reais (foto:
+// "00:03" sobrepunha "Concluido" — estimativa por canvas ignorava
+// ponto de atividade, padding, fonte real e controles do timer).
+// Relogio absoluto no centro exato: largura simetrica em torno dele
+// (zona maior manda) + respiro minimo de 14px de cada lado, para
+// mascote/horario-timer/estado/controles/engrenagem nunca se
+// tocarem em estado nenhum (idle, pensando, concluido, timer
+// correndo/pausado, chamada, sem relogio) nem em DPI algum.
+function larguraCompacto() {
+    const visivel = (el) => {
+        if (!el || el.hidden) return 0;
+        const cs = getComputedStyle(el);
+        if (cs.display === "none" || cs.visibility === "hidden") return 0;
+        return Math.ceil(Math.max(el.getBoundingClientRect().width,
+            el.scrollWidth || 0));
+    };
+    const timerOn = document.body.dataset.timer === "on";
+    const mostrarRelogio = document.body.dataset.showClock !== "off" || timerOn;
+    const relogioW = mostrarRelogio
+        ? Math.max(52, visivel(document.getElementById("widget-clock")) + 4) : 0;
+    const esquerda = 16 + Math.max(44,
+        visivel(document.getElementById("mascot"))); // padding + mascote
+    // zona direita: tudo o que estiver visivel (estado com ponto de
+    // atividade, botoes do timer, telefone da chamada) + engrenagem
+    const direitaEls = ["widget-state", "btn-remira", "music-show-player"]
+        .map(id => visivel(document.getElementById(id))).filter(w => w > 0);
+    const timerBtns = document.querySelector(".widget-timer-btns");
+    if (timerOn && visivel(timerBtns) > 0) direitaEls.push(visivel(timerBtns));
+    const engrenagem = Math.max(30,
+        visivel(document.getElementById("btn-open-settings")));
+    const direita = 12 + engrenagem
+        + direitaEls.reduce((a, w) => a + w + 8, 0); // padding + gaps
+    const respiro = 14;
+    const total = mostrarRelogio
+        ? Math.max(264, Math.min(440,
+            relogioW + 2 * (Math.max(esquerda, direita) + respiro)))
+        : Math.max(196, Math.min(440, esquerda + direita + respiro));
+    document.documentElement.style.setProperty(
+        "--compact-w", total + "px");
+    return total;
+}
+window.myraLarguraCompacto = larguraCompacto;
+document.fonts?.ready.then(() => sincronizarJanelaComIlha());
 window.myraSyncWidgetSize = () => pedirResizeJanela(tamanhoJanelaAtual());
-async function pedirResizeJanela(size) {
-    const alvo = (size === "done" || size === "error")
+async function pedirResizeJanela(size, tentativa = 0) {
+    let alvo = (size === "done" || size === "error")
         ? [340, alturaResposta()]
+        : size === "running-music" ? [540, alturaRunning()]
         : (size === "idle" || size === "idle-history" || size === "music")
             ? [540, alturaIdle()] : WIDGET_WINDOW_SIZES[size];
+    if (alvo && size.startsWith("compact") && !size.startsWith("compact-playing"))
+        alvo = [larguraCompacto(), alvo[1]];
     if (!alvo) return;
     if (window.innerWidth === alvo[0] && window.innerHeight === alvo[1]) return;
     const chaveResize = size + ":" + alvo.join("x");
     if (__ultimoResizePedido === chaveResize) return;
     __ultimoResizePedido = chaveResize;
     try {
-        if (size === "settings" || size === "music" || size === "done" || size === "error" || size === "idle-history" || size === "idle")
+        if (size.startsWith("compact") && !size.startsWith("compact-playing"))
+            await invoke('resize_window', { width: alvo[0], height: alvo[1] });
+        else if (size === "settings" || size === "music" || size === "running-music" || size === "done" || size === "error" || size === "idle-history" || size === "idle")
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
         else await invoke('set_widget_size', { size });
     } catch (e) { console.error("[RESIZE]", e); }
@@ -107,11 +186,23 @@ async function pedirResizeJanela(size) {
             // (corrida/falha nativa), pede de novo em vez de deixar a
             // pílula vazia/cortada numa janela divergente.
             if ((window.innerWidth !== alvo[0] || window.innerHeight !== alvo[1])
-                && tamanhoJanelaAtual() === size) {
-                pedirResizeJanela(size);
+                && tamanhoJanelaAtual() === size && tentativa < 4) {
+                pedirResizeJanela(size, tentativa + 1);
             }
         }, 450);
     }
+}
+function alturaRunning() {
+    const view = document.querySelector(".view-running");
+    if (!view) return 470;
+    let total = 30;
+    for (const parte of view.children) {
+        const cs = getComputedStyle(parte);
+        if (cs.display === "none" || parte.hidden) continue;
+        total += Math.ceil(Math.max(parte.getBoundingClientRect().height,
+            parte.scrollHeight || 0)) + 11;
+    }
+    return Math.max(320, Math.min(640, total));
 }
 function alturaResposta() {
     // Altura pelo conteúdo REAL medido no DOM (cabeçalho + resposta +
@@ -140,13 +231,26 @@ function tamanhoJanelaAtual() {
     const compact = document.body.dataset.compact === "on";
     if (island?.classList.contains("settings")) return "settings";
     if (island?.classList.contains("running"))
-        return document.body.dataset.runningMode === "pill" ? "pill" : "running";
+        return document.body.dataset.runningMode === "pill"
+            ? (document.body.dataset.musicTrack === "on"
+                ? "compact-playing-more" : "pill")
+            : (document.body.dataset.musicTrack === "on"
+                ? "running-music" : "running");
     if (island?.classList.contains("done")) return "done";
     if (island?.classList.contains("error")) return "error";
-    if (compact)
-        return document.body.dataset.musicPlayerVisible === "on" ? "compact-playing"
-            : document.body.dataset.timer === "on" ? "compact-timer"
-            : document.body.dataset.showClock === "off" ? "compact-no-clock" : "compact";
+    if (compact) {
+        if (document.body.dataset.compactBalloon === "on")
+            return "compact-balloon";
+        if (document.body.dataset.musicPlayerVisible === "on")
+            return document.body.dataset.musicMore === "on"
+                ? "compact-playing-more" : "compact-playing";
+        const balao = document.body.dataset.balloon === "on";
+        if (document.body.dataset.timer === "on")
+            return balao ? "compact-timer-hover" : "compact-timer";
+        if (balao) return "compact-hover";
+        return document.body.dataset.showClock === "off"
+            ? "compact-no-clock" : "compact";
+    }
     if (document.body.dataset.musicOpen === "on") return "music";
     return document.body.dataset.history === "on" ? "idle-history" : "idle";
 }
@@ -181,7 +285,7 @@ document.addEventListener("visibilitychange", () => {
             .observe(document.body, { attributes: true,
                 attributeFilter: ["data-compact", "data-music-playing", "data-music-track", "data-music-player-visible",
                                   "data-music-open", "data-music-clip", "data-music-player-hidden",
-                                  "data-running-mode", "data-balloon", "data-history", "data-show-clock", "data-timer"] });
+                                  "data-running-mode", "data-balloon", "data-compact-balloon", "data-music-more", "data-history", "data-show-clock", "data-timer"] });
         if (window.ResizeObserver) {
             const ro = new ResizeObserver(() =>
                 requestAnimationFrame(sincronizarJanelaComIlha));
@@ -189,6 +293,11 @@ document.addEventListener("visibilitychange", () => {
                 .forEach(el => ro.observe(el));
             // Resultados inseridos sao netos da view: sem observar a
             // lista, a janela nao crescia e ficavam abaixo do corte.
+            // Estado muda ("Pronta"->"Pensando"): largura acompanha.
+            const estadoEl = document.getElementById("widget-state");
+            if (estadoEl) new MutationObserver(() =>
+                requestAnimationFrame(sincronizarJanelaComIlha))
+                .observe(estadoEl, { childList: true, characterData: true, subtree: true });
             const resultados = document.getElementById("music-results");
             if (resultados) {
                 ro.observe(resultados);
@@ -247,6 +356,32 @@ function updateMascotState(state, fase) {
     }
     document.querySelectorAll("myra-orb:not(.avatar-settings-preview)")
         .forEach(orb => { orb.dataset.state = orbState; });
+    // Fonte unica p/ CSS: trabalho tem prioridade sobre a danca da
+    // musica (mascote executando/pensando nao danca; musica continua).
+    document.body.dataset.mascotState = orbState;
+    const estadoEl = document.getElementById("widget-state");
+    if (estadoEl) estadoEl.textContent =
+        { idle: "Pronta", thinking: "Pensando", working: "Executando",
+          waiting: "Precisa de você", paused: "Pausada",
+          success: "Concluído", error: "Erro", sleeping: "Dormindo",
+          listening: "Ouvindo" }[orbState] || "Pronta";
+    // Musica visivel tambem executando: o miniplayer (mesmo no, sem
+    // reiniciar a faixa) mora na view running durante a tarefa e
+    // volta p/ idle depois. Compacto idem (pilula cresce, ver CSS).
+    const mini = document.getElementById("music-miniplayer");
+    if (mini) {
+        const destino = state === "running"
+            ? document.querySelector(".view-running")
+            : document.querySelector(".view-idle");
+        if (destino && mini.parentElement !== destino) {
+            // Opcao 5 ilha dinamica: player fundido logo abaixo do
+            // cabecalho (nunca no fim, apos o rodape — era o vazio).
+            if (state === "running") destino.querySelector(".header")
+                ?.after(mini);
+            else destino.insertBefore(mini,
+                document.getElementById("music-show-player"));
+        }
+    }
 }
 
 function setupMascotClick() {
@@ -340,6 +475,8 @@ function renderExecucao(snapshot, destaque) {
             (task.ferramenta ? " · " + task.ferramenta : "")
             : task.ferramenta || task.passo_atual || "—";
         tool.style.color = act ? act.cor : "";
+        if (tool.parentElement) tool.parentElement.hidden =
+            !act && !(task.ferramenta || task.passo_atual);
     }
     const tempo = document.getElementById("meta-tempo");
     if (tempo && task.iniciado_em) {
@@ -372,6 +509,12 @@ function renderExecucao(snapshot, destaque) {
             }
             saveTaskHistory(snapshot, "done");
             if (window.myraOnDone) window.myraOnDone();
+            if (document.body.dataset.compact === "on" && window.myraCompactBalloon) {
+                const resumo = String(task.resultado || "Concluído.").trim();
+                window.myraCompactBalloon({ kind: "sugestoes", destino: "done",
+                    texto: "Concluído: " + (resumo.length > 110
+                        ? resumo.slice(0, 107) + "…" : resumo) });
+            }
         }
         if (state === "error") {
             const err = document.getElementById("error-text");
@@ -379,7 +522,12 @@ function renderExecucao(snapshot, destaque) {
             saveTaskHistory(snapshot, "error");
             if (window.myraOnError) window.myraOnError();
         }
-        switchView(state);
+        // Compacto concluido/erro: fica na pilula com aviso/resumo;
+        // chips + campo livre so no completo (Ver sugestoes expande).
+        if (document.body.dataset.compact === "on"
+            && (state === "done" || state === "error")) {
+            switchView("idle");
+        } else switchView(state);
     }
 }
 
@@ -427,57 +575,90 @@ function recordRequest(texto) {
     renderRequestHistory();
 }
 function setupMascotBalloon() {
-    // Compacto só mascote: hover/foco abre balão temporário com o
-    // estado real (corpo do mascote já mostra a expressão).
+    // SEM hover (decisao do utilizador): passar o mouse/foco no compacto
+    // nunca abre balao nem tooltip, em estado nenhum. O balao so
+    // aparece por EVENTO real (fim do timer, aprovacao/pergunta via
+    // myraBalloonShow), temporario e fora da pilula, sem sobrepor.
     const island = document.getElementById("island");
     const balloon = document.getElementById("mascot-balloon");
     const text = document.getElementById("mascot-balloon-text");
     if (!island || !balloon || !text) return;
+    // tooltip nativo (title) tambem e hover: fora da pilula inteira,
+    // aria-label continua para acessibilidade.
+    island.querySelectorAll(".view-idle [title]").forEach(
+        el => el.removeAttribute("title"));
     let timer = null;
-    const estadoTexto = () => {
-        const st = window.__ultimoStatus || {};
-        const task = (st.tarefas || []).find((t) => t.task_id === st.task_id) || st;
-        if (task.fase === "aguardando_aprovacao")
-            return "Preciso da sua aprovação — dois cliques para abrir";
-        if (task.fase === "aguardando_resposta")
-            return "Tenho uma pergunta — dois cliques para responder";
-        if (["executando", "planejando", "recebida"].includes(task.fase))
-            return "Trabalhando: " + (task.objetivo || "tarefa em andamento");
-        if (document.body.dataset.musicPlaying === "on") {
-            const t = document.querySelector(".music-track-title")?.textContent;
-            return t ? "♪ " + t : "Tocando música";
-        }
-        if (task.fase === "concluida") return "Concluído — dois cliques para ver";
-        if (task.fase === "falhou") return "Algo falhou — dois cliques para ver";
-        return "Myra pronta · dois cliques expandem";
-    };
-    const mostrar = () => {
-        if (document.body.dataset.compact !== "on" ||
-            document.body.dataset.musicPlayerVisible === "on") return;
-        clearTimeout(timer);
-        text.textContent = estadoTexto();
-        balloon.hidden = false;
-        document.body.dataset.balloon = "on";
-        sincronizarJanelaComIlha();
-        timer = setTimeout(esconder, 4000); // temporário
-    };
     const esconder = () => {
         clearTimeout(timer);
         balloon.hidden = true;
         document.body.dataset.balloon = "off";
         sincronizarJanelaComIlha();
     };
-    island.addEventListener("mouseenter", mostrar);
-    island.addEventListener("mouseleave", esconder);
-    island.addEventListener("focusin", mostrar);
-    island.addEventListener("focusout", esconder);
-    window.myraBalloonRefresh = () => {
-        if (document.body.dataset.balloon === "on")
-            text.textContent = estadoTexto();
+    balloon.hidden = true;
+    document.body.dataset.balloon = "off";
+    window.myraBalloonShow = (msg, ms = 6000) => {
+        if (document.body.dataset.compact !== "on" || !msg) return;
+        clearTimeout(timer);
+        text.textContent = msg;
+        balloon.hidden = false;
+        document.body.dataset.balloon = "on";
+        sincronizarJanelaComIlha();
+        timer = setTimeout(esconder, ms);
     };
+    window.myraBalloonHide = esconder;
+}
+
+function setupCompactBalloon() {
+    // Compacto: aprovacao/pergunta e sugestoes sao so AVISO fora da
+    // pilula (sem hover, nunca dentro dela). Aprovacao decide ali
+    // mesmo (Aprovar/Recusar reais) ou expande p/ Detalhes; sugestoes
+    // mostram resumo e o completo traz chips + campo livre.
+    const box = document.getElementById("compact-balloon");
+    if (!box) return;
+    const texto = document.getElementById("compact-balloon-text");
+    const btns = { approve: document.getElementById("compact-balloon-approve"),
+        reject: document.getElementById("compact-balloon-reject"),
+        open: document.getElementById("compact-balloon-open"),
+        close: document.getElementById("compact-balloon-close") };
+    let atual = null;
+    const esconder = () => { atual = null; box.hidden = true;
+        document.body.dataset.compactBalloon = "off";
+        sincronizarJanelaComIlha(); };
+    const expandir = () => { const destino = atual?.destino || "running";
+        esconder();
+        if (window.myraSetCompact) window.myraSetCompact(false);
+        switchView(destino); };
+    btns.open.addEventListener("click", expandir);
+    btns.close.addEventListener("click", esconder);
+    const decidir = (acao) => async (e) => {
+        if (!atual?.task || !window.myraControlarTarefa) return;
+        e.currentTarget.disabled = true;
+        await window.myraControlarTarefa(atual.task, acao, e.currentTarget);
+        e.currentTarget.disabled = false;
+    };
+    btns.approve.addEventListener("click", decidir("aprovar"));
+    btns.reject.addEventListener("click", decidir("recusar"));
+    window.myraCompactBalloon = (info) => {
+        if (!info || document.body.dataset.compact !== "on") {
+            if (!info) esconder();
+            return;
+        }
+        atual = info;
+        texto.textContent = info.texto || "";
+        const controles = info.task?.controles || [];
+        btns.approve.hidden = !controles.includes("aprovar");
+        btns.reject.hidden = !controles.includes("recusar");
+        btns.open.textContent = info.kind === "sugestoes" ? "Ver sugestões" : "Detalhes";
+        btns.close.hidden = info.kind === "aprovacao";
+        box.hidden = false;
+        document.body.dataset.compactBalloon = "on";
+        sincronizarJanelaComIlha();
+    };
+    window.myraCompactBalloonHide = esconder;
 }
 function setupWidgetExtras() {
     setupMascotBalloon();
+    setupCompactBalloon();
     renderRequestHistory();
     document.getElementById("request-history-clear")
         ?.addEventListener("click", () => {

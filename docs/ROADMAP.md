@@ -25,7 +25,8 @@ Documentos relacionados: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 [LIBRARIES.md](LIBRARIES.md) · [CHANGELOG.md](CHANGELOG.md) ·
 [WELCOME.md](WELCOME.md)
 
-- 0.26.42 (local, aguardando aprovação): índice por modelo local (forças/fraquezas/recomendação por tarefa) + fallback automático com aviso.
+- 0.26.43: compacto música vidro desfocado aprovado, sem hover, resultados YouTube visíveis, compacto dinâmico sem corte/sobreposição, timer direto, voz com fila/barge-in e abrir site em paralelo.
+- 0.26.42: índice por modelo local (forças/fraquezas/recomendação por tarefa) + fallback automático com aviso.
 - 0.26.41: sugestões de resposta clicáveis + campo de comentário livre, auditoria de sincronia/segurança.
 - 0.26.40: release confiável, callbacks OAuth sem isenção de auth, plataforma só YouTube (PR #46).
 - 0.26.39: Laboratório local (traces consentidos, otimização avaliada, benchmarks, skills importáveis, presets, doctor, motores e spec modular).

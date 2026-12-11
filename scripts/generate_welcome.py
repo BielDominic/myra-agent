@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from tasks.identity import welcome_markdown  # noqa: E402
+from tasks.version import VERSION  # noqa: E402
 
 
 def _changelog_excerpt() -> str:
@@ -20,7 +21,9 @@ def _changelog_excerpt() -> str:
     if not path.exists():
         return ""
     text = path.read_text(encoding="utf-8")
-    start = text.find("## [Unreleased]")
+    # Só a secção da versão atual: notas internas antigas ([Unreleased])
+    # nunca aparecem nas boas-vindas do utilizador.
+    start = text.find(f"## {VERSION}")
     if start < 0:
         return ""
     rest = text[start:]

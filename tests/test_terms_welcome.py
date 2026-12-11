@@ -112,10 +112,13 @@ class TermosMinimosWelcomeUsuarioTests(unittest.TestCase):
         self.assertEqual(terms.accept_terms(terms.TERMS_VERSION, {})["status"], "erro")
 
     def test_welcome_so_usuario_com_layout_novo(self):
+        # Notas curadas da versao atual, so user-facing (0.26.43: vidro
+        # desfocado); nao prender o teste ao texto de uma versao antiga.
         for lang in ("pt-BR", "en"):
             rel = terms.release_notes(lang)
             tudo = " ".join(rel["novidades"] + rel["corrigido"] + rel["ajustes"]).lower()
-            self.assertIn("layout" if lang == "en" else "layout novo", tudo)
+            self.assertGreaterEqual(len(rel["novidades"]), 4)
+            self.assertIn("blurred glass" if lang == "en" else "vidro desfocado", tudo)
             for proibido in ("auth", "token", "callback", "tauri", "backend",
                              "asset", ".py", ".js", "scripts/", "consent.json",
                              "escopo", "oauth"):
