@@ -349,6 +349,42 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.43": {
+        "pt": {
+            "novidades": [
+                "Compacto com música em vidro desfocado: a capa da faixa vira o fundo colorido da pílula, com o mascote dançando, progresso da música e engrenagem discreta.",
+                "Menu da música por clique no compacto: buscar, ver o clipe, esconder o player, encerrar e ajustar o volume real do computador, sem perder nenhuma função.",
+                "Cronômetro pedido por texto ou voz começa na hora: pausar, retomar, reiniciar e cancelar também diretos.",
+                "Na chamada de voz, falar enquanto a Myra fala interrompe e o novo pedido entra sem ser descartado.",
+            ],
+            "corrigido": [
+                "Passar o mouse por cima do compacto não abre mais nada; avisos só quando algo acontece de verdade.",
+                "Resultados de música no widget expandido aparecem inteiros e clicáveis.",
+                "Trabalhando, pensando e o cronômetro não ficam mais cortados nem sobrepostos no compacto.",
+                "Pedir para abrir o Google foca o navegador já aberto, mesmo com outra tarefa em andamento.",
+            ],
+            "ajustes": [
+                "Compacto com música menor e mais discreto; sem música, continua só mascote, horário, estado e engrenagem.",
+            ],
+        },
+        "en": {
+            "novidades": [
+                "Compact music in blurred glass: the track cover becomes the pill's colored background, with the dancing mascot, song progress and a discreet gear.",
+                "Music menu by click in compact mode: search, watch the clip, hide the player, end playback and adjust the computer's real volume, without losing any function.",
+                "A timer asked by text or voice starts right away: pause, resume, restart and cancel are direct too.",
+                "On a voice call, speaking while Myra speaks interrupts her and the new request is never discarded.",
+            ],
+            "corrigido": [
+                "Hovering over the compact widget no longer opens anything; notices only appear when something really happens.",
+                "Music results in the expanded widget now show in full and are clickable.",
+                "Working, thinking and the timer are no longer clipped or overlapped in compact mode.",
+                "Asking to open Google focuses the already-open browser, even while another task is running.",
+            ],
+            "ajustes": [
+                "Compact music is smaller and more discreet; with no music, it stays just mascot, time, state and gear.",
+            ],
+        },
+    },
     "0.26.42": {
         "pt": {
             "novidades": [

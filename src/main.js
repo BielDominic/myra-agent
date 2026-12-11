@@ -37,7 +37,7 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 106], "compact-timer-hover": [296, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98],
+    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 106], "compact-timer-hover": [296, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 560],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
@@ -174,7 +174,7 @@ async function pedirResizeJanela(size, tentativa = 0) {
     try {
         if (size.startsWith("compact") && !size.startsWith("compact-playing"))
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
-        else if (size === "settings" || size === "music" || size === "done" || size === "error" || size === "idle-history" || size === "idle")
+        else if (size === "settings" || size === "music" || size === "running-music" || size === "done" || size === "error" || size === "idle-history" || size === "idle")
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
         else await invoke('set_widget_size', { size });
     } catch (e) { console.error("[RESIZE]", e); }
@@ -218,7 +218,11 @@ function tamanhoJanelaAtual() {
     const compact = document.body.dataset.compact === "on";
     if (island?.classList.contains("settings")) return "settings";
     if (island?.classList.contains("running"))
-        return document.body.dataset.runningMode === "pill" ? "pill" : "running";
+        return document.body.dataset.runningMode === "pill"
+            ? (document.body.dataset.musicTrack === "on"
+                ? "compact-playing-more" : "pill")
+            : (document.body.dataset.musicTrack === "on"
+                ? "running-music" : "running");
     if (island?.classList.contains("done")) return "done";
     if (island?.classList.contains("error")) return "error";
     if (compact) {
@@ -337,6 +341,29 @@ function updateMascotState(state, fase) {
     }
     document.querySelectorAll("myra-orb:not(.avatar-settings-preview)")
         .forEach(orb => { orb.dataset.state = orbState; });
+    // Fonte unica p/ CSS: trabalho tem prioridade sobre a danca da
+    // musica (mascote executando/pensando nao danca; musica continua).
+    document.body.dataset.mascotState = orbState;
+    const estadoEl = document.getElementById("widget-state");
+    if (estadoEl) estadoEl.textContent =
+        { idle: "Pronta", thinking: "Pensando", working: "Executando",
+          waiting: "Precisa de você", paused: "Pausada",
+          success: "Concluído", error: "Erro", sleeping: "Dormindo",
+          listening: "Ouvindo" }[orbState] || "Pronta";
+    // Musica visivel tambem executando: o miniplayer (mesmo no, sem
+    // reiniciar a faixa) mora na view running durante a tarefa e
+    // volta p/ idle depois. Compacto idem (pilula cresce, ver CSS).
+    const mini = document.getElementById("music-miniplayer");
+    if (mini) {
+        const destino = state === "running"
+            ? document.querySelector(".view-running")
+            : document.querySelector(".view-idle");
+        if (destino && mini.parentElement !== destino) {
+            if (state === "running") destino.appendChild(mini);
+            else destino.insertBefore(mini,
+                document.getElementById("music-show-player"));
+        }
+    }
 }
 
 function setupMascotClick() {

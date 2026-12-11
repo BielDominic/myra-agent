@@ -160,3 +160,17 @@ def test_ideia3_fiel_engrenagem_discreta():
     assert ".music-ctrl-main{width:33px" in css  # play grande da ideia
     js = rd("src/music.js")
     assert "artista curto, sem sufixo" in js
+
+def test_expandido_ideia1_vidro_total():
+    css = rd("src/widget-design.css")
+    assert "VIDRO TOTAL da capa" in css
+    assert 'body:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle::before' in css
+    assert ".view-idle.active{display:flex!important" in css  # nao vaza p/ running
+    assert 'music-action-label">Buscar' in rd("src/index.html")
+
+def test_musica_executando_trabalho_prioridade():
+    css = rd("src/widget-design.css"); js = rd("src/main.js")
+    assert "dataset.mascotState = orbState" in js
+    assert 'body[data-music-playing="on"]:not([data-mascot-state="idle"])' in css  # sem danca trabalhando
+    assert 'getElementById("music-miniplayer")' in js and ".view-running" in js  # musica visivel executando
+    assert "running-music" in js
