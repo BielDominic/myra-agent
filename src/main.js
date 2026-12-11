@@ -544,7 +544,7 @@ function recordRequest(texto) {
     renderRequestHistory();
 }
 function setupMascotBalloon() {
-    // SEM hover (decisao do Gabriel): passar o mouse/foco no compacto
+    // SEM hover (decisao do utilizador): passar o mouse/foco no compacto
     // nunca abre balao nem tooltip, em estado nenhum. O balao so
     // aparece por EVENTO real (fim do timer, aprovacao/pergunta via
     // myraBalloonShow), temporario e fora da pilula, sem sobrepor.

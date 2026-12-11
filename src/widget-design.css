@@ -196,7 +196,7 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar .music-ctrl-main{width:32px!important;height:32px!important;min-width:32px!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar .music-clip{width:28px!important;min-width:28px!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar .music-cover{width:34px!important;height:34px!important}
-/* Compacto musica MENOR (pedido Gabriel): 468x56 (antes 540x64),
+/* Compacto musica MENOR (pedido utilizador): 468x56 (antes 540x64),
    icones 26px clicaveis, capa 30, titulo compacto, volume 36 dentro
    da curva. Nenhuma funcao sai: buscar/clipe/esconder/encerrar/
    volume/engrenagem todos na pilula. */
@@ -214,7 +214,7 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-open-settings{width:26px!important;height:26px!important;min-width:26px!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .mascot{width:36px!important;height:36px!important}
 
-/* Compacto musica BEM menor (Gabriel: 468 ainda grande): 360x52.
+/* Compacto musica BEM menor (utilizador: 468 ainda grande): 360x52.
    Primarios na pilula: mascote capa titulo anterior play proxima
    menu(⋯) engrenagem. Secundarias (buscar/clipe/esconder/encerrar/
    volume sistema) no menu por CLIQUE (sem hover), janela cresce
@@ -241,7 +241,7 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-more-menu [data-music="buscar-compacto"],
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-more-menu [data-music="ocultar-player"]{display:flex!important}
 
-/* Ideia 3 escolhida (Gabriel): vidro desfocado 356x58. A capa real
+/* Ideia 3 escolhida (utilizador): vidro desfocado 356x58. A capa real
    da faixa e o fundo (blur + saturacao), com veu escuro/claro por
    tema p/ contraste AA do texto e controlos; progresso fino embaixo.
    Sem capa, cai no vidro neutro do tema (nunca placeholder). */
@@ -270,7 +270,7 @@ body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-pl
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"][data-music-more="on"] .music-progress{bottom:44px}
 @media (prefers-reduced-motion:reduce){body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-progress i{transition:none}}
 
-/* Ideia 3 FIEL a imagem aprovada (Gabriel: aplicado nao estava igual).
+/* Ideia 3 FIEL a imagem aprovada (utilizador: aplicado nao estava igual).
    Medido na folha 5-ideias (pilula 356x58): mascote 34, capa 32,
    titulo curto ~88px, anterior/proxima/⋯ 28 translucidos, play 36
    branco grande, SEM engrenagem visivel (vai dentro do menu ⋯),
@@ -295,7 +295,7 @@ body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-pl
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-progress{left:16px;right:16px;bottom:5px;height:2.5px;background:rgba(255,255,255,.35)}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"][data-music-more="on"] .music-progress{bottom:44px}
 
-/* Engrenagem DISCRETA (Gabriel): nao remover — pequena, translucida,
+/* Engrenagem DISCRETA (utilizador): nao remover — pequena, translucida,
    sem circulo pesado, integrada na curva direita da pilula. */
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-open-settings{display:flex!important;align-items:center;justify-content:center;width:20px!important;height:28px!important;min-width:20px!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;color:rgba(255,255,255,.72)!important;font-size:13px!important;opacity:.8;padding:0!important;margin-right:-4px}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-open-settings:hover{opacity:1;color:#fff!important;background:transparent!important}
@@ -305,7 +305,7 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar{gap:5px!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar [data-music="anterior"]{margin-left:auto}
 
-/* Expandido ideia 1 escolhida (Gabriel): VIDRO TOTAL da capa.
+/* Expandido ideia 1 escolhida (utilizador): VIDRO TOTAL da capa.
    Com faixa visivel e fora do compacto, o widget inteiro e a capa
    real desfocada (como o compacto crescido): cabecalho, player em
    cartao de vidro, conversa/prompt sobre vidro translucido.
@@ -375,7 +375,7 @@ body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-v
 body:not([data-compact="on"])[data-music-track="on"] .music-more-menu .music-ctrl{order:4}
 body:not([data-compact="on"])[data-music-track="on"] .music-more-menu .music-ctrl{flex:1 1 0!important;justify-content:center}
 
-/* Musica + executando (Gabriel): trabalho manda no mascote — sem
+/* Musica + executando (utilizador): trabalho manda no mascote — sem
    danca fora do idle; musica continua visivel nos dois modos. */
 body[data-music-playing="on"]:not([data-mascot-state="idle"]):not([data-mascot-state="success"]) .island .mascot{animation:none!important}
 /* compacto pensando/executando com musica: estado visivel na pilula */
