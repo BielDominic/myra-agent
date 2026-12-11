@@ -47,6 +47,20 @@
             <button id="btn-minimize" title="Minimizar (só mascote e engrenagem)" aria-label="Minimizar widget">&#8722;</button>
             <button id="btn-open-settings" title="Configurações e funções" aria-label="Abrir configurações e funções">&#9881;&#65038;</button>
             </div>
+            <section id="widget-hoje" class="widget-hoje" aria-label="Hoje">
+                <strong>Hoje</strong>
+                <p>Agenda, e-mails e resumo do dia num toque.</p>
+                <div class="widget-hoje-actions">
+                    <button type="button" data-hoje="Mostra a minha agenda de hoje">Agenda</button>
+                    <button type="button" data-hoje="Resume os meus e-mails novos">E-mails</button>
+                    <button type="button" data-hoje="Dá-me o resumo do dia">Resumo do dia</button>
+                </div>
+            </section>
+            <div class="widget-quick-chips" aria-label="Ações rápidas">
+                <button type="button" data-hoje="Dá-me o resumo do dia">Ver resumo</button>
+                <button type="button" id="chip-buscar-musica">Buscar música</button>
+                <button type="button" id="chip-comentar">Comentar…</button>
+            </div>
             <form id="quick-ask" class="quick-ask">
                 <input id="quick-ask-input" type="text" autocomplete="off"
                     placeholder="Peça algo à Myra…" aria-label="Pedido rápido para a Myra">
@@ -659,6 +673,10 @@
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="status-dot running-dot"></span>
                 <span class="pill-timer" id="pill-timer"></span>
+                <span class="widget-clock running-clock" id="running-clock" aria-label="Horário"></span>
+                <button type="button" class="running-head-btn" data-running-head="btn-remira" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+                <button type="button" class="running-head-btn" data-running-head="btn-minimize" aria-label="Minimizar widget">&#8722;</button>
+                <button type="button" class="running-head-btn running-gear" data-running-head="btn-open-settings" aria-label="Abrir configurações">&#9881;&#65038;</button>
                 <button class="btn-toggle-mode" id="btn-toggle-running-mode" title="Alternar modo" aria-label="Alternar modo da tarefa">&#9660;</button>
                 <button class="btn-cancel-pill" id="btn-cancel-pill" title="Cancelar task" aria-label="Cancelar tarefa">&#10005;</button>
             </div>
@@ -735,6 +753,15 @@
             </div>
         </div>
 
+        <section id="compact-balloon" class="compact-balloon" role="alertdialog" aria-label="Aviso da Myra" hidden>
+            <p id="compact-balloon-text"></p>
+            <div class="compact-balloon-actions">
+                <button type="button" id="compact-balloon-approve" class="is-primary">Aprovar</button>
+                <button type="button" id="compact-balloon-reject" class="is-danger">Recusar</button>
+                <button type="button" id="compact-balloon-open">Detalhes</button>
+                <button type="button" id="compact-balloon-close">Fechar</button>
+            </div>
+        </section>
         <div id="gpu-badge" title="VRAM da GPU">
             <span id="gpu-icon">&#127918;</span>
             <span id="gpu-text">0/4096 MB</span>

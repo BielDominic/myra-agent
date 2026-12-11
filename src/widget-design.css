@@ -416,3 +416,140 @@ body:not([data-compact="on"])[data-music-track="on"] .island.running{width:min(5
 body[data-music-track="on"] .view-running .music-more-menu .music-ctrl{flex:1 1 0!important;justify-content:center}
 
 body[data-music-track="on"] .view-running .music-more-menu .music-ctrl{flex:1 1 20%!important}
+
+/* Completo opcao 5 escolhida (utilizador): ILHA DINAMICA.
+   Cabecalho e player fundidos numa ilha so (capa desfocada com
+   musica; neutro premium sem musica), conversa/prompt embaixo,
+   cartao Hoje sem musica, busca so pelo botao. Compacto intocado. */
+.widget-hoje,.widget-quick-chips{display:none}
+body:not([data-compact="on"]) .island.idle{border-radius:24px!important}
+body:not([data-compact="on"]) .view-idle.active{display:flex!important;flex-direction:column;padding:14px 16px 16px!important;gap:11px!important}
+body:not([data-compact="on"]) .idle-row{order:1;position:relative;align-items:center}
+body:not([data-compact="on"]) .view-idle .mascot{width:38px;height:38px}
+body:not([data-compact="on"]) .view-idle .label{font-size:14px!important;font-weight:800;letter-spacing:.16em!important;align-self:flex-start;margin-top:2px}
+body:not([data-compact="on"]) .widget-state{display:block!important;position:absolute;left:52px;top:24px;font-size:10.5px;font-weight:500;opacity:.75;max-width:150px}
+body:not([data-compact="on"]) .view-idle .status-dot{display:none!important}
+body:not([data-compact="on"]) #btn-quick,body:not([data-compact="on"]) #btn-extras{display:none!important}
+body:not([data-compact="on"]) .idle-row button{width:32px;height:32px;min-width:32px;border-radius:50%}
+body:not([data-compact="on"]) #btn-open-settings{background:transparent!important;border:0!important;box-shadow:none!important;opacity:.72;width:22px;min-width:22px}
+body:not([data-compact="on"]) #btn-open-settings:hover{opacity:1}
+/* sem musica: cartao Hoje + chips, busca fechada ate pedir */
+body:not([data-compact="on"]):not([data-music-track="on"]) .widget-hoje{display:block;order:2;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);border-radius:16px;padding:13px 14px}
+body[data-theme="light"]:not([data-compact="on"]):not([data-music-track="on"]) .widget-hoje{background:rgba(9,9,11,.04);border-color:rgba(9,9,11,.12)}
+.widget-hoje strong{font-size:13px}
+.widget-hoje p{margin:3px 0 10px;font-size:12px;opacity:.78}
+.widget-hoje-actions{display:flex;gap:8px}
+.widget-hoje-actions button{flex:1;padding:8px 6px;border-radius:999px;border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.08);color:inherit;font-size:12px;font-weight:600;cursor:pointer}
+body[data-theme="light"] .widget-hoje-actions button{background:rgba(255,255,255,.65);border-color:rgba(9,9,11,.16)}
+body:not([data-compact="on"]):not([data-music-track="on"]) .widget-quick-chips{display:flex;order:4;gap:7px;flex-wrap:wrap}
+.widget-quick-chips button{padding:6px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.20);background:transparent;color:inherit;font-size:11.5px;font-weight:600;cursor:pointer}
+body[data-theme="light"] .widget-quick-chips button{border-color:rgba(9,9,11,.22)}
+body:not([data-compact="on"]) .request-history{order:3}
+body:not([data-compact="on"]) .quick-ask{order:5;display:flex;gap:8px}
+body:not([data-compact="on"]) .quick-ask input{flex:1;min-height:44px!important;border-radius:999px!important;padding:0 16px!important}
+body:not([data-compact="on"]) .quick-ask button{width:44px;height:44px;border-radius:50%;flex:none}
+body:not([data-compact="on"]):not([data-music-track="on"]):not([data-music-open="on"]) .music-miniplayer{display:none!important}
+body:not([data-compact="on"])[data-music-open="on"]:not([data-music-track="on"]) .music-miniplayer{order:3}
+body:not([data-compact="on"])[data-music-open="on"]:not([data-music-track="on"]) .widget-hoje,
+body:not([data-compact="on"])[data-music-open="on"]:not([data-music-track="on"]) .widget-quick-chips{display:none!important}
+/* com musica: player fundido, uma fileira, secundarias no ⋯ */
+body:not([data-compact="on"])[data-music-track="on"] .music-miniplayer{order:2;padding:11px 13px!important;border-radius:17px!important}
+body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar{flex-wrap:nowrap!important;gap:7px!important;align-items:center}
+body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-cover{width:42px!important;height:42px!important;border-radius:10px!important;flex:none}
+body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-track-label{flex:1 1 auto!important;min-width:0;text-align:left}
+body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-track-title{font-size:15px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-track-artist{font-size:11.5px!important}
+body:not([data-compact="on"])[data-music-track="on"] .music-progress{position:absolute;left:14px;right:14px;bottom:5px;flex:none}
+body:not([data-compact="on"])[data-music-track="on"] .music-miniplayer{position:relative;padding-bottom:15px!important}
+body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-ctrl{order:3;width:32px!important;height:32px!important;min-width:32px!important;flex:none}
+body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-ctrl-main{width:42px!important;height:42px!important;min-width:42px!important}
+body:not([data-compact="on"])[data-music-track="on"] .music-more-btn{display:flex!important;align-items:center;justify-content:center}
+body:not([data-compact="on"])[data-music-track="on"] .music-more-menu{display:none!important}
+body:not([data-compact="on"])[data-music-track="on"][data-music-more="on"] .music-more-menu{display:flex!important;flex:1 1 100%;order:4;gap:7px;align-items:center;margin-top:9px}
+body:not([data-compact="on"])[data-music-track="on"] .music-more-menu .music-ctrl{flex:1 1 0!important;width:auto!important;height:32px!important;padding:0 10px!important;border-radius:999px!important;font-size:11.5px!important;justify-content:center}
+body:not([data-compact="on"])[data-music-track="on"] .music-volume-wrap{margin-left:0!important;flex:none}
+body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar{flex-wrap:wrap!important}
+body:not([data-compact="on"])[data-music-track="on"] .music-state{display:none!important}
+body:not([data-compact="on"])[data-music-track="on"] .widget-hoje,body:not([data-compact="on"])[data-music-track="on"] .widget-quick-chips{display:none!important}
+/* executando + musica: cabecalho -> player fundido -> acao -> rodape */
+body:not([data-compact="on"])[data-music-track="on"] .island.running{height:auto!important;max-height:calc(100dvh - 12px);border-radius:24px!important}
+body:not([data-compact="on"]) .view-running.active{display:flex;flex-direction:column;padding:14px 16px 16px;gap:11px}
+body:not([data-compact="on"]) .view-running .header{position:relative;align-items:center;gap:8px}
+body:not([data-compact="on"]) .view-running .mascot{width:38px;height:38px;flex:none}
+body:not([data-compact="on"]) .view-running .label{font-size:14px;font-weight:800;letter-spacing:.16em;align-self:flex-start;margin-top:2px}
+body:not([data-compact="on"])[data-music-track="on"] .view-running .music-miniplayer{margin:0!important;padding:11px 13px 15px!important;border-radius:17px!important}
+body:not([data-compact="on"]) .view-running .content{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:16px;padding:13px 14px;backdrop-filter:blur(10px)}
+body[data-theme="light"]:not([data-compact="on"]) .view-running .content{background:rgba(255,255,255,.45);border-color:rgba(9,9,11,.14)}
+body:not([data-compact="on"]) .view-running .task-progress{height:4px;border-radius:999px;overflow:hidden;background:rgba(255,255,255,.25)}
+body:not([data-compact="on"]) .view-running .task-progress-fill{background:#34d399;height:100%}
+body:not([data-compact="on"]) .view-running .tool-row:empty,body:not([data-compact="on"]) .view-running .task-timeline:empty{display:none}
+body:not([data-compact="on"]) .view-running .footer{display:flex;align-items:center;gap:10px}
+body:not([data-compact="on"]) .view-running .footer .btn{padding:7px 16px;border-radius:999px;font-size:12px;font-weight:600}
+body:not([data-compact="on"]) .view-running .footer .btn-pause{margin-left:auto}
+
+/* Aprovacao/sugestoes compacto: balao FORA da pilula, acima dela,
+   sem hover; janela cresce (compact-balloon 356x178). */
+.compact-balloon{display:none}
+body[data-compact="on"][data-compact-balloon="on"] .island{overflow:visible!important;margin-top:114px!important}
+body[data-compact="on"][data-compact-balloon="on"] .compact-balloon{display:block;position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:min(332px,calc(100vw - 16px));box-sizing:border-box;background:rgba(18,18,22,.94);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:12px 14px;box-shadow:0 18px 44px rgba(0,0,0,.5);backdrop-filter:blur(14px) saturate(1.3);z-index:20}
+body[data-theme="light"][data-compact="on"][data-compact-balloon="on"] .compact-balloon{background:rgba(255,255,255,.94);color:#09090b;border-color:rgba(9,9,11,.2)}
+.compact-balloon p{margin:0 0 10px;font-size:12.5px;line-height:1.45;font-weight:600}
+.compact-balloon-actions{display:flex;gap:7px;flex-wrap:wrap}
+.compact-balloon-actions button{flex:1;padding:8px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap}
+body[data-theme="light"] .compact-balloon-actions button{border-color:rgba(9,9,11,.24);background:rgba(9,9,11,.05)}
+.compact-balloon-actions .is-primary{background:#fff;color:#09090b;border-color:transparent}
+body[data-theme="light"] .compact-balloon-actions .is-primary{background:#09090b;color:#fff}
+.compact-balloon-actions .is-danger{color:#f87171;border-color:rgba(248,113,113,.55)}
+body[data-theme="light"] .compact-balloon-actions .is-danger{color:#b91c1c}
+.compact-balloon-actions button[hidden]{display:none!important}
+/* Completo opcao 5: aprovacao/pergunta em cartao de vidro, chips +
+   campo livre legiveis; resultado idem (ilha dinamica). */
+body:not([data-compact="on"]) #running-pending{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.24);border-radius:16px;padding:13px 14px;backdrop-filter:blur(10px)}
+body[data-theme="light"]:not([data-compact="on"]) #running-pending{background:rgba(255,255,255,.5);border-color:rgba(9,9,11,.16)}
+body:not([data-compact="on"]) .exec-question{font-size:14px;font-weight:700;line-height:1.45;margin:0 0 10px}
+body:not([data-compact="on"]) .exec-controls{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+body:not([data-compact="on"]) .exec-control{flex:1;padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+body[data-theme="light"]:not([data-compact="on"]) .exec-control{border-color:rgba(9,9,11,.24);background:rgba(9,9,11,.05)}
+body:not([data-compact="on"]) .exec-control.exec-primary{background:#fff;color:#09090b;border-color:transparent}
+body[data-theme="light"]:not([data-compact="on"]) .exec-control.exec-primary{background:#09090b;color:#fff}
+body:not([data-compact="on"]) .exec-control.exec-danger{color:#f87171;border-color:rgba(248,113,113,.55)}
+body[data-theme="light"]:not([data-compact="on"]) .exec-control.exec-danger{color:#b91c1c}
+body:not([data-compact="on"]) #running-answer-form{display:flex;gap:8px;margin-top:10px}
+body:not([data-compact="on"]) #running-answer{flex:1;min-height:42px;border-radius:999px;padding:0 15px;border:1px solid rgba(255,255,255,.3);background:rgba(255,255,255,.1);color:inherit}
+body:not([data-compact="on"]) .reply-suggestions{margin-top:12px}
+body:not([data-compact="on"]) .reply-suggestion{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.32);padding:8px 14px;font-weight:600}
+body[data-theme="light"]:not([data-compact="on"]) .reply-suggestion{background:rgba(255,255,255,.55);border-color:rgba(9,9,11,.24)}
+body:not([data-compact="on"]) .reply-free-input{min-height:42px;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3)}
+body:not([data-compact="on"]) .reply-free-send{background:#fff;color:#09090b;border-color:transparent;font-weight:700;padding:8px 18px}
+body[data-theme="light"]:not([data-compact="on"]) .reply-free-send{background:#09090b;color:#fff}
+body:not([data-compact="on"]) .island.done,body:not([data-compact="on"]) .island.error{border-radius:24px!important;width:min(540px,100%)!important}
+body:not([data-compact="on"]) .view-done.active,body:not([data-compact="on"]) .view-error.active{display:flex;flex-direction:column;padding:14px 16px 16px;gap:11px}
+/* Correcoes da captura opcao 5: sem capa nunca transparente;
+   completo running largura/altura pelo conteudo, sem corte. */
+body:not([data-compact="on"])[data-music-track="on"] .island.idle,
+body:not([data-compact="on"])[data-music-track="on"] .island.running{background:#141318!important}
+body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"] .island.idle,
+body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"] .island.running{background:#e9e7e4!important}
+body:not([data-compact="on"]) .island.running{width:min(540px,100%)!important;height:auto!important;max-height:calc(100dvh - 12px);overflow-y:auto!important}
+body:not([data-compact="on"]) .view-running .content{flex:none}
+body:not([data-compact="on"]) #gpu-badge{display:none!important}
+body:not([data-compact="on"]) .view-running .tool-row{font-size:11.5px;opacity:.75;margin-top:8px}
+body:not([data-compact="on"]) .island.running .view-running,
+body:not([data-compact="on"]) .island.done .view-done,
+body:not([data-compact="on"]) .island.error .view-error{position:relative!important;inset:auto!important;height:auto!important;min-height:0!important}
+body:not([data-compact="on"]) .island.done,body:not([data-compact="on"]) .island.error{height:auto!important;max-height:calc(100dvh - 12px)}
+/* Opcao 5 ordem real: cabecalho -> player -> acao -> rodape */
+body:not([data-compact="on"]) .view-running .header{order:0}
+body:not([data-compact="on"]) .view-running .music-miniplayer{order:1}
+body:not([data-compact="on"]) .view-running .content{order:2}
+body:not([data-compact="on"]) .view-running .footer{order:3}
+body:not([data-compact="on"]) .running-clock{margin-left:auto;font-size:14px;opacity:.85}
+body:not([data-compact="on"]) .running-head-btn{width:32px;height:32px;min-width:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.13);color:inherit;border:1px solid rgba(255,255,255,.28);cursor:pointer}
+body[data-theme="light"]:not([data-compact="on"]) .running-head-btn{background:rgba(255,255,255,.5);border-color:rgba(9,9,11,.22)}
+body:not([data-compact="on"]) .running-gear{background:transparent;border:0;opacity:.72;width:22px;min-width:22px}
+body:not([data-compact="on"]) .view-running .label{position:relative}
+body:not([data-compact="on"])[data-mascot-state="working"] .view-running .label::after{content:"Executando";position:absolute;left:0;top:20px;font-size:10.5px;font-weight:500;letter-spacing:0;opacity:.75;text-transform:none}
+body:not([data-compact="on"])[data-mascot-state="waiting"] .view-running .label::after{content:"Precisa de você";position:absolute;left:0;top:20px;font-size:10.5px;font-weight:500;letter-spacing:0;opacity:.75;text-transform:none;white-space:nowrap}
+body[data-compact="on"] .running-head-btn,body[data-compact="on"] .running-clock{display:none!important}
+/* balao compacto centrado na janela (pilula tambem centrada) */
+body[data-compact="on"][data-compact-balloon="on"] .island{margin-left:auto!important;margin-right:auto!important}

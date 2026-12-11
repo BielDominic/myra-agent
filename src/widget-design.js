@@ -7,7 +7,7 @@
  mascot.after(clock); clock.after(state);
  let showClock=localStorage.getItem('myra-show-clock')!=='off';
  let play=localStorage.getItem('myra-play-mascot')!=='off';
- const tick=()=>{const d=new Date();clock.textContent=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');};
+ const tick=()=>{const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');clock.textContent=t;const rc=document.getElementById('running-clock');if(rc)rc.textContent=t;};
  tick(); setInterval(()=>{if(!timer)tick();},1000);
  let activity=null, timer=null;
  const labels={idle:'Pronta',listening:'Ouvindo',thinking:'Pensando',working:'A trabalhar',waiting:'Precisa de você',paused:'Pausada',success:'Concluído',error:'Erro',sleeping:'Dormindo'};
@@ -177,4 +177,18 @@
  window.myraActivityReflect=reflectActivity;
  window.myraActivity={classify:classifyActivity,reflect:reflectActivity,labels:ACT,get current(){return activity}};
  window.myraWidgetDesign={timer:window.myraTimer,get showClock(){return showClock},get play(){return play}};
+ // Completo opcao 5 (ilha dinamica): cartao Hoje + chips reais.
+ // Botoes pedem a Myra pelo mesmo quick-ask (sem dados inventados);
+ // Buscar musica abre a busca (so entao), Comentar foca o prompt.
+ const pedir=(texto)=>{const form=document.getElementById('quick-ask'),input=document.getElementById('quick-ask-input');
+   if(!form||!input)return; input.value=texto;
+   form.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));};
+ document.querySelectorAll('[data-hoje]').forEach(b=>b.addEventListener('click',()=>pedir(b.dataset.hoje)));
+ document.getElementById('chip-buscar-musica')?.addEventListener('click',()=>{
+   document.body.dataset.musicOpen='on';
+   window.dispatchEvent(new CustomEvent('myra-music-open',{detail:{open:true}}));
+   setTimeout(()=>document.getElementById('music-search-input')?.focus(),60);});
+ document.querySelectorAll('[data-running-head]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.runningHead)?.click()));
+ document.getElementById('chip-comentar')?.addEventListener('click',()=>
+   document.getElementById('quick-ask-input')?.focus());
 })();

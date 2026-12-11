@@ -37,7 +37,7 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 106], "compact-timer-hover": [296, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 560],
+    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 106], "compact-timer-hover": [296, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 470], "compact-balloon": [356, 178],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
@@ -162,6 +162,7 @@ window.myraSyncWidgetSize = () => pedirResizeJanela(tamanhoJanelaAtual());
 async function pedirResizeJanela(size, tentativa = 0) {
     let alvo = (size === "done" || size === "error")
         ? [340, alturaResposta()]
+        : size === "running-music" ? [540, alturaRunning()]
         : (size === "idle" || size === "idle-history" || size === "music")
             ? [540, alturaIdle()] : WIDGET_WINDOW_SIZES[size];
     if (alvo && size.startsWith("compact") && !size.startsWith("compact-playing"))
@@ -190,6 +191,18 @@ async function pedirResizeJanela(size, tentativa = 0) {
             }
         }, 450);
     }
+}
+function alturaRunning() {
+    const view = document.querySelector(".view-running");
+    if (!view) return 470;
+    let total = 30;
+    for (const parte of view.children) {
+        const cs = getComputedStyle(parte);
+        if (cs.display === "none" || parte.hidden) continue;
+        total += Math.ceil(Math.max(parte.getBoundingClientRect().height,
+            parte.scrollHeight || 0)) + 11;
+    }
+    return Math.max(320, Math.min(640, total));
 }
 function alturaResposta() {
     // Altura pelo conteúdo REAL medido no DOM (cabeçalho + resposta +
@@ -226,6 +239,8 @@ function tamanhoJanelaAtual() {
     if (island?.classList.contains("done")) return "done";
     if (island?.classList.contains("error")) return "error";
     if (compact) {
+        if (document.body.dataset.compactBalloon === "on")
+            return "compact-balloon";
         if (document.body.dataset.musicPlayerVisible === "on")
             return document.body.dataset.musicMore === "on"
                 ? "compact-playing-more" : "compact-playing";
@@ -270,7 +285,7 @@ document.addEventListener("visibilitychange", () => {
             .observe(document.body, { attributes: true,
                 attributeFilter: ["data-compact", "data-music-playing", "data-music-track", "data-music-player-visible",
                                   "data-music-open", "data-music-clip", "data-music-player-hidden",
-                                  "data-running-mode", "data-balloon", "data-music-more", "data-history", "data-show-clock", "data-timer"] });
+                                  "data-running-mode", "data-balloon", "data-compact-balloon", "data-music-more", "data-history", "data-show-clock", "data-timer"] });
         if (window.ResizeObserver) {
             const ro = new ResizeObserver(() =>
                 requestAnimationFrame(sincronizarJanelaComIlha));
@@ -359,7 +374,10 @@ function updateMascotState(state, fase) {
             ? document.querySelector(".view-running")
             : document.querySelector(".view-idle");
         if (destino && mini.parentElement !== destino) {
-            if (state === "running") destino.appendChild(mini);
+            // Opcao 5 ilha dinamica: player fundido logo abaixo do
+            // cabecalho (nunca no fim, apos o rodape — era o vazio).
+            if (state === "running") destino.querySelector(".header")
+                ?.after(mini);
             else destino.insertBefore(mini,
                 document.getElementById("music-show-player"));
         }
@@ -457,6 +475,8 @@ function renderExecucao(snapshot, destaque) {
             (task.ferramenta ? " · " + task.ferramenta : "")
             : task.ferramenta || task.passo_atual || "—";
         tool.style.color = act ? act.cor : "";
+        if (tool.parentElement) tool.parentElement.hidden =
+            !act && !(task.ferramenta || task.passo_atual);
     }
     const tempo = document.getElementById("meta-tempo");
     if (tempo && task.iniciado_em) {
@@ -489,6 +509,12 @@ function renderExecucao(snapshot, destaque) {
             }
             saveTaskHistory(snapshot, "done");
             if (window.myraOnDone) window.myraOnDone();
+            if (document.body.dataset.compact === "on" && window.myraCompactBalloon) {
+                const resumo = String(task.resultado || "Concluído.").trim();
+                window.myraCompactBalloon({ kind: "sugestoes", destino: "done",
+                    texto: "Concluído: " + (resumo.length > 110
+                        ? resumo.slice(0, 107) + "…" : resumo) });
+            }
         }
         if (state === "error") {
             const err = document.getElementById("error-text");
@@ -496,7 +522,12 @@ function renderExecucao(snapshot, destaque) {
             saveTaskHistory(snapshot, "error");
             if (window.myraOnError) window.myraOnError();
         }
-        switchView(state);
+        // Compacto concluido/erro: fica na pilula com aviso/resumo;
+        // chips + campo livre so no completo (Ver sugestoes expande).
+        if (document.body.dataset.compact === "on"
+            && (state === "done" || state === "error")) {
+            switchView("idle");
+        } else switchView(state);
     }
 }
 
@@ -576,8 +607,58 @@ function setupMascotBalloon() {
     };
     window.myraBalloonHide = esconder;
 }
+
+function setupCompactBalloon() {
+    // Compacto: aprovacao/pergunta e sugestoes sao so AVISO fora da
+    // pilula (sem hover, nunca dentro dela). Aprovacao decide ali
+    // mesmo (Aprovar/Recusar reais) ou expande p/ Detalhes; sugestoes
+    // mostram resumo e o completo traz chips + campo livre.
+    const box = document.getElementById("compact-balloon");
+    if (!box) return;
+    const texto = document.getElementById("compact-balloon-text");
+    const btns = { approve: document.getElementById("compact-balloon-approve"),
+        reject: document.getElementById("compact-balloon-reject"),
+        open: document.getElementById("compact-balloon-open"),
+        close: document.getElementById("compact-balloon-close") };
+    let atual = null;
+    const esconder = () => { atual = null; box.hidden = true;
+        document.body.dataset.compactBalloon = "off";
+        sincronizarJanelaComIlha(); };
+    const expandir = () => { const destino = atual?.destino || "running";
+        esconder();
+        if (window.myraSetCompact) window.myraSetCompact(false);
+        switchView(destino); };
+    btns.open.addEventListener("click", expandir);
+    btns.close.addEventListener("click", esconder);
+    const decidir = (acao) => async (e) => {
+        if (!atual?.task || !window.myraControlarTarefa) return;
+        e.currentTarget.disabled = true;
+        await window.myraControlarTarefa(atual.task, acao, e.currentTarget);
+        e.currentTarget.disabled = false;
+    };
+    btns.approve.addEventListener("click", decidir("aprovar"));
+    btns.reject.addEventListener("click", decidir("recusar"));
+    window.myraCompactBalloon = (info) => {
+        if (!info || document.body.dataset.compact !== "on") {
+            if (!info) esconder();
+            return;
+        }
+        atual = info;
+        texto.textContent = info.texto || "";
+        const controles = info.task?.controles || [];
+        btns.approve.hidden = !controles.includes("aprovar");
+        btns.reject.hidden = !controles.includes("recusar");
+        btns.open.textContent = info.kind === "sugestoes" ? "Ver sugestões" : "Detalhes";
+        btns.close.hidden = info.kind === "aprovacao";
+        box.hidden = false;
+        document.body.dataset.compactBalloon = "on";
+        sincronizarJanelaComIlha();
+    };
+    window.myraCompactBalloonHide = esconder;
+}
 function setupWidgetExtras() {
     setupMascotBalloon();
+    setupCompactBalloon();
     renderRequestHistory();
     document.getElementById("request-history-clear")
         ?.addEventListener("click", () => {

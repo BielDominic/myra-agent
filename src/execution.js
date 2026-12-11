@@ -209,12 +209,27 @@
                             // (running-answer): combina nele, sem duplicar.
                             // aguardando_aprovacao ganha o campo do componente.
                             externalInput: destaque.fase === "aguardando_resposta" ? $("running-answer") : null,
+                            freeOnly: destaque.fase === "aguardando_aprovacao",
                         });
                     }
                 }
             }
         }
 
+        // Compacto: aprovacao/pergunta vira balao fora da pilula com
+        // Aprovar/Recusar reais (sem hover); completo mostra o cartao.
+        if (window.myraCompactBalloon) {
+            const aguardando = destaque &&
+                ["aguardando_aprovacao", "aguardando_resposta"].includes(destaque.fase);
+            if (aguardando) window.myraCompactBalloon({
+                kind: "aprovacao", destino: "running", task: destaque,
+                texto: (destaque.fase === "aguardando_aprovacao"
+                    ? L("Preciso da sua aprovação: ", "I need your approval: ")
+                    : L("Preciso da sua resposta: ", "I need your reply: "))
+                    + (destaque.pergunta || destaque.objetivo || "") });
+            else if (destaque && !["concluida", "falhou"].includes(destaque.fase))
+                window.myraCompactBalloon(null);
+        }
         // Cartão principal segue a fase real (sem inventar fim)
         if (typeof window.myraRenderExecucao === "function") {
             window.myraRenderExecucao(snapshot, destaque);

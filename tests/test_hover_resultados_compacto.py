@@ -161,12 +161,17 @@ def test_ideia3_fiel_engrenagem_discreta():
     js = rd("src/music.js")
     assert "artista curto, sem sufixo" in js
 
-def test_expandido_ideia1_vidro_total():
-    css = rd("src/widget-design.css")
-    assert "VIDRO TOTAL da capa" in css
+def test_expandido_opcao5_ilha_dinamica():
+    css = rd("src/widget-design.css"); html = rd("src/index.html")
+    assert "ILHA DINAMICA" in css
     assert 'body:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle::before' in css
     assert ".view-idle.active{display:flex!important" in css  # nao vaza p/ running
-    assert 'music-action-label">Buscar' in rd("src/index.html")
+    assert 'id="widget-hoje"' in html and 'data-hoje=' in html  # cartao Hoje real
+    assert 'id="chip-buscar-musica"' in html  # busca so pelo botao
+    assert ':not([data-music-open="on"]) .music-miniplayer{display:none!important}' in css
+    js = rd("src/main.js")
+    assert 'querySelector(".header")' in js  # player fundido sob cabecalho
+    assert "appendChild(mini)" not in js  # nunca apos o rodape (vazio)
 
 def test_musica_executando_trabalho_prioridade():
     css = rd("src/widget-design.css"); js = rd("src/main.js")
@@ -174,3 +179,12 @@ def test_musica_executando_trabalho_prioridade():
     assert 'body[data-music-playing="on"]:not([data-mascot-state="idle"])' in css  # sem danca trabalhando
     assert 'getElementById("music-miniplayer")' in js and ".view-running" in js  # musica visivel executando
     assert "running-music" in js
+
+def test_aprovacao_sugestoes_compacto_completo():
+    html=rd("src/index.html"); js=rd("src/main.js"); ex=rd("src/execution.js"); css=rd("src/widget-design.css")
+    assert 'id="compact-balloon"' in html and 'compact-balloon-approve' in html
+    assert "myraCompactBalloon" in js and "myraControlarTarefa" in js  # Aprovar/Recusar reais
+    assert "kind: \"aprovacao\"" in ex and "kind: \"sugestoes\"" in js
+    assert "compact-balloon" in js and "bottom:calc(100% + 10px)" in css  # fora da pilula
+    assert "mouseenter" not in js.split("setupCompactBalloon")[1].split("setupWidgetExtras")[0]  # sem hover
+    assert "#running-pending" in css and ".reply-free-send" in css  # completo chips+campo
