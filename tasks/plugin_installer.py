@@ -562,7 +562,8 @@ def instalar(entry, granted_scopes, config=None, hub=None,
     ja_instalado = _existente is not None
     estava_ativado = bool(_existente and _existente.get("enabled"))
     try:
-        if ja_instalado and estava_ativado and healthcheck(entry).get("ok"):
+        if (ja_instalado and estava_ativado and healthcheck(entry).get("ok")
+                and all(d["ok"] for d in detectar(entry)["dependencias"])):
             job["estado"] = "pronto"
             job["ja_estava_pronto"] = True
             job["passo_atual"] = _msg(
