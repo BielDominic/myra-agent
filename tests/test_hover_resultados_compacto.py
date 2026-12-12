@@ -188,3 +188,10 @@ def test_aprovacao_sugestoes_compacto_completo():
     assert "compact-balloon" in js and "bottom:calc(100% + 10px)" in css  # fora da pilula
     assert "mouseenter" not in js.split("setupCompactBalloon")[1].split("setupWidgetExtras")[0]  # sem hover
     assert "#running-pending" in css and ".reply-free-send" in css  # completo chips+campo
+
+
+def test_balao_compacto_i18n():
+    main = rd("src/main.js")
+    for rotulo in ('"Approve"', '"Reject"', '"See suggestions"',
+                   '"Ver sugestões"', '"Detalhes"'):
+        assert rotulo in main

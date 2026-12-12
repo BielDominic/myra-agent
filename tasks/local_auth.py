@@ -20,7 +20,7 @@ logger = logging.getLogger("myra.local_auth")
 ALL_SCOPES = frozenset({"read", "write", "execute", "pc"})
 _EXEMPT_PREFIXES = ("/browser_bridge/", "/remote/v1/")
 # Só YouTube por hora: nenhum callback OAuth de música é isento.
-_EXEMPT_PATHS = frozenset()
+_EXEMPT_PATHS = frozenset({"/agenda/google/callback"})  # state+PKCE
 _READ_POSTS = frozenset({
     "/get_current_url", "/read_page", "/read_page_structured", "/search_in_page",
     "/email_list", "/email_read", "/email_search", "/read_notes", "/list_dir",
@@ -142,6 +142,19 @@ def required_scope(method: str, path: str) -> str:
     if path.startswith("/music/") and (
             path.endswith("/callback") or path.endswith("/auth")):
         return "write"
+    # Google Calendar: conectar/sincronizar/desconectar mexe na conta
+    # do utilizador (execute); estado tem e-mail da conta (write).
+    if path in ("/agenda/google/auth", "/agenda/google/sync",
+                "/agenda/google/disconnect", "/agenda/google/callback"):
+        return "execute" if path != "/agenda/google/callback" else "write"
+    if path == "/agenda/google/status":
+        return "write"
+    # Configuracao de plugin pode guardar segredo local: ler estado
+    # (sem segredo) e write; guardar/testar e execute.
+    if path.startswith("/plugins/") and path.endswith("/config"):
+        return "write" if method.upper() == "GET" else "execute"
+    if path.startswith("/plugins/") and path.endswith("/test"):
+        return "execute"
     # Novas superfícies sensíveis: consentimento, envio de e-mail como o
     # usuário e leitura da caixa de entrada exigem execute; briefing e
     # dados pessoais (localização/contatos/links) não são leitura pura.

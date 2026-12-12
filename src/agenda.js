@@ -46,6 +46,14 @@
     "<h1>Agenda</h1><p>Calendário, lembretes, agendamentos e trabalhos — " +
     "o que a Myra faz e o que fica para você. Navegue por meses passados, " +
     "futuros e outros anos.</p></div><span class='page-tag'>AGENDA</span></div>" +
+    "<article class='surface' id='ag-google-card'><h2>Google Calendar</h2>" +
+    "<p class='muted-note'>Esta Agenda é o calendário da Myra: o resumo diário lê daqui. " +
+    "Conecte o seu Google Calendar e os eventos sincronizam para esta mesma Agenda, sem duplicar.</p>" +
+    "<p id='ag-google-status' role='status'>A verificar ligação…</p>" +
+    "<div class='github-workspace-actions'>" +
+    "<button class='primary-button' id='ag-google-connect' type='button'>Conectar Google Calendar</button>" +
+    "<button class='soft-button' id='ag-google-sync' type='button' hidden>Sincronizar agora</button>" +
+    "<button class='soft-button' id='ag-google-disconnect' type='button' hidden>Desconectar</button></div></article>" +
     "<article class='surface'><div class='github-workspace-actions'>" +
     "<button class='soft-button' id='ag-prev-year' type='button'>« Ano</button>" +
     "<button class='soft-button' id='ag-prev' type='button'>‹ Mês</button>" +
@@ -124,6 +132,7 @@
   function esc(s) { var d = document.createElement("div"); d.textContent = s || ""; return d.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;"); }
   function itemHtml(i) {
     return "<div class='setting-row' data-ag-edit='" + i.id + "' title='Clique para editar'><span><b>" + esc(i.titulo) + "</b>" +
+      (i.origem === "google_calendar" ? "<span class='ag-editado'>Google</span>" : "") +
       (i.editado_em ? "<span class='ag-editado'>editado</span>" : "") + "<small>" +
       esc(i.data) + (i.hora ? " " + esc(i.hora) : "") + " · " + esc(i.tipo) +
       " · " + (i.responsavel === "myra" ? "a Myra faz" : "você faz") + " · " + esc(i.estado) +
@@ -188,7 +197,7 @@
       b.classList.toggle("active", b.dataset.view === "agenda"); });
     var ctx = document.getElementById("top-context");
     if (ctx) ctx.textContent = "Agenda";
-    load();
+    load(); googleStatus();
   });
   view.querySelector("#ag-prev").onclick = function () { shift(-1, 0); };
   view.querySelector("#ag-next").onclick = function () { shift(1, 0); };
@@ -303,4 +312,56 @@
     if (hist && histCache) { histFiltro = hist.dataset.agHist;
       renderList(view.querySelector("#ag-hist"), histCache[histFiltro] || [], "Sem itens aqui."); }
   });
+
+  // Google Calendar: estado real, conectar (OAuth da propria conta),
+  // sincronizar p/ esta Agenda e desconectar so por acao explicita.
+  function googleStatus() {
+    return api("/agenda/google/status").then(function (d) {
+      var el = view.querySelector("#ag-google-status");
+      var connect = view.querySelector("#ag-google-connect");
+      var sync = view.querySelector("#ag-google-sync");
+      var disc = view.querySelector("#ag-google-disconnect");
+      if (d.conectado) {
+        el.textContent = "Conectado" + (d.conta ? " como " + d.conta : "") +
+          (d.ultimo_sync ? " · última sincronização " + d.ultimo_sync.replace("T", " ") : "") +
+          ". Os eventos do Google vivem nesta Agenda e entram no resumo diário.";
+        connect.hidden = true; sync.hidden = false; disc.hidden = false;
+      } else {
+        el.textContent = "Desconectado. " + (d.motivo || "");
+        connect.hidden = false; sync.hidden = true; disc.hidden = true;
+        connect.disabled = !d.configurado;
+        connect.textContent = d.configurado ? "Conectar Google Calendar"
+          : "Google Calendar ainda não ativado nesta instalação";
+      }
+      return d;
+    }).catch(function () {
+      view.querySelector("#ag-google-status").textContent =
+        "Backend offline — não consegui verificar o Google Calendar.";
+    });
+  }
+  view.querySelector("#ag-google-connect").onclick = function () {
+    api("/agenda/google/auth", {}).then(function (d) {
+      if (d.url) window.open(d.url, "_blank", "noopener");
+      else view.querySelector("#ag-google-status").textContent = d.result || "Não foi possível iniciar a conexão.";
+    });
+  };
+  view.querySelector("#ag-google-sync").onclick = function () {
+    var el = view.querySelector("#ag-google-status");
+    el.textContent = "A sincronizar com o Google Calendar…";
+    api("/agenda/google/sync", {}).then(function (d) {
+      el.textContent = d.status === "ok"
+        ? "Sincronizado: " + (d.criados || 0) + " novo(s), " +
+          (d.atualizados || 0) + " atualizado(s), " +
+          (d.duplicados_evitados || 0) + " duplicado(s) evitado(s)."
+        : (d.result || "Sincronização falhou.");
+      googleStatus(); load();
+    });
+  };
+  view.querySelector("#ag-google-disconnect").onclick = function () {
+    api("/agenda/google/disconnect", {}).then(function (d) {
+      view.querySelector("#ag-google-status").textContent = d.result || "";
+      googleStatus(); load();
+    });
+  };
+  googleStatus();
 })();

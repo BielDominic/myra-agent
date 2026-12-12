@@ -1,9 +1,12 @@
 {
-  "_nota": "IDs públicos dos apps oficiais do projeto Myra, configurados UMA vez pelo proprietário. Spotify usa PKCE (sem segredo). Nunca colocar segredo Deezer/Spotify aqui.",
+  "_nota": "IDs públicos dos apps oficiais do projeto Myra, configurados UMA vez pelo proprietário. Spotify usa PKCE (sem segredo). Nunca colocar segredo Deezer/Spotify/Google aqui (segredo Google so em MYRA_GOOGLE_CLIENT_SECRET no ambiente do proprietario).",
   "spotify": {
     "client_id": ""
   },
   "deezer": {
     "app_id": ""
+  },
+  "google_calendar": {
+    "client_id": ""
   }
 }

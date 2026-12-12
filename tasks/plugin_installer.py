@@ -79,7 +79,8 @@ def _ollama_no_ar() -> bool:
 
 
 def _docker_no_ar() -> bool:
-    exe = shutil.which("docker")
+    from tasks import connectors_free
+    exe = connectors_free.docker_exe()
     if not exe:
         return False
     try:
@@ -175,18 +176,31 @@ def _dep_estado(dep):
         return {"tipo": tipo, "ok": bool(shutil.which("ffmpeg")),
                 "detalhe": shutil.which("ffmpeg") or "ffmpeg"}
     if tipo == "ollama":
-        instalado = bool(shutil.which("ollama"))
+        instalado = bool(shutil.which("ollama")) or bool(
+            os.environ.get("LOCALAPPDATA") and (
+                Path(os.environ["LOCALAPPDATA"]) / "Programs" / "Ollama"
+                / "ollama.exe").exists()) or Path(
+                "/Applications/Ollama.app").exists()
         return {"tipo": tipo, "ok": instalado, "instalado": instalado,
                 "detalhe": "Ollama detectado" if instalado else "Ollama não detectado"}
     if tipo == "docker":
-        instalado = bool(shutil.which("docker"))
+        from tasks import connectors_free
+        instalado = connectors_free.docker_app_instalado()
+        ligado = _docker_no_ar() if instalado else False
         return {"tipo": tipo, "ok": instalado, "instalado": instalado,
-                "detalhe": "Docker detectado" if instalado else "Docker não detectado"}
+                "ligado": ligado,
+                "detalhe": ("Docker detectado e ligado" if ligado else
+                            "Docker detectado nesta máquina (daemon desligado — Testar verifica)"
+                            if instalado else "Docker não detectado")}
     if tipo == "pasta_notas":
         from tasks import connectors_free
         vault = connectors_free._vault_path()
-        return {"tipo": tipo, "ok": vault.is_dir(),
-                "detalhe": str(vault) if str(vault) else "pasta de notas"}
+        app = connectors_free.obsidian_app_path()
+        return {"tipo": tipo, "ok": bool(str(vault) and vault.is_dir()),
+                "instalado": bool(app), "app": app,
+                "detalhe": (str(vault) if str(vault) and vault.is_dir() else
+                            "Obsidian detectado — escolha o vault na engrenagem"
+                            if app else "pasta de notas por escolher")}
     if tipo == "conta":
         faltando = []
         for campo in dep.get("campos") or []:
@@ -243,8 +257,18 @@ def healthcheck(entry: dict) -> dict:
                     "No model downloaded yet.")}
             return {"ok": True, "detalhe": f"{len(modelos)} modelo(s)"}
         if nome == "docker-local":
-            return {"ok": _docker_no_ar(), "motivo": _msg(
-                "O Docker não está ligado.", "Docker is not running.")}
+            from tasks import connectors_free
+            ligado = _docker_no_ar()
+            estado = connectors_free.docker_status() if ligado else {}
+            return {"ok": ligado,
+                    "detalhe": (f"{len(estado.get('containers') or [])} "
+                                "container(s) a correr") if ligado else "",
+                    "motivo": _msg(
+                        "Docker detectado nesta máquina, mas o daemon está "
+                        "desligado — abra o Docker Desktop e teste de novo."
+                        if connectors_free.docker_app_instalado() else
+                        "Docker não detectado nesta máquina.",
+                        "Docker is not running.")}
         if nome == "home-assistant":
             from tasks import connectors_free
             estado = connectors_free.home_assistant_status()
@@ -252,10 +276,20 @@ def healthcheck(entry: dict) -> dict:
                     "motivo": _msg(estado.get("motivo") or "não ligado",
                                    estado.get("motivo") or "not connected")}
         if nome == "notas-locais":
-            vault = os.environ.get("MYRA_OBSIDIAN_VAULT", "")
-            return {"ok": bool(vault and Path(vault).is_dir()),
-                    "motivo": _msg("Pasta de notas não encontrada.",
-                                   "Notes folder not found.")}
+            from tasks import connectors_free
+            vault = connectors_free._vault_path()
+            ok = bool(str(vault) and vault.is_dir())
+            notas = 0
+            if ok:
+                notas = sum(1 for _ in vault.rglob("*.md"))
+            return {"ok": ok,
+                    "detalhe": f"{notas} nota(s) em {vault}" if ok else "",
+                    "motivo": _msg(
+                        "Obsidian detectado, mas nenhum vault escolhido — "
+                        "abra a engrenagem e escolha a pasta."
+                        if connectors_free.obsidian_app_path() else
+                        "Pasta de notas não encontrada — escolha na engrenagem.",
+                        "Notes folder not found — pick it in the gear settings.")}
         if nome == "instagram-autopost":
             from tasks import connectors_free
             estado = connectors_free.instagram_status()

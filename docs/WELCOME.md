@@ -1,10 +1,10 @@
-# Boas-vindas à Myra 0.26.43
+# Boas-vindas à Myra 0.26.44
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 
-Eu sou a Myra (versão 0.26.43), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
+Eu sou a Myra (versão 0.26.44), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
 
 ## O que a Myra sabe fazer
 
@@ -73,24 +73,31 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## Novidades (trecho do changelog)
 
-## 0.26.43 — compacto música vidro desfocado e correções do widget
+## 0.26.44 — resumo ligado à Agenda, Google Calendar e plugins
 
-- Novo compacto com música em vidro desfocado: a capa da faixa vira o
-  fundo colorido da pílula, mascote dançando com olhos visíveis, capa,
-  título/artista, anterior/play/próxima, progresso fino embaixo,
-  engrenagem discreta e menu por clique com buscar, clipe, esconder,
-  encerrar e volume real do computador. Menor e sem perder funções.
-- Sem música, o compacto continua simples: mascote, horário no centro,
-  estado e engrenagem. Passar o mouse por cima não abre mais nada;
-  avisos só aparecem quando algo acontece de verdade.
-- Corrigido: resultados de música no widget expandido agora aparecem
-  inteiros e clicáveis; trabalhando/pensando e cronômetro não ficam
-  mais cortados nem sobrepostos no compacto, que alarga conforme o
-  conteúdo; mensagens e o indicador de trabalho não ficam mais atrás
-  da barra de prompt na plataforma.
-- Cronômetro pedido por texto ou voz começa na hora, sem planejar:
-  pausar, retomar, reiniciar e cancelar também diretos.
-- Chamada de voz: falar enquanto a Myra fala interrompe e o novo
-  pedido entra na fila sem ser descartado; pedir para abrir o Google
-  (ou outro site) foca o navegador já aberto e abre a aba mesmo com
-  outra tarefa em andamento.
+- O calendário do resumo diário é agora a Agenda da própria
+  interface: eventos, lembretes, reuniões e trabalhos de hoje vêm de
+  lá. Botão Conectar Google Calendar na Agenda e nas configurações do
+  resumo (OAuth da própria conta, só leitura): os eventos do Google
+  sincronizam para essa mesma Agenda, sem duplicar, com estado
+  conectado/desconectado, sincronizar agora e desconectar.
+- Resumo diário aparece uma vez por dia no automático ou quando você
+  acionar manualmente; nunca repete nem insiste (widget, plataforma e
+  voz contam como a mesma vez).
+- Permissões e preferências do resumo salvam de verdade e ficam até
+  você desativar.
+- Plugins: a Myra reconhece automaticamente o que já está na máquina
+  (Docker, Obsidian e vault, Ollama mesmo fora do PATH) e mostra o
+  estado real — pronto, já detectado, precisa de você ou erro — em
+  vez de oferecer Instalar para o que já existe. Instalar só corrige
+  o que falta.
+- Cada plugin tem a sua engrenagem de configuração: chave, acesso,
+  conta ou pasta conforme o plugin, permissões, testar e remover.
+  Guardado só neste computador e persistente; segredos nunca são
+  mostrados.
+- Botão Testar em todos os plugins, com progresso e resultado no
+  próprio cartão. Cartões responsivos, sem corte.
+- Corrigido: widget expandido cortado ao carregar/executar e no
+  resultado do resumo; cartão do resumo vazando para o compacto ao
+  tocar música pela plataforma; nome da música cortado no compacto
+  (agora tem mais espaço e rola calmo até ao fim).

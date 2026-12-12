@@ -90,25 +90,49 @@
     capaCompacta.removeAttribute('src'); capaCompacta.hidden = true;
     document.body.style.removeProperty('--music-cover');
   });
-  const pintarTextoMarquee = (el, texto) => {
-    if (!el || el.dataset.marqueeTexto === (texto || '')) return;
-    el.dataset.marqueeTexto = texto || '';
+  // Titulo/artista completos: se nao couber, rola calmo em loop
+  // (pausa no inicio/fim e no hover). Remede sempre que a largura
+  // muda — antes media uma vez (muitas vezes ainda compacto a
+  // redimensionar/oculto) e o nome ficava cortado para sempre.
+  const medirMarquee = (el) => {
+    const texto = el.dataset.marqueeTexto || '';
+    const span = el.querySelector('.marquee-inner');
+    if (!span || !texto || !el.clientWidth) return;
     el.classList.remove('marquee');
-    el.replaceChildren();
-    const span = document.createElement('span');
-    span.className = 'marquee-inner';
-    span.textContent = texto || '';
-    el.append(span);
-    requestAnimationFrame(() => {
-      // Só rola se não couber: loop suave com cópia, pausa no hover
-      // e desligado com reduced motion (CSS).
-      if (span.scrollWidth > el.clientWidth + 4 && texto) {
-        span.textContent = texto + '   •   ' + texto + '   •   ';
-        el.style.setProperty('--marquee-duracao',
-          Math.max(18, span.scrollWidth / 2 / 5) + 's');
-        el.classList.add('marquee');
+    span.textContent = texto;
+    const larguraTexto = span.scrollWidth;
+    if (larguraTexto > el.clientWidth + 4) {
+      span.textContent = texto + '   \u2022   ' + texto + '   \u2022   ';
+      // ~22px/s na travessia (60% do ciclo; 20% pausa em cada ponta):
+      // calmo mas chega ao fim do nome, sem parecer cortado/parado.
+      const duracao = Math.max(12, larguraTexto / 22 / 0.6);
+      el.style.setProperty('--marquee-duracao', duracao.toFixed(1) + 's');
+      el.classList.add('marquee');
+    }
+  };
+  const pintarTextoMarquee = (el, texto) => {
+    if (!el) return;
+    if (el.dataset.marqueeTexto !== (texto || '')) {
+      el.dataset.marqueeTexto = texto || '';
+      el.classList.remove('marquee');
+      el.replaceChildren();
+      const span = document.createElement('span');
+      span.className = 'marquee-inner';
+      span.textContent = texto || '';
+      el.append(span);
+      if (window.ResizeObserver && !el.dataset.marqueeObs) {
+        el.dataset.marqueeObs = '1';
+        let ultimaLargura = 0;
+        new ResizeObserver(() => {
+          if (Math.abs(el.clientWidth - ultimaLargura) < 2) return;
+          ultimaLargura = el.clientWidth;
+          medirMarquee(el);
+        }).observe(el);
       }
-    });
+    }
+    requestAnimationFrame(() => medirMarquee(el));
+    // Fontes/layout assentam depois do resize da janela: remedir.
+    setTimeout(() => medirMarquee(el), 350);
   };
   const pintarFaixa = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));

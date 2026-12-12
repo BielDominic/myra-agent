@@ -349,6 +349,44 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.44": {
+        "pt": {
+            "novidades": [
+                "O calendário do resumo diário é a Agenda da própria Myra: eventos, lembretes e reuniões de hoje aparecem no resumo.",
+                "Botão Conectar Google Calendar na Agenda e no resumo: os eventos do seu Google entram na Agenda da Myra, sem duplicar.",
+                "Cada plugin tem a sua engrenagem de configuração: chave, conta ou pasta, permissões, testar e remover, guardado só neste computador.",
+                "Botão Testar em todos os plugins, com o resultado no próprio cartão.",
+            ],
+            "corrigido": [
+                "Resumo diário aparece uma vez por dia ou quando você pedir; nunca repete nem insiste.",
+                "Permissões do resumo salvam e ficam até você desativar.",
+                "Plugins já instalados na máquina (como Docker e Obsidian) são reconhecidos automaticamente, sem oferecer instalar de novo.",
+                "Botão Testar dos plugins mostra o resultado no próprio cartão.",
+                "Widget expandido não corta mais ao carregar, executar ou mostrar o resumo; o nome da música no compacto rola calmo sem cortar.",
+            ],
+            "ajustes": [
+                "Cartões de plugins responsivos, sem corte, com estado real de cada um.",
+            ],
+        },
+        "en": {
+            "novidades": [
+                "The daily summary calendar is Myra's own Agenda: today's events, reminders and meetings appear in the summary.",
+                "Connect Google Calendar button in the Agenda and summary: your Google events enter Myra's Agenda, without duplicates.",
+                "Each plugin has its own settings gear: key, account or folder, permissions, test and remove, stored only on this computer.",
+                "Test button on every plugin, with the result on the card itself.",
+            ],
+            "corrigido": [
+                "The daily summary appears once a day or when you ask for it; it never repeats or insists.",
+                "Summary permissions save and stay until you turn them off.",
+                "Plugins already installed on your machine (such as Docker and Obsidian) are detected automatically, without offering to install again.",
+                "The plugin Test button shows its result on the card itself.",
+                "The expanded widget no longer clips while loading, running or showing the summary; the song name in compact mode scrolls calmly without clipping.",
+            ],
+            "ajustes": [
+                "Responsive plugin cards, no clipping, with each plugin's real state.",
+            ],
+        },
+    },
     "0.26.43": {
         "pt": {
             "novidades": [

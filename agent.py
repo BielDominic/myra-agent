@@ -4561,6 +4561,7 @@ def daily_summary(payload: dict = None):
         pending = len(listar_tasks_pendentes(50))
     except Exception:
         pass
+    _daily_briefing.claim_today(manual=True)  # pedido manual: nao repetir automatico
     briefing = _daily_briefing.build(pending_tasks=pending)
     return {"status": "ok", "result": briefing["texto"], "briefing": briefing}
 
@@ -4581,12 +4582,18 @@ def daily_briefing_settings_save(payload: dict = None):
 
 @app.post("/daily-briefing")
 def daily_briefing_now(payload: dict = None):
+    # 1x/dia automatico (fonte unica no backend); manual sempre que
+    # o utilizador acionar, e marca o dia p/ nao insistir depois.
+    manual = bool((payload or {}).get("manual"))
+    if not _daily_briefing.claim_today(manual=manual):
+        return {"status": "ok", "ja_mostrado_hoje": True, "briefing": None}
     pending = 0
     try:
         pending = len(listar_tasks_pendentes(50))
     except Exception:
         pass
-    return {"status": "ok", "briefing": _daily_briefing.build(pending_tasks=pending)}
+    return {"status": "ok", "ja_mostrado_hoje": False,
+            "briefing": _daily_briefing.build(pending_tasks=pending)}
 
 
 
@@ -4693,6 +4700,46 @@ def agenda_send_invite(item_id: str, payload: dict = None):
                                      assunto=f"Reunião: {item['titulo']}", corpo=corpo))
     return {"status": r.get("status", "erro"), "result": r.get("result", ""),
             "link": item.get("link", ""), "contatos": contatos}
+
+@app.get("/agenda/google/status")
+def agenda_google_status():
+    from tasks import google_calendar as _gc
+    return {"status": "ok", **_gc.status()}
+
+
+@app.post("/agenda/google/auth")
+def agenda_google_auth(payload: dict = None):
+    from tasks import google_calendar as _gc
+    return _gc.auth_url()
+
+
+@app.get("/agenda/google/callback")
+def agenda_google_callback(code: str = "", state: str = ""):
+    # Redirect do navegador (sem bearer): protegido por state+PKCE,
+    # codigo de uso unico. Pagina simples, sem dados da conta.
+    from fastapi.responses import HTMLResponse as _HTML
+    from tasks import google_calendar as _gc
+    r = _gc.callback(code, state)
+    titulo = "Google Calendar conectado" if r.get("status") == "ok" else "Conexão não concluída"
+    return _HTML("<!doctype html><html lang='pt-BR'><meta charset='utf-8'>"
+                 f"<title>{titulo} — Myra</title>"
+                 "<body style='font-family:system-ui;background:#0a0a0c;color:#f5f5f4;"
+                 "display:grid;place-items:center;min-height:100vh;margin:0'>"
+                 f"<main style='max-width:420px;padding:24px;text-align:center'>"
+                 f"<h1>{titulo}</h1><p>{r.get('result', '')}</p></main></body></html>")
+
+
+@app.post("/agenda/google/sync")
+def agenda_google_sync(payload: dict = None):
+    from tasks import google_calendar as _gc
+    return _gc.sync(force=True)
+
+
+@app.post("/agenda/google/disconnect")
+def agenda_google_disconnect(payload: dict = None):
+    from tasks import google_calendar as _gc
+    return _gc.disconnect()
+
 
 @app.post("/backup/export")
 def backup_export(payload: dict = None):

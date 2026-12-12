@@ -553,3 +553,55 @@ body:not([data-compact="on"])[data-mascot-state="waiting"] .view-running .label:
 body[data-compact="on"] .running-head-btn,body[data-compact="on"] .running-clock{display:none!important}
 /* balao compacto centrado na janela (pilula tambem centrada) */
 body[data-compact="on"][data-compact-balloon="on"] .island{margin-left:auto!important;margin-right:auto!important}
+
+/* Atalho expandido (foto 0.26.43): ao carregar, a ilha animava
+   dentro da janela ainda antiga e o resultado nascia cortado com
+   scrollbar nativa. Ilha = janela inteira nestas vistas, sem
+   transicao de tamanho; cabecalho/rodape fixos, conteudo rola
+   dentro com barra fina e nunca na horizontal. */
+.island.running,.island.done,.island.error{width:100%!important;height:100dvh!important;transition:none!important;margin:0!important}
+body[data-running-mode="pill"] .island.running{width:min(252px,100%)!important;height:min(44px,100dvh)!important}
+.view-running .header,.view-done .header,.view-error .header,
+.view-running .footer,.view-done .footer,.view-error .footer{flex:none!important}
+.view-running .content,.view-done .content,.view-error .content{min-height:0!important;overflow-y:auto!important;overflow-x:hidden!important;scrollbar-width:thin;scrollbar-color:var(--border-accent) transparent;overscroll-behavior:contain}
+.view-running .content::-webkit-scrollbar,.view-done .content::-webkit-scrollbar,.view-error .content::-webkit-scrollbar{width:6px}
+.view-running .content::-webkit-scrollbar-thumb,.view-done .content::-webkit-scrollbar-thumb,.view-error .content::-webkit-scrollbar-thumb{background:var(--border-accent);border-radius:99px}
+.view-running .content::-webkit-scrollbar-track,.view-done .content::-webkit-scrollbar-track,.view-error .content::-webkit-scrollbar-track{background:transparent}
+.result-text{max-height:none!important;overflow:visible!important;overflow-wrap:anywhere;white-space:pre-wrap}
+
+/* Passo executando cortado a meio (foto pos-0.26.43): a ilha
+   inteira rolava (overflow-y:auto) e cabecalho/rodape saiam do
+   enquadramento. Ilha fixa = janela, vista = 100% com caixa
+   incluida, so o conteudo central rola (barra fina). */
+body:not([data-compact="on"]) .island.running,
+body:not([data-compact="on"]) .island.done,
+body:not([data-compact="on"]) .island.error{overflow:hidden!important}
+body:not([data-compact="on"]) .view-running.active,
+body:not([data-compact="on"]) .view-done.active,
+body:not([data-compact="on"]) .view-error.active{height:100%!important;min-height:0!important;box-sizing:border-box}
+body:not([data-compact="on"]) .view-running .content{flex:1 1 auto;min-height:0}
+.island.running,.island.done,.island.error{max-height:none!important}
+.view-done .result-text,.view-error .result-text{flex:none!important}
+
+/* Aviso (resumo pronto/atividade) sobre a pilula COM musica: a
+   janela cresce 42px (compact-playing-balloon) e o balao fica fora
+   da pilula, sem ser cortado pelo overflow do vidro nem encolher a
+   pilula aprovada para 264px. */
+body[data-compact="on"][data-balloon="on"][data-music-player-visible="on"] .island.idle{width:min(356px,100%)!important;height:min(58px,calc(100dvh - 42px))!important;margin-top:42px!important;overflow:visible!important}
+body[data-compact="on"][data-balloon="on"][data-music-player-visible="on"] .island.idle::before,
+body[data-compact="on"][data-balloon="on"][data-music-player-visible="on"] .island.idle::after{inset:0!important;border-radius:999px!important}
+body[data-compact="on"][data-balloon="on"][data-music-player-visible="on"] .mascot-balloon{max-width:min(320px,calc(100vw - 16px))}
+
+/* Nome da musica sem corte (foto): titulo/artista ocupam o espaco
+   livre da pilula (antes teto fixo 98px + margin-left:auto nos
+   controlos espremia o nome) e rolam calmos quando nao cabem.
+   Sem ellipsis: ou cabe inteiro ou marquee mostra o nome todo. */
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-track-label{flex:1 1 0!important;max-width:none!important;min-width:0!important}
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar [data-music="anterior"]{margin-left:0!important}
+body[data-compact="on"][data-music-track="on"] .music-track-title,
+body[data-compact="on"][data-music-track="on"] .music-track-artist{width:100%;text-overflow:clip!important}
+@media (prefers-reduced-motion:reduce){
+  body[data-compact="on"][data-music-track="on"] .music-track-title,
+  body[data-compact="on"][data-music-track="on"] .music-track-artist{white-space:normal!important;overflow:visible!important;line-height:1.05}
+}
+body[data-compact="on"][data-music-track="on"] .music-track-label{padding-left:3px!important;box-sizing:border-box}

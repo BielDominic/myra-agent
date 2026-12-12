@@ -8,8 +8,9 @@ calendário e localização (trânsito/clima) só entram com consentimento
 explícito guardado localmente; sem consentimento a seção diz isso,
 nunca inventa dados. Fontes reais e gratuitas: Gmail IMAP já ligado,
 Open-Meteo (clima), OSRM/OpenStreetMap (tempo de rota — sem fingir
-congestionamento ao vivo), calendário local .ics (Google Calendar
-ainda sem OAuth nesta instalação, dito honestamente), tarefas/rotinas
+congestionamento ao vivo), calendário = Agenda interna da Myra
+(eventos/lembretes/reuniões; Google Calendar do utilizador sincroniza
+para essa mesma Agenda, .ics antigo importa para ela), tarefas/rotinas
 locais e notícias RSS/Hacker News.
 """
 from __future__ import annotations
@@ -53,9 +54,21 @@ def _path() -> Path:
 
 
 def load_settings() -> dict:
+    # Regra: uma vez salvo fica ate o utilizador desativar
+    # explicitamente. Nunca reset por update/restart/erro: ficheiro
+    # corrompido nao e apagado nem sobrescrito na leitura — fica uma
+    # copia .corrompido para recuperacao e so um save explicito grava.
     try:
         saved = json.loads(_path().read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        saved = {}
     except (OSError, ValueError):
+        try:
+            copia = _path().with_suffix(".json.corrompido")
+            if not copia.exists():
+                copia.write_bytes(_path().read_bytes())
+        except OSError:
+            pass
         saved = {}
     out = json.loads(json.dumps(DEFAULTS))
     for key, value in (saved or {}).items():
@@ -99,19 +112,53 @@ def save_settings(patch: dict) -> dict:
                 v = float(v)
                 if not lo <= v <= hi: raise ValueError(key + " fora do intervalo")
                 current[key] = round(v, 5)
+    # Campo opcional invalido NUNCA bloqueia permissoes/preferencias
+    # (era o "ativo mas continua desativado": um RSS/.ics mau rejeitava
+    # o save inteiro em silencio). Mantem o valor anterior e avisa.
+    avisos = []
     if current.get("noticias_rss"):
-        connectors_free._url_publica_https(current["noticias_rss"])
+        try:
+            connectors_free._url_publica_https(current["noticias_rss"])
+        except Exception:
+            avisos.append("Feed RSS inválido — mantive o anterior.")
+            current["noticias_rss"] = load_settings()["noticias_rss"]
     if current.get("calendario_ics") and not current["calendario_ics"].lower().endswith(".ics"):
-        raise ValueError("calendário deve ser um ficheiro .ics")
+        avisos.append("Calendário deve ser um ficheiro .ics — mantive o anterior.")
+        current["calendario_ics"] = load_settings()["calendario_ics"]
+    _write_settings(current)
+    # Read-back da fonte unica: so confirma se o disco devolve o
+    # mesmo (sobrevive restart/update; plataforma/widget/resumo leem
+    # todos daqui).
+    relido = load_settings()
+    for chave in ("ativo", "horario", "superficies", "secoes",
+                  "consentimento"):
+        if relido.get(chave) != current.get(chave):
+            raise OSError("não consegui confirmar as preferências guardadas")
+    if avisos:
+        relido = dict(relido, _avisos=avisos)
+    return relido
+
+
+def _write_settings(current: dict) -> None:
+    import os
+    import tempfile
     path = _path()
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(json.dumps(current, ensure_ascii=False, indent=2),
-                   encoding="utf-8")
-    try: tmp.chmod(0o600)
-    except OSError: pass
-    tmp.replace(path)
-    return current
+    fd, tmp_name = tempfile.mkstemp(dir=str(path.parent),
+                                    prefix=".daily_briefing-",
+                                    suffix=".tmp")
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(json.dumps(current, ensure_ascii=False, indent=2))
+            fh.flush()
+            os.fsync(fh.fileno())
+        try: os.chmod(tmp_name, 0o600)
+        except OSError: pass
+        os.replace(tmp_name, path)
+    except BaseException:
+        try: os.unlink(tmp_name)
+        except OSError: pass
+        raise
 
 
 def due(now: datetime.datetime | None = None, settings: dict | None = None) -> bool:
@@ -127,11 +174,32 @@ def due(now: datetime.datetime | None = None, settings: dict | None = None) -> b
 
 
 def mark_fired(day: datetime.date | None = None) -> None:
+    # So marca o disparo; nunca toca em permissoes/preferencias.
     s = load_settings()
     s["ultimo_disparo"] = (day or datetime.date.today()).isoformat()
-    path = _path()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps(s, ensure_ascii=False, indent=2), encoding="utf-8")
+    _write_settings(s)
+
+
+import threading as _threading
+_CLAIM_LOCK = _threading.Lock()
+
+
+def claim_today(manual: bool = False,
+                day: datetime.date | None = None) -> bool:
+    """Resumo 1x/dia: automático só na primeira vez do dia.
+
+    Backend é a fonte única (widget + plataforma + voz + reinício não
+    repetem nem insistem). Manual (utilizador pediu) mostra sempre e
+    marca o dia, para o automático não repetir depois."""
+    dia = (day or datetime.date.today()).isoformat()
+    with _CLAIM_LOCK:
+        s = load_settings()
+        if not manual and s.get("ultimo_disparo") == dia:
+            return False
+        if s.get("ultimo_disparo") != dia:
+            s["ultimo_disparo"] = dia
+            _write_settings(s)
+        return True
 
 
 # ------------------------------------------------------------------ seções
@@ -185,32 +253,66 @@ def _transito(origem: str, destino: str, s: dict | None = None) -> str:
     return "Trânsito/GPS (saindo no horário do resumo):\n" + plano["texto"]
 
 
-def _calendario(caminho_ics: str, hoje: datetime.date | None = None) -> str:
-    if not caminho_ics:
-        return ("Calendário: nenhum calendário ligado. Aponte um ficheiro .ics "
-                "local nas configurações (Google Calendar ainda sem OAuth "
-                "nesta instalação).")
-    path = Path(caminho_ics).expanduser()
-    if path.suffix.lower() != ".ics" or not path.is_file():
-        return "Calendário: ficheiro .ics não encontrado no caminho definido."
-    if path.stat().st_size > 2_000_000:
-        return "Calendário: ficheiro .ics grande demais (limite 2 MB)."
+def _calendario(caminho_ics: str = "", hoje: datetime.date | None = None) -> str:
+    """Calendário do resumo = Agenda da própria interface (fonte única).
+
+    Eventos, lembretes, agendamentos/reuniões e trabalhos pendentes de
+    hoje vêm da Agenda interna. Google Calendar conectado sincroniza
+    para essa Agenda antes da leitura (sem duplicar); um .ics antigo
+    configurado importa para a Agenda e deixa de ser fonte paralela.
+    """
+    from tasks import agenda, google_calendar
     hoje = hoje or datetime.date.today()
-    texto = path.read_text(encoding="utf-8", errors="ignore")
-    eventos = []
-    for bloco in texto.split("BEGIN:VEVENT")[1:]:
-        inicio = re.search(r"DTSTART[^:\n]*:(\d{8})", bloco)
-        titulo = re.search(r"SUMMARY[^:\n]*:(.+)", bloco)
-        if not inicio or not titulo:
-            continue
-        dia = datetime.datetime.strptime(inicio.group(1), "%Y%m%d").date()
-        if dia == hoje:
-            hora = re.search(r"DTSTART[^:\n]*:\d{8}T(\d{2})(\d{2})", bloco)
-            quando = f"{hora.group(1)}:{hora.group(2)} " if hora else ""
-            eventos.append(f"- {quando}{titulo.group(1).strip()}")
-    if not eventos:
-        return "Calendário: sem eventos hoje."
-    return "Calendário de hoje:\n" + "\n".join(eventos[:8])
+    notas = []
+    if caminho_ics:
+        path = Path(caminho_ics).expanduser()
+        if path.suffix.lower() == ".ics" and path.is_file() \
+                and path.stat().st_size <= 2_000_000:
+            try:
+                agenda.import_ics_text(
+                    path.read_text(encoding="utf-8", errors="ignore"))
+            except Exception:
+                notas.append("Não consegui importar o .ics antigo para a Agenda.")
+        else:
+            notas.append("Ficheiro .ics antigo não encontrado; uso só a Agenda da Myra.")
+    gstatus = google_calendar.status()
+    if gstatus["conectado"]:
+        sync = google_calendar.sync()
+        if sync.get("status") != "ok":
+            notas.append("Google Calendar: " + str(sync.get("result") or
+                                                   "sincronização falhou") +
+                         " Mostro a Agenda como está.")
+    itens = agenda.items_do_dia(hoje.isoformat())
+    rotulos = {"evento": "evento", "lembrete": "lembrete",
+               "agendamento": "reunião/agendamento", "trabalho": "trabalho"}
+    if not itens:
+        texto = "Agenda de hoje: nada marcado na Agenda da Myra."
+    else:
+        linhas = []
+        for i in itens[:10]:
+            quando = (i["hora"] + " ") if i.get("hora") else ""
+            linha = f"- {quando}{i['titulo']} ({rotulos.get(i['tipo'], i['tipo'])})"
+            if i.get("local"):
+                linha += f" · {i['local']}"
+            if i.get("link"):
+                linha += f" · entrar: {i['link']}"
+            if i.get("origem") == "google_calendar":
+                linha += " · Google"
+            linhas.append(linha)
+        if len(itens) > 10:
+            linhas.append(f"- …e mais {len(itens) - 10} item(ns) na Agenda.")
+        texto = "Agenda de hoje (calendário da Myra):\n" + "\n".join(linhas)
+    if gstatus["conectado"]:
+        texto += ("\nGoogle Calendar conectado"
+                  + (f" ({gstatus['conta']})" if gstatus.get("conta") else "")
+                  + ", sincronizado com esta Agenda.")
+    else:
+        texto += ("\nGoogle Calendar desconectado — conecte nas "
+                  "configurações do resumo ou na Agenda para os eventos "
+                  "do Google entrarem aqui.")
+    if notas:
+        texto += "\n" + "\n".join(notas)
+    return texto
 
 
 def _noticias(tema: str, rss: str) -> str:

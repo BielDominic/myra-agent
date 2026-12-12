@@ -1150,7 +1150,7 @@
         ollama: "Ollama (modelos locais)", docker: "Docker local",
         home_assistant: "Home Assistant", gmail: "Gmail", github: "GitHub público",
         rss: "RSS", wikipedia: "Wikipedia", openstreetmap: "OpenStreetMap",
-        obsidian: "Notas locais / Obsidian", google_calendar_drive: "Google Calendar/Drive",
+        obsidian: "Notas locais / Obsidian", google_calendar_drive: "Google Calendar",
     };
     async function loadConnectors(button) {
         await run("conectores", button, "Verificando conectores…", async () => {
