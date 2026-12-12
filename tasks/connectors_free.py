@@ -130,6 +130,14 @@ def ollama_pull(model):
     return {"modelo": str(model), "status": last.get("status") or "concluído"}
 
 
+def _home() -> Path:
+    try:
+        return Path.home()
+    except Exception:
+        return Path(os.environ.get("USERPROFILE") or os.environ.get("HOME")
+                    or ".")
+
+
 def obsidian_app_path():
     """Obsidian já instalado na máquina, mesmo fora do PATH."""
     exe = shutil.which("obsidian")
