@@ -1,0 +1,23 @@
+/* Sugestões de resposta + comentário livre — plataforma e widget expandido */
+.reply-suggestions{display:flex;flex-direction:column;gap:8px;margin-top:10px;max-width:100%}
+.reply-suggestions[hidden]{display:none}
+.reply-suggestion-chips{display:flex;flex-wrap:wrap;gap:8px}
+.reply-suggestion{appearance:none;border:1px solid currentColor;border-radius:999px;
+  background:transparent;color:inherit;padding:7px 14px;font:inherit;font-size:.86rem;
+  line-height:1.25;cursor:pointer;opacity:.92;max-width:100%;text-align:left}
+.reply-suggestion:hover{opacity:1;text-decoration:underline;text-underline-offset:3px}
+.reply-suggestion:focus-visible{outline:2px solid currentColor;outline-offset:2px;opacity:1}
+.reply-suggestion:active{transform:translateY(1px)}
+.reply-free-comment{display:flex;gap:8px;align-items:stretch;max-width:100%}
+.reply-free-input{flex:1 1 auto;min-width:0;appearance:none;border:1px solid currentColor;
+  border-radius:999px;background:transparent;color:inherit;padding:8px 14px;
+  font:inherit;font-size:.9rem;line-height:1.25}
+.reply-free-input::placeholder{color:inherit;opacity:.55}
+.reply-free-input:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.reply-free-send{appearance:none;border:1px solid currentColor;border-radius:999px;
+  background:transparent;color:inherit;padding:8px 16px;font:inherit;font-size:.86rem;
+  cursor:pointer;flex:0 0 auto}
+.reply-free-send:hover{text-decoration:underline;text-underline-offset:3px}
+.reply-free-send:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.reply-free-hint{font-size:.76rem;line-height:1.35;opacity:.65}
+@media (prefers-reduced-motion:reduce){.reply-suggestion:active{transform:none}}

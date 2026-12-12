@@ -1,0 +1,60 @@
+# Modelo de CI macOS — NÃO está ativo.
+#
+# Por que não está em .github/workflows/: o app GitHub usado para publicar
+# este projeto não tem permissão para criar/alterar arquivos em
+# .github/workflows (403). Para ativar, quem tem acesso ao repositório
+# copia este arquivo para .github/workflows/macos.yml e faz commit/push
+# pela própria máquina ou pela interface web do GitHub.
+#
+# O que ele valida num Mac real (runner macos-latest): setup.sh em
+# dry-run e de verdade (core), bash -n, doctor, arranque do backend sem
+# display/permissões e a suíte de testes.
+name: MYRA macOS
+
+on:
+  pull_request:
+    branches: [main, novas-funcoes]
+  push:
+    branches: [novas-funcoes]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Shell syntax
+        run: |
+          bash -n setup.sh
+          bash -n start.sh
+      - name: Setup (core + documents)
+        run: ./setup.sh
+      - name: Doctor
+        run: .venv/bin/python scripts/doctor.py --no-network
+      - name: Backend imports and routes answer without display/permissions
+        env:
+          MYRA_AUTH_MODE: 'off'
+          MYRA_DATA_DIR: ${{ runner.temp }}/myra-data
+        run: |
+          .venv/bin/python - <<'PY'
+          from fastapi.testclient import TestClient
+          import agent
+          client = TestClient(agent.app)
+          assert client.get("/files/formats").status_code == 200
+          assert client.get("/identity").status_code == 200
+          print("backend ok no macOS")
+          PY
+      - name: Test suite
+        env:
+          MYRA_TASK_DB: ${{ runner.temp }}/myra-ci-tasks.sqlite3
+          MYRA_OBSERVER_SCREENSHOT: '0'
+        run: .venv/bin/python -m unittest discover -s tests -t .

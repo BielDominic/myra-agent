@@ -1,0 +1,1765 @@
+/* ============================================================
+   MYRA Widget — identidade premium preto/branco (logo M prateado)
+   Entorno monocromático; o Orb mantém exatamente o visual próprio.
+   Fontes locais (sem CDN): Michroma (marca/títulos, geométrica
+   angular como a logo) + Sora (corpo legível), ambas OFL.
+   ============================================================ */
+
+:root {
+    --font-brand: "Michroma", "Segoe UI", system-ui, sans-serif;
+    --font-body: "Sora", "Segoe UI", system-ui, sans-serif;
+    /* aliases legados apontam para o monocromático do entorno */
+    --myra-accent: var(--ui-accent);
+    --myra-accent-2: var(--ui-accent-2);
+}
+
+body[data-theme="dark"] {
+    --bg-island: #070708;
+    --bg-card: rgba(255, 255, 255, 0.045);
+    --bg-footer: rgba(255, 255, 255, 0.03);
+    --border-accent: rgba(255, 255, 255, 0.28);
+    --border-accent-soft: rgba(255, 255, 255, 0.13);
+    --text-main: #f5f5f4;
+    --text-dim: #b8b8b8;
+    --text-soft: #d4d4d4;
+    --text-accent: #ffffff;
+    --ui-accent: #f5f5f4;
+    --ui-accent-2: #a3a3a3;
+    --ui-on-accent: #0a0a0a;
+    --ui-soft: rgba(255, 255, 255, 0.08);
+    --ui-softer: rgba(255, 255, 255, 0.05);
+    --ui-strong: rgba(255, 255, 255, 0.16);
+    --silver: linear-gradient(135deg, #ffffff 0%, #c9c9cf 55%, #8e8e96 100%);
+}
+
+body[data-theme="light"] {
+    --bg-island: #fafafa;
+    --bg-card: rgba(0, 0, 0, 0.04);
+    --bg-footer: rgba(0, 0, 0, 0.03);
+    --border-accent: rgba(0, 0, 0, 0.32);
+    --border-accent-soft: rgba(0, 0, 0, 0.14);
+    --text-main: #0a0a0a;
+    --text-dim: #454545;
+    --text-soft: #262626;
+    --text-accent: #0a0a0a;
+    --ui-accent: #0a0a0a;
+    --ui-accent-2: #525252;
+    --ui-on-accent: #ffffff;
+    --ui-soft: rgba(0, 0, 0, 0.07);
+    --ui-softer: rgba(0, 0, 0, 0.045);
+    --ui-strong: rgba(0, 0, 0, 0.14);
+    --silver: linear-gradient(135deg, #26262b 0%, #0a0a0a 55%, #3f3f46 100%);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    overflow: hidden;
+    font-family: var(--font-body);
+    color: var(--text-main);
+    user-select: none;
+}
+
+body {
+    /* A janela nativa tem o tamanho do widget, nao da tela inteira.
+       Ancorar no canto superior esquerdo evita o conteudo ficar fora
+       dos limites depois que o Tauri redimensiona a janela. */
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-start;
+    padding: 0;
+    margin: 0;
+}
+
+.mascot, button, .qa, .btn, .set-btn { cursor: pointer; }
+.mascot:hover { cursor: grab; }
+.mascot:active { cursor: grabbing; }
+
+/* ---------- Partículas / confete ---------- */
+#particles {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 1;
+}
+
+#confetti-layer {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    pointer-events: none;
+    z-index: 9998;
+    overflow: hidden;
+}
+
+.confetti-piece {
+    position: absolute;
+    width: 8px; height: 8px;
+    opacity: 0.9;
+    animation: confetti-fall linear forwards;
+}
+@keyframes confetti-fall {
+    0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(400px) rotate(720deg); opacity: 0; }
+}
+
+/* ---------- Island ---------- */
+.island {
+    background: var(--bg-island);
+    border: 1px solid var(--border-accent);
+    border-radius: 22px;
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.05),
+        inset 0 0 24px var(--ui-softer);
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    overflow: visible;
+    position: relative;
+    z-index: 2;
+    transition: width 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                height 300ms cubic-bezier(0.34, 1.56, 0.64, 1),
+                background 250ms ease,
+                border-color 250ms ease;
+}
+
+.island .view {
+    overflow: hidden;
+    border-radius: 22px;
+    flex: 1;
+    min-height: 0;
+}
+
+.island.idle      { width: 300px; height: 92px; }
+.island.settings  { width: 340px; height: 400px; }
+.island.running,
+.island.done,
+.island.error     { width: 340px; height: 340px; }
+
+/* Minimizado: só mascote + engrenagem. Expandido: acompanhamento completo. */
+body[data-compact="on"] .island.idle { width: 84px; }
+body[data-compact="on"] .view-idle { justify-content: center; padding: 0 8px; gap: 8px; }
+body[data-compact="on"] .view-idle #btn-quick,
+body[data-compact="on"] .view-idle #btn-minimize { display: none; }
+#btn-minimize{width:22px;height:22px;min-width:22px;border-radius:50%;background:var(--ui-softer);border:1px solid var(--border-accent-soft);color:var(--text-accent);font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;opacity:.75}
+#btn-minimize:hover{opacity:1;background:var(--ui-strong)}
+
+/* ---------- Views ---------- */
+.view { width: 100%; height: 100%; display: none; flex-direction: column; }
+.view.active { display: flex; }
+
+.view-idle {
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 0 10px 0 14px;
+}
+.view-idle .label {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    white-space: nowrap;
+}
+
+.view-idle .status-dot {
+    width: 6px; height: 6px;
+    min-width: 6px;
+    border-radius: 50%;
+    background: var(--myra-accent);
+    box-shadow: 0 0 8px var(--myra-accent);
+    animation: pulse-dot 2s ease-in-out infinite;
+}
+@keyframes pulse-dot {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.6; transform: scale(0.9); }
+}
+
+#btn-open-settings {
+    width: 22px; height: 22px;
+    min-width: 22px;
+    border-radius: 50%;
+    background: var(--ui-softer);
+    border: 1px solid var(--border-accent-soft);
+    color: var(--text-accent);
+    font-size: 12px;
+    line-height: 1;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    margin-left: 2px;
+    opacity: 0.75;
+    transition: all 200ms ease;
+}
+#btn-open-settings:hover {
+    opacity: 1;
+    background: var(--ui-strong);
+    transform: rotate(45deg);
+}
+
+body[data-compact="on"] .view-idle .label,
+body[data-compact="on"] .view-idle .status-dot { display: none; }
+
+/* ---------- Orb (open-mascot-studio, MIT) ----------
+   Mascote vetorial preto/branco da logo; expressões/movimentos ligados
+   ao estado real e olhos seguindo o cursor global. Aqui só o contêiner. */
+.mascot {
+    width: calc(32px * var(--mascot-scale, 1)) !important;
+    height: calc(32px * var(--mascot-scale, 1)) !important;
+    min-width: calc(32px * var(--mascot-scale, 1)) !important;
+    min-height: calc(32px * var(--mascot-scale, 1)) !important;
+    max-width: calc(32px * var(--mascot-scale, 1)) !important;
+    max-height: calc(32px * var(--mascot-scale, 1)) !important;
+    flex: 0 0 calc(32px * var(--mascot-scale, 1)) !important;
+    aspect-ratio: 1 / 1;
+    overflow: visible;
+    transform-origin: center;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+.view-idle .mascot { width: calc(30px * var(--mascot-scale, 1)) !important; height: calc(30px * var(--mascot-scale, 1)) !important; min-width: calc(30px * var(--mascot-scale, 1)) !important; min-height: calc(30px * var(--mascot-scale, 1)) !important; max-width: calc(30px * var(--mascot-scale, 1)) !important; max-height: calc(30px * var(--mascot-scale, 1)) !important; flex-basis: calc(30px * var(--mascot-scale, 1)) !important; }
+.mascot:hover{transform:scale(1.03)!important}
+@keyframes pulse-running{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.04) rotate(3deg)}}
+.avatar-preview-row{display:flex;align-items:center;gap:12px;padding:8px 2px 12px;color:var(--text-dim);font-size:11px}
+.avatar-settings-preview{width:calc(68px * var(--mascot-scale,1))!important;height:calc(68px * var(--mascot-scale,1))!important;min-width:calc(68px * var(--mascot-scale,1))}
+myra-orb{display:block;width:100%;height:100%}
+myra-orb svg{width:100%;height:100%;display:block;overflow:visible}
+myra-orb svg rect{fill:transparent!important}
+myra-orb svg ellipse{opacity:0!important}
+#running-pending{border:1px solid var(--border-accent);border-radius:12px;padding:10px 11px;margin-top:9px;background:linear-gradient(165deg,var(--ui-soft),transparent 60%)}
+#running-pending[hidden]{display:none!important}
+.avatar-settings-panel select{max-width:132px;min-width:118px}
+.widget-setting-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+/* ---------- Header / Content / Footer ---------- */
+.header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--border-accent-soft);
+    flex-shrink: 0;
+}
+.header .label { font-size: 14px; font-weight: 600; flex: 1; }
+
+.btn-close {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    line-height: 1;
+}
+.btn-close:hover { background: var(--ui-strong); color: var(--text-main); }
+
+.btn-back {
+    background: var(--ui-soft);
+    border: 1px solid var(--border-accent-soft);
+    color: var(--text-accent);
+    font-size: 16px;
+    cursor: pointer;
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    transition: all 150ms ease;
+    line-height: 1;
+}
+.btn-back:hover {
+    background: var(--border-accent);
+    color: #fff;
+}
+
+#btn-close-widget {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-size: 18px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    line-height: 1;
+}
+#btn-close-widget:hover {
+    background: var(--ui-strong);
+    color: var(--text-main);
+}
+
+.content {
+    flex: 1;
+    padding: 14px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    min-height: 0;
+}
+
+.state-row { display: flex; align-items: center; gap: 8px; }
+.state-icon { font-size: 16px; }
+.state-icon.spinning { animation: spin 1.5s linear infinite; }
+@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+.state-text { font-size: 13px; font-weight: 500; }
+
+.tool-row { display: flex; align-items: center; gap: 8px; padding-left: 24px; }
+.tool-name {
+    font-size: 12px;
+    font-family: "Consolas", monospace;
+    color: var(--text-accent);
+    background: var(--ui-soft);
+    padding: 3px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border-accent-soft);
+}
+
+.result-text {
+    user-select: text;
+    -webkit-user-select: text;
+    cursor: text;
+    font-size: 13px;
+    line-height: 1.5;
+    color: var(--text-soft);
+    background: var(--bg-card);
+    padding: 10px 12px;
+    border-radius: 8px;
+    border-left: 3px solid var(--text-main);
+    max-height: 160px;
+    overflow-y: auto;
+    word-wrap: break-word;
+}
+.result-text.error-text { border-left-color: var(--text-main); color: var(--text-soft); }
+
+.footer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 16px;
+    border-top: 1px solid var(--border-accent-soft);
+    background: var(--bg-footer);
+    flex-shrink: 0;
+}
+
+.meta { font-size: 11px; color: var(--text-dim); font-weight: 500; }
+
+.btn {
+    padding: 5px 14px;
+    border-radius: 8px;
+    border: none;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-left: auto;
+}
+.btn-cancel {
+    background: var(--ui-soft);
+    color: var(--text-soft);
+    border: 1px solid var(--border-accent);
+}
+.btn-cancel:hover { background: var(--border-accent); color: #ffffff; }
+
+.btn-ok {
+    background: var(--ui-strong);
+    color: var(--text-accent);
+    border: 1px solid var(--border-accent-soft);
+}
+.btn-ok:hover { background: var(--border-accent); color: #ffffff; }
+
+.quick-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.qa {
+    background: var(--ui-soft);
+    border: 1px solid var(--border-accent-soft);
+    color: var(--text-accent);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 4px 10px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 150ms ease;
+}
+.qa:hover { background: var(--ui-strong); color: #fff; }
+
+/* ---------- Settings ---------- */
+.view-settings .content {
+    gap: 14px;
+    padding: 14px 16px;
+}
+.set-section { display: flex; flex-direction: column; gap: 6px; }
+.set-title {
+    font-size: 9px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.6px;
+}
+.set-row { display: flex; gap: 6px; }
+
+.set-btn {
+    flex: 1;
+    background: var(--ui-softer);
+    border: 1px solid var(--border-accent-soft);
+    color: var(--text-soft);
+    font-size: 11px;
+    font-weight: 600;
+    padding: 8px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 150ms ease;
+    text-align: center;
+}
+.set-btn:hover {
+    background: var(--ui-strong);
+    color: var(--text-main);
+}
+.set-btn.active {
+    background: var(--myra-accent);
+    color: white;
+    border-color: var(--myra-accent);
+    box-shadow: 0 0 8px var(--myra-accent);
+}
+
+.set-color {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-soft);
+    padding: 6px 10px;
+    background: var(--ui-softer);
+    border: 1px solid var(--border-accent-soft);
+    border-radius: 8px;
+    flex: 1;
+    cursor: pointer;
+}
+.set-color input[type="color"] {
+    width: 32px; height: 22px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+}
+
+#opacity {
+    width: 100%;
+    height: 4px;
+    cursor: pointer;
+    accent-color: var(--myra-accent);
+}
+
+/* ---------- VRAM ---------- */
+#gpu-badge {
+    position: fixed;
+    bottom: 4px;
+    left: 6px;
+    top: auto;
+    right: auto;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    background: var(--bg-island);
+    border: 1px solid var(--border-accent-soft);
+    border-radius: 10px;
+    font-size: 9px;
+    font-weight: 600;
+    color: var(--text-dim);
+    z-index: 9999;
+    opacity: 0.75;
+    transition: opacity 200ms ease;
+}
+#gpu-badge:hover { opacity: 1; }
+#gpu-icon { font-size: 10px; }
+#gpu-text { font-family: "Consolas", monospace; }
+
+#gpu-bar {
+    width: 30px;
+    height: 3px;
+    background: var(--ui-strong);
+    border-radius: 2px;
+    overflow: hidden;
+    margin-left: 2px;
+}
+#gpu-fill {
+    height: 100%;
+    width: 0%;
+    background: linear-gradient(90deg, var(--text-main) 0%, var(--text-soft) 70%, var(--text-main) 100%);
+    transition: width 500ms ease;
+}
+/* ---------- FIX: gpu-badge so aparece em estados grandes ---------- */
+#gpu-badge {
+    display: none;
+}
+body:has(.island.running) #gpu-badge,
+body:has(.island.done)    #gpu-badge,
+body:has(.island.error)   #gpu-badge,
+body:has(.island.settings) #gpu-badge {
+    display: flex;
+}
+
+/* Em compacto nunca mostra */
+body[data-compact="on"] #gpu-badge { display: none !important; }
+
+/* ============================================================
+   MODO PILULA EM RUNNING
+   ============================================================ */
+
+/* Botao toggle modo */
+.btn-toggle-mode {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-size: 14px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+    line-height: 1;
+    margin-left: auto;
+    transition: all 150ms ease;
+}
+.btn-toggle-mode:hover {
+    background: var(--ui-strong);
+    color: var(--text-accent);
+}
+
+/* Botao cancel pequeno na pilula */
+.btn-cancel-pill {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-size: 14px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 6px;
+    line-height: 1;
+    transition: all 150ms ease;
+}
+.btn-cancel-pill:hover {
+    background: var(--ui-strong);
+    color: var(--text-main);
+}
+
+/* Dot pulsante no modo running */
+.status-dot.running-dot {
+    background: var(--text-soft);
+    box-shadow: 0 0 8px var(--text-soft);
+    animation: pulse-dot 1.5s ease-in-out infinite;
+}
+
+/* Timer pequeno na pilula */
+.pill-timer {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-dim);
+    font-family: "Consolas", monospace;
+    white-space: nowrap;
+}
+
+/* Esconde no modo quadrado */
+body:not([data-running-mode="pill"]) .view-running .running-dot,
+body:not([data-running-mode="pill"]) .view-running .pill-timer {
+    display: none;
+}
+
+/* No modo pilula: esconde content/footer, mostra timer/dot */
+body[data-running-mode="pill"] .view-running .content,
+body[data-running-mode="pill"] .view-running .footer {
+    display: none !important;
+}
+body[data-running-mode="pill"] .island.running {
+    width: 200px;
+    height: 44px;
+}
+body[data-running-mode="pill"] .view-running .header {
+    height: 100%;
+    border-bottom: none;
+    padding: 0 10px 0 14px;
+    align-items: center;
+}
+body[data-running-mode="pill"] .view-running .btn-close {
+    display: none;
+}
+body[data-running-mode="pill"] .view-running .btn-toggle-mode {
+    margin-left: 0;
+}
+
+/* ---------- Preferences: compact, native-feeling desktop UI ---------- */
+.island.settings { width: 380px; height: 550px; border-radius: 18px; }
+.island.settings .view { border-radius: 18px; }
+.view-settings { background: var(--bg-island); }
+.view-settings .settings-header { gap: 12px; padding: 16px 18px 14px; border-bottom: 1px solid var(--border-accent-soft); }
+.settings-heading { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.settings-heading .label { font-size: 16px; font-weight: 650; letter-spacing: -0.25px; }
+.settings-subtitle { color: var(--text-dim); font-size: 11px; font-weight: 400; }
+.view-settings .btn-back { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; background: var(--bg-card); border-color: var(--border-accent-soft); color: var(--text-soft); }
+.view-settings .btn-back:hover { background: var(--border-accent-soft); color: var(--text-main); }
+.view-settings .btn-close { width: 28px; height: 28px; padding: 0; font-size: 17px; }
+.view-settings .content.settings-content { padding: 12px 18px 12px; gap: 12px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border-accent) transparent; }
+.settings-content .set-section { gap: 6px; }
+.settings-content .set-title { padding-left: 2px; color: var(--text-dim); font-size: 10px; font-weight: 650; letter-spacing: .8px; text-transform: uppercase; }
+.set-panel { display: flex; flex-direction: column; padding: 2px 13px; background: var(--bg-card); border: 1px solid var(--border-accent-soft); border-radius: 12px; }
+.set-control-row { min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border: 0; background: transparent; }
+.set-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.set-name { color: var(--text-main); font-size: 12px; font-weight: 550; line-height: 1.25; }
+.set-description { color: var(--text-dim); font-size: 10px; font-weight: 400; line-height: 1.3; }
+.set-divider { height: 1px; background: var(--border-accent-soft); }
+.settings-content .set-btn { flex: 0 0 auto; min-width: 88px; max-width: 112px; padding: 7px 10px; border-radius: 8px; background: transparent; border: 1px solid var(--border-accent-soft); color: var(--text-soft); font-size: 10px; font-weight: 550; box-shadow: none; white-space: nowrap; }
+.settings-content .set-btn:hover { background: var(--border-accent-soft); color: var(--text-main); }
+.settings-content .set-btn.active { background: color-mix(in srgb, var(--myra-accent) 16%, transparent); border-color: color-mix(in srgb, var(--myra-accent) 55%, transparent); color: var(--text-main); box-shadow: none; }
+.settings-content .set-color { cursor: pointer; }
+.settings-content .set-color input[type="color"] { width: 30px; height: 30px; flex: 0 0 30px; border: 1px solid var(--border-accent-soft); border-radius: 8px; padding: 3px; background: var(--bg-card); }
+.set-title-inline { display: flex; justify-content: space-between; align-items: center; }
+#opacity-value { color: var(--text-soft); font-size: 10px; font-weight: 600; letter-spacing: 0; }
+.opacity-panel { padding: 13px 13px 10px; gap: 9px; }
+.settings-content #opacity { width: 100%; height: 4px; margin: 4px 0; accent-color: var(--myra-accent); }
+.range-labels { display: flex; justify-content: space-between; color: var(--text-dim); font-size: 9px; }
+.view-settings .settings-footer { min-height: 34px; padding: 9px 18px 11px; display: flex; justify-content: space-between; gap: 8px; border-top: 1px solid var(--border-accent-soft); background: var(--bg-footer); }
+.settings-footer .meta { font-size: 9px; white-space: nowrap; }
+.footer-separator { padding: 0 4px; opacity: .55; }
+.state-icon.spinning { width: 12px; height: 12px; flex: 0 0 12px; border: 2px solid var(--border-accent); border-top-color: var(--myra-accent); border-radius: 50%; animation: spin 800ms linear infinite; }
+
+/* Task timeline, pause/resume, local history and routines */
+.task-objective {
+    color: var(--text-soft); font-size: 11px; line-height: 1.4; margin: 2px 0 7px;
+    overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow-wrap: anywhere;
+}
+.task-progress { height: 5px; width: 100%; overflow: hidden; border-radius: 99px; background: var(--border-accent-soft); }
+.task-progress-fill { height: 100%; width: 0; border-radius: inherit; background: var(--myra-accent); transition: width 220ms ease; }
+.task-progress-caption { display: flex; justify-content: space-between; gap: 8px; margin: 5px 0 8px; color: var(--text-dim); font-size: 10px; }
+.task-timeline { display: flex; flex-direction: column; gap: 5px; margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--border-accent-soft); }
+.timeline-item { display: flex; align-items: center; gap: 7px; min-width: 0; font-size: 10px; color: var(--text-soft); }
+.timeline-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: var(--text-main); }
+.timeline-item.failed .timeline-dot { background: var(--text-main); }
+.timeline-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-transform: capitalize; }
+.timeline-status { color: var(--text-dim); font-size: 9px; }
+.timeline-empty { color: var(--text-dim); font-size: 10px; }
+.running-footer { gap: 8px; }
+.running-footer .meta { white-space: nowrap; }
+.btn-pause { padding: 7px 10px; border: 1px solid var(--border-accent-soft); border-radius: 8px; color: var(--text-soft); background: var(--bg-card); cursor: pointer; font-size: 11px; }
+.btn-pause:hover, .btn-pause.is-paused { border-color: var(--myra-accent); color: var(--text-main); }
+.btn-pause:disabled { opacity: .45; cursor: default; }
+.local-list { display: flex; flex-direction: column; gap: 8px; padding: 7px 0 9px; }
+.local-list[hidden] { display: none !important; }
+.local-list-empty { margin: 0; color: var(--text-dim); font-size: 10px; line-height: 1.5; }
+.history-item, .routine-item { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 8px 0; border-bottom: 1px solid var(--border-accent-soft); }
+.history-main { display: flex; flex: 1; flex-direction: column; gap: 3px; min-width: 0; }
+.history-objective, .routine-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-main); font-size: 11px; }
+.history-meta { color: var(--text-dim); font-size: 9px; line-height: 1.4; }
+.history-rerun, .routine-remove { flex: 0 0 auto; padding: 5px 8px; border: 1px solid var(--border-accent-soft); border-radius: 7px; background: transparent; color: var(--text-soft); font-size: 10px; cursor: pointer; }
+.history-rerun:hover, .routine-remove:hover { background: var(--border-accent-soft); color: var(--text-main); }
+.routine-editor { display: flex; flex-direction: column; gap: 7px; padding: 10px 0; }
+.routine-input { width: 100%; box-sizing: border-box; padding: 8px 9px; border: 1px solid var(--border-accent-soft); border-radius: 8px; background: var(--bg-island); color: var(--text-main); font: inherit; font-size: 11px; outline: none; }
+.routine-input:focus { border-color: var(--myra-accent); }
+.routine-textarea { resize: vertical; min-height: 50px; }
+.routine-save { width: 100%; max-width: none !important; }
+.routine-item .routine-name { flex: 1; min-width: 0; }
+
+.history-actions { display: flex; align-items: center; gap: 6px; }
+
+#gpu-badge[hidden] { display: none !important; }
+.error-actions { margin-top: 10px; }
+.error-actions .qa { flex: 1; min-width: 0; }
+
+/* Remira — chamada de voz */
+#btn-remira{border:1px solid var(--myra-accent);background:transparent;color:inherit;border-radius:999px;padding:3px 9px;font-size:11px;cursor:pointer}
+#btn-remira[data-state="listening"]{background:var(--ui-accent);color:#fff}
+#btn-remira[data-state="thinking"]{background:var(--ui-accent-2);color:#fff}
+#btn-remira[data-state="speaking"]{background:var(--ui-accent);color:#fff}
+#btn-remira[data-state="error"]{background:var(--text-main);color:#fff}
+
+/* ============================================================
+   Painéis de funções + polimento UX (identidade preservada:
+   mesmos roxos da logo/mascote, sem tocar Orb/olho/overlay)
+   ============================================================ */
+/* Pílula idle: mascote + MYRA + Remira + engrenagem cabem nos 200px.
+   (O botão Resumo ficava cortado; vive agora em Funções > Resumo.) */
+.view-idle { gap: 6px; padding: 0 8px 0 10px; }
+#btn-remira { white-space: nowrap; font-weight: 600; transition: background 150ms ease, color 150ms ease; }
+#btn-remira:hover { background: color-mix(in srgb, var(--myra-accent) 18%, transparent); }
+body[data-compact="on"] .view-idle #btn-remira { display: none; }
+
+/* Foco visível de teclado em todo controle (antes: nenhum) */
+button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, label.panel-file:focus-within {
+    outline: 2px solid var(--myra-accent);
+    outline-offset: 2px;
+}
+button:disabled { opacity: .5; cursor: default; }
+button[aria-busy="true"] { opacity: .75; }
+
+/* Erro no tema claro */
+body[data-theme="light"] .result-text.error-text { color: var(--text-main); }
+body[data-theme="light"] .btn-cancel { color: var(--text-main); }
+body[data-theme="light"] .btn-cancel:hover { color: #ffffff; }
+
+/* Navegação das funções */
+.panel-nav {
+    display: flex; flex-wrap: wrap; gap: 5px; padding: 2px 0 4px;
+}
+.panel-tab {
+    padding: 5px 9px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border-accent-soft);
+    background: transparent; color: var(--text-soft);
+    font-size: 10px; font-weight: 600; line-height: 1.2;
+    transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+.panel-tab:hover { background: var(--border-accent-soft); color: var(--text-main); }
+.panel-tab.active {
+    background: var(--silver);
+    border-color: transparent; color: var(--ui-on-accent);
+}
+.panel-host { padding: 11px 13px; gap: 8px; }
+.fn-panel { display: flex; flex-direction: column; gap: 8px; }
+.fn-panel[hidden] { display: none !important; }
+.panel-help { color: var(--text-dim); font-size: 10px; line-height: 1.45; }
+.panel-sub {
+    color: var(--text-dim); font-size: 10px; font-weight: 650;
+    letter-spacing: .6px; text-transform: uppercase; margin-top: 4px;
+}
+.panel-row { display: flex; gap: 6px; align-items: flex-end; flex-wrap: wrap; }
+.panel-row > .routine-input { flex: 1 1 120px; min-width: 0; }
+.panel-row .set-btn { flex: 0 0 auto; }
+.panel-field {
+    display: flex; flex-direction: column; gap: 4px;
+    color: var(--text-dim); font-size: 10px; font-weight: 600;
+}
+.panel-field .routine-input { width: auto; }
+.panel-inline { display: flex; gap: 4px; }
+.panel-num { width: 58px !important; }
+.panel-primary { width: 100%; max-width: none !important; }
+.panel-check {
+    display: flex; align-items: center; gap: 7px;
+    color: var(--text-soft); font-size: 11px; cursor: pointer; padding: 2px 0;
+}
+.panel-check input { accent-color: var(--myra-accent); width: 14px; height: 14px; }
+.panel-scopes {
+    border: 1px solid var(--border-accent-soft); border-radius: 8px;
+    padding: 7px 10px; display: flex; gap: 12px; flex-wrap: wrap;
+}
+.panel-scopes legend { color: var(--text-dim); font-size: 10px; font-weight: 600; padding: 0 4px; }
+.panel-file { display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
+.panel-actions { display: flex; flex-direction: column; gap: 5px; flex: 0 0 auto; }
+.panel-danger:hover { background: var(--ui-strong) !important; color: var(--text-soft) !important; }
+body[data-theme="light"] .panel-danger:hover { color: var(--text-main) !important; }
+.panel-snippet {
+    color: var(--text-dim); font-size: 10px; line-height: 1.45;
+    overflow-wrap: anywhere; user-select: text; -webkit-user-select: text;
+}
+.plugin-item { align-items: flex-start; }
+
+/* Estados: carregando / sucesso / erro, sempre no mesmo lugar do painel */
+.panel-status {
+    font-size: 11px; line-height: 1.45; border-radius: 8px;
+    padding: 7px 9px; border: 1px solid var(--border-accent-soft);
+    color: var(--text-soft); background: var(--bg-card);
+}
+.panel-status[hidden] { display: none !important; }
+.panel-status[data-kind="loading"] { color: var(--text-accent); }
+.panel-status[data-kind="success"] { border-color: var(--border-accent); color: var(--text-main); }
+.panel-status[data-kind="error"] { border-color: var(--border-accent); color: var(--text-soft); }
+body[data-theme="light"] .panel-status[data-kind="error"] { color: var(--text-main); }
+.panel-result {
+    font-size: 11px; line-height: 1.55; color: var(--text-soft);
+    background: var(--bg-card); border-left: 3px solid var(--myra-accent);
+    border-radius: 8px; padding: 9px 11px; white-space: pre-wrap;
+    overflow-wrap: anywhere; max-height: 220px; overflow-y: auto;
+    user-select: text; -webkit-user-select: text;
+}
+.panel-result[hidden] { display: none !important; }
+
+/* Planejador geral ao vivo (preto/branco, temas claro/escuro) */
+.planner-live {
+    display: flex; flex-direction: column; gap: 8px; min-width: 0;
+    border: 1px solid var(--border-accent-soft); border-radius: 10px;
+    padding: 10px 11px; background: var(--bg-card);
+}
+.planner-live [hidden] { display: none !important; }
+.planner-head {
+    display: flex; align-items: flex-start; gap: 8px; min-width: 0;
+}
+.planner-goal {
+    flex: 1; min-width: 0; color: var(--text-main);
+    font-size: 12px; line-height: 1.4; overflow-wrap: anywhere;
+}
+.planner-badge {
+    flex: 0 0 auto; max-width: 55%; padding: 3px 8px; border-radius: 999px;
+    border: 1px solid var(--border-accent); color: var(--text-soft);
+    font-size: 9px; font-weight: 650; line-height: 1.3; text-align: center;
+}
+.planner-badge[data-status="concluida"] {
+    background: var(--silver); border-color: transparent; color: var(--ui-on-accent);
+}
+.planner-badge[data-status="aguardando_aprovacao"],
+.planner-badge[data-status="interrompida"],
+.planner-badge[data-status="bloqueada"] { border-style: dashed; color: var(--text-main); }
+.planner-progress-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.planner-progress {
+    flex: 1; min-width: 0; height: 6px; border-radius: 999px;
+    border: 1px solid var(--border-accent-soft); overflow: hidden;
+}
+.planner-progress > span {
+    display: block; height: 100%; width: 0; background: var(--silver);
+    /* Largura = percentual real do backend; sem animação inventada. */
+    transition: none;
+}
+.planner-meta, .planner-updated { overflow-wrap: anywhere; }
+.planner-notice {
+    margin: 0; padding: 7px 9px; border-radius: 8px; white-space: pre-wrap;
+    border: 1px dashed var(--border-accent); color: var(--text-main);
+    font-size: 10.5px; line-height: 1.5; overflow-wrap: anywhere;
+}
+.planner-steps {
+    display: flex; flex-direction: column; margin: 0; padding: 0;
+    list-style: none; min-width: 0;
+}
+.planner-step {
+    display: flex; flex-direction: column; gap: 3px; min-width: 0;
+    padding: 8px 0; border-bottom: 1px solid var(--border-accent-soft);
+}
+.planner-step:last-child { border-bottom: 0; padding-bottom: 2px; }
+.planner-step-head { display: flex; align-items: flex-start; gap: 7px; min-width: 0; }
+.planner-step-marker {
+    flex: 0 0 auto; width: 18px; height: 18px; border-radius: 50%;
+    border: 1px solid var(--border-accent); color: var(--text-main);
+    font-size: 10px; font-weight: 700; line-height: 17px; text-align: center;
+}
+.planner-step[data-estado="verificado"] .planner-step-marker {
+    background: var(--silver); border-color: transparent; color: var(--ui-on-accent);
+}
+.planner-step-title {
+    flex: 1; min-width: 0; color: var(--text-main);
+    font-size: 11px; line-height: 1.4; overflow-wrap: anywhere;
+}
+.planner-step-badge { max-width: 45%; }
+.planner-step-error, .planner-step-result { margin: 0; overflow-wrap: anywhere; }
+.planner-step-error { color: var(--text-main); font-size: 10.5px; line-height: 1.45; }
+.planner-evidence { display: flex; flex-direction: column; gap: 2px; padding-left: 25px; }
+.planner-criteria {
+    margin: 0; padding: 0; list-style: none;
+    color: var(--text-dim); font-size: 9.5px; line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+.planner-criteria .is-fail { color: var(--text-main); font-weight: 600; }
+.planner-steers { display: flex; flex-direction: column; gap: 3px; }
+.planner-steers p { margin: 0; }
+.planner-steer-row > .routine-input { flex: 1 1 150px; }
+@media (max-width: 420px) {
+    .planner-head, .planner-step-head { flex-wrap: wrap; }
+    .planner-badge, .planner-step-badge { max-width: 100%; }
+    .planner-steer-row .set-btn { flex: 1 1 auto; }
+    .planner-evidence { padding-left: 0; }
+}
+
+/* Microinterações discretas, respeitando quem prefere menos movimento */
+.set-btn, .qa, .history-rerun, .routine-remove { transition: background 150ms ease, color 150ms ease, border-color 150ms ease; }
+.set-btn:active, .qa:active, .panel-tab:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+    .set-btn, .qa, .panel-tab, #btn-remira { transition: none; }
+    .set-btn:active, .qa:active, .panel-tab:active { transform: none; }
+    .state-icon.spinning { animation-duration: 2.4s; }
+}
+
+/* [hidden] precisa vencer display:flex dos campos/botões dos painéis */
+.panel-field[hidden], .fn-panel .set-btn[hidden] { display: none !important; }
+/* Controles nativos (hora, cor, scroll) acompanham o tema */
+body[data-theme="dark"] { color-scheme: dark; }
+body[data-theme="light"] { color-scheme: light; }
+::selection { background: color-mix(in srgb, var(--myra-accent) 45%, transparent); }
+
+/* Arrastar-soltar/anexar arquivo (painel Documentos) */
+.file-dropzone {
+    display: flex; flex-direction: column; gap: 2px; align-items: center;
+    text-align: center; padding: 12px 10px; margin: 6px 0; cursor: pointer;
+    border: 1.5px dashed var(--border-accent-soft); border-radius: 10px;
+    color: var(--text-soft); font-size: 11px; background: var(--bg-card);
+}
+.file-dropzone:hover, .file-dropzone:focus-visible, .file-dropzone.dragover {
+    border-color: var(--myra-accent); color: var(--text-main);
+}
+.file-dropzone:focus-visible { outline: 2px solid var(--myra-accent); outline-offset: 2px; }
+
+/* ============================================================
+   Premium P&B — hierarquia, materiais e microinterações
+   (entorno apenas; Orb intocado)
+   ============================================================ */
+.island {
+    background:
+        linear-gradient(160deg, var(--ui-softer), transparent 42%),
+        var(--bg-island);
+    border: 1px solid var(--border-accent-soft);
+    box-shadow:
+        inset 0 1px 0 var(--ui-soft),
+        0 18px 48px rgba(0, 0, 0, 0.42);
+    backdrop-filter: blur(14px) saturate(1.05);
+}
+.label, .settings-heading .label, .set-title, .panel-sub {
+    font-family: var(--font-brand);
+    letter-spacing: 0.08em;
+}
+.view-idle .label { font-size: 12px; letter-spacing: 0.22em; }
+.brand { display: inline-flex; align-items: center; gap: 8px; }
+.brand-logo { width: 22px; height: 22px; border-radius: 6px; flex: none; }
+body[data-theme="light"] .brand-logo { filter: invert(1); }
+.set-panel, .panel-host {
+    background: linear-gradient(165deg, var(--ui-softer), transparent 55%), var(--bg-card);
+    border-radius: 14px;
+}
+button { font-family: var(--font-body); }
+.set-btn, .qa, .panel-tab, .history-rerun, .exec-control {
+    transition: background 160ms ease, color 160ms ease,
+        border-color 160ms ease, transform 120ms ease;
+}
+.set-btn:hover, .qa:hover, .history-rerun:hover, .exec-control:hover {
+    border-color: var(--border-accent);
+}
+button:focus-visible, input:focus-visible, select:focus-visible,
+textarea:focus-visible, label.panel-file:focus-within {
+    outline: 2px solid var(--ui-accent);
+    outline-offset: 2px;
+}
+#btn-quick {
+    width: 22px; height: 22px; min-width: 22px; border-radius: 50%;
+    background: var(--ui-softer); border: 1px solid var(--border-accent-soft);
+    color: var(--text-accent); font-size: 11px; line-height: 1;
+    display: flex; align-items: center; justify-content: center; padding: 0;
+}
+#btn-quick:hover { background: var(--ui-strong); }
+body[data-compact="on"] #btn-quick { display: none; }
+.status-dot { background: var(--ui-accent); box-shadow: 0 0 8px var(--ui-strong); }
+.task-progress-fill { background: var(--silver); }
+.task-progress[data-indeterminate="true"] .task-progress-fill {
+    width: 38% !important;
+    animation: exec-indeterminate 1.4s ease-in-out infinite;
+}
+@keyframes exec-indeterminate {
+    0% { transform: translateX(-60%); }
+    100% { transform: translateX(220%); }
+}
+.result-text { border-left: 3px solid var(--ui-accent); }
+.result-text.error-text {
+    border-left: 3px dashed var(--ui-accent-2); color: var(--text-main);
+}
+.timeline-dot { background: var(--ui-accent); }
+.timeline-item.failed .timeline-dot {
+    background: transparent; border: 1.5px solid var(--ui-accent-2);
+}
+#btn-remira { border-color: var(--border-accent); font-family: var(--font-brand); font-size: 9px; letter-spacing: .08em; }
+#btn-remira[data-state="listening"], #btn-remira[data-state="speaking"] {
+    background: var(--silver); color: var(--ui-on-accent);
+}
+#btn-remira[data-state="thinking"] { background: var(--ui-strong); color: var(--text-main); }
+#btn-remira[data-state="error"] {
+    background: transparent; color: var(--text-main);
+    border-style: dashed;
+}
+
+/* Execução ao vivo */
+.exec-head { display: flex; justify-content: flex-end; padding: 6px 0 2px; }
+#exec-connection {
+    font-size: 9px; font-weight: 650; letter-spacing: .08em;
+    text-transform: uppercase; color: var(--text-dim);
+    display: inline-flex; align-items: center; gap: 6px;
+}
+#exec-connection::before {
+    content: ""; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--ui-accent);
+}
+#exec-connection[data-state="reconectando"]::before {
+    background: transparent; border: 1.5px solid var(--ui-accent-2);
+    animation: pulse-dot 1.2s ease-in-out infinite;
+}
+.exec-tasks { display: flex; flex-direction: column; }
+.exec-task {
+    display: flex; flex-direction: column; gap: 3px;
+    padding: 9px 0; border-bottom: 1px solid var(--border-accent-soft);
+}
+.exec-task:last-child { border-bottom: 0; }
+.exec-task-title {
+    font-size: 11.5px; font-weight: 600; color: var(--text-main);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.exec-task-meta { font-size: 9.5px; color: var(--text-dim); }
+.exec-controls { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
+.exec-control {
+    padding: 5px 10px; border-radius: 999px; cursor: pointer;
+    border: 1px solid var(--border-accent-soft);
+    background: transparent; color: var(--text-soft);
+    font-size: 10px; font-weight: 600; line-height: 1.2;
+}
+.exec-control.exec-primary {
+    background: var(--silver); color: var(--ui-on-accent);
+    border-color: transparent;
+}
+.exec-control.exec-danger { border-style: dashed; }
+.exec-control:disabled { opacity: .5; cursor: default; }
+#exec-pending {
+    border: 1px solid var(--border-accent); border-radius: 12px;
+    padding: 10px 11px; margin: 6px 0;
+    background: linear-gradient(165deg, var(--ui-soft), transparent 60%);
+}
+#exec-pending[hidden] { display: none !important; }
+.exec-question { font-size: 11.5px; line-height: 1.5; color: var(--text-main); }
+#exec-feedback:empty { display: none; }
+
+/* Plugins um-clique */
+.plugin-steps { margin: 6px 0 0; padding-left: 16px; font-size: 10px; color: var(--text-dim); line-height: 1.7; }
+.plugin-config { display: flex; flex-direction: column; gap: 6px; margin-top: 7px; }
+.plugin-ready { font-weight: 700; color: var(--text-main); }
+
+@media (prefers-reduced-motion: reduce) {
+    .task-progress[data-indeterminate="true"] .task-progress-fill,
+    #exec-connection[data-state="reconectando"]::before { animation: none; }
+    .set-btn, .qa, .panel-tab, .exec-control { transition: none; }
+}
+
+/* Menu de ações rápidas do Orb (clique direito) */
+.orb-quick-menu{position:fixed;left:12px;top:52px;z-index:60;display:flex;flex-direction:column;gap:4px;padding:8px;border-radius:14px;background:var(--bg-island);border:1px solid var(--border-accent-soft);box-shadow:0 18px 44px rgba(0,0,0,.38);backdrop-filter:blur(16px)}
+.orb-quick-menu[hidden]{display:none}
+.orb-quick-menu button{appearance:none;border:1px solid transparent;background:transparent;color:var(--text-main);font:inherit;font-size:12px;text-align:left;padding:7px 12px;border-radius:999px;cursor:pointer}
+.orb-quick-menu button:hover,.orb-quick-menu button:focus-visible{background:var(--ui-soft);border-color:var(--border-accent-soft);outline:none}
+
+/* Expandido ocioso: chamada Hey Myra + pedido rápido sem abrir o chat */
+.view-idle{flex-direction:column!important;align-items:stretch;justify-content:center;gap:7px;padding:8px 10px}
+.idle-row{display:flex;align-items:center;gap:6px}
+body[data-compact="on"] .island.idle{height:44px}
+body[data-compact="on"] .view-idle{padding:0 8px}
+body[data-compact="on"] .quick-ask,body[data-compact="on"] .drop-actions{display:none!important}
+.quick-ask{display:flex;gap:6px}
+.quick-ask input{flex:1;min-width:0;border:1px solid var(--border-accent-soft);border-radius:999px;background:var(--ui-softer);color:var(--text-main);font:inherit;font-size:11px;padding:7px 12px;outline:none}
+.quick-ask input:focus{border-color:var(--border-accent)}
+.quick-ask button{width:30px;height:30px;border-radius:50%;border:1px solid transparent;background:var(--silver);color:var(--ui-on-accent);cursor:pointer;font-weight:700}
+#btn-remira{white-space:nowrap}
+.mascot{position:relative}
+#mascot-notice{position:absolute;top:-3px;right:-3px;width:13px;height:13px;border-radius:50%;border:2px solid var(--bg-island);background:var(--text-main);cursor:pointer;padding:0;z-index:3}
+#mascot-notice[data-kind="erro"]{background:transparent;border-style:dashed;border-color:var(--text-main)}
+#mascot-notice[hidden]{display:none}
+.mascot.drop-target{outline:2px dashed var(--border-accent);outline-offset:3px;border-radius:50%}
+.drop-actions{display:flex;flex-wrap:wrap;gap:5px}
+.drop-actions[hidden]{display:none}
+.drop-actions button{padding:5px 10px;border-radius:999px;border:1px solid var(--border-accent-soft);background:transparent;color:var(--text-soft);font:inherit;font-size:10px;font-weight:600;cursor:pointer}
+.drop-actions button:hover{background:var(--ui-soft);color:var(--text-main)}
+.exec-recent-head{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:10px;color:var(--text-dim);text-transform:uppercase;letter-spacing:.08em}
+.exec-recent{font-size:10.5px;color:var(--text-soft);line-height:1.7}
+.view-running .content > *{flex:none}
+
+/* Pop-up boas-vindas/termos (primeira vez e a cada atualização) */
+.welcome-popup{position:fixed;inset:0;z-index:80;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(8px);padding:14px}
+.welcome-popup[hidden]{display:none}
+.welcome-card{width:min(440px,100%);max-height:92vh;overflow-y:auto;background:var(--bg-island);color:var(--text-main);border:1px solid var(--border-accent-soft);border-radius:20px;padding:20px;box-shadow:0 24px 64px rgba(0,0,0,.5)}
+.welcome-logo{width:52px;height:52px;border-radius:14px}
+body[data-theme="light"] .welcome-logo{filter:invert(1)}
+.welcome-card h2{font-family:var(--font-brand);font-size:16px;letter-spacing:.06em;margin:10px 0 6px}
+.welcome-novidades{font-size:11px;color:var(--text-soft);line-height:1.8;columns:2;margin:8px 0}
+.welcome-terms{border:1px solid var(--border-accent-soft);border-radius:12px;padding:10px 12px;margin:10px 0}
+.welcome-terms h3{font-weight:700;font-size:13px;margin:0 0 6px}
+.welcome-terms-ownership{white-space:pre-wrap;font:inherit;border:1px solid var(--border-accent-soft);border-radius:10px;padding:10px;margin:0 0 10px}
+#welcome-terms-text{max-height:300px;overflow-y:auto;overscroll-behavior:contain;font-size:12.5px;line-height:1.65;color:var(--text-soft);margin-top:8px;padding-right:4px}
+#welcome-terms-text h3{color:var(--text-main);font-size:12.5px;margin:12px 0 4px}
+
+/* ============================================================
+   Transparência da pílula + responsividade
+   (celular pequeno/grande, tablet, notebook, desktop, TV/4K)
+
+   Transparência: a janela Tauri tem exatamente o tamanho da
+   ilha (300x92 idle, 84x44 minimizado, 252x44 pílula running,
+   340x340 cartão, 380x550 configurações). Qualquer sombra
+   externa ou backdrop-filter pinta os cantos arredondados e
+   aparece como um retângulo ao redor da pílula; por isso a
+   ilha só tem sombra interna e nenhum filtro de fundo, e
+   tudo fora dela é transparente e não captura clique.
+   ============================================================ */
+html, body {
+    background: transparent !important;
+    background-color: transparent !important;
+    border: 0;
+    outline: 0;
+    box-shadow: none;
+    pointer-events: none;
+}
+body {
+    /* Área segura de celular/TV; zero na janela Tauri. */
+    padding:
+        env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+        env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+}
+#particles, #confetti-layer { background: transparent; }
+.island, .orb-quick-menu, .welcome-popup, .myra-modal-overlay { pointer-events: auto; }
+.island {
+    /* Sem sombra externa nem backdrop: nada vaza p/ fora da pílula. */
+    box-shadow:
+        inset 0 1px 0 var(--ui-soft),
+        inset 0 0 24px var(--ui-softer);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    /* Centraliza quando a viewport é maior que a ilha (navegador,
+       tablet, TV); na janela Tauri de tamanho exato é neutro. */
+    margin: auto;
+    max-width: 100%;
+    max-height: 100%;
+}
+/* Badge de GPU ancorado na ilha (acima do rodapé), não no canto da tela. */
+#gpu-badge { position: absolute; left: 12px; bottom: 52px; pointer-events: none; }
+/* Na pílula running o badge flutuaria fora dela: some. */
+body[data-running-mode="pill"] #gpu-badge { display: none !important; }
+
+/* Tamanhos fluidos: nunca maiores que a viewport disponível.
+   Os valores máximos são os tamanhos nativos da janela Tauri. */
+.island.idle { width: min(300px, 100%); height: min(92px, 100dvh); }
+body[data-compact="on"] .island.idle { width: min(84px, 100%); height: min(44px, 100dvh); }
+.island.settings { width: min(380px, 100%); height: min(550px, 100dvh); }
+.island.running, .island.done, .island.error {
+    width: min(340px, 100%); height: min(340px, 100dvh);
+}
+/* Pílula running: mesma largura da janela nativa (252px em
+   set_widget_size); antes eram 200px e sobrava uma faixa
+   transparente de 52px bloqueando clique ao lado da pílula. */
+body[data-running-mode="pill"] .island.running {
+    width: min(252px, 100%); height: min(44px, 100dvh);
+}
+
+/* Sem overflow horizontal em nenhuma largura. */
+.island .view, .content { overflow-x: hidden; }
+.header, .footer, .idle-row, .panel-row, .set-control-row { min-width: 0; }
+.header .label {
+    min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.tool-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+select.routine-input, input.routine-input, textarea.routine-input { max-width: 100%; }
+img { max-width: 100%; }
+
+/* Contraste: texto sobre acento usa a cor "sobre acento" do tema
+   (antes branco sobre prata no tema escuro ficava ilegível). */
+.set-btn.active { color: var(--ui-on-accent); }
+.btn-back:hover, .btn-cancel:hover, .btn-ok:hover, .qa:hover { color: var(--text-main); }
+body[data-theme="light"] .btn-cancel:hover { color: var(--text-main); }
+
+/* ---------- Celular pequeno (<= 374px; janela Tauri de
+   configurações tem 380px e não é afetada) ---------- */
+@media (max-width: 374px) {
+    .view-settings .settings-header { padding: 12px 12px 10px; gap: 8px; }
+    .view-settings .content.settings-content { padding: 10px 12px; }
+    .view-settings .settings-footer { padding: 8px 12px 10px; }
+    .settings-footer .meta:last-child { display: none; }
+    .header { padding: 10px 12px; gap: 8px; }
+    .content { padding: 12px; }
+    .footer { padding: 10px 12px; flex-wrap: wrap; }
+    /* Barra de funções recolhe em rolagem horizontal, sem quebrar
+       em várias linhas nem empurrar o conteúdo. */
+    .panel-nav {
+        flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden;
+        scrollbar-width: none; padding-bottom: 6px;
+        -webkit-overflow-scrolling: touch;
+    }
+    .panel-nav::-webkit-scrollbar { display: none; }
+    .panel-tab { flex: 0 0 auto; }
+    .set-control-row { flex-wrap: wrap; }
+    .settings-content .set-btn { min-width: 0; }
+    .panel-help, .set-description { font-size: 11px; }
+    .welcome-card { padding: 16px; border-radius: 16px; }
+    .welcome-novidades { columns: 1; }
+}
+
+/* ---------- Pílula idle em tela muito estreita (<= 299px;
+   a janela Tauri idle tem 300px e não é afetada) ---------- */
+@media (max-width: 299px) {
+    body:not([data-compact="on"]) .view-idle .status-dot,
+    body:not([data-compact="on"]) .view-idle #btn-quick { display: none; }
+    .view-idle .label { letter-spacing: 0.12em; }
+    .idle-row { gap: 5px; }
+}
+
+/* ---------- Toque: alvos maiores nas telas de cartão ---------- */
+@media (pointer: coarse) {
+    .panel-tab, .exec-control, .qa { padding: 9px 13px; }
+    .settings-content .set-btn, .btn-pause, .btn { min-height: 36px; }
+    .view-settings .btn-back, .view-settings .btn-close { width: 36px; height: 36px; flex-basis: 36px; }
+    .panel-check input { width: 18px; height: 18px; }
+}
+
+/* ---------- Tablet / notebook / desktop / TV ----------
+   A viewport aqui é a tela (navegador/TV), não a janela Tauri
+   (máx. 380x550), então escalar a ilha não afeta o widget.
+   zoom escala fonte, ícones e espaçamentos juntos. */
+@media (min-width: 768px) and (min-height: 600px) {
+    .island { zoom: 1.15; }
+    .orb-quick-menu { left: calc(50% - 170px); top: calc(50% - 30px); }
+}
+@media (min-width: 1280px) and (min-height: 720px) {
+    .island { zoom: 1.3; }
+}
+@media (min-width: 1920px) and (min-height: 1080px) {
+    .island { zoom: 1.5; }
+    .welcome-card { width: min(560px, 92vw); }
+}
+@media (min-width: 2560px) and (min-height: 1440px) {
+    .island { zoom: 1.8; }
+}
+@media (min-width: 3840px) and (min-height: 2160px) {
+    .island { zoom: 2.4; }
+    .welcome-card { width: min(720px, 92vw); }
+}
+
+/* Miniplayer: expandido completo; minimizado só controles essenciais,
+   sem fundo fora da pílula (transparência preservada). */
+.music-miniplayer{background:transparent;color:inherit}
+.music-miniplayer .music-row{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.music-miniplayer iframe{width:100%;aspect-ratio:16/9;border:0;border-radius:12px}
+.music-miniplayer .music-state{font-size:11px;opacity:.75;margin:2px 0}
+body.minimized .music-miniplayer input[type=text],
+body.minimized .music-miniplayer iframe,
+body.minimized .music-miniplayer .music-state,
+body.minimized .music-miniplayer input[type=range]{display:none}
+
+/* ---------- Correção bug miniplayer/compacto (foto Gabriel) ----------
+   Completo: ilha opaca 320x148 comporta linha+pedido+miniplayer sem
+   overflow; transparência só fora da ilha. Compacto: só mascote +
+   engrenagem (84x44); tocando, 152x44 com pause/próxima dentro. */
+.island{overflow:hidden;background-color:var(--bg-island)}
+.island.idle{width:min(320px,100%);height:min(144px,100dvh)}
+.view-idle{justify-content:flex-start}
+.music-miniplayer{min-width:0}
+.music-miniplayer .music-row{flex-wrap:nowrap}
+.music-miniplayer input[type=text]{flex:1;min-width:0;border:1px solid var(--border-accent-soft);border-radius:999px;background:var(--ui-softer);color:var(--text-main);font:inherit;font-size:11px;padding:6px 10px;outline:none}
+.music-miniplayer button{width:26px;height:26px;min-width:26px;border-radius:50%;border:1px solid var(--border-accent-soft);background:var(--ui-softer);color:var(--text-main);cursor:pointer;padding:0}
+.music-miniplayer input[type=range]{width:52px;min-width:40px;accent-color:var(--ui-accent)}
+body[data-compact="on"] .island.idle{width:min(84px,100%);height:min(44px,100dvh)}
+body[data-compact="on"] .view-idle{flex-direction:row!important;align-items:center;justify-content:center;padding:0 8px;gap:8px}
+body[data-compact="on"] .idle-row{display:contents}
+body[data-compact="on"] .view-idle .label,
+body[data-compact="on"] .view-idle .status-dot,
+body[data-compact="on"] .view-idle #btn-remira,
+body[data-compact="on"] .view-idle #btn-quick,
+body[data-compact="on"] .view-idle #btn-minimize,
+body[data-compact="on"] .quick-ask,
+body[data-compact="on"] .drop-actions,
+body[data-compact="on"] .music-miniplayer{display:none!important}
+body[data-compact="on"][data-music-playing="on"] .island.idle{width:min(152px,100%)}
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer{display:block!important}
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer input,
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer iframe,
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer .music-state,
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer button[data-music="youtube"],
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer button[data-music="anterior"]{display:none!important}
+
+/* Configurações: widget x plataforma (Gabriel) */
+.settings-scope-nav{display:flex;gap:6px;padding:8px 14px 0}
+.settings-scope{flex:1;border:1px solid var(--border-accent-soft);background:var(--ui-softer);color:var(--text-main);border-radius:999px;padding:7px 10px;font:inherit;font-size:12px;cursor:pointer}
+.settings-scope.active{background:var(--ui-accent);color:var(--bg-island);font-weight:700}
+.settings-content[data-settings-scope="widget"] .set-section[data-scope="plataforma"],
+.settings-content[data-settings-scope="plataforma"] .set-section[data-scope="widget"]{display:none!important}
+
+/* ---------- Aparência do widget sem quebrar (forma/cor/tamanho/
+   compacto/tema) ----------
+   Causa raiz: a ilha animava width/height (300ms, overshoot) enquanto
+   a janela nativa só redimensionava 320ms depois — ao crescer, o
+   conteúdo ficava espremido/cortado na janela antiga (ex.: config.
+   aberta do compacto 84x44, expandir p/ completo); ao encolher, a
+   ilha flutuava numa janela transparente maior. Ilha e janela agora
+   mudam juntas e na hora (main.js sincroniza o resize); sem
+   transição de tamanho, nunca há conteúdo fora da ilha/janela. */
+.island{transition:background-color 200ms ease,border-color 200ms ease}
+/* Completo 320x144: orçamento de altura fechado mesmo com mascote
+   grande e texto longo do miniplayer (antes quebrava em 2 linhas e a
+   2ª linha era cortada pelo overflow:hidden da ilha). */
+.view-idle>*{flex:none;min-width:0}
+.idle-row{min-width:0;max-width:100%}
+.idle-row>*{flex:none}
+.idle-row .label{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.music-miniplayer{flex:none;min-width:0;max-width:100%}
+.music-miniplayer .music-state{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.quick-ask{min-width:0;max-width:100%}
+/* Compacto 84x44 / tocando 152x44: mascote grande tem teto p/ sempre
+   caber com a engrenagem (e pause/próxima) dentro da ilha. */
+/* Teto 44px: grande (30x1.35=40.5) aplica de verdade e ainda cabe
+   na ilha compacta de 56px de altura. Antes o teto de 36px cortava
+   o grande e a diferenca p/ normal quase nao se via. */
+body[data-compact="on"] .view-idle .mascot{width:min(calc(30px * var(--mascot-scale,1)),44px)!important;height:min(calc(30px * var(--mascot-scale,1)),44px)!important;min-width:min(calc(30px * var(--mascot-scale,1)),44px)!important;min-height:min(calc(30px * var(--mascot-scale,1)),44px)!important;max-width:44px!important;max-height:44px!important;flex-basis:min(calc(30px * var(--mascot-scale,1)),44px)!important}
+body[data-compact="on"] .view-idle #btn-open-settings{flex:none}
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer{flex:none}
+.avatar-settings-preview{flex:none}
+/* Halo discreto separa o blob do fundo mesmo com cor personalizada
+   próxima à da ilha (o contraste em si é garantido em mascot-orb.js). */
+myra-orb svg>g>path{filter:drop-shadow(0 0 1px rgba(128,128,128,.85))}
+.settings-content{overflow-x:hidden}
+
+/* ---------- Player por nome/artista: abas + resultados ----------
+   Completo fechado continua 320x144 (só a linha de busca); ao buscar,
+   a ilha opaca cresce p/ 320x480 (janela nativa acompanha, main.js) e
+   os resultados rolam DENTRO dela. Compacto 84x44/152x44 intocado:
+   abas/resultados/link nunca aparecem nele. */
+.music-extra{display:none}
+body[data-music-open="on"]:not([data-compact="on"]) .island.idle{height:min(480px,100dvh)}
+body[data-music-open="on"]:not([data-compact="on"]) .music-miniplayer{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;gap:6px}
+body[data-music-open="on"]:not([data-compact="on"]) .music-extra{display:flex;flex-direction:column;gap:6px;flex:1 1 auto;min-height:0}
+.music-tabs{display:flex;gap:4px;align-items:center}
+.music-tabs .music-tab{flex:1;width:auto;min-width:0;height:auto;border-radius:14px;font:inherit;font-size:11px;line-height:1.25;padding:4px;white-space:nowrap;overflow:hidden;opacity:.75}
+.music-tabs .music-tab.active{opacity:1;font-weight:700;background:var(--ui-accent);color:var(--bg-island)}
+.music-tab-state{display:block;font-size:9px;font-weight:400;opacity:.8}
+.music-results{list-style:none;margin:0;padding:0;flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.music-results:empty{display:none}
+.music-results li{flex:none}
+.music-miniplayer .music-result{display:flex;gap:8px;align-items:center;width:100%;height:auto;min-width:0;border-radius:12px;padding:5px 8px;text-align:left;font:inherit;color:var(--text-main)}
+.music-miniplayer .music-result img{width:40px;height:40px;flex:none;object-fit:cover;border-radius:8px}
+.music-result-text{display:flex;flex-direction:column;min-width:0}
+.music-result-text strong{font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-result-text small{font-size:10px;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-miniplayer iframe{flex:none;max-height:170px}
+.music-advanced{flex:none;font-size:11px;opacity:.9}
+.music-advanced summary{cursor:pointer;padding:2px 0}
+.music-advanced .music-row{margin-top:4px}
+body[data-compact="on"] .music-extra,
+body.minimized .music-extra{display:none!important}
+body[data-compact="on"][data-music-playing="on"] .music-miniplayer button[data-music="buscar"]{display:none!important}
+#music-fonte-predominante{flex:none;max-width:132px;border:1px solid var(--border-accent-soft);border-radius:999px;background:var(--ui-softer);color:var(--text-main);font:inherit;font-size:12px;padding:6px 10px}
+body[data-music-open="on"]:not([data-compact="on"]) .music-state{white-space:normal;margin:0;line-height:1.3;flex:none}
+
+/* ---------- Hey Myra no widget: só ícone de telefone ----------
+   Sem texto visível (aria-label/tooltip dizem "Hey Myra"); estados
+   ouvindo/pensando/falando/erro por data-state. Compacto continua
+   só mascote + engrenagem (regra display:none acima). */
+#btn-remira{flex:none;width:30px;height:30px;min-width:30px;padding:0;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--border-accent);background:transparent;color:var(--text-main);
+  cursor:pointer;transition:background 150ms ease,color 150ms ease,box-shadow 150ms ease}
+#btn-remira .remira-phone-icon{display:block;pointer-events:none}
+#btn-remira:hover{background:var(--ui-strong)}
+#btn-remira:focus-visible{outline:2px solid var(--border-accent);outline-offset:2px}
+#btn-remira[data-state="listening"]{background:var(--ui-accent);color:var(--ui-on-accent);
+  animation:remira-pulse 1.4s ease-in-out infinite}
+#btn-remira[data-state="thinking"]{background:var(--ui-strong);color:var(--text-main);
+  border-style:dashed;animation:remira-pulse 1s ease-in-out infinite}
+#btn-remira[data-state="speaking"]{background:var(--ui-accent);color:var(--ui-on-accent)}
+#btn-remira[data-state="error"]{background:transparent;color:var(--text-main);
+  border-style:dashed;opacity:.75}
+@keyframes remira-pulse{
+  0%,100%{box-shadow:0 0 0 0 transparent}
+  50%{box-shadow:0 0 0 5px var(--ui-strong)}}
+@media (prefers-reduced-motion: reduce){
+  #btn-remira{transition:none;animation:none}}
+
+/* Fallback do mascote (motor ainda carregando): silhueta com olhos,
+   nunca a logo M — à esquerda do miniplayer mora o mascote. */
+.orb-fallback-mascot{position:relative;display:block;width:100%;height:100%;border-radius:50%;background:var(--text-main)}
+.orb-fallback-mascot i{position:absolute;top:34%;width:11%;height:27%;border-radius:999px;background:var(--bg-island)}
+.orb-fallback-mascot i:first-child{left:34%}
+.orb-fallback-mascot i:last-child{right:34%}
+myra-orb[data-ready] .orb-fallback-mascot{display:none}
+.music-compact-bar .music-cover[hidden]{display:none!important}
+
+/* Rodapé das configurações: versão + atualização (sem tocar no compacto) */
+.view-settings .settings-footer{align-items:center}
+.settings-footer .update-footer{display:flex;align-items:center;gap:7px;flex-wrap:wrap;width:100%}
+.settings-footer .update-footer-version{font-size:10px;font-weight:700;color:var(--text-main);white-space:nowrap}
+.settings-footer .update-footer-status{font-size:9px;color:var(--text-soft);flex:1 1 auto;min-width:0}
+.settings-footer .update-footer-status[data-state="update_available"]{color:var(--text-main);font-weight:700}
+.settings-footer .update-footer-button{min-height:24px;padding:2px 9px;border-radius:999px;border:1px solid var(--border-accent-soft);background:transparent;color:var(--text-main);font-size:9px;cursor:pointer;white-space:nowrap}
+.settings-footer .update-footer-button:hover:not(:disabled){background:var(--border-accent-soft)}
+.settings-footer .update-footer-button:disabled{opacity:.55;cursor:wait}
+.settings-footer .update-footer-apply{background:var(--text-main);color:var(--bg-island);font-weight:700}
+body[data-compact="on"] .settings-footer{display:none}
+
+/* ---------- Pílula vazia/cortada (foto Gabriel 23:50) ----------
+   Causas possíveis combinadas: tema desconhecido (ex.: "darker" da
+   plataforma) apagava as variáveis e o fundo ficava transparente;
+   opacidade salva baixa deixava só o contorno; ilha centrada com
+   margin:auto numa janela de tamanho divergente e views empilhadas
+   empurravam o conteúdo para baixo da borda; zoom de TV escalava a
+   ilha. Correção estrutural: variáveis padrão sempre definidas,
+   ilha opaca ancorada no canto, view ativa absoluta dentro da ilha
+   (nunca empilha nem vaza), compacto mascote+engrenagem sempre
+   visíveis e sem zoom na pílula. */
+:root{--bg-island:#070708;--bg-card:rgba(255,255,255,.045);--bg-footer:rgba(255,255,255,.03);--border-accent:rgba(255,255,255,.28);--border-accent-soft:rgba(255,255,255,.13);--text-main:#f5f5f4;--text-dim:#b8b8b8;--text-soft:#d4d4d4;--text-accent:#fff;--ui-accent:#f5f5f4;--ui-accent-2:#a3a3a3;--ui-on-accent:#0a0a0a;--ui-soft:rgba(255,255,255,.08);--ui-softer:rgba(255,255,255,.05);--ui-strong:rgba(255,255,255,.16)}
+body[data-theme="darker"]{--bg-island:#000;--text-main:#f5f5f4;--text-soft:#d4d4d4;--border-accent:rgba(255,255,255,.3);--border-accent-soft:rgba(255,255,255,.14);--ui-accent:#f5f5f4;--ui-on-accent:#0a0a0a;--ui-soft:rgba(255,255,255,.08);--ui-softer:rgba(255,255,255,.05);--ui-strong:rgba(255,255,255,.16)}
+html,body{padding:0!important}
+body{align-items:flex-start!important;justify-content:flex-start!important}
+.island{margin:0!important;zoom:1!important;background-color:var(--bg-island,#070708)!important;border-color:var(--border-accent-soft,rgba(255,255,255,.2))}
+body[data-theme="light"] .island{background-color:#fafafa!important}
+.island .view{position:absolute;inset:0;height:auto;min-height:0}
+.island .view:not(.active){display:none!important}
+.island .view.active{display:flex}
+.view-idle{justify-content:flex-start;overflow:hidden}
+.idle-row{flex:none}
+body[data-compact="on"] .view-idle{align-items:center!important;justify-content:center!important}
+body[data-compact="on"] .view-idle .mascot{display:flex!important;visibility:visible!important;opacity:1!important}
+body[data-compact="on"] .view-idle #btn-open-settings{display:flex!important;visibility:visible!important;opacity:1!important}
+
+/* ---------- Página de resposta (done/error) premium ----------
+   Altura pelo conteúdo (main.js), sem janela grande vazia: estado no
+   topo, resposta como superfície, ações discretas e confirmação
+   primária. Só esta página; mascote/compacto intocados. */
+.island.done,.island.error{border-radius:24px}
+.view-done,.view-error{background:var(--bg-island)}
+.result-header{gap:8px;padding:12px 14px 10px;border-bottom:1px solid var(--border-accent-soft)}
+.result-header .brand-logo{width:26px;height:26px;border-radius:8px}
+.result-header .mascot{width:calc(30px * var(--mascot-scale,1))!important;height:calc(30px * var(--mascot-scale,1))!important;min-width:calc(30px * var(--mascot-scale,1))!important;min-height:calc(30px * var(--mascot-scale,1))!important;max-width:calc(30px * var(--mascot-scale,1))!important;max-height:calc(30px * var(--mascot-scale,1))!important;flex-basis:calc(30px * var(--mascot-scale,1))!important}
+.result-header .label{flex:1}
+.result-state-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;background:var(--ui-accent);color:var(--ui-on-accent);font-size:10px;font-weight:700;letter-spacing:.04em;white-space:nowrap}
+.result-state-pill svg{width:12px;height:12px}
+.result-state-pill.is-error{background:transparent;color:var(--text-main);border:1px dashed var(--border-accent)}
+.result-header .btn-close{width:28px;height:28px;min-width:28px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;color:var(--text-soft);background:var(--ui-softer);border:1px solid var(--border-accent-soft)}
+.result-header .btn-close svg{width:13px;height:13px}
+.result-header .btn-close:hover{color:var(--text-main);background:var(--ui-strong)}
+.result-content{flex:none;padding:12px 16px 4px;gap:9px;overflow:hidden}
+.result-eyebrow{font-family:var(--font-brand);font-size:9px;letter-spacing:.18em;text-transform:uppercase;color:var(--text-dim)}
+.view-done .result-text,.view-error .result-text{border:1px solid var(--border-accent-soft);border-left:1px solid var(--border-accent-soft);border-radius:16px;padding:13px 15px;font-size:14px;line-height:1.55;color:var(--text-main);background:linear-gradient(165deg,var(--ui-softer),transparent 60%),var(--bg-card);max-height:150px}
+.view-done .quick-actions,.view-error .quick-actions{gap:8px}
+.view-done .qa,.view-error .qa{display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:7px 14px;border-radius:999px;font-size:11.5px;color:var(--text-main)}
+.view-done .qa svg,.view-error .qa svg{width:14px;height:14px}
+.view-done .qa:hover,.view-error .qa:hover{background:var(--ui-strong);color:var(--text-main)}
+.result-footer{border-top:0;background:transparent;padding:10px 16px 16px}
+.result-footer .btn-ok{flex:1;margin-left:0;min-height:40px;border-radius:999px;background:var(--ui-accent);color:var(--ui-on-accent);border:1px solid var(--ui-accent);font-size:13px;font-weight:700}
+.result-footer .btn-ok:hover{background:var(--ui-accent);color:var(--ui-on-accent);opacity:.88}
+body[data-theme="light"] .view-done .result-text,body[data-theme="light"] .view-error .result-text{color:#0a0a0a}
+
+/* Modal da Myra (sem alert/confirm nativos) */
+.myra-modal-overlay{position:fixed;inset:0;z-index:2147483000;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:18px;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.myra-modal{width:min(420px,100%);border-radius:22px;padding:20px;background:#0b0b0d;color:#f5f5f7;border:1px solid rgba(255,255,255,.16);box-shadow:0 24px 60px rgba(0,0,0,.5);font-family:inherit}
+body[data-theme="light"] .myra-modal,html[data-theme="light"] .myra-modal{background:#fafafa;color:#0a0a0a;border-color:rgba(0,0,0,.14)}
+.myra-modal-head{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.myra-modal-head img{width:30px;height:30px;border-radius:9px}
+.myra-modal-head strong{font-size:15px;letter-spacing:.02em}
+.myra-modal-msg{margin:0;font-size:13.5px;line-height:1.55;white-space:pre-line;opacity:.92}
+.myra-modal-detalhes{margin:12px 0 0;padding:12px 14px 12px 30px;border-radius:14px;background:rgba(127,127,127,.14);font-size:12.5px;line-height:1.6}
+.myra-modal-input{width:100%;box-sizing:border-box;margin-top:12px;padding:11px 13px;border-radius:12px;border:1px solid rgba(127,127,127,.4);background:transparent;color:inherit;font:inherit}
+.myra-modal-progress{height:8px;border-radius:999px;background:rgba(127,127,127,.25);margin-top:14px;overflow:hidden}
+.myra-modal-progress i{display:block;height:100%;width:12%;border-radius:999px;background:currentColor;transition:width .3s ease}
+.myra-modal-progress-label{font-size:12px;opacity:.75;margin:8px 0 0}
+.myra-modal-actions{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+.myra-modal-btn{min-height:40px;padding:9px 20px;border-radius:999px;border:1px solid rgba(127,127,127,.45);background:transparent;color:inherit;font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.myra-modal-btn.primary{background:#f5f5f7;color:#0a0a0a;border-color:#f5f5f7}
+body[data-theme="light"] .myra-modal-btn.primary,html[data-theme="light"] .myra-modal-btn.primary{background:#0a0a0a;color:#fafafa;border-color:#0a0a0a}
+.myra-modal-btn:disabled{opacity:.5;cursor:wait}
+
+/* Miniplayer compacto: mascote+engrenagem+faixa+anterior/play-pause/
+   próxima/volume (308x44). O embed oficial do YouTube continua tocando
+   oculto (1x1, sem display:none) e restaurar não reinicia a faixa. */
+.music-compact-bar{display:none}
+body[data-compact="on"][data-music-track="on"] .island.idle{width:min(308px,100%)}
+body[data-compact="on"][data-music-track="on"] .music-miniplayer{display:block!important;flex:1;min-width:0}
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-row,
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-extra,
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-state{display:none!important}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar{display:flex;align-items:center;gap:5px;min-width:0}
+.music-compact-bar .music-track-label{flex:1;min-width:0;width:auto;height:28px;border-radius:999px;padding:0 10px;font-size:11px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
+.music-compact-bar .music-volume{width:44px;min-width:36px}
+body[data-compact="on"] .music-miniplayer iframe{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;display:block!important}
+
+/* ===== Compacto premium + topo expandido + mascote dançando =====
+   Janela nativa compact-playing = 392x52 (lógicos; Tauri escala por
+   DPI). Antes o nativo pedia 152px e cortava os controles à direita. */
+body[data-compact="on"][data-music-track="on"] .island.idle{width:min(540px,100%);height:min(64px,100dvh)}
+body[data-compact="on"][data-music-track="on"] .view-idle{gap:6px;padding:0 10px;box-sizing:border-box}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar{gap:6px;flex:1;min-width:0}
+.music-compact-bar .music-cover{width:32px;height:32px;flex:none;object-fit:cover;border-radius:9px}
+.music-compact-bar button[data-music]{width:28px;height:28px;min-width:28px;flex:none}
+.music-compact-bar .music-track-label{flex:1 1 64px;min-width:48px}
+.music-compact-bar .music-volume{width:52px;min-width:44px;flex:none}
+body[data-compact="on"] #btn-open-settings{flex:none}
+/* Expandido: mascote+MYRA à esquerda; telefone/minimizar/engrenagem
+   alinhados à direita, sem vazio sobrando. */
+body:not([data-compact="on"]) .idle-row{width:100%;box-sizing:border-box}
+body:not([data-compact="on"]) .idle-row #btn-remira{margin-left:auto}
+/* Mascote dança/balança no ritmo só ocioso com música tocando;
+   trabalhando (ilha running/settings/done/error) a expressão de
+   trabalho tem prioridade e a dança não se aplica. Pausar para. */
+@keyframes myra-danca{0%,100%{transform:translateY(0) rotate(-4deg)}25%{transform:translateY(-3px) rotate(3deg)}50%{transform:translateY(0) rotate(5deg)}75%{transform:translateY(-2px) rotate(-2deg)}}
+body[data-music-playing="on"] .island.idle .mascot{animation:myra-danca .9s ease-in-out infinite;transform-origin:50% 85%}
+@media (prefers-reduced-motion: reduce){
+  body[data-music-playing="on"] .island.idle .mascot{animation:none}
+}
+
+/* ===== Miniplayer compacto premium 0.26.24 (foto Gabriel) =====
+   Causa do feio: regras antigas escondiam anterior/volume e o botão
+   de faixa caía no tamanho genérico de 28px ("X..."), deixando a
+   pílula larga e vazia. Agora: mascote dançando | capa | título+
+   artista truncados | anterior/play/próxima | volume | engrenagem.
+   Janela lógica 440x56; Tauri escala por DPI, CSS usa 100%. */
+body[data-compact="on"][data-music-track="on"] .view-idle{flex-direction:row!important;align-items:center;justify-content:flex-start;gap:8px;padding:0 10px;box-sizing:border-box;width:100%}
+body[data-compact="on"][data-music-track="on"] .mascot{order:1;flex:none}
+body[data-compact="on"][data-music-track="on"] .music-miniplayer{order:2;flex:1 1 auto!important;min-width:0;display:block!important}
+body[data-compact="on"][data-music-track="on"] #btn-open-settings{order:3;flex:none;width:26px;height:26px;min-width:26px}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar{display:flex!important;align-items:center;gap:7px;width:100%;min-width:0}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-cover{display:block;width:36px;height:36px;flex:none;object-fit:cover;border-radius:10px;border:1px solid var(--border-accent-soft)}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-track-label{flex:1 1 110px;min-width:84px;width:auto!important;height:auto;min-height:36px;border:0;background:transparent;color:var(--text-main);border-radius:10px;padding:2px 4px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;text-align:left;overflow:hidden}
+body[data-compact="on"][data-music-track="on"] .music-track-title{max-width:100%;font-size:12.5px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-compact="on"][data-music-track="on"] .music-track-artist{max-width:100%;font-size:10.5px;line-height:1.15;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-ctrl{display:flex!important;align-items:center;justify-content:center;width:30px;height:30px;min-width:30px;flex:none;border-radius:50%}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-ctrl-main{width:34px;height:34px;min-width:34px;background:var(--ui-accent);color:var(--ui-on-accent);border-color:transparent;font-weight:700}
+body[data-compact="on"][data-music-track="on"] .music-volume-wrap{display:flex!important;align-items:center;gap:3px;flex:none;color:var(--text-dim);font-size:11px}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-volume{display:block!important;width:52px;min-width:44px;flex:none;accent-color:var(--ui-accent)}
+
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-clip{width:auto;min-width:52px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+/* Widget estreito/DPI alto: pílula encolhe sem cortar nem sobrepor. */
+@media (max-width:440px){
+  body[data-compact="on"][data-music-track="on"] .music-volume-wrap{display:none!important}
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-clip{min-width:30px;padding:0 6px;font-size:0}
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-clip::first-letter{font-size:11px}
+  body[data-compact="on"][data-music-track="on"] .music-track-label{min-width:56px}
+}
+@media (max-width:360px){
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-cover{display:none!important}
+  body[data-compact="on"][data-music-track="on"] .view-idle{gap:5px;padding:0 7px}
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar{gap:5px}
+}
+/* Anterior/play/próxima sempre visíveis no compacto com faixa
+   (vence a regra antiga que escondia o anterior ao tocar). */
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-compact-bar button[data-music="anterior"],
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-compact-bar button[data-music="pause"],
+body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-compact-bar button[data-music="proxima"]{display:flex!important}
+@media (max-width:440px){
+  body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-clip{font-size:11px;min-width:52px}
+}
+
+/* Resposta: ilha acompanha a janela (nunca 340 fixo cortando o
+   rodapé); conteúdo rola, Entendido sempre visível com respiro. */
+.island.done,.island.error{width:min(340px,100vw);height:100dvh;max-height:100dvh}
+.view-done,.view-error{display:flex;flex-direction:column;height:100%;min-height:0}
+.view-done .result-header,.view-error .result-header{flex:none}
+.view-done .result-content,.view-error .result-content{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
+.view-done .result-text,.view-error .result-text{flex:0 1 auto;min-height:0;overflow-y:auto}
+.view-done .quick-actions,.view-error .quick-actions{flex:none}
+.view-done .result-footer,.view-error .result-footer{flex:none;padding-bottom:18px}
+body[data-conversa="on"] .view-done .meta,body[data-conversa="on"] .view-error .meta{display:none!important}
+body[data-conversa="on"] .view-done .result-text{max-height:none;overflow:visible}
+.island.done #gpu-badge,.island.error #gpu-badge{display:none!important}
+
+/* Título/artista longos: marquee suave em loop, pausa no hover */
+.music-track-title,.music-track-artist{overflow:hidden;white-space:nowrap;max-width:100%}
+.marquee-inner{display:inline-block;white-space:nowrap;will-change:transform}
+.marquee .marquee-inner{animation:myra-marquee var(--marquee-duracao,10s) linear infinite}
+.music-track-label:hover .marquee-inner{animation-play-state:paused}
+@keyframes myra-marquee{0%,20%{transform:translateX(0)}80%,100%{transform:translateX(-50%)}}
+@media (prefers-reduced-motion: reduce){
+  .marquee .marquee-inner{animation:none}
+}
+
+/* Extras do widget */
+#widget-extras{position:absolute;inset:auto 10px 10px 10px;z-index:60;background:var(--bg-island);border:1px solid var(--border-accent-soft);border-radius:18px;padding:12px;box-shadow:0 18px 50px rgba(0,0,0,.45)}
+.extras-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.extras-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.extras-grid button{padding:8px;border-radius:10px;border:1px solid var(--border-accent-soft);background:transparent;color:var(--text-main);cursor:pointer;font-size:11.5px;text-align:left}
+#extras-status{font-size:11.5px;color:var(--text-dim);margin:8px 0 0}
+#extras-progress{height:6px;border-radius:99px;background:var(--ui-soft);overflow:hidden;margin-top:8px}
+#extras-progress i{display:block;height:100%;width:0;background:var(--text-main);transition:width .3s}
+#extras-letra{max-height:180px;overflow:auto;font-size:11.5px;white-space:pre-wrap;margin-top:8px}
+#extras-mapa{position:relative;aspect-ratio:16/9;border:1px dashed var(--border-accent-soft);border-radius:10px;margin-top:8px;touch-action:none;cursor:crosshair}
+#extras-mapa i{position:absolute;border:1.5px solid var(--text-main);background:rgba(255,255,255,.14);border-radius:4px}
+body[data-dnd="on"] #mascot-notice{display:none!important}
+.fundo-preview{display:flex;align-items:center;gap:12px;border-radius:16px;padding:14px;margin:8px 0;border:1px solid var(--border-accent-soft);font-size:12px;font-weight:600}
+.fundo-preview myra-orb{width:calc(44px * var(--mascot-scale,1));height:calc(44px * var(--mascot-scale,1));flex:0 0 calc(44px * var(--mascot-scale,1))}
+
+.myra-modal,.myra-modal-btn{pointer-events:auto}
+.music-result-sem-capa{display:flex;align-items:center;justify-content:center;width:44px;height:44px;border-radius:8px;background:var(--ui-soft);font-size:20px;flex:0 0 44px}
+
+/* Player escondido no compacto (preferência ou sem áudio): só
+   mascote+engrenagem, janela volta ao compacto pequeno. */
+body[data-compact="on"][data-music-player-visible="off"] .music-miniplayer{display:none!important}
+body[data-compact="on"][data-music-player-visible="off"] .island.idle{width:min(84px,100%);height:min(44px,100dvh)}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar{gap:5px}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-volume{width:40px;min-width:34px}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-track-label{flex:1 1 76px;min-width:64px}
+
+/* Topo do widget: mascote, nunca o M da logo. */
+/* Cabecalho das configuracoes: mascote fixo de proposito (a regra
+   .mascot escalaria p/ 43px no grande e estourava o titulo). */
+.settings-mascot{display:inline-flex;width:26px!important;height:26px!important;min-width:26px!important;min-height:26px!important;max-width:26px!important;max-height:26px!important;flex-basis:26px!important;vertical-align:-7px;margin-right:7px}
+.settings-mascot myra-orb{width:26px;height:26px}
+
+body[data-compact="on"][data-music-track="on"] .music-volume-wrap span{display:none}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar .music-volume{width:34px;min-width:30px}
+body[data-compact="on"][data-music-track="on"] .music-compact-bar{gap:4px}
+body[data-compact="on"][data-music-track="on"] .view-idle{gap:6px;padding:0 8px}
+
+/* Compacto sem player: SÓ o mascote (corpo = estado). Hover abre
+   balão temporário com estado + engrenagem; sair fecha. */
+.mascot-balloon{display:none}
+body[data-compact="on"][data-music-player-visible="off"] .island.idle{width:min(56px,100%);height:min(56px,100dvh);border-radius:999px}
+body[data-compact="on"][data-music-player-visible="off"] .view-idle{justify-content:center;padding:0;gap:0}
+body[data-compact="on"][data-music-player-visible="off"] #btn-open-settings{display:none}
+body[data-compact="on"][data-balloon="on"][data-music-player-visible="off"] .island.idle{width:min(252px,100%);height:min(56px,100dvh)}
+body[data-compact="on"][data-balloon="on"][data-music-player-visible="off"] .view-idle{justify-content:flex-start;padding:0 10px;gap:8px}
+body[data-compact="on"][data-balloon="on"][data-music-player-visible="off"] #btn-open-settings{display:flex;flex:none}
+body[data-compact="on"][data-balloon="on"] .mascot-balloon{display:flex;align-items:center;flex:1;min-width:0;background:var(--ui-softer);border:1px solid var(--border-accent-soft);border-radius:999px;padding:7px 12px;font-size:11.5px;font-weight:600;color:var(--text-main);white-space:nowrap;overflow:hidden}
+.mascot-balloon span{overflow:hidden;text-overflow:ellipsis}
+/* Histórico de pedidos: só no expandido */
+.request-history{display:none}
+body:not([data-compact="on"]) .request-history{display:block;width:100%;text-align:left}
+.request-history[hidden]{display:none!important}
+.request-history-head{display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-dim);margin:2px 2px 5px}
+.request-history-head button{border:0;background:transparent;color:var(--text-dim);font:inherit;font-size:10.5px;cursor:pointer;text-transform:none;letter-spacing:0}
+#request-history-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px;max-height:96px;overflow-y:auto}
+#request-history-list button{width:100%;text-align:left;border:1px solid var(--border-accent-soft);background:var(--ui-softer);color:var(--text-main);border-radius:10px;padding:6px 10px;font:inherit;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+#running-answer-form{display:flex;gap:6px;margin:6px 0}
+#running-answer-form[hidden]{display:none!important}
+#running-answer-form input{flex:1;min-width:0;border:1px solid var(--border-accent-soft);border-radius:999px;background:var(--ui-softer);color:var(--text-main);font:inherit;font-size:12px;padding:7px 12px;outline:none}
+#running-answer-form button{border-radius:999px;border:1px solid var(--border-accent-soft);background:var(--ui-accent);color:var(--ui-on-accent);font:inherit;font-size:12px;font-weight:700;padding:7px 14px;cursor:pointer}
+body[data-compact="on"][data-music-player-visible="off"]:not([data-balloon="on"]) .view-idle #btn-open-settings{display:none!important}
+body[data-compact="on"][data-balloon="on"][data-music-player-visible="off"] .view-idle #btn-open-settings{display:flex!important}
+body[data-history="on"]:not([data-compact="on"]) .island.idle{height:min(252px,100dvh)}
+
+/* Bloco pos-0.26.35: layout sem sobreposicao, responsivo de verdade.
+   Nada absoluto por cima do conteudo; barras encolhem por prioridade:
+   volume some primeiro, depois capa, titulo trunca/marquee calmo. */
+.island{overflow:hidden}
+.view-idle,.music-miniplayer,.music-compact-bar{min-width:0;max-width:100%}
+.music-compact-bar{display:flex;align-items:center;gap:5px;flex-wrap:nowrap}
+.music-compact-bar>*{flex:none;min-width:0}
+.music-compact-bar .music-track-label{flex:1 1 auto;min-width:48px;overflow:hidden}
+#widget-extras{position:static;max-height:60dvh;overflow:auto;margin:8px}
+#extras-vida{max-width:100%;overflow:hidden}
+#extras-vida .ev-grid{display:flex;flex-wrap:wrap;gap:6px}
+@media (max-width:460px){
+  body[data-compact="on"][data-music-track="on"] .music-volume-wrap{display:none!important}
+  body[data-compact="on"][data-music-track="on"] .music-clip{min-width:30px;padding:0 6px}
+}
+@media (max-width:360px){
+  body[data-compact="on"][data-music-track="on"] .music-cover{display:none!important}
+  .extras-grid{grid-template-columns:1fr}
+}
+/* Clipe aberto nao pisca: enquanto musicOpen, extra visivel e estavel */
+body[data-music-open="on"]:not([data-compact="on"]) .music-extra{display:flex!important;flex-direction:column;gap:6px;min-height:0}
+body[data-music-open="on"]:not([data-compact="on"]) iframe{flex:none;width:100%;aspect-ratio:16/9;max-height:220px}
+
+/* Icones do player: conjunto SVG premium consistente, sem emoji. */
+.music-icon{width:16px;height:16px;flex:none;display:block}
+.music-ctrl-main .music-icon{width:17px;height:17px}
+#music-miniplayer button:has(>.music-icon){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.music-volume-wrap .music-icon{width:15px;height:15px}
+
+/* Extras descobrivel: botao visivel no expandido + menu preso a janela. */
+#btn-extras{width:22px;height:22px;min-width:22px;border-radius:50%;background:var(--ui-softer);border:1px solid var(--border-accent-soft);color:var(--text-accent);display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+#btn-extras:hover{background:var(--ui-strong)}
+#btn-extras .music-icon{width:13px;height:13px}
+body[data-compact="on"] #btn-extras{display:none}
+.orb-quick-menu{max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto}
+.mascot.drop-target{outline:2px dashed var(--ui-accent);outline-offset:3px;border-radius:50%}
+
+/* Player/clipe sem sobreposicao; altura pelo conteudo */
+.music-tabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+.music-tab{min-width:0;white-space:normal;line-height:1.15;padding:7px 4px}
+.music-tab-state{display:block;font-size:10px;opacity:.72;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-player-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;width:100%}
+.music-player-actions button{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-clip-wrap{display:flex;flex-direction:column;gap:6px;width:100%}
+.music-clip-wrap[hidden]{display:none!important}
+.music-clip-head{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;font-weight:700}
+.music-clip-wrap iframe{display:block;width:100%;aspect-ratio:16/9;height:auto;max-height:220px;border:0;border-radius:14px;background:#000}
+body[data-music-open="on"]:not([data-compact="on"]) .island.idle{height:auto!important;max-height:calc(100dvh - 12px)}
+body[data-compact="off"] .view-idle{height:auto;min-height:0}
+#music-show-player{position:absolute;right:10px;bottom:10px;z-index:5;border-radius:999px;padding:7px 11px;font-size:11px;font-weight:700}
+body[data-compact="on"][data-music-player-hidden="on"] .music-miniplayer{display:none!important}
+body[data-compact="on"][data-music-player-hidden="on"] .island.idle{width:min(150px,100%);height:min(56px,100dvh)}
+body[data-compact="on"][data-music-player-hidden="on"] .view-idle{flex-direction:row!important;align-items:center;justify-content:center;gap:6px;padding:0 8px}
+body[data-compact="on"][data-music-player-hidden="on"] #btn-open-settings{display:flex!important;flex:none}
+body[data-compact="on"][data-music-player-hidden="on"] #music-show-player{position:static}
+@media(max-width:380px){.music-player-actions{grid-template-columns:1fr 1fr}.music-player-actions button:last-child{grid-column:1/-1}}
+
+/* Separacao rigorosa: widget settings = widget/mascote apenas */
+.settings-content [data-scope="plataforma"]{display:none!important}
+#funcoes [data-panel="biblioteca"],#funcoes [data-panel="conectores"],#funcoes [data-panel="memoria"],#funcoes [data-panel="backup"],#funcoes [data-panel="documentos"],#funcoes [data-panel="saude"],#funcoes [data-panel="objetivos"]{display:none!important}
+#extras-vida{margin-top:14px}
+#extras-vida .ev-help{opacity:.72;line-height:1.45}
+#extras-vida .ev-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#extras-vida button{border:1px solid var(--border-accent-soft,#3f3f46);background:var(--ui-soft,#18181b);color:var(--text-main,#f5f5f4);border-radius:14px;padding:11px 12px;font-weight:650;cursor:pointer;text-align:left}
+#extras-vida button:hover{border-color:var(--text-dim,#a1a1aa)}
+#extras-vida select{width:100%;margin-top:6px;padding:10px;border-radius:12px}
+#extras-vida ul{list-style:none;padding:0;display:grid;gap:8px}
+#extras-vida li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;border:1px solid var(--border-accent-soft,#27272a);border-radius:14px;padding:10px}
+@media(max-width:420px){#extras-vida .ev-grid{grid-template-columns:1fr}}
+
+/* Claro premium widget/player/configuracoes: branco/prata/preto. */
+body[data-theme="light"]{--bg-island:#ffffff;--bg-card:#f1f1f4;--bg-footer:#f7f7f8;--border-accent:rgba(9,9,11,.42);--border-accent-soft:rgba(9,9,11,.18);--text-main:#09090b;--text-dim:#3f3f46;--text-soft:#27272a;--text-accent:#09090b;--ui-accent:#09090b;--ui-accent-2:#52525b;--ui-on-accent:#fff;--ui-soft:#ececef;--ui-softer:#f4f4f6;--ui-strong:#d4d4d8;--silver:linear-gradient(135deg,#fff,#d4d4d8 55%,#a1a1aa)}
+body[data-theme="light"] .island,body[data-theme="light"] .pill{background:linear-gradient(160deg,#fff,#f1f1f4)!important;color:#09090b;border-color:rgba(9,9,11,.22);box-shadow:0 18px 44px rgba(9,9,11,.18),inset 0 1px 0 #fff}
+body[data-theme="light"] button{background:#fff;color:#09090b;border-color:rgba(9,9,11,.24)}
+body[data-theme="light"] button:hover:not(:disabled){background:#ececef;border-color:#09090b}
+body[data-theme="light"] button:disabled{background:#e4e4e7;color:#52525b;opacity:1}
+body[data-theme="light"] input,body[data-theme="light"] select,body[data-theme="light"] textarea{background:#fff!important;color:#09090b!important;border-color:rgba(9,9,11,.28)!important}
+body[data-theme="light"] ::placeholder{color:#52525b;opacity:1}
+body[data-theme="light"] :focus-visible{outline:2px solid #09090b;outline-offset:2px;box-shadow:0 0 0 4px rgba(161,161,170,.45)}
+body[data-theme="light"] .music-source-tab,body[data-theme="light"] .music-action,body[data-theme="light"] .set-section,body[data-theme="light"] .ev-card{background:#f4f4f6;color:#09090b;border-color:rgba(9,9,11,.18)}
+body[data-theme="light"] .music-source-tab.active,body[data-theme="light"] .music-play,body[data-theme="light"] .primary{background:#09090b!important;color:#fff!important}
+body[data-theme="light"] .music-source-tab.active *,body[data-theme="light"] .music-play *{color:#fff!important}
+body[data-theme="light"] .ev-status{color:#3f3f46}
+body[data-theme="light"] [data-state="success"]{color:#14532d;background:#dcfce7}
+body[data-theme="light"] [data-state="error"]{color:#7f1d1d;background:#fee2e2}
+body[data-theme="light"] .music-track-title,body[data-theme="light"] .music-track-artist,body[data-theme="light"] .music-state,body[data-theme="light"] .music-tab,body[data-theme="light"] .music-tab-state,body[data-theme="light"] .music-action,body[data-theme="light"] .label,body[data-theme="light"] .island,body[data-theme="light"] .view-idle{color:#09090b!important}
+body[data-theme="light"] .music-tab:not(.active){background:#f1f1f4!important;color:#09090b!important}
+body[data-theme="light"] .music-action{background:#fff!important;color:#09090b!important}
+.music-player-actions button{width:auto!important;padding:8px 6px;font-size:12px}
+body[data-theme="dark"] .island{background-color:#070708}
+
+/* ===== 0.26.38: player unico, sem duplicar nem cortar (foto Gabriel) =====
+   Causa: regra incondicional .music-compact-bar{display:flex} (bloco
+   pos-35) mostrava a barra compacta TAMBEM no expandido, somando com
+   os transportes da linha de busca; e a ilha idle tinha altura fixa
+   de 144px, cortando a ultima fileira. Agora: UM conjunto de
+   controles (a barra do player), busca so com input+buscar, e a
+   altura da ilha/janela e medida do conteudo real (main.js
+   --idle-h) com margem segura, em qualquer DPI (unidades logicas). */
+.music-compact-bar{display:none!important}
+body[data-music-track="on"]:not([data-music-player-hidden="on"]) .music-compact-bar{display:flex!important;align-items:center;gap:6px;width:100%;min-width:0;flex-wrap:nowrap}
+body[data-compact="on"][data-music-player-hidden="on"] .music-compact-bar{display:none!important}
+body:not([data-compact="on"]) .island.idle{width:min(540px,100%);height:min(var(--idle-h,210px),100dvh)}
+body:not([data-compact="on"]) .view-idle{padding:10px 12px 12px;gap:7px;box-sizing:border-box;overflow:hidden}
+body:not([data-compact="on"]) .music-miniplayer{display:flex;flex-direction:column;gap:7px;width:100%;min-width:0}
+body:not([data-compact="on"]) .music-compact-bar .music-cover{width:36px;height:36px;flex:none;object-fit:cover;border-radius:10px;border:1px solid var(--border-accent-soft)}
+body:not([data-compact="on"]) .music-compact-bar .music-track-label{flex:1 1 90px;min-width:64px;width:auto!important;height:auto;min-height:36px;border:0;background:transparent;color:var(--text-main);border-radius:10px;padding:2px 4px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;text-align:left;overflow:hidden}
+body:not([data-compact="on"]) .music-compact-bar .music-track-title{max-width:100%;font-size:12.5px;font-weight:700;line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not([data-compact="on"]) .music-compact-bar .music-track-artist{max-width:100%;font-size:10.5px;line-height:1.15;color:var(--text-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body:not([data-compact="on"]) .music-compact-bar .music-ctrl{display:flex;align-items:center;justify-content:center;width:30px;height:30px;min-width:30px;flex:none;border-radius:50%}
+body:not([data-compact="on"]) .music-compact-bar .music-ctrl-main{width:34px;height:34px;min-width:34px;background:var(--ui-accent);color:var(--ui-on-accent);border-color:transparent;font-weight:700}
+body:not([data-compact="on"]) .music-compact-bar .music-clip{width:auto;min-width:58px;padding:0 9px;border-radius:999px;font-size:11px;font-weight:700;white-space:nowrap}
+body:not([data-compact="on"]) .music-volume-wrap{display:flex;align-items:center;gap:3px;flex:none;color:var(--text-dim)}
+body:not([data-compact="on"]) .music-compact-bar .music-volume{width:44px;min-width:36px;flex:none;accent-color:var(--ui-accent)}
+body:not([data-compact="on"]) .music-state{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body[data-music-open="on"]:not([data-compact="on"]) .island.idle{height:min(var(--idle-h,480px),calc(100dvh - 12px))!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-extra{flex:0 1 auto;min-height:0;overflow:hidden}
+body[data-music-open="on"]:not([data-compact="on"]) .music-results{max-height:150px;overflow-y:auto}
+@media (max-width:330px){
+  body:not([data-compact="on"]) .music-volume-wrap{display:none!important}
+  body:not([data-compact="on"]) .music-compact-bar .music-cover{display:none!important}
+}
+
+/* 0.26.38 clipe principal: video escolhido vira O player do widget.
+   Aberto: area principal = video 16:9, UM conjunto de controles
+   (barra unica abaixo), busca/abas/resultados/capa/titulo somem —
+   nada duplicado. Fechar volta ao miniplayer sem tocar no iframe. */
+body[data-music-clip="on"]:not([data-compact="on"]) #music-search-form,
+body[data-music-clip="on"]:not([data-compact="on"]) .music-tabs,
+body[data-music-clip="on"]:not([data-compact="on"]) .music-results,
+body[data-music-clip="on"]:not([data-compact="on"]) .music-advanced,
+body[data-music-clip="on"]:not([data-compact="on"]) .music-cover,
+body[data-music-clip="on"]:not([data-compact="on"]) .music-track-label,
+body[data-music-clip="on"]:not([data-compact="on"]) [data-music="buscar-compacto"]{display:none!important}
+body[data-music-clip="on"]:not([data-compact="on"]) .music-extra{order:-1}
+body[data-music-clip="on"]:not([data-compact="on"]) .music-clip-wrap iframe{width:100%;aspect-ratio:16/9;height:auto;max-height:none}
+body[data-music-clip="on"]:not([data-compact="on"]) .music-compact-bar{justify-content:center}
+body[data-compact="on"] .view-idle #btn-extras{display:none!important}
+
+body:not([data-compact="on"]) [data-music="buscar-compacto"]{display:none!important}
+
+/* Resultados YouTube no expandido (foto Gabriel 0.26.41): a lista
+   ficava abaixo do limite da janela e invisivel. Agora a janela
+   cresce ate 640 (main.js) e, acima disso, a lista rola DENTRO da
+   ilha com scroll proprio — clicavel, sem corte, sem vazio preto.
+   Compacto intocado (seletores excluem data-compact). */
+body[data-music-open="on"]:not([data-compact="on"]) .view-idle{height:100%;min-height:0}
+body[data-music-open="on"]:not([data-compact="on"]) .music-miniplayer{flex:1 1 auto;min-height:0}
+body[data-music-open="on"]:not([data-compact="on"]) .music-extra{flex:1 1 auto;min-height:0;overflow:hidden}
+body[data-music-open="on"]:not([data-compact="on"]) .music-results{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
+body[data-music-open="on"]:not([data-compact="on"]) .music-result{cursor:pointer}
+body[data-music-open="on"]:not([data-compact="on"]) .music-result:focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px}

@@ -1,0 +1,581 @@
+/* Integração MYRA Desktop <-> backend atual.
+   Carregado ANTES de desktop.js: injeta o token local em toda chamada
+   ao backend (era a causa do "Biblioteca indisponível": a plataforma
+   chamava sem Authorization e recebia 401) e adiciona as telas novas
+   (Multiagentes, Música, painel de código ao vivo, idioma). */
+(() => {
+  const API = "http://127.0.0.1:8000";
+  const MUSIC_ICONS = {
+    "anterior": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14" stroke-width="2.4"/><path d="M19 6.5v11L9.5 12Z" fill="currentColor"/></svg>',
+    "proxima": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14" stroke-width="2.4"/><path d="m5 6.5 9.5 5.5L5 17.5Z" fill="currentColor"/></svg>',
+    "pause": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg>',
+    "play": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg>',
+    "clipe": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.5 9.5 5 2.5-5 2.5Z" fill="currentColor"/></svg>',
+    "volume": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></svg>',
+    "volume-baixo": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/></svg>',
+    "mudo": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="m16 9.5 5 5M21 9.5l-5 5"/></svg>',
+    "minimizar": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14" stroke-width="2.2"/></svg>',
+    "encerrar": '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg>',
+  };
+
+  let tokenPromise = null;
+  function localToken(force) {
+    if (force) tokenPromise = null;
+    if (!tokenPromise) {
+      tokenPromise = (window.__TAURI__?.core?.invoke
+        ? window.__TAURI__.core.invoke("get_local_token").catch(() => "")
+        : Promise.resolve(localStorage.getItem("myra-local-token") || ""))
+        .then(t => { if (!t) tokenPromise = null; return t; });
+    }
+    return tokenPromise;
+  }
+  const nativeFetch = window.fetch.bind(window);
+  // Circuit breaker: backend morto/CORS não pode gerar tempestade de
+  // retries (auditoria: 88 pedidos falhados em ~3,5 s). Após uma falha
+  // de rede, pedidos ao backend falham de imediato (sem rede nem erro
+  // na consola) durante um cooldown com backoff exponencial; só a
+  // sonda /health volta a tentar, uma de cada vez.
+  let backendFailures = 0, backendCooldownUntil = 0, healthInFlight = null;
+  let ensureBackendAt = 0;
+  function backendError() {
+    const e = new Error("backend da Myra não respondeu — verifique se ele está ligado");
+    e.code = "MYRA_BACKEND_UNREACHABLE";
+    return e;
+  }
+  function noteBackendFailure() {
+    backendFailures += 1;
+    const wait = Math.min(30000, 2000 * Math.pow(2, backendFailures - 1));
+    backendCooldownUntil = Date.now() + wait;
+  }
+  function noteBackendSuccess() { backendFailures = 0; backendCooldownUntil = 0; }
+  window.myraBackendState = () => ({
+    failures: backendFailures,
+    cooldownMs: Math.max(0, backendCooldownUntil - Date.now()) });
+  // Sonda sem CORS: se o servidor responde (resposta opaca) mas o
+  // pedido normal falhou, o problema é origem/CORS/autenticação —
+  // não backend morto. Se também falhar, o backend está mesmo fora.
+  window.myraProbeBackend = async () => {
+    try {
+      await nativeFetch(API + "/health", {mode: "no-cors", cache: "no-store",
+        signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined});
+      return true;
+    } catch (_) { return false; }
+  };
+  window.fetch = async (input, init = {}) => {
+    const url = typeof input === "string" ? input : input?.url || "";
+    const isApi = url.startsWith(API);
+    const isHealth = isApi && url.startsWith(API + "/health");
+    if (isApi && !isHealth && Date.now() < backendCooldownUntil)
+      throw backendError();
+    if (isHealth && healthInFlight) return healthInFlight;
+    const run = (async () => {
+      if (isApi) {
+        const token = await localToken();
+        if (token) {
+          const headers = new Headers(
+            init.headers || (typeof input !== "string" ? input.headers : undefined));
+          if (!headers.has("Authorization"))
+            headers.set("Authorization", "Bearer " + token);
+          init = { ...init, headers };
+        }
+      }
+      let response;
+      try { response = await nativeFetch(input, init); }
+      catch (err) {
+        if (!isApi) throw err;
+        noteBackendFailure();
+        // Pede ao Tauri para (re)arrancar o backend no máximo 1x/30 s;
+        // sem retry cego: os pollers voltam após o cooldown.
+        if (window.__TAURI__?.core?.invoke &&
+            Date.now() - ensureBackendAt > 30000) {
+          ensureBackendAt = Date.now();
+          try { await window.__TAURI__.core.invoke("ensure_backend"); } catch (_) {}
+        }
+        throw backendError();
+      }
+      if (isApi) noteBackendSuccess();
+      if (isApi && response.status === 401) {
+        // Token pode ter sido criado/rotacionado depois da abertura:
+        // relê do arquivo nativo e repete UMA vez (sem loop).
+        const token = await localToken(true);
+        const headers = new Headers(init.headers || {});
+        if (token && headers.get("Authorization") !== "Bearer " + token) {
+          headers.set("Authorization", "Bearer " + token);
+          response = await nativeFetch(input, { ...init, headers });
+        }
+      }
+      return response;
+    })();
+    if (isHealth) {
+      healthInFlight = run;
+      run.catch(() => {}).finally(() => {
+        if (healthInFlight === run) healthInFlight = null; });
+    }
+    return run;
+  };
+  window.myraPlatformFetch = (path, init) => window.fetch(API + path, init);
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? "").replace(/[&<>"']/g,
+    c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+  /* ---------------- idioma pt-BR / en (nav + telas novas) -------- */
+  const I18N = {
+    en: {Chat:"Chat",Atividades:"Activity",Projetos:"Projects",
+      "Code Studio":"Code Studio","Pré-visualização":"Preview",
+      Multiagentes:"Multi-agents",Música:"Music",Ferramentas:"Tools",
+      "Integrações":"Integrations",Credenciais:"Credentials",
+      "Biblioteca":"Library","Biblioteca de plugins":"Plugin library",
+      "Automação":"Automation","Laboratório":"Lab",Agenda:"Calendar",
+      GPS:"GPS","Mídias e Documentos":"Media & Documents",
+      "Servidores e Docker":"Servers & Docker",Autonomia:"Autonomy",
+      Modelos:"Models","Primeiros passos":"Getting started",
+      "Configurações":"Settings","Nova conversa":"New chat"},
+  };
+  let langToastTimer = null;
+  function langFeedback(lang) {
+    let toast = document.getElementById("myra-lang-toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "myra-lang-toast"; toast.className = "myra-lang-toast";
+      toast.setAttribute("role", "status"); toast.setAttribute("aria-live", "polite");
+      document.body.append(toast);
+    }
+    toast.textContent = lang === "en"
+      ? "Interface in English" : "Interface em Português (Brasil)";
+    toast.classList.add("show");
+    clearTimeout(langToastTimer);
+    langToastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  }
+  function applyLang(lang, opts) {
+    lang = lang === "en" ? "en" : "pt-BR";
+    localStorage.setItem("myra-lang", lang);
+    if (window.MyraI18n) window.MyraI18n.setLanguage(lang, false);
+    // Só persiste no backend quando a pessoa troca (não a cada arranque,
+    // para não gerar pedidos/erros com o backend fora do ar).
+    if (opts && opts.persist) {
+      fetch(API + "/settings", {method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({language: lang})}).catch(() => {});
+    }
+    if (opts && opts.feedback) langFeedback(lang);
+    const langValue = $("settings-language-value");
+    if (langValue) langValue.textContent =
+      lang === "en" ? "English" : "Português (Brasil)";
+    document.documentElement.lang = lang === "en" ? "en" : "pt-BR";
+    document.querySelectorAll(".nav-item").forEach(btn => {
+      const clone = btn.cloneNode(true);
+      clone.querySelectorAll(".nav-count,.nav-icon").forEach(n => n.remove());
+      const pt = btn.dataset.labelPt || clone.textContent.trim();
+      btn.dataset.labelPt = pt;
+      const icon = btn.querySelector(".nav-icon");
+      const count = btn.querySelector(".nav-count");
+      btn.textContent = "";
+      if (icon) btn.append(icon);
+      const label = lang === "en" ? (I18N.en[pt] || pt) : pt;
+      btn.append(" " + label + " ");
+      if (count) btn.append(count);
+      btn.title = label; btn.setAttribute("aria-label", label);
+    });
+    const btn = $("lang-toggle");
+    if (btn) {
+      btn.textContent = lang === "en" ? "EN" : "PT";
+      btn.setAttribute("aria-pressed", String(lang === "en"));
+      btn.title = lang === "en"
+        ? "Interface in English — switch to Português"
+        : "Interface em Português — switch to English";
+    }
+  }
+
+  /* ---------------- Multiagentes ---------------------------------- */
+  let maPlanId = null, maTimer = null;
+  async function maRefresh() {
+    const host = $("multiagent-state");
+    if (!host) return;
+    try {
+      const r = await fetch(API + "/multiagent/plans");
+      const d = await r.json();
+      const plans = d.plans || d.result?.plans || [];
+      if (!plans.length) {
+        host.innerHTML = '<p class="muted-note">Nenhum plano ainda. ' +
+          "Descreva um objetivo e a Myra divide entre pesquisa, código, " +
+          "desktop e revisão.</p>";
+        return;
+      }
+      const plan = plans.find(p => p.id === maPlanId) || plans[plans.length - 1];
+      maPlanId = plan.id;
+      const steps = plan.subtasks || plan.subtarefas || [];
+      host.innerHTML =
+        `<div class="ma-head"><strong>${esc(plan.objective || plan.objetivo || "Plano")}</strong>` +
+        `<span class="plugin-state">${esc(plan.state || plan.estado || "")}</span></div>` +
+        steps.map(s => `<div class="ma-step"><span class="ma-role">${esc(s.role || s.papel || "agente")}</span>` +
+          `<span class="ma-title">${esc(s.title || s.titulo || "")}</span>` +
+          `<span class="plugin-state">${esc(s.state || s.estado || "pendente")}</span>` +
+          (s.result || s.error || s.waiting_reason
+            ? `<small>${esc(String(s.result || s.error || s.waiting_reason).slice(0, 240))}</small>` : "") +
+          "</div>").join("");
+    } catch (e) {
+      host.innerHTML = '<p class="muted-note">Backend indisponível: ' +
+        esc(e.message) + "</p>";
+    }
+  }
+  async function maAction(action, body) {
+    const status = $("multiagent-status");
+    try {
+      const r = await fetch(API + action, {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify(body || {})});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.detail || d.result || ("HTTP " + r.status));
+      if (status) status.textContent = "OK";
+      return d;
+    } catch (e) {
+      if (status) status.textContent = "Erro: " + e.message;
+      return null;
+    } finally { maRefresh(); }
+  }
+
+  /* ---------------- Música ---------------------------------------- */
+  let musicSource = "youtube"; // só YouTube por hora
+  async function musicInit() {
+    try {
+      const r = await fetch(API + "/music/preferences");
+      const d = await r.json();
+      const pref = d.fonte_predominante || d.result?.fonte_predominante;
+      musicSource = "youtube";
+      const s = await (await fetch(API + "/music/status")).json();
+      const st = s.result || s;
+      $("music-status").textContent = "YouTube pronto — busca sem conta nem link.";
+    } catch (e) {
+      $("music-status").textContent = "Backend indisponível: " + e.message;
+    }
+  }
+
+  async function musicSearch() {
+    const q = $("music-query").value.trim();
+    const host = $("music-results");
+    if (!q) { $("music-query")?.focus(); return; }
+    const empty = $("music-empty"); if (empty) empty.hidden = true;
+    host.innerHTML = '<p class="muted-note">Buscando…</p>';
+    try {
+      const r = await fetch(API + "/music/search?q=" +
+        encodeURIComponent(q) + "&fonte=" + musicSource + "&limit=12");
+      const d = await r.json();
+      const items = d.resultados || d.result?.resultados || d.results || [];
+      if (!items.length) {
+        const empty = $("music-empty"); if (empty) empty.hidden = false;
+        host.innerHTML = '<p class="muted-note">' +
+esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
+        return;
+      }
+      host.replaceChildren();
+      items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "music-row";
+        const dur = item.duracao_seg
+          ? Math.floor(item.duracao_seg / 60) + ":" +
+            String(item.duracao_seg % 60).padStart(2, "0") : "";
+        row.innerHTML = (item.capa_url
+            ? `<img class="music-cover" src="${esc(item.capa_url)}" alt="">` : "") +
+          `<div class="music-meta"><strong>${esc(item.titulo || item.title)}</strong>` +
+          `<small>${esc(item.artista || item.artist || "")} ${dur}</small></div>` +
+          `<span class="plugin-state">${esc(item.fonte || musicSource)}</span>`;
+        const play = document.createElement("button");
+        play.type = "button"; play.className = "primary-button";
+        play.innerHTML = MUSIC_ICONS.play + " Tocar";
+        play.addEventListener("click", () => musicPlay(item));
+        row.append(play);
+        host.append(row);
+      });
+    } catch (e) {
+      host.innerHTML = '<p class="muted-note">Busca falhou: ' +
+        esc(e.message) + "</p>";
+    }
+  }
+  let musicCmdSeq = 0, musicStateSeq = -1;
+  async function reportMusic(item, playing, fonte) {
+    try { await fetch(API + "/music/state", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({playing, fonte: fonte || item?.fonte || "",
+        titulo: item?.titulo || item?.title || "",
+        artista: item?.artista || item?.artist || "",
+        capa_url: item?.capa_url || "", uri: item?.uri || "",
+        video_id: item?.video_id || item?.id || "",
+        preview_url: item?.preview_url || "", origem: "plataforma"})});
+    } catch (_) {}
+  }
+  function renderNowPlaying(st) {
+    const host = $("music-now-playing"); if (!host || !st) return;
+    if (st.seq === musicStateSeq) return; musicStateSeq = st.seq;
+    if (!st.titulo && !st.fonte) { host.replaceChildren(); return; }
+    host.innerHTML = `<strong>${st.playing ? "Tocando" : "Pausado"}: ` +
+      `${esc(st.titulo || "Música")}</strong> <span>${esc(st.artista || "")}` +
+      ` · ${esc(st.fonte || "")} · via ${esc(st.origem || "")}</span> `;
+    [["anterior",MUSIC_ICONS.anterior],["pause",MUSIC_ICONS.pause],
+     ["play",MUSIC_ICONS.play],["proxima",MUSIC_ICONS.proxima],
+     ["assistir",MUSIC_ICONS.clipe + " Assistir clipe"],
+     ["minimizar",MUSIC_ICONS.minimizar + " Minimizar"],
+     ["encerrar",MUSIC_ICONS.encerrar + " Encerrar"]]
+      .forEach(([acao, rotulo]) => {
+        const b = document.createElement("button");
+        b.type = "button"; b.className = "soft-button music-icon-btn"; b.innerHTML = rotulo;
+        b.setAttribute("aria-label", acao);
+        b.addEventListener("click", () => musicCommand(acao, st));
+        host.append(b);
+      });
+    // Volume REAL do sistema + mute, sincronizado nos dois sentidos.
+    const mute = document.createElement("button");
+    mute.type = "button"; mute.className = "soft-button music-icon-btn";
+    mute.innerHTML = MUSIC_ICONS.volume; mute.title = "Silenciar / ativar som do sistema";
+    mute.setAttribute("aria-label", "Silenciar sistema");
+    const slider = document.createElement("input");
+    slider.type = "range"; slider.min = "0"; slider.max = "100";
+    slider.setAttribute("aria-label", "Volume do sistema");
+    slider.title = "Volume do sistema";
+    const pintar = (v, m) => { slider.value = m ? 0 : v;
+      mute.innerHTML = m || v === 0 ? MUSIC_ICONS.mudo : v < 50 ? MUSIC_ICONS["volume-baixo"] : MUSIC_ICONS.volume;
+      mute.dataset.muted = m ? "1" : ""; };
+    const buscar = () => fetch(API + "/system/volume").then(r => r.json())
+      .then(d => { if (d.suportado) pintar(d.volume, d.muted); }).catch(() => {});
+    buscar();
+    slider.addEventListener("change", () => {
+      fetch(API + "/system/volume", {method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({volume: Number(slider.value),
+          muted: Number(slider.value) === 0})})
+        .then(r => r.json()).then(d => { if (d.suportado) pintar(d.volume, d.muted); })
+        .catch(() => {});
+    });
+    mute.addEventListener("click", () => {
+      fetch(API + "/system/volume", {method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({muted: !mute.dataset.muted})})
+        .then(r => r.json()).then(d => { if (d.suportado) pintar(d.volume, d.muted); })
+        .catch(() => {});
+    });
+    host.append(mute, slider);
+  }
+  async function musicCommand(acao, st) {
+    // Dono é outra janela (widget): comando vai pelo backend e o dono
+    // confirma reportando o novo estado. Só YouTube por hora.
+    if (st?.origem === "plataforma" || ["assistir","minimizar","encerrar"].includes(acao))
+      return applyMusicCommand(acao);
+    await fetch(API + "/music/command", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({acao, destino: st?.origem || "widget",
+        origem: "plataforma"})}).catch(() => {});
+  }
+  async function applyMusicCommand(acao) {
+    const player = $("music-player");
+    const audio = player?.querySelector("audio");
+    const frame = player?.querySelector("iframe");
+    if (acao === "encerrar") {
+      // Encerra e o player some até o usuário tocar outra música.
+      if (audio) { audio.pause(); audio.removeAttribute("src"); }
+      if (player) { player.replaceChildren();
+        player.classList.remove("music-minimizado","music-video-expandido"); }
+      await reportMusic({titulo:"",artista:""}, false, "");
+      musicStateSeq = -1; musicSync();
+      const ms = $("music-status");
+      if (ms) ms.textContent = "Música encerrada. Busque outra para tocar.";
+      return;
+    }
+    if (acao === "assistir" || acao === "minimizar") {
+      // Só muda tamanho/visibilidade do MESMO iframe: sem trocar src,
+      // sem recriar o player — o clipe não reinicia e a música segue.
+      if (acao === "assistir") {
+        document.querySelector('[data-view="music"]')?.click();
+        player?.classList.remove("music-minimizado");
+        player?.classList.add("music-video-expandido");
+        frame?.scrollIntoView({behavior: "smooth", block: "center"});
+      } else {
+        player?.classList.remove("music-video-expandido");
+        player?.classList.add("music-minimizado");
+      }
+      return;
+    }
+    if (audio) { if (acao === "pause") audio.pause();
+      if (acao === "play") { if (audio.ended) audio.currentTime = 0;
+        audio.play().catch(() => {}); } }
+    if (frame?.contentWindow && (acao === "pause" || acao === "play")) {
+      frame.contentWindow.postMessage(JSON.stringify({event: "command",
+        func: acao === "pause" ? "pauseVideo" : "playVideo", args: []}), "*");
+    }
+    const st = (await (await fetch(API + "/music/state")).json())
+      .tocando_agora || {};
+    if (acao === "pause" || acao === "play")
+      await reportMusic(st, acao === "play", st.fonte);
+    musicStateSeq = -1; musicSync();
+  }
+  window.addEventListener("message", (ev) => {
+    // YouTube avisa o fim (state 0): mantém player/faixa, só pausa.
+    try { const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+      if (d?.event === "onStateChange" && d?.info === 0) {
+        $("music-player")?.classList.remove("music-minimizado");
+        const _ms = $("music-status");
+        if (_ms) _ms.textContent = "Terminou — toque ▶ para ouvir de novo.";
+        fetch(API + "/music/state").then(r => r.json()).then(x => {
+          const st = x.tocando_agora || {};
+          if (st.fonte === "youtube") reportMusic(st, false, "youtube");
+        }).catch(() => {});
+      } } catch (_) {}
+  });
+  async function musicSync() {
+    try {
+      const d = await (await fetch(API + "/music/state?destino=plataforma" +
+        "&desde=" + musicCmdSeq)).json();
+      renderNowPlaying(d.tocando_agora);
+      for (const cmd of d.comandos || []) {
+        musicCmdSeq = Math.max(musicCmdSeq, cmd.seq);
+        await applyMusicCommand(cmd.acao);
+      }
+    } catch (_) { /* reconecta no próximo polling */ }
+  }
+  async function musicPlay(item) {
+    const player = $("music-player");
+    // Nova faixa nunca nasce minimizada/escondida.
+    player?.classList.remove("music-minimizado", "music-video-expandido");
+    const fonte = item.fonte || musicSource;
+    if (fonte === "youtube" && (item.id || item.url)) {
+      const r = await fetch(API + "/music/youtube/embed?url=" +
+        encodeURIComponent(item.url || item.id) + "&autoplay=true");
+      const d = await r.json();
+      const embed = d.embed_url || d.result?.embed_url;
+      player.innerHTML = embed
+        ? `<iframe class="music-embed" src="${esc(embed)}" ` +
+          'allow="autoplay; encrypted-media" allowfullscreen ' +
+          'title="YouTube"></iframe>'
+        : '<p class="muted-note">' + esc(d.result || 'Link do YouTube não reconhecido. Use watch, youtu.be, shorts, music ou playlist.') + '</p>';
+      if (embed) reportMusic(item, true, "youtube");
+      return;
+    }
+    player.innerHTML = '<p class="muted-note">Sem reprodução direta ' +
+      "para esta fonte neste item.</p>";
+  }
+
+  /* ---------------- Code Studio ao vivo na conversa --------------- */
+  /* Requisito do utilizador: "código ao vivo" SÓ aparece quando a Myra
+     está a programar. Passos/preview antigos persistem no backend,
+     por isso mostrar por passos/preview deixava o painel preso no
+     chat normal depois de terminar. Fora de programação: oculto e
+     vazio, sem ocupar espaço; o resultado continua na resposta e
+     no Code Studio. */
+  const CODE_LIVE_ACTIVE_PHASES = ["recebida", "planejando", "executando",
+    "aguardando_aprovacao", "aguardando_resposta", "pausada"];
+  const CODE_LIVE_TOOLS = /code|write_file|read_file|edit|patch|create_dir|delete_file|move_file|search_in_files|run_tests|pytest|terminal|shell|git/i;
+  function codeLiveProgramming(panel, steps) {
+    if (!panel) return false;
+    if (panel.visivel === false || panel.programando === false) return false;
+    if (panel.programando === true && panel.visivel !== false) return true;
+    const fase = String(panel.fase || panel.phase || "").toLowerCase();
+    if (!CODE_LIVE_ACTIVE_PHASES.includes(fase)) return false;
+    const hasCodeStep = (steps || []).some(s =>
+      CODE_LIVE_TOOLS.test(String(s.ferramenta || s.tool || s.titulo || "")));
+    if (hasCodeStep) return true;
+    // Planejar um projeto de software nao e programar: objetivo
+    // sozinho so conta ja em execucao com verbo de codificacao.
+    const objetivo = String(panel.objetivo || panel.objective || "");
+    return fase === "executando" &&
+      /\b(codifica|programa|implementa|escreve o c[oó]digo|cria o site|cria a app|corrige o bug)\b/i.test(objetivo);
+  }
+  let codeTimer = null;
+  async function codePanelRefresh() {
+    const host = $("code-live-panel");
+    if (!host) return;
+    const hideCodeLive = () => { host.hidden = true; host.innerHTML = ""; };
+    try {
+      const r = await fetch(API + "/code/panel");
+      if (!r.ok) { hideCodeLive(); return; }
+      const d = await r.json();
+      const panel = d.painel || d.panel || d.result || d;
+      const steps = panel.passos || panel.steps || [];
+      if (!codeLiveProgramming(panel, steps)) { hideCodeLive(); return; }
+      host.hidden = false;
+      host.innerHTML = "<strong>Código ao vivo</strong>" +
+        steps.slice(-8).map(s =>
+          `<div class="ma-step"><span>${esc(s.ferramenta || s.titulo || s.title || "")} ${esc(s.resumo || "")}</span>` +
+          `<span class="plugin-state">${s.ok === false ? "erro" : s.ok === true ? "ok" : "em curso"}</span></div>`).join("") +
+        (panel.preview
+          ? '<button type="button" class="soft-button" id="code-live-preview">Ver preview</button>'
+          : "");
+      const btn = $("code-live-preview");
+      if (btn) btn.addEventListener("click", async () => {
+        const pr = await fetch(API + "/code/preview");
+        const html = await pr.text();
+        const frame = $("preview-frame") || $("full-preview-frame");
+        if (frame) frame.srcdoc = html;
+        document.querySelector('[data-view="code"]')?.click();
+      });
+    } catch (_) { hideCodeLive(); /* backend offline: painel some */ }
+  }
+
+  /* ---------------- ligação com as telas -------------------------- */
+  document.addEventListener("DOMContentLoaded", () => {
+    applyLang(localStorage.getItem("myra-lang") || "pt-BR");
+    window.addEventListener("storage", e => {
+      if (e.key === "myra-lang" && e.newValue)
+        applyLang(e.newValue === "en" ? "en" : "pt-BR");
+    });
+    $("lang-toggle")?.addEventListener("click", () =>
+      applyLang(document.documentElement.lang === "en" ? "pt-BR" : "en",
+                {persist: true, feedback: true}));
+    document.querySelectorAll("[data-music-suggest]").forEach(b =>
+      b.addEventListener("click", () => {
+        const q = $("music-query");
+        if (q) { q.value = b.dataset.musicSuggest; musicSearch(); }
+      }));
+
+    $("multiagent-create")?.addEventListener("click", async () => {
+      const objetivo = $("multiagent-objective").value.trim();
+      if (!objetivo) return;
+      const d = await maAction("/multiagent/plans", {objetivo});
+      maPlanId = d?.plan?.id || d?.result?.id || d?.id || maPlanId;
+    });
+    $("multiagent-run")?.addEventListener("click", () =>
+      maPlanId && maAction(`/multiagent/plans/${maPlanId}/run`, {tudo: true}));
+    $("multiagent-pause")?.addEventListener("click", () =>
+      maPlanId && maAction(`/multiagent/plans/${maPlanId}/control`,
+        {acao: "pausar"}));
+    $("multiagent-cancel")?.addEventListener("click", () =>
+      maPlanId && maAction(`/multiagent/plans/${maPlanId}/control`,
+        {acao: "cancelar"}));
+    $("multiagent-refresh")?.addEventListener("click", maRefresh);
+
+    $("music-search-button")?.addEventListener("click", musicSearch);
+    $("integration-search")?.addEventListener("input", e => {
+      const q = e.target.value.toLowerCase();
+      document.querySelectorAll(".integration-card").forEach(card =>
+        card.style.display = card.textContent.toLowerCase().includes(q) ? "" : "none");
+    });
+    document.querySelectorAll("[data-music-source]").forEach(tab =>
+      tab.addEventListener("click", async () => {
+        document.querySelectorAll("[data-music-source]").forEach(t =>
+          t.setAttribute("aria-selected", String(t === tab)));
+        const sel = $("music-source");
+        if (sel) { sel.value = tab.dataset.musicSource;
+          sel.dispatchEvent(new Event("change")); }
+        if ($("music-query")?.value.trim()) musicSearch();
+      }));
+    $("music-query")?.addEventListener("keydown", e => {
+      if (e.key === "Enter") musicSearch();
+    });
+    $("music-source")?.addEventListener("change", async e => {
+      musicSource = e.target.value;
+      await fetch(API + "/music/preferences", {
+        method: "POST", headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({fonte_predominante: musicSource})})
+        .catch(() => {});
+    });
+
+    // Polling só quando a tela está visível (sem animação falsa).
+    setInterval(() => {
+      if (document.hidden) return;
+      if ($("view-autonomy")?.classList.contains("active")) maRefresh();
+      if ($("view-chat")?.classList.contains("active")) codePanelRefresh();
+      musicSync();
+    }, 4000);
+    document.querySelector('[data-view="autonomy"]')
+      ?.addEventListener("click", maRefresh);
+    document.querySelector('[data-view="music"]')
+      ?.addEventListener("click", musicInit);
+  });
+})();

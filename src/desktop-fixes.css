@@ -1,0 +1,201 @@
+/* Correções da auditoria Windows 2026-12-12 (plataforma desktop).
+   Carregada por ÚLTIMO em desktop.html para vencer as folhas antigas
+   (desktop.css/glass/tabs) sem reescrever o design. Só correções:
+   responsivo mobile, rodapé, contraste, foco e estados vazios. */
+
+/* --- Estrutura: rodapé sempre no fim, vistas rolam por dentro --- */
+.main-panel > .topbar { order: 0; flex: 0 0 auto; }
+.main-panel > .view { order: 1; flex: 1 1 0%; min-height: 0; }
+.main-panel > .statusbar {
+  order: 2; flex: 0 0 auto; position: relative; z-index: 5;
+  opacity: 1 !important; min-height: 34px; height: auto;
+  padding: 6px 16px; gap: 14px; flex-wrap: wrap;
+  font-size: 11px; letter-spacing: .02em;
+  color: #d4d4d8 !important; background: rgba(10, 10, 12, .94);
+  border-top: 1px solid rgba(255, 255, 255, .16);
+}
+.main-panel > .statusbar b { color: inherit; font-weight: 600; }
+.main-panel > .statusbar .update-footer-version { color: #fafafa; }
+.main-panel > .statusbar .update-footer-status { color: #d4d4d8; }
+body[data-theme="light"] .main-panel > .statusbar {
+  color: #27272a !important; background: rgba(244, 244, 245, .96);
+  border-top-color: rgba(9, 9, 11, .18);
+}
+body[data-theme="light"] .main-panel > .statusbar .update-footer-version { color: #09090b; }
+body[data-theme="light"] .main-panel > .statusbar .update-footer-status { color: #3f3f46; }
+.page-view { overflow-y: auto; overscroll-behavior: contain; }
+
+/* Ícone da Biblioteca na identidade preto/branco (era verde).
+   O glass antigo força verde com !important no ícone; vencer aqui. */
+.sidebar .nav-item[data-view="plugins"] .nav-icon,
+.sidebar .nav-item[data-view="plugins"] .nav-icon svg,
+body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .nav-icon,
+body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .nav-icon svg {
+  color: inherit !important; stroke: currentColor !important;
+}
+.sidebar .nav-item[data-view="plugins"] .puzzle-fill,
+body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .puzzle-fill {
+  fill: currentColor !important; stroke: currentColor !important;
+  stroke-width: 1.2;
+}
+/* Botões hidden das integrações nunca aparecem (CSS de botão vencia
+   o atributo hidden e mostrava Testar/Desconectar desligado). */
+#view-integrations [hidden] { display: none !important; }
+
+/* Foco visível e alvos de clique mínimos. */
+.app-shell :focus-visible {
+  outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px;
+}
+.app-shell .nav-item { min-height: 40px; }
+.app-shell .icon-button { min-width: 36px; min-height: 36px; }
+.topbar .soft-button { min-height: 36px; }
+#lang-toggle { min-width: 46px; font-weight: 700; }
+#lang-toggle[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+
+/* Aviso breve de troca de idioma. */
+.myra-lang-toast {
+  position: fixed; top: 64px; right: 18px; z-index: 100000;
+  padding: 10px 16px; border-radius: 999px; font: 600 13px system-ui, sans-serif;
+  background: #fafafa; color: #09090b; box-shadow: 0 12px 34px rgba(0, 0, 0, .4);
+  opacity: 0; pointer-events: none; transition: opacity .18s ease;
+}
+.myra-lang-toast.show { opacity: 1; }
+body[data-theme="light"] .myra-lang-toast { background: #09090b; color: #fafafa; }
+
+/* --- Code Studio: placeholder claro em vez de branco morto --- */
+.preview-canvas { position: relative; }
+.preview-canvas iframe { width: 100%; height: 100%; border: 0; display: block; background: #0a0a0b; }
+.preview-placeholder {
+  position: absolute; inset: 0; z-index: 2; display: grid;
+  place-items: center; text-align: center; padding: 24px;
+  background: #101013; color: #e4e4e7;
+}
+.preview-placeholder[hidden] { display: none; }
+.preview-placeholder p { margin: 0 0 14px; line-height: 1.55; max-width: 34ch; }
+body[data-theme="light"] .preview-placeholder { background: #f4f4f5; color: #27272a; }
+
+/* --- Estados vazios úteis (Música / Projetos) --- */
+.empty-state {
+  border: 1px dashed rgba(127, 127, 140, .45); border-radius: 16px;
+  padding: 26px 22px; text-align: center; line-height: 1.55;
+}
+.empty-state strong { display: block; font-size: 15px; margin-bottom: 6px; }
+.empty-state p { margin: 0 auto 14px; max-width: 52ch; opacity: .85; }
+.empty-state .empty-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
+#project-grid > .empty-state { grid-column: 1 / -1; }
+#music-empty { margin-top: 14px; }
+#music-empty[hidden] { display: none; }
+
+/* Perfil: erro inline visível. */
+.profile-error { color: #f87171; font-weight: 600; }
+body[data-theme="light"] .profile-error { color: #b91c1c; }
+#profile-settings input[aria-invalid="true"] { border-color: #f87171 !important; }
+
+/* Agenda: duas colunas viram uma em ecrã estreito. */
+@media (max-width: 760px) {
+  #view-agenda .ag-two-col { grid-template-columns: 1fr !important; }
+}
+
+/* --- Mobile / janela estreita: sidebar só ícones, sem cortes --- */
+@media (max-width: 760px) {
+  .app-shell .sidebar, .app-shell .sidebar:not(.sidebar-collapsed),
+  .app-shell .sidebar.sidebar-collapsed {
+    flex: 0 0 64px !important; width: 64px !important;
+    min-width: 64px !important; max-width: 64px !important;
+    padding: 12px 8px !important; overflow-x: hidden !important;
+  }
+  .sidebar .brand { justify-content: center !important; padding: 0 0 12px !important; }
+  .sidebar .brand-text, .sidebar .brand-version,
+  .sidebar .sidebar-collapse-toggle, .sidebar .nav-group-label,
+  .sidebar .history-heading, .sidebar .history-search,
+  .sidebar .history-bulk, .sidebar .conversation-list,
+  .sidebar .service-text, .sidebar .service-reconnect,
+  .sidebar .profile > div:not(.avatar), .sidebar .profile-more,
+  .sidebar .new-chat kbd { display: none !important; }
+  .sidebar .new-chat {
+    justify-content: center !important; padding: 0 !important;
+    font-size: 0 !important; min-height: 44px; width: 100%;
+  }
+  .sidebar .new-chat span { font-size: 20px !important; line-height: 1; }
+  .sidebar .nav { overflow-y: auto; overflow-x: hidden; }
+  .sidebar .nav-item {
+    justify-content: center !important; padding: 0 !important;
+    font-size: 0 !important; min-height: 44px; width: 100%;
+  }
+  .sidebar .nav-item .nav-icon { font-size: 18px !important; margin: 0 !important; }
+  .sidebar .nav-item .nav-icon svg { width: 20px; height: 20px; }
+  .sidebar .sidebar-bottom .service-card {
+    justify-content: center !important; padding: 8px 0 !important;
+  }
+  .topbar { padding: 8px 10px !important; gap: 6px; }
+  .breadcrumbs { min-width: 0; overflow: hidden; }
+  .breadcrumbs strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-actions { gap: 5px !important; max-width: none; margin-left: auto; flex: 0 0 auto; }
+  .top-actions .model-quick, .top-actions .local-chip,
+  #top-wake-toggle { display: none !important; }
+  .widget-visibility-button > span:first-child { display: none !important; }
+  .page-view { padding: 20px 14px 30px !important; }
+  .page-heading { flex-wrap: wrap; }
+  .settings-layout { grid-template-columns: 1fr !important; }
+  .settings-nav { flex-direction: row !important; overflow-x: auto; }
+  .settings-nav button { white-space: nowrap; min-height: 40px; }
+  .main-panel > .statusbar { padding: 6px 10px; font-size: 10.5px; }
+  .main-panel > .statusbar .update-footer-status { display: none; }
+  .main-panel > .statusbar .update-footer-status[data-state="update_available"] { display: inline; }
+}
+@media (max-width: 430px) {
+  .widget-visibility-button { display: none !important; }
+  #settings-button { display: none !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .myra-lang-toast { transition: none; }
+}
+
+/* --- Screenshot do Gabriel 2026-12-12: chat a pensar --- */
+/* Sidebar nunca cortada a meio: shell sem overflow horizontal e
+   painel principal encolhe em vez de empurrar a sidebar para fora. */
+.app-shell { overflow-x: hidden !important; }
+.app-shell .sidebar { flex: none; }
+.app-shell .main-panel { flex: 1 1 0%; min-width: 0; overflow-x: hidden; }
+.sidebar.sidebar-collapsed .nav-item,
+.sidebar.sidebar-collapsed .new-chat { margin-inline: auto; }
+/* Estado a pensar com presença: alinhado ao conteúdo, legível. */
+#view-chat .typing {
+  align-items: center; gap: 10px; padding: 10px 4px 16px;
+  font-size: 14px;
+}
+#view-chat .typing small, #view-chat .typing .myra-shining-text {
+  font-size: 14px !important; font-weight: 600; opacity: .92;
+}
+#view-chat .typing::before {
+  content: ""; width: 10px; height: 10px; flex: none; border-radius: 50%;
+  background: currentColor; animation: myra-thinking-pulse 1.1s ease-in-out infinite;
+}
+@keyframes myra-thinking-pulse { 50% { opacity: .25; transform: scale(.72); } }
+@media (prefers-reduced-motion: reduce) {
+  #view-chat .typing::before { animation: none; }
+}
+/* Composer sem setas de scroll nativas feias; rola sem barra visível. */
+#message-input { overflow-y: auto; scrollbar-width: none; }
+#message-input::-webkit-scrollbar { width: 0; height: 0; display: none; }
+/* Resumo diário nunca invade/corta o chat: cartão contido. */
+#daily-briefing-card {
+  max-width: calc(100vw - 24px) !important;
+  max-height: calc(100dvh - 24px) !important;
+  box-sizing: border-box; overflow: hidden;
+}
+/* Código ao vivo oculto não ocupa espaço (requisito do Gabriel). */
+#code-live-panel[hidden] { display: none !important; }
+
+/* --- Integrações guiadas (conta GitHub/Gmail/Telegram) --- */
+.connect-steps { list-style: none; margin: 12px 0; padding: 0; display: grid; gap: 10px; }
+.connect-steps > li { display: grid; gap: 8px; }
+.connect-steps.compact { gap: 8px; }
+.connect-status { min-height: 1.2em; margin: 8px 0 0; line-height: 1.5; }
+.connect-status.error { color: #f87171; font-weight: 600; }
+body[data-theme="light"] .connect-status.error { color: #b91c1c; }
+.github-repo-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; max-height: 340px; overflow-y: auto; }
+.github-repo-list li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; padding: 8px 10px; border: 1px solid rgba(127,127,140,.35); border-radius: 10px; }
+.github-repo-list a { font-weight: 650; overflow-wrap: anywhere; }
+.github-repo-list small { opacity: .8; }
+#view-integrations .integration-card .credential-field { display: grid; gap: 4px; }

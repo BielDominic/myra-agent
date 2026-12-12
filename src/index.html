@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MYRA</title>
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+    <link rel="stylesheet" href="fonts-embedded.css">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="reply-suggestions.css"><link rel="stylesheet" href="widget-design.css">
+</head>
+<body data-theme="dark" data-compact="off" data-popover="off">
+
+    <div id="welcome-popup" class="welcome-popup" role="dialog" aria-modal="true" aria-labelledby="welcome-popup-title" hidden>
+        <div class="welcome-card">
+            <img class="welcome-logo" src="assets/myra-logo.png" alt="MYRA">
+            <h2 id="welcome-popup-title">Boas-vindas à Myra</h2>
+            <p class="panel-help" id="welcome-popup-sub"></p>
+            <div class="welcome-novidades" id="welcome-novidades"></div>
+            <section class="welcome-terms">
+                <h3 id="welcome-terms-summary">Termos de Uso e Consentimento</h3>
+                <div id="welcome-terms-text" tabindex="0" role="region" aria-labelledby="welcome-terms-summary"></div>
+            </section>
+            <label class="panel-check"><input type="checkbox" id="welcome-accept-check">
+                <span id="welcome-accept-label">Li e aceito os termos desta versão.</span></label>
+            <div class="panel-row">
+                <button type="button" class="set-btn panel-primary" id="btn-welcome-accept" disabled>Aceitar e continuar</button>
+                <button type="button" class="set-btn" id="btn-welcome-close">Fechar</button>
+            </div>
+            <div class="panel-status" id="welcome-popup-status" role="status" aria-live="polite"></div>
+        </div>
+    </div>
+    <div id="orb-quick-menu" class="orb-quick-menu" role="menu" hidden></div>
+    <!-- Isla principal -->
+    <div id="island" class="island idle">
+
+        <!-- VIEW: idle -->
+        <div class="view view-idle active" data-tauri-drag-region>
+            <div class="idle-row">
+            <div class="mascot idle" id="mascot" title="Arraste um arquivo, imagem ou texto para cá"><myra-orb data-state="idle" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb><button id="mascot-notice" type="button" hidden aria-label="Ver aviso"></button></div>
+            <span class="label" data-tauri-drag-region>MYRA</span>
+            <span class="status-dot"></span>
+            <div id="mascot-balloon" class="mascot-balloon" role="status" hidden><span id="mascot-balloon-text">Myra pronta</span></div>
+            <button id="btn-remira" type="button" data-state="off" aria-pressed="false" title="Hey Myra — chamada de voz com a Myra" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+            <button id="btn-quick" title="Funções rápidas" aria-label="Abrir funções rápidas">&#10022;</button>
+            <button id="btn-extras" type="button" title="Extras do widget: letra, captura, timer, foco, não perturbe, download, borda e vida diária" aria-label="Abrir extras do widget"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></button>
+            <button id="btn-minimize" title="Minimizar (só mascote e engrenagem)" aria-label="Minimizar widget">&#8722;</button>
+            <button id="btn-open-settings" title="Configurações e funções" aria-label="Abrir configurações e funções">&#9881;&#65038;</button>
+            </div>
+            <section id="widget-hoje" class="widget-hoje" aria-label="Hoje">
+                <strong>Hoje</strong>
+                <p>Agenda, e-mails e resumo do dia num toque.</p>
+                <div class="widget-hoje-actions">
+                    <button type="button" data-hoje="Mostra a minha agenda de hoje">Agenda</button>
+                    <button type="button" data-hoje="Resume os meus e-mails novos">E-mails</button>
+                    <button type="button" data-hoje="Dá-me o resumo do dia">Resumo do dia</button>
+                </div>
+            </section>
+            <div class="widget-quick-chips" aria-label="Ações rápidas">
+                <button type="button" data-hoje="Dá-me o resumo do dia">Ver resumo</button>
+                <button type="button" id="chip-buscar-musica">Buscar música</button>
+                <button type="button" id="chip-comentar">Comentar…</button>
+            </div>
+            <form id="quick-ask" class="quick-ask">
+                <input id="quick-ask-input" type="text" autocomplete="off"
+                    placeholder="Peça algo à Myra…" aria-label="Pedido rápido para a Myra">
+                <button type="submit" aria-label="Enviar pedido">&#8593;</button>
+            </form>
+            <div id="drop-actions" class="drop-actions" hidden></div>
+            <section id="request-history" class="request-history" aria-label="Pedidos recentes" hidden>
+                <div class="request-history-head"><span>Pedidos recentes</span><button type="button" id="request-history-clear">Limpar</button></div>
+                <ul id="request-history-list"></ul>
+            </section>
+            <section id="music-miniplayer" class="music-miniplayer" aria-label="Player de música">
+                <form class="music-row" id="music-search-form">
+                    <input type="text" id="music-search-input" placeholder="Buscar música ou artista…" aria-label="Buscar música ou artista" autocomplete="off">
+                    <button type="submit" data-music="buscar" aria-label="Buscar música"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg></button>
+                </form>
+                <div class="music-extra">
+                    <ul class="music-results" id="music-results" aria-label="Resultados da busca"></ul>
+                    <div class="music-clip-wrap" hidden><iframe title="YouTube" hidden allow="autoplay; encrypted-media" allowfullscreen></iframe></div>
+                    <audio id="music-audio" hidden></audio>
+                    <details class="music-advanced">
+                        <summary>Link do YouTube (opcional)</summary>
+                        <div class="music-row">
+                            <input type="text" id="music-link-input" placeholder="Cole um link do YouTube…" aria-label="Link do YouTube (opcional)" autocomplete="off">
+                            <button type="button" data-music="youtube-link" aria-label="Tocar link do YouTube"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg></button>
+                        </div>
+                    </details>
+                </div>
+                <div class="music-compact-bar"><div class="music-progress" aria-hidden="true"><i></i></div>
+                    <img class="music-cover" alt="Capa da faixa" hidden>
+                    <button type="button" class="music-track-label" data-music="expandir" title="Abrir player"><strong class="music-track-title"></strong><small class="music-track-artist"></small></button>
+                    <button type="button" class="music-ctrl" data-music="anterior" aria-label="Anterior"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5v14" stroke-width="2.4"/><path d="M19 6.5v11L9.5 12Z" fill="currentColor"/></svg></button>
+                    <button type="button" class="music-ctrl music-ctrl-main" data-music="pause" aria-label="Pausar ou tocar"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg></button>
+                    <button type="button" class="music-ctrl" data-music="proxima" aria-label="Próxima"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5v14" stroke-width="2.4"/><path d="m5 6.5 9.5 5.5L5 17.5Z" fill="currentColor"/></svg></button>
+                    <button type="button" class="music-ctrl music-more-btn" data-music="mais-compacto" aria-label="Mais opções da música" aria-expanded="false"><svg class="music-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button><div class="music-more-menu" role="group" aria-label="Mais opções da música"><button type="button" class="music-ctrl" data-music="buscar-compacto" aria-label="Buscar música" title="Buscar música"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><span class="music-action-label">Buscar</span></button>
+                    <button type="button" class="music-ctrl music-clip" data-music="assistir" aria-label="Assistir clipe" title="Assistir clipe"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10.5 9.5 5 2.5-5 2.5Z" fill="currentColor"/></svg> Clipe</button>
+                    <button type="button" class="music-ctrl" data-music="ocultar-player" aria-label="Esconder player, só mascote" title="Esconder player — só mascote"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.1A9.8 9.8 0 0 1 12 5c7 0 10 7 10 7a17.6 17.6 0 0 1-2.9 3.7M6.6 6.9A16.9 16.9 0 0 0 2 12s3 7 10 7c1.5 0 2.9-.3 4.1-.8"/></svg><span class="music-action-label">Esconder</span></button><button type="button" class="music-ctrl" data-music="encerrar" aria-label="Encerrar música" title="Encerrar música"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="6.5" width="11" height="11" rx="2" fill="currentColor" stroke="none"/></svg><span class="music-action-label">Encerrar</span></button><label class="music-volume-wrap" aria-label="Volume"><span aria-hidden="true"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5H4Z" fill="currentColor"/><path d="M15.5 9.5a4 4 0 0 1 0 5"/><path d="M18 7a7.5 7.5 0 0 1 0 10"/></svg></span><input type="range" class="music-volume" min="0" max="100" value="50" aria-label="Volume"></label></div>
+                </div>
+                <p class="music-state" role="status">Música: verificando serviços…</p>
+            </section>
+            <button id="music-show-player" type="button" data-music="mostrar-player" hidden aria-label="Mostrar player" title="Mostrar player">Mostrar player</button>
+        </div>
+
+        <!-- VIEW: configuracoes -->
+        <div class="view view-settings" data-tauri-drag-region>
+            <div class="header settings-header" data-tauri-drag-region>
+                <button class="btn-back" id="btn-back-settings" title="Voltar (Esc)" aria-label="Voltar">&#8592;</button>
+                <div class="settings-heading">
+                    <span class="label brand"><span class="mascot settings-mascot"><myra-orb data-state="idle" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></span>Prefer&ecirc;ncias</span>
+                    <span class="settings-subtitle" id="settings-subtitle">Só o widget: mascote, tamanho e sons</span>
+                </div>
+            </div>
+            <nav class="settings-scope-nav" role="tablist" aria-label="Configurações do widget">
+                <button type="button" class="settings-scope active" role="tab" data-settings-scope="widget" aria-selected="true">Widget</button>
+
+            </nav>
+            <div class="content settings-content" data-settings-scope="widget">
+                <section class="set-section" data-scope="widget">
+                    <div class="set-title">Apar&ecirc;ncia</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Tema</span><span class="set-description">Claro ou escuro</span></div>
+                            <button class="set-btn set-btn-small" id="btn-theme">Alternar</button>
+                        </div>
+                        <div class="set-divider"></div>
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Modo compacto</span><span class="set-description">Reduzir o tamanho do widget</span></div>
+                            <button class="set-btn set-btn-small" id="btn-compact" title="Atalho: Ctrl+Shift+M">Desativado</button>
+                        </div>
+                        <div class="set-divider"></div>
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Abrir widget ao iniciar a Myra</span><span class="set-description">Automático por padrão ao abrir a plataforma</span></div>
+                            <button class="set-btn set-btn-small" id="btn-widget-autostart">Ativado</button>
+                        </div>
+                        <div class="set-divider"></div>
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Widget</span><span class="set-description">Ocultar sem fechar o backend; reabra pelo script de início</span></div>
+                        </div>
+                        <div class="set-divider"></div>
+                        <div class="avatar-preview-row"><myra-orb class="avatar-settings-preview" data-state="idle" data-variant="open-mascot"></myra-orb><span>Pré-visualização ao vivo</span></div>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Mascote MYRA</span><span class="set-description">Expressão segue o estado real: ociosa, ouvindo, pensando, executando, aguardando você, sucesso, erro e dormindo. Os olhos seguem o mouse.</span></span><select id="mascot-preview-state"><option value="idle">Ociosa</option><option value="listening">Ouvindo</option><option value="thinking">Pensando</option><option value="working">Executando</option><option value="waiting">Aguardando aprovação</option><option value="paused">Pausada</option><option value="success">Sucesso</option><option value="error">Erro</option><option value="sleeping">Dormindo</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Forma</span><span class="set-description">Silhueta do mascote</span></span><select id="mascot-shape"><option value="round">Redonda</option><option value="soft">Suave</option><option value="compact">Compacta</option><option value="drop">Gota</option><option value="wide">Larga</option><option value="tall">Alta</option><option value="large">Grande</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Cores</span><span class="set-description">Identidade preto/branco ou cor sua</span></span><select id="mascot-color-mode"><option value="identidade">Preto/branco (logo)</option><option value="personalizada">Personalizada</option></select></label>
+                        <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Cor do mascote</span><span class="set-description">Usada no modo personalizado</span></span><input type="color" id="mascot-color" value="#f5f5f4"></label>
+                        <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Cor dos olhos</span><span class="set-description">Contraste dos olhos</span></span><input type="color" id="mascot-eye-color" value="#0a0a0a"></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Olhos</span><span class="set-description">Formato dos olhos</span></span><select id="mascot-eye-shape"><option value="capsule">Cápsula</option><option value="oval">Oval</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Tamanho</span><span class="set-description">Tamanho no widget</span></span><select id="mascot-size"><option value="pequeno">Pequeno</option><option value="normal">Normal</option><option value="grande">Grande</option></select></label>
+                        <div class="set-control-row"><span class="set-copy"><span class="set-name">Sons do mascote</span><span class="set-description">Som ao tocar no Orb</span></span><button class="set-btn set-btn-small" id="mascot-sounds" type="button">Ativado</button></div>
+                        <div class="widget-setting-actions"><button class="set-btn routine-save" id="mascot-reset" type="button">Restaurar padrão</button><button class="set-btn routine-save" id="mascot-cancel" type="button">Cancelar</button><button class="set-btn routine-save" id="mascot-save" type="button">Salvar mascote</button></div>
+                        <div class="panel-status" id="mascot-save-status" role="status" aria-live="polite" hidden></div>
+                        <div class="set-divider"></div>
+                        <div class="fundo-preview" id="fundo-preview"><myra-orb data-state="idle" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb><span>Prévia do fundo</span></div>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Fundo do widget</span><span class="set-description">Preto, branco, cor, gradiente, vidro, textura ou imagem — texto ajusta o contraste sozinho</span></span><select id="fundo-tipo"><option value="preto">Preto</option><option value="branco">Branco</option><option value="cor">Cor</option><option value="gradiente">Gradiente</option><option value="glass">Vidro (glassmorphism)</option><option value="textura">Textura</option><option value="imagem">Imagem</option></select></label>
+                        <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Cor do fundo</span></span><input type="color" id="fundo-cor1" value="#070708"></label>
+                        <label class="set-control-row set-color"><span class="set-copy"><span class="set-name">Segunda cor (gradiente)</span></span><input type="color" id="fundo-cor2" value="#3a3a40"></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Textura</span></span><select id="fundo-textura"><option value="pontos">Pontos</option><option value="grade">Grade</option><option value="diagonal">Diagonal</option></select></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Imagem de fundo</span></span><input type="file" id="fundo-imagem" accept="image/*"></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Desfoque (blur)</span></span><input type="range" id="fundo-blur" min="0" max="30" value="0"></label>
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Opacidade do fundo</span></span><input type="range" id="fundo-opacidade" min="30" max="100" value="100"></label>
+                        <div class="set-control-row"><span class="set-copy"><span class="set-name">Motor do mascote</span><span class="set-description">open-mascot-studio (MIT) — preto/branco da logo, claro e escuro.</span></span></div>
+                    </div>
+                </section>
+                <section class="set-section" data-scope="widget">
+                    <div class="set-title">Comportamento</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Sons</span><span class="set-description">Sons de intera&ccedil;&atilde;o</span></div>
+                            <button class="set-btn set-btn-small" id="btn-sound" title="Atalho: Ctrl+Shift+S">Ativado</button>
+                        </div>
+                        <div class="set-divider"></div>
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">N&atilde;o perturbe</span><span class="set-description">Desativar sons e efeitos</span></div>
+                            <button class="set-btn set-btn-small" id="btn-dnd" title="Ativar ou desativar sons e efeitos">Desativado</button>
+                        </div>
+                        <div class="set-divider"></div>
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Posi&ccedil;&atilde;o do widget</span><span class="set-description">Impedir que seja arrastado</span></div>
+                            <button class="set-btn set-btn-small" id="btn-top" title="Travar posi&ccedil;&atilde;o">Destravado</button>
+                        </div>
+                    </div>
+                </section>
+                <section class="set-section" data-scope="plataforma">
+                    <div class="set-title">Desempenho</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Monitor de GPU</span><span class="set-description">Mostrar consumo de VRAM na tela</span></div>
+                            <button class="set-btn set-btn-small" id="btn-gpu-monitor">Ativado</button>
+                        </div>
+                    </div>
+                </section>
+                <section class="set-section" data-scope="widget">
+                    <div class="set-title">Extras do widget</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Letra, captura, timer, foco e mais</span><span class="set-description">Letra da música, capturar área da tela, timer/lembrete, foco (pomodoro), não perturbe, download com progresso, encostar na borda, atalho global, vida diária e aprendizagem. Também abre pelo botão de grade no widget ou com o botão direito no mascote.</span></div>
+                            <button class="set-btn set-btn-small" id="btn-open-extras" type="button">Abrir extras</button>
+                        </div>
+                    </div>
+                </section>
+                <section class="set-section" data-scope="widget">
+                    <div class="set-title">M&uacute;sica</div>
+                    <div class="set-panel">
+                        <label class="set-control-row"><span class="set-copy"><span class="set-name">Player no compacto</span><span class="set-description">Sempre que houver faixa, só enquanto toca áudio, ou nunca (compacto só com o mascote e a engrenagem). O botão de olho riscado no player também esconde.</span></span><select id="music-compacto-modo" aria-label="Player no modo compacto"><option value="sempre">Sempre que houver faixa</option><option value="tocando">Só tocando</option><option value="nunca">Nunca — só mascote</option></select></label>
+                    </div>
+                </section>
+                <section class="set-section" data-scope="widget">
+                    <div class="set-title set-title-inline"><label for="opacity">Transpar&ecirc;ncia</label><span id="opacity-value">100%</span></div>
+                    <div class="set-panel opacity-panel">
+                        <input type="range" id="opacity" min="85" max="100" value="100" aria-label="Transpar&ecirc;ncia do widget">
+                        <div class="range-labels"><span>Mais transparente</span><span>Mais s&oacute;lido</span></div>
+                    </div>
+                </section>
+                <section class="set-section" data-scope="widget">
+                    <div class="set-title">Hey Myra — chamada de voz</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name" id="remira-state" role="status" aria-live="polite">Desligada</span><span class="set-description" id="remira-transcript" aria-live="polite">Um toque inicia a chamada. Fale naturalmente; toque de novo para interromper ou encerrar.</span></div>
+                            <button class="set-btn set-btn-small" id="btn-remira-settings">Ligar</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="set-section" id="idioma-primeiros-passos" data-scope="plataforma">
+                    <div class="set-title">Idioma</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Idioma</span><span class="set-description">Português (Brasil) / English</span></div>
+                            <button class="set-btn set-btn-small" id="btn-language" aria-label="Idioma">Português (BR)</button>
+                        </div>
+                    </div>
+                </section>
+                <section class="set-section" id="primeira-execucao" data-scope="plataforma">
+                    <div class="set-title">Primeiros passos</div>
+                    <div class="set-panel">
+                        <p class="panel-help" id="onboarding-intro">A Myra roda no seu computador, com modelos locais por padrão. Nenhuma conta é necessária para começar.</p>
+                        <div class="panel-status" id="status-onboarding" role="status" aria-live="polite"></div>
+                        <label class="set-name" for="onboarding-name">Seu nome (opcional)</label>
+                        <input id="onboarding-name" class="routine-input" maxlength="80">
+                        <label class="set-name" for="onboarding-city">Sua cidade (opcional, p/ clima)</label>
+                        <input id="onboarding-city" class="routine-input" maxlength="120">
+                        <label class="set-name" for="onboarding-model">Modelo local (Ollama)</label>
+                        <input id="onboarding-model" class="routine-input" maxlength="200" placeholder="qwen2.5:3b-instruct-q5_K_M">
+                        <div class="panel-sub">Permissões e privacidade</div>
+                        <label class="panel-check"><input type="checkbox" id="onboarding-perm-pc"> Permitir controle de tela/PC quando eu pedir (ações destrutivas pedem confirmação)</label>
+                        <label class="panel-check"><input type="checkbox" id="onboarding-perm-screen"> Permitir contexto de tela somente com minha confirmação a cada pedido</label>
+                        <p class="panel-help" id="onboarding-privacy">Seus dados ficam na sua pasta local. Nada é compartilhado com terceiros sem você ativar um conector com as suas próprias credenciais.</p>
+                        <div class="panel-sub">Conectores opcionais</div>
+                        <div id="onboarding-connectors" class="local-list"></div>
+                        <div class="panel-row">
+                            <button type="button" class="set-btn panel-primary" id="btn-onboarding-finish">Concluir configuração</button>
+                            <button type="button" class="set-btn" id="btn-onboarding-skip">Pular e usar só local</button>
+                        </div>
+                    </div>
+                </section>
+                <section class="set-section" id="boas-vindas" data-scope="plataforma">
+                    <div class="set-title">Boas-vindas</div>
+                    <div class="set-panel">
+                        <button type="button" class="set-btn panel-primary" id="btn-welcome">Ver boas-vindas</button>
+                        <div class="panel-status" id="status-welcome" role="status" aria-live="polite"></div>
+                        <div class="panel-result" id="result-welcome" hidden></div>
+                    </div>
+                </section>
+                <section class="set-section" id="atualizacao-dados" data-scope="plataforma">
+                    <div class="set-title">Atualização</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name" id="update-version">Versão atual</span><span class="set-description" id="update-message">Verifique se há uma versão mais recente no GitHub.</span></div>
+                            <button class="set-btn set-btn-small" id="btn-update-check">Verificar atualização</button>
+                        </div>
+                        <div class="panel-status" id="status-update" role="status" aria-live="polite"></div>
+                        <div class="panel-result" id="result-update" hidden></div>
+                        <button type="button" class="set-btn panel-primary" id="btn-update-apply" hidden>Atualizar agora</button>
+                        <div class="set-divider"></div>
+                        <div class="set-title">Meus dados</div>
+                        <div class="panel-row">
+                            <button type="button" class="set-btn" id="btn-data-export">Exportar meus dados</button>
+                            <button type="button" class="set-btn" id="btn-data-reset">Apagar meus dados</button>
+                        </div>
+                        <div class="panel-status" id="status-data" role="status" aria-live="polite"></div>
+                        <textarea id="data-export-text" class="routine-input routine-textarea" rows="3" readonly hidden></textarea>
+                    </div>
+                </section>
+
+                <section class="set-section" id="execucao" data-scope="widget">
+                    <div class="set-title">Execução agora</div>
+                    <div class="set-panel">
+                        <div class="exec-head"><span id="exec-connection" data-state="reconectando" role="status" aria-live="polite">Ligando…</span></div>
+                        <div id="exec-pending" hidden>
+                            <p class="exec-question" id="exec-question"></p>
+                            <form id="exec-answer-form" hidden>
+                                <label class="set-name" for="exec-answer">Sua resposta</label>
+                                <div class="panel-row">
+                                    <input id="exec-answer" class="routine-input" autocomplete="off">
+                                    <button type="submit" class="set-btn panel-primary">Responder</button>
+                                </div>
+                            </form>
+                            <div class="exec-controls" id="exec-pending-controls"></div>
+                        </div>
+                        <div id="exec-tasks" class="exec-tasks" hidden></div>
+                        <p class="panel-help" id="exec-empty">Nenhuma tarefa agora. Peça algo no chat, no Telegram, por voz ou aqui — acompanhe e controle tudo neste painel.</p>
+                        <div class="panel-status" id="exec-feedback" role="status" aria-live="polite"></div>
+                        <div class="exec-recent-head"><span>Últimas ações</span><button type="button" class="set-btn set-btn-small" id="btn-undo-last">Desfazer última</button></div>
+                        <div id="exec-recent" class="exec-recent"></div>
+                    </div>
+                </section>
+                <section class="set-section" id="funcoes" data-scope="widget">
+                    <div class="set-title">Pedidos, aprovações e histórico</div>
+                    <nav class="panel-nav" role="tablist" aria-label="Funções da Myra">
+                        <button type="button" class="panel-tab" role="tab" data-panel="resumo" aria-selected="true" aria-controls="panel-resumo">Resumo</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="rotinas" aria-selected="false" aria-controls="panel-rotinas">Rotinas</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="aprovacoes" aria-selected="false" aria-controls="panel-aprovacoes">Aprovações</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="desfazer" aria-selected="false" aria-controls="panel-desfazer">Desfazer</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="documentos" aria-selected="false" aria-controls="panel-documentos">Documentos</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="notificacoes" aria-selected="false" aria-controls="panel-notificacoes">Notificações</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="backup" aria-selected="false" aria-controls="panel-backup">Backup</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="reuniao" aria-selected="false" aria-controls="panel-reuniao">Reunião</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="clipboard" aria-selected="false" aria-controls="panel-clipboard">Clipboard</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="tela" aria-selected="false" aria-controls="panel-tela">Tela</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="biblioteca" aria-selected="false" aria-controls="panel-biblioteca">Biblioteca</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="conectores" aria-selected="false" aria-controls="panel-conectores">Conectores</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="memoria" aria-selected="false" aria-controls="panel-memoria">Memória</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="saude" aria-selected="false" aria-controls="panel-saude">Saúde</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="timeline" aria-selected="false" aria-controls="panel-timeline">Timeline</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="objetivos" aria-selected="false" aria-controls="panel-objetivos">Objetivos</button>
+                    </nav>
+                    <div class="set-panel panel-host">
+
+                        <div class="fn-panel" role="tabpanel" id="panel-resumo" aria-label="resumo">
+                            <p class="panel-help">Notificações, rotinas vencidas, aprovações e tarefas retomáveis, direto do backend.</p>
+                            <button type="button" class="set-btn panel-primary" id="btn-panel-resumo">Atualizar resumo do dia</button>
+                            <div class="panel-status" id="status-resumo" role="status" aria-live="polite"></div>
+                            <div class="panel-result" id="result-resumo" hidden></div>
+                        </div>
+
+
+                        <div class="fn-panel" role="tabpanel" id="panel-objetivos" aria-label="objetivos" hidden>
+                            <p class="panel-help">Objetivos de longo prazo com checkpoints e evidência, aprendizado só com o seu consentimento e diagnóstico de suporte sem segredos.</p>
+                            <div class="panel-row">
+                                <input id="goal-title" class="routine-input" maxlength="120" placeholder="Novo objetivo (ex.: montar loja local)">
+                                <button type="button" class="set-btn panel-primary" id="btn-goal-create">Criar objetivo</button>
+                            </div>
+                            <button type="button" class="set-btn" id="btn-goals-refresh">Atualizar objetivos</button>
+                            <div class="panel-status" id="status-objetivos" role="status" aria-live="polite"></div>
+                            <div id="goals-list" class="local-list"></div>
+                            <div class="panel-sub">Aprendizado</div>
+                            <label class="panel-check"><input type="checkbox" id="learning-consent"> Permitir que a Myra aprenda as minhas preferências (desligado por padrão)</label>
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-memory-consolidate-preview">Pré-visualizar consolidação de memórias</button>
+                                <button type="button" class="set-btn" id="btn-memory-consolidate">Consolidar memórias duplicadas</button>
+                            </div>
+                            <div class="panel-sub">Tarefa complexa local</div>
+                            <p class="panel-help">Monta uma loja local de celulares e tablets sem publicar na internet, com checkpoints e verificação do resultado.</p>
+                            <div class="panel-row">
+                                <button type="button" class="set-btn panel-primary" id="btn-long-task-store">Montar ou retomar loja local</button>
+                                <button type="button" class="set-btn" id="btn-long-task-state">Ver estado da loja local</button>
+                            </div>
+                            <div class="panel-sub">Planejador geral ao vivo</div>
+                            <p class="panel-help">Descreva um objetivo livre: a Myra decompõe em passos verificáveis, executa com checkpoints e só conclui com evidência. Este painel mostra o estado real guardado no checkpoint — orientar, pausar, interromper e cancelar funcionam durante a execução e param no próximo ponto seguro entre passos. Pausar/interromper guardam o checkpoint para retomar sem repetir o verificado; cancelar é terminal (passos não verificados ficam cancelados e só um plano novo substitui). Passo sensível só avança com a sua aprovação.</p>
+                            <div class="panel-row">
+                                <input id="planner-objective" class="routine-input" maxlength="500" placeholder="Objetivo (ex.: criar relatório local e verificar)" aria-label="Objetivo do planejador">
+                                <button type="button" class="set-btn panel-primary" id="btn-planner-plan">Planejar</button>
+                                <button type="button" class="set-btn" id="btn-planner-execute">Executar / retomar</button>
+                            </div>
+                            <div id="planner-live" class="planner-live">
+                                <p id="planner-empty" class="local-list-empty">Nenhum plano carregado ainda. Planeje um objetivo ou atualize o estado.</p>
+                                <div id="planner-body" hidden>
+                                    <div class="planner-head">
+                                        <strong id="planner-goal" class="planner-goal"></strong>
+                                        <span id="planner-badge" class="planner-badge"></span>
+                                    </div>
+                                    <div class="planner-progress-row">
+                                        <div class="planner-progress" id="planner-progress" role="progressbar" aria-label="Passos verificados" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span id="planner-bar"></span></div>
+                                        <span id="planner-progress-text" class="history-meta"></span>
+                                    </div>
+                                    <p id="planner-meta" class="history-meta planner-meta"></p>
+                                    <p id="planner-notice" class="planner-notice" hidden></p>
+                                    <ol id="planner-steps" class="planner-steps"></ol>
+                                    <div id="planner-steers" class="planner-steers" hidden></div>
+                                </div>
+                                <div class="panel-row planner-steer-row">
+                                    <input id="planner-steer" class="routine-input" maxlength="2000" placeholder="Orientação sem parar (ex.: incluir também a verificação final)" aria-label="Orientação para o planejador">
+                                    <button type="button" class="set-btn" id="btn-planner-steer" disabled>Orientar</button>
+                                    <button type="button" class="set-btn" id="btn-planner-pause" disabled>Pausar</button>
+                                    <button type="button" class="set-btn" id="btn-planner-cancel" disabled>Cancelar</button>
+                                    <button type="button" class="set-btn" id="btn-planner-interrupt" disabled>Interromper</button>
+                                    <button type="button" class="set-btn" id="btn-planner-refresh">Atualizar estado</button>
+                                </div>
+                                <p id="planner-updated" class="history-meta planner-updated"></p>
+                                <div class="panel-status" id="planner-feedback" role="status" aria-live="polite" hidden></div>
+                            </div>
+                            <div class="panel-sub">Documentos locais</div>
+                            <p class="panel-help">Documentos locais têm preview na conversa.</p>
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-documents-list">Listar documentos locais</button>
+                            </div>
+                            <div class="panel-sub">Suporte</div>
+                            <button type="button" class="set-btn" id="btn-support-diagnostic">Gerar diagnóstico para rever (nada é enviado)</button>
+                            <div class="panel-result" id="result-objetivos" hidden></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-rotinas" aria-label="rotinas" hidden>
+                            <p class="panel-help">Rotinas agendadas ficam no backend e vencem no horário escolhido. Atalhos locais antigos continuam abaixo, sem perda.</p>
+                            <div class="routine-editor">
+                                <label class="set-name" for="routine-name">Nova rotina agendada</label>
+                                <input id="routine-name" class="routine-input" maxlength="48" placeholder="Nome curto (ex.: Resumo diário)">
+                                <textarea id="routine-objective" class="routine-input routine-textarea" maxlength="1200" rows="2" placeholder="O que a MYRA deve fazer quando executar esta rotina"></textarea>
+                                <div class="panel-row">
+                                    <label class="panel-field">Repetição
+                                        <select id="routine-schedule-kind" class="routine-input">
+                                            <option value="daily">Todo dia</option>
+                                            <option value="weekly">Toda semana</option>
+                                            <option value="every">A cada…</option>
+                                        </select></label>
+                                    <label class="panel-field" id="routine-weekday-wrap" hidden>Dia
+                                        <select id="routine-weekday" class="routine-input">
+                                            <option value="0">Segunda</option><option value="1">Terça</option>
+                                            <option value="2">Quarta</option><option value="3">Quinta</option>
+                                            <option value="4">Sexta</option><option value="5">Sábado</option>
+                                            <option value="6">Domingo</option>
+                                        </select></label>
+                                    <label class="panel-field" id="routine-time-wrap">Hora
+                                        <input type="time" id="routine-time" class="routine-input" value="09:00"></label>
+                                    <label class="panel-field" id="routine-every-wrap" hidden>Intervalo
+                                        <span class="panel-inline"><input type="number" id="routine-every-n" class="routine-input panel-num" min="1" max="999" value="2">
+                                        <select id="routine-every-unit" class="routine-input"><option value="h">horas</option><option value="m">minutos</option></select></span></label>
+                                </div>
+                                <button type="button" class="set-btn routine-save" id="btn-save-routine">Salvar rotina agendada</button>
+                                <button type="button" class="set-btn" id="btn-save-local-routine">Salvar só como atalho local</button>
+                            </div>
+                            <div class="panel-status" id="status-rotinas" role="status" aria-live="polite"></div>
+                            <div class="panel-sub">Agendadas no backend</div>
+                            <div id="routines-backend-list" class="local-list"></div>
+                            <div class="panel-sub">Atalhos locais (salvos neste widget)</div>
+                            <div id="routine-list" class="local-list"></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-aprovacoes" aria-label="aprovacoes" hidden>
+                            <p class="panel-help">Pedidos que aguardam a sua decisão. Aprovar ou rejeitar registra a decisão no backend.</p>
+                            <button type="button" class="set-btn panel-primary" id="btn-refresh-approvals">Atualizar aprovações</button>
+                            <div class="panel-status" id="status-aprovacoes" role="status" aria-live="polite"></div>
+                            <div id="approvals-list" class="local-list"></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-desfazer" aria-label="desfazer" hidden>
+                            <p class="panel-help">Operações reversíveis registradas (ex.: escrita de arquivo). Desfazer restaura o conteúdo anterior.</p>
+                            <button type="button" class="set-btn panel-primary" id="btn-refresh-undo">Atualizar lista</button>
+                            <div class="panel-status" id="status-desfazer" role="status" aria-live="polite"></div>
+                            <div id="undo-list" class="local-list"></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-documentos" aria-label="documentos" hidden>
+                            <p class="panel-help">Busca local nos documentos do workspace (texto, código, PDF, DOCX, PPTX, XLSX, CSV), com fonte e trecho. Também pode arrastar ou anexar um arquivo para a Myra ler, resumir e responder perguntas citando a página/trecho.</p>
+                            <div id="file-dropzone" class="file-dropzone" tabindex="0" role="button" aria-label="Arrastar arquivo aqui ou clicar para anexar">
+                                <span>Arraste um arquivo aqui ou clique para anexar</span>
+                                <span class="panel-snippet">PDF, DOCX, XLSX/CSV, PPTX, TXT/MD/JSON/código, imagem (OCR/visão) e áudio (transcrição local)</span>
+                                <input type="file" id="file-attach" hidden>
+                            </div>
+                            <div class="panel-result" id="result-documentos" hidden></div>
+                            <label class="set-name" for="file-question">Perguntar sobre o arquivo anexado</label>
+                            <div class="panel-row">
+                                <input id="file-question" class="routine-input" placeholder="Ex.: qual é o prazo do contrato?">
+                                <button type="button" class="set-btn" id="btn-file-ask">Perguntar</button>
+                            </div>
+                            <label class="set-name" for="knowledge-query">Buscar nos documentos</label>
+                            <div class="panel-row">
+                                <input id="knowledge-query" class="routine-input" placeholder="Ex.: contrato aluguel">
+                                <button type="button" class="set-btn" id="btn-knowledge-search">Buscar</button>
+                            </div>
+                            <div class="panel-status" id="status-documentos" role="status" aria-live="polite"></div>
+                            <div id="knowledge-results" class="local-list"></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-notificacoes" aria-label="notificacoes" hidden>
+                            <p class="panel-help">Avisos gerados pela Myra (rotinas concluídas, plugins instalados…).</p>
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-refresh-notifications">Atualizar</button>
+                                <button type="button" class="set-btn" id="btn-read-notifications">Marcar todas como lidas</button>
+                            </div>
+                            <div class="panel-status" id="status-notificacoes" role="status" aria-live="polite"></div>
+                            <div id="notifications-list" class="local-list"></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-backup" aria-label="backup" hidden>
+                            <p class="panel-help">Exporta rotinas, notificações, plugins e memórias. Segredos nunca entram no backup.</p>
+                            <button type="button" class="set-btn panel-primary" id="btn-backup-export">Exportar backup</button>
+                            <label class="set-name" for="backup-text">Backup em JSON (exportado ou para importar)</label>
+                            <textarea id="backup-text" class="routine-input routine-textarea" rows="4" placeholder="O backup exportado aparece aqui; cole um backup para importar."></textarea>
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-backup-copy">Copiar</button>
+                                <button type="button" class="set-btn" id="btn-backup-download">Baixar .json</button>
+                                <label class="set-btn panel-file">Abrir arquivo<input type="file" id="backup-file" accept=".json,application/json" hidden></label>
+                                <button type="button" class="set-btn" id="btn-backup-import">Importar</button>
+                            </div>
+                            <div class="panel-status" id="status-backup" role="status" aria-live="polite"></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-reuniao" aria-label="reuniao" hidden>
+                            <p class="panel-help">Cole a transcrição: a Myra resume e extrai as ações mencionadas.</p>
+                            <label class="set-name" for="meeting-transcript">Transcrição da reunião</label>
+                            <textarea id="meeting-transcript" class="routine-input routine-textarea" rows="4" placeholder="Cole aqui o que foi dito…"></textarea>
+                            <label class="panel-check"><input type="checkbox" id="meeting-save"> Salvar o resumo na memória</label>
+                            <button type="button" class="set-btn panel-primary" id="btn-meeting-notes">Gerar notas</button>
+                            <div class="panel-status" id="status-reuniao" role="status" aria-live="polite"></div>
+                            <div class="panel-result" id="result-reuniao" hidden></div>
+                            <button type="button" class="set-btn" id="btn-meeting-copy" hidden>Copiar notas</button>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-clipboard" aria-label="clipboard" hidden>
+                            <p class="panel-help">Transforme um texto copiado: resumir, corrigir, traduzir ou virar tarefa.</p>
+                            <label class="set-name" for="clipboard-text">Texto</label>
+                            <textarea id="clipboard-text" class="routine-input routine-textarea" rows="4" placeholder="Cole o texto aqui ou use o botão abaixo."></textarea>
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-clipboard-paste">Colar da área de transferência</button>
+                                <label class="panel-field">Ação
+                                    <select id="clipboard-action" class="routine-input">
+                                        <option value="resumir">Resumir</option>
+                                        <option value="corrigir">Corrigir</option>
+                                        <option value="traduzir">Traduzir p/ pt-BR</option>
+                                        <option value="virar tarefa">Virar tarefa</option>
+                                    </select></label>
+                                <button type="button" class="set-btn" id="btn-clipboard-transform">Transformar</button>
+                            </div>
+                            <div class="panel-status" id="status-clipboard" role="status" aria-live="polite"></div>
+                            <label class="set-name" for="clipboard-result">Resultado</label>
+                            <textarea id="clipboard-result" class="routine-input routine-textarea" rows="3" readonly placeholder="O resultado aparece aqui."></textarea>
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-clipboard-copy">Copiar resultado</button>
+                                <button type="button" class="set-btn" id="btn-clipboard-run" hidden>Executar como tarefa</button>
+                            </div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-tela" aria-label="tela" hidden>
+                            <p class="panel-help">Contexto de tela é privado: a Myra só captura e descreve a tela depois da sua confirmação explícita, a cada pedido.</p>
+                            <label class="set-name" for="screen-question">Pergunta sobre a tela (opcional)</label>
+                            <input id="screen-question" class="routine-input" placeholder="Ex.: o que está aberto agora?">
+                            <label class="panel-check"><input type="checkbox" id="screen-confirm"> Confirmo: pode olhar minha tela agora</label>
+                            <button type="button" class="set-btn panel-primary" id="btn-screen-context" disabled>Descrever minha tela</button>
+                            <div class="panel-status" id="status-tela" role="status" aria-live="polite"></div>
+                            <div class="panel-result" id="result-tela" hidden></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-biblioteca" aria-label="biblioteca" hidden>
+                            <p class="panel-help">Um clique instala: a Myra baixa e configura o que falta, testa e só marca pronto quando funciona. Se algo falhar, ela explica em linguagem simples e desfaz a instalação.</p>
+                            <div class="panel-row">
+                                <input id="library-search" class="routine-input" placeholder="Buscar plugin (ex.: rss, mapas, modelos)" aria-label="Buscar plugin">
+                                <select id="library-category" class="routine-input" aria-label="Categoria">
+                                    <option value="">Todas as categorias</option>
+                                </select>
+                            </div>
+                            <div class="panel-status" id="status-biblioteca" role="status" aria-live="polite"></div>
+                            <div id="library-list" class="local-list"></div>
+                            <div class="panel-sub">Importar plugin local (pasta ou .zip com manifest.json)</div>
+                            <p class="panel-help">Código importado não é executado: fica inativo até você ativar com os escopos concedidos.</p>
+                            <input id="plugin-import-path" class="routine-input" placeholder="Caminho da pasta ou do .zip" aria-label="Caminho do plugin">
+                            <fieldset class="panel-scopes"><legend>Escopos que você concede</legend>
+                                <label class="panel-check"><input type="checkbox" class="plugin-scope" value="read" checked> read</label>
+                                <label class="panel-check"><input type="checkbox" class="plugin-scope" value="write"> write</label>
+                                <label class="panel-check"><input type="checkbox" class="plugin-scope" value="execute"> execute</label>
+                                <label class="panel-check"><input type="checkbox" class="plugin-scope" value="pc"> pc</label>
+                            </fieldset>
+                            <button type="button" class="set-btn panel-primary" id="btn-plugin-import">Importar plugin</button>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-conectores" aria-label="conectores" hidden>
+                            <p class="panel-help">Estado real de cada conector — desconectado aparece como desconectado, com o motivo.</p>
+                            <button type="button" class="set-btn panel-primary" id="btn-refresh-connectors">Atualizar estado</button>
+                            <div class="panel-status" id="status-conectores" role="status" aria-live="polite"></div>
+                            <div id="connectors-list" class="local-list"></div>
+                            <div class="panel-sub">Telegram — o seu próprio bot</div>
+                            <p class="panel-help">Cada pessoa cria o próprio bot: fale com @BotFather no Telegram, envie /newbot, copie o token e cole aqui. Ele fica só neste computador. Depois envie o código de pareamento ao seu bot — só a sua conta poderá usar a Myra; outras pessoas são ignoradas.</p>
+                            <div class="panel-status" id="telegram-setup-status" role="status" aria-live="polite"></div>
+                            <label class="set-name" for="telegram-token">Token do BotFather</label>
+                            <input id="telegram-token" class="routine-input" type="password" autocomplete="off" placeholder="Cole o token do seu bot">
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-telegram-save">Salvar e gerar código</button>
+                                <button type="button" class="set-btn" id="btn-telegram-test">Testar conexão</button>
+                                <button type="button" class="set-btn" id="btn-telegram-revoke">Revogar</button>
+                            </div>
+                            <div class="panel-result" id="telegram-pair-result" hidden></div>
+                            <div class="panel-sub">Usar um conector gratuito</div>
+                            <label class="set-name" for="connector-query">URL do feed RSS, termo da Wikipedia ou lugar no mapa</label>
+                            <input id="connector-query" class="routine-input" placeholder="Ex.: https://…/feed.xml ou Lisboa">
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-connector-rss">Ler RSS</button>
+                                <button type="button" class="set-btn" id="btn-connector-wikipedia">Wikipedia</button>
+                                <button type="button" class="set-btn" id="btn-connector-osm">Mapa (OSM)</button>
+                            </div>
+                            <div class="panel-sub">Modelos Ollama (locais e gratuitos)</div>
+                            <div class="panel-row">
+                                <button type="button" class="set-btn" id="btn-ollama-models">Listar modelos</button>
+                                <input id="ollama-model" class="routine-input" placeholder="Nome do modelo p/ baixar" aria-label="Modelo Ollama">
+                                <button type="button" class="set-btn" id="btn-ollama-pull">Baixar</button>
+                            </div>
+                            <div class="panel-result" id="result-conectores" hidden></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-memoria" aria-label="memoria" hidden>
+                            <p class="panel-help">Memória estruturada da Myra: busque o que ela guardou ou ensine algo novo.</p>
+                            <div class="panel-row">
+                                <input id="memory-query" class="routine-input" placeholder="Buscar na memória (vazio = recentes)" aria-label="Buscar na memória">
+                                <select id="memory-kind" class="routine-input" aria-label="Tipo">
+                                    <option value="">Todos os tipos</option>
+                                    <option value="preferencia">Preferência</option>
+                                    <option value="projeto">Projeto</option>
+                                    <option value="decisao">Decisão</option>
+                                    <option value="tarefa">Tarefa</option>
+                                    <option value="nota">Nota</option>
+                                </select>
+                                <button type="button" class="set-btn" id="btn-memory-search">Buscar</button>
+                            </div>
+                            <div class="panel-status" id="status-memoria" role="status" aria-live="polite"></div>
+                            <div id="memory-list" class="local-list"></div>
+                            <div class="panel-sub">Ensinar algo à Myra</div>
+                            <div class="panel-row">
+                                <select id="memory-new-kind" class="routine-input" aria-label="Tipo da nova memória">
+                                    <option value="nota">Nota</option>
+                                    <option value="preferencia">Preferência</option>
+                                    <option value="projeto">Projeto</option>
+                                    <option value="decisao">Decisão</option>
+                                    <option value="tarefa">Tarefa</option>
+                                </select>
+                                <input id="memory-new-title" class="routine-input" placeholder="Título curto" aria-label="Título da memória">
+                            </div>
+                            <textarea id="memory-new-content" class="routine-input routine-textarea" rows="2" placeholder="O que a Myra deve lembrar?" aria-label="Conteúdo da memória"></textarea>
+                            <button type="button" class="set-btn panel-primary" id="btn-memory-remember">Guardar na memória</button>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-saude" aria-label="saude" hidden>
+                            <p class="panel-help">Modelos, Remira, Telegram e acesso remoto — cada item com o estado real do backend.</p>
+                            <button type="button" class="set-btn panel-primary" id="btn-refresh-health">Verificar saúde</button>
+                            <div class="panel-status" id="status-saude" role="status" aria-live="polite"></div>
+                            <div id="health-list" class="local-list"></div>
+                        </div>
+
+                        <div class="fn-panel" role="tabpanel" id="panel-timeline" aria-label="timeline" hidden>
+                            <p class="panel-help">Linha do tempo completa de uma tarefa: passos, resultados e erros registrados.</p>
+                            <div class="panel-row">
+                                <input id="timeline-task-id" class="routine-input" placeholder="ID da tarefa (task-…)" aria-label="ID da tarefa">
+                                <button type="button" class="set-btn" id="btn-timeline-current">Tarefa atual</button>
+                                <button type="button" class="set-btn" id="btn-timeline-search">Ver timeline</button>
+                            </div>
+                            <div class="panel-status" id="status-timeline" role="status" aria-live="polite"></div>
+                            <div id="timeline-result" class="local-list"></div>
+                        </div>
+
+                    </div>
+                </section>
+                <section class="set-section" data-scope="plataforma">
+                    <div class="set-title">Histórico</div>
+                    <div class="set-panel">
+                        <div class="set-control-row">
+                            <div class="set-copy"><span class="set-name">Execuções recentes</span><span class="set-description">Do backend: chat, Telegram, voz e widget</span></div>
+                            <div class="history-actions">
+                                <button class="set-btn set-btn-small" id="btn-history-toggle" aria-expanded="false">Mostrar</button>
+                                <button class="set-btn set-btn-small" id="btn-history-clear">Limpar</button>
+                            </div>
+                        </div>
+                        <div id="task-history" class="local-list" hidden></div>
+                    </div>
+                </section>
+            </div>
+            <div class="footer settings-footer">
+                <span class="update-footer" data-myra-update-footer></span>
+            </div>
+        </div>
+
+        <!-- VIEW: running -->
+        <div class="view view-running">
+            <div class="header" data-tauri-drag-region>
+                <div class="mascot running" id="mascot-running"><myra-orb data-state="working" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
+                <span class="label" data-tauri-drag-region>MYRA</span>
+                <span class="status-dot running-dot"></span>
+                <span class="pill-timer" id="pill-timer"></span>
+                <span class="widget-clock running-clock" id="running-clock" aria-label="Horário"></span>
+                <button type="button" class="running-head-btn" data-running-head="btn-remira" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
+                <button type="button" class="running-head-btn" data-running-head="btn-minimize" aria-label="Minimizar widget">&#8722;</button>
+                <button type="button" class="running-head-btn running-gear" data-running-head="btn-open-settings" aria-label="Abrir configurações">&#9881;&#65038;</button>
+                <button class="btn-toggle-mode" id="btn-toggle-running-mode" title="Alternar modo" aria-label="Alternar modo da tarefa">&#9660;</button>
+                <button class="btn-cancel-pill" id="btn-cancel-pill" title="Cancelar task" aria-label="Cancelar tarefa">&#10005;</button>
+            </div>
+            <div class="content">
+                <div class="state-row">
+                    <span class="state-icon spinning" aria-hidden="true"></span>
+                    <span class="state-text" id="task-state-label">Executando...</span>
+                </div>
+                <div class="task-objective" id="task-objective" title="Objetivo atual"></div>
+                <div class="task-progress" role="progressbar" aria-label="Progresso da tarefa" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+                    <div class="task-progress-fill" id="task-progress-fill"></div>
+                </div>
+                <div class="task-progress-caption"><span id="task-progress-label">Preparando tarefa</span><span id="task-progress-percent">0%</span></div>
+                <div class="tool-row">
+                    <span class="tool-name" id="tool-name">&mdash;</span>
+                </div>
+                <div id="running-pending" hidden>
+                    <p class="exec-question" id="running-question"></p>
+                    <form id="running-answer-form" hidden>
+                        <input id="running-answer" type="text" autocomplete="off" placeholder="Sua resposta…" aria-label="Sua resposta">
+                        <button type="submit">Responder</button>
+                    </form>
+                    <div class="reply-suggestions" id="running-reply-suggestions" hidden></div>
+                    <div class="exec-controls" id="running-controls"></div>
+                </div>
+                <img id="browser-live" alt="Navegador da Myra ao vivo" hidden style="width:100%;border-radius:12px;margin-top:8px"><div class="task-timeline" id="task-timeline" aria-label="Etapas recentes"></div>
+            </div>
+            <div class="footer running-footer">
+                <span class="meta" id="meta-tempo">&#9201; 0s</span>
+                <span class="meta" id="meta-passos">0 passos</span>
+                <button class="btn btn-pause" id="btn-pause-resume" onclick="pauseResumeTask()" title="Atalho: Ctrl+Shift+P">Pausar</button>
+                <button class="btn btn-cancel" onclick="cancelTask()">Cancelar</button>
+            </div>
+        </div>
+
+        <!-- VIEW: done -->
+        <div class="view view-done">
+            <div class="header result-header" data-tauri-drag-region>
+                <div class="mascot done" id="mascot-done"><myra-orb data-state="success" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
+                <span class="label" data-tauri-drag-region>MYRA</span>
+                <span class="result-state-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Concluído</span></span>
+            </div>
+            <div class="content result-content">
+                <div class="result-eyebrow">Resposta da Myra</div>
+                <div class="result-text" id="result-text">(sem resultado)</div>
+                <div class="reply-suggestions" id="widget-reply-suggestions" hidden></div>
+                <div class="quick-actions">
+                    <button class="qa" onclick="copyResult()" title="Copiar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Copiar</span></button>
+                    <button class="qa" onclick="repeatTask()" title="Repetir"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Repetir</span></button>
+                </div>
+            </div>
+            <div class="footer result-footer">
+                <button class="btn btn-ok" onclick="resetWidget()">Entendido</button>
+            </div>
+        </div>
+
+        <!-- VIEW: error -->
+        <div class="view view-error">
+            <div class="header result-header" data-tauri-drag-region>
+                <div class="mascot error" id="mascot-error"><myra-orb data-state="error" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
+                <span class="label" data-tauri-drag-region>MYRA</span>
+                <span class="result-state-pill is-error"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v9m0 5.5v.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Erro</span></span>
+            </div>
+            <div class="content result-content">
+                <div class="result-eyebrow">Resposta da Myra</div>
+                <div class="result-text error-text" id="error-text">(sem mensagem)</div>
+                <div class="quick-actions error-actions">
+                    <button class="qa" id="btn-copy-error" onclick="copyError()" title="Copiar detalhes do erro"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5 15V6a2 2 0 0 1 2-2h9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><span>Copiar erro</span></button>
+                    <button class="qa" id="btn-retry-error" onclick="retryFailedTask()" title="Tentar novamente"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Tentar novamente</span></button>
+                </div>
+            </div>
+            <div class="footer result-footer">
+                <button class="btn btn-ok" onclick="resetWidget()">Fechar</button>
+            </div>
+        </div>
+
+        <section id="compact-balloon" class="compact-balloon" role="alertdialog" aria-label="Aviso da Myra" hidden>
+            <p id="compact-balloon-text"></p>
+            <div class="compact-balloon-actions">
+                <button type="button" id="compact-balloon-approve" class="is-primary">Aprovar</button>
+                <button type="button" id="compact-balloon-reject" class="is-danger">Recusar</button>
+                <button type="button" id="compact-balloon-open">Detalhes</button>
+                <button type="button" id="compact-balloon-close">Fechar</button>
+            </div>
+        </section>
+        <div id="gpu-badge" title="VRAM da GPU">
+            <span id="gpu-icon">&#127918;</span>
+            <span id="gpu-text">0/4096 MB</span>
+            <div id="gpu-bar"><div id="gpu-fill"></div></div>
+        </div>
+    </div>
+
+    <canvas id="particles"></canvas>
+    <div id="confetti-layer"></div>
+
+    <script>window.MYRA_RICH_WIDGET = true;</script>
+    <script type="module" src="mascot-orb.js"></script>
+    <script src="myra-modal.js"></script><script src="tauri-widget.js"></script>
+    <script src="reply-suggestions.js"></script>
+    <script src="barge-in.js"></script>
+    <script src="main.js"></script>
+    <script src="widget-settings-sync.js"></script>
+    <script src="features.js"></script>
+    <script src="features-vida.js"></script>
+    <script src="i18n.js"></script>
+    <script src="execution.js"></script>
+    <script src="panels.js"></script>
+    <script src="music.js"></script>
+    <script src="first-run.js"></script>
+    <script src="local-lock.js"></script>
+    <script src="update-footer.js"></script>
+    <script src="widget-extras.js"></script>
+    <script src="widget-fundo.js"></script><script src="widget-design.js"></script><script src="extras-vida.js"></script><script src="daily-briefing.js"></script>
+</body>
+</html>

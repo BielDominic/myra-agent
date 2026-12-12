@@ -1,0 +1,52 @@
+/* Identidade MYRA: preto/branco premium (logo M), claro/escuro.
+   Carregado por último: neutraliza roxo/ciano da plataforma antiga. */
+:root{--purple:#f5f5f5;--cyan:#d4d4d4;--green:#e5e5e5;--bg:#070708;--side:#0a0a0b;--panel:#101012;--panel2:#161618;--text:#fafafa;--muted:#a3a3a3;--dim:#737373;--font:Sora,'Segoe UI',Arial,sans-serif;--display:Michroma,Sora,'Segoe UI',Arial,sans-serif}
+body[data-theme="light"]{--bg:#fafafa;--side:#f5f5f5;--panel:#fff;--panel2:#f0f0f0;--text:#0a0a0a;--muted:#525252;--dim:#737373;--line:rgba(0,0,0,.1);--line2:rgba(0,0,0,.16);color-scheme:light}
+.app-shell{background:var(--bg)}
+.brand-mark{background:#000;border-color:#333;box-shadow:none}
+.brand-mark img{width:26px;height:26px;object-fit:contain}
+.new-chat,.primary-button,.send-button{background:var(--text);color:var(--bg);border-color:var(--text);box-shadow:none}
+.new-chat>span{color:inherit}
+.nav-item:hover,.nav-item.active{background:rgba(127,127,127,.14);color:var(--text)}
+.nav-item.active{box-shadow:inset 2px 0 var(--text)}
+.nav-icon{color:inherit}.nav-icon svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.welcome h1 em{background:none;color:var(--text);-webkit-text-fill-color:var(--text)}
+.surface,.integration-card,.project-card,.tool-tile{background:var(--panel)}
+.composer{background:var(--panel);border-color:var(--line2)}
+.composer:focus-within{border-color:var(--text);box-shadow:0 0 0 3px rgba(127,127,127,.18)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline-color:var(--text)}
+.switch input:checked+span{background:var(--text)}
+.wake-top-toggle svg{width:16px;height:16px}
+.wake-top-toggle.is-active{background:var(--text);color:var(--bg)}
+.code-live-panel{width:min(780px,calc(100% - 50px));margin:0 auto 10px}
+.ma-head,.ma-step,.music-row{display:flex;gap:10px;align-items:center;padding:9px 2px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.ma-role{font:8px var(--mono);letter-spacing:.8px;border:1px solid var(--line2);border-radius:20px;padding:4px 8px;text-transform:uppercase}
+.ma-title{flex:1;min-width:160px}.ma-step small{flex-basis:100%;color:var(--muted)}
+.music-toolbar{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+.music-toolbar input{flex:1;min-width:200px;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:8px 10px}
+.music-toolbar select{background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:8px}
+.music-cover{width:44px;height:44px;border-radius:7px;object-fit:cover}
+.music-meta{flex:1;min-width:160px}.music-meta small{display:block;color:var(--muted)}
+.music-embed{width:100%;aspect-ratio:16/9;border:0;border-radius:9px;margin-bottom:12px}
+#music-player audio{width:100%;margin-bottom:10px}
+#multiagent-objective{width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:7px;padding:9px}
+@media(max-width:900px){.sidebar{width:64px;min-width:64px}.sidebar .nav-item{justify-content:center}.sidebar .brand div,.sidebar .new-chat kbd,.history-heading,.conversation-list,.sidebar-bottom .service-card div,.sidebar-bottom .profile div{display:none}.integration-grid,.tool-grid{grid-template-columns:1fr 1fr}.workbench{grid-template-columns:110px 1fr}.preview-pane{display:none}.top-actions .model-quick{display:none}}
+@media(max-width:560px){.integration-grid,.tool-grid,.suggestions{grid-template-columns:1fr}.page-view{padding:22px 14px}.topbar{padding:0 12px}.local-chip{display:none}}
+@media(min-width:1800px){html{font-size:15px}.page-view{padding:56px 90px}}
+.sidebar{overflow-y:auto}
+@media(max-width:900px){.app-shell .sidebar{width:64px!important;min-width:64px!important;padding:14px 8px}.app-shell .sidebar .brand>div,.app-shell .sidebar .brand-version,.app-shell .sidebar .nav-group-label,.app-shell .sidebar .history-heading,.app-shell .sidebar .history-search,.app-shell .sidebar .conversation-list{display:none!important}.app-shell .sidebar .nav-item{font-size:0;justify-content:center;padding:0}.app-shell .sidebar .nav-count{display:none}.app-shell .sidebar .new-chat{font-size:0;justify-content:center}.app-shell .sidebar .new-chat kbd{display:none}.app-shell .sidebar .service-card,.app-shell .sidebar .profile{justify-content:center}.app-shell .sidebar .service-card>div,.app-shell .sidebar .profile>div,.app-shell .sidebar .service-menu,.app-shell .sidebar .profile-more{display:none!important}}
+
+#music-player.music-video-expandido .music-embed{width:100%;max-height:72vh;aspect-ratio:16/9}
+#music-player.music-minimizado{position:relative;height:1px;overflow:hidden}
+#music-player.music-minimizado .music-embed{position:absolute;width:1px!important;height:1px!important;opacity:0;pointer-events:none}
+
+/* Clipe grande e acima dos botões (0.26.26) */
+#music-player{max-width:960px;margin:0 auto}
+#music-player .music-embed{width:100%;height:auto;aspect-ratio:16/9;max-height:72vh;display:block}
+#music-player.music-video-expandido{max-width:min(560px,100%);margin:10px auto 0}
+#music-player.music-video-expandido .music-embed{width:100%;height:auto;aspect-ratio:16/9}
+.music-now-playing{max-width:960px;margin:8px auto 12px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+
+/* Icones do player: conjunto SVG premium consistente, sem emoji. */
+.music-icon{width:16px;height:16px;flex:none;display:inline-block;vertical-align:-3px}
+.music-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
