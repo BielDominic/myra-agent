@@ -4,7 +4,7 @@
 # executavel Tauri (src-tauri/target/debug/myra-widget.exe). So dar
 # "git pull" e abrir o .exe antigo mostra a interface VELHA. Este fluxo:
 #   1. guarda alteracoes locais (git stash) - nada se perde;
-#   2. baixa a main (git pull --ff-only) e restaura as alteracoes;
+#   2. baixa a main (git pull --ff-only); alteracoes ficam no stash;
 #   3. instala/atualiza dependencias Python;
 #   4. RECOMPILA o widget se src/ ou src-tauri/ mudaram depois do .exe;
 #   5. para backend/widget antigos, sobe os novos e espera o backend

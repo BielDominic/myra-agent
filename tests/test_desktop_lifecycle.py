@@ -74,7 +74,13 @@ def test_logo_oficial_sem_generico():
     assert "myra-logo.svg" not in html  # nunca M generico
     assert '<div class="avatar">M</div>' not in html
     assert not (ROOT / "src/assets/myra-logo.svg").exists()
-    assert (ROOT / "src/assets/myra-logo.png").exists()  # oficial gerado da fonte
+    logo = ROOT / "src/assets/myra-logo.png"
+    if not logo.exists():  # checkout limpo: gerar da fonte oficial
+        import subprocess, sys
+        subprocess.run([sys.executable,
+                        str(ROOT / "scripts" / "gerar_icones.py")],
+                       check=True, capture_output=True, timeout=120)
+    assert logo.exists()  # oficial gerado da fonte
 
 
 def test_widget_abre_junto_e_dentro_da_tela():

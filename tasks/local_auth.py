@@ -158,6 +158,7 @@ def required_scope(method: str, path: str) -> str:
     if path.startswith(_PC_PREFIXES):
         return "pc"
     if path in _EXECUTE_POSTS or path.startswith("/tasks/") or path.startswith("/telegram/setup/") or \
+            path.startswith("/github/account") or path.startswith("/integrations/gmail") or \
             path.endswith("/install-oneclick") or path.startswith("/runtime/service/") or path in (
                 "/monitors/check",
                 "/plugins/instagram-autopost/publicar",

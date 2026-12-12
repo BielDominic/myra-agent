@@ -33,7 +33,8 @@ def test_boas_vindas_redesenho():
 def test_esconder_player_clique_no_svg_e_janela_encolhe():
     js = rd("src/music.js")
     assert "ev.target.closest('[data-music]')" in js
-    assert "definirCompactoModo('nunca')" in js
+    assert "playerOculto=true" in js  # ocultar reversivel, sem mudar o modo
+    assert "myra-music-player-hidden" in js
     main = rd("src/main.js")
     assert 'addEventListener("myra-music-visibility"' in main
     css = rd("src/style.css")

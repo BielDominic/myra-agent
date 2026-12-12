@@ -76,7 +76,8 @@ def test_acessibilidade_e_versao():
     assert 'setAttribute("role", "group")' in js and "aria-label" in js
     css = (ROOT / "src/reply-suggestions.css").read_text(encoding="utf-8")
     assert ":focus-visible" in css and "prefers-reduced-motion" in css
-    assert 'VERSION = "0.26.41"' in (ROOT / "tasks/version.py").read_text(encoding="utf-8")
+    from tasks.version import VERSION
+    assert f'VERSION = "{VERSION}"' in (ROOT / "tasks/version.py").read_text(encoding="utf-8")
 
 
 def _node(expr):

@@ -14,6 +14,8 @@ animação falsa: sem passos/preview reais, o painel diz isso.
 from __future__ import annotations
 
 import html
+import re
+import unicodedata
 from pathlib import Path
 
 MAX_PREVIEW_BYTES = 512_000
@@ -46,13 +48,85 @@ def encontrar_preview(raiz) -> Path | None:
     return max(candidatos, key=lambda p: p.stat().st_mtime)
 
 
+# "Codigo ao vivo" SO aparece quando ela esta a programar (pedido do
+# utilizador): fase ativa E evidencia de codigo. Passos/preview antigos
+# persistem apos terminar e nao podem manter o painel visivel.
+FASES_ATIVAS = frozenset({
+    "recebida", "planejando", "executando",
+    "aguardando_aprovacao", "aguardando_resposta", "pausada",
+})
+FASES_TERMINAIS = frozenset({"concluida", "falhou", "cancelada"})
+_FERRAMENTAS_CODIGO = frozenset({
+    "write_file", "read_file", "edit_file", "create_dir", "list_dir",
+    "move_file", "delete_file", "search_in_files",
+    "run_python", "code_run", "code_run_file", "code_test",
+    "code_lint", "code_metrics", "code_diff", "code_analyze",
+    "code_explain", "code_review", "code_refactor", "code_generate",
+    "code_document", "code_readme", "code_convert", "code_optimize",
+    "code_dependencies", "code_regex", "code_sql", "code_snippet",
+    "code_scaffold", "code_benchmark", "rea_analyze_javascript",
+})
+_OBJETIVO_CODIGO = re.compile(
+    r"\b(codigo|programa(r|cao)?|desenvolv(er|imento)|implementa(r|cao)|"
+    r"refatora(r|cao)|script|site|website|aplicativo|app|software|"
+    r"pagina web|landing page|frontend|backend|api|bug|debug|"
+    r"html|css|javascript|typescript|python|java|rust|sql|"
+    r"code studio|repositorio|github)\b"
+    r"|\b[\w.-]+\.(py|js|ts|tsx|jsx|html|css|rs|java|c|cpp|go|rb|php)\b")
+
+
+def _sem_acentos(texto) -> str:
+    valor = unicodedata.normalize("NFKD", str(texto or "").lower())
+    return "".join(c for c in valor if not unicodedata.combining(c))
+
+
+def _evidencia_codigo(task: dict) -> bool:
+    """Ferramenta/papel de codigo nos passos, ou objetivo de programacao.
+
+    Preview existente NAO e evidencia: pode ser de uma tarefa antiga.
+    """
+    if str(task.get("ferramenta") or "") in _FERRAMENTAS_CODIGO:
+        return True
+    for chave in ("papel", "role", "agente"):
+        if _sem_acentos(task.get(chave)) in ("codigo", "code"):
+            return True
+    for item in task.get("historico") or []:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("ferramenta") or "") in _FERRAMENTAS_CODIGO:
+            return True
+        for chave in ("papel", "role", "agente"):
+            if _sem_acentos(item.get(chave)) in ("codigo", "code"):
+                return True
+    return bool(_OBJETIVO_CODIGO.search(_sem_acentos(task.get("objetivo"))))
+
+
+def programando(task: dict) -> bool:
+    """True so com tarefa ativa de codigo; terminal/ocioso = False."""
+    if not task:
+        return False
+    fase = str(task.get("fase") or "").strip().lower()
+    if fase in FASES_TERMINAIS or fase not in FASES_ATIVAS:
+        return False
+    return _evidencia_codigo(task)
+
+
 def painel(task: dict, raiz=None) -> dict:
-    """Estado do painel ao vivo para a conversa/widget."""
+    """Estado do painel ao vivo para a conversa/widget.
+
+    ``programando``/``visivel`` dizem ao frontend se o painel "Codigo
+    ao vivo" deve aparecer agora; passos/preview continuam no payload
+    para o resultado/Code Studio mesmo depois de terminar.
+    """
+    task = task or {}
     preview = encontrar_preview(raiz) if raiz else None
+    a_programar = programando(task)
     return {
         "task_id": task.get("task_id"),
         "objetivo": task.get("objetivo"),
         "fase": task.get("fase"),
+        "programando": a_programar,
+        "visivel": a_programar,
         "progresso": task.get("progresso"),
         "passos": _passos(task),
         "orientacoes": task.get("orientacoes") or [],

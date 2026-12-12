@@ -1,4 +1,9 @@
+# Caminho documentado no README (venv limpo, sem dependencias desktop
+# pesadas): core + pytest + cliente HTTP dos testes + captura mss.
+# Dependencias desktop opcionais (pygetwindow, pyautogui, keyboard,
+# pywebview, visao) NAO entram aqui: o codigo importa-as de forma
+# preguiçosa/protegida e os testes que as exigem fazem skip honesto.
 -r requirements-core.txt
-pytest
+pytest>=8
 httpx2
 mss

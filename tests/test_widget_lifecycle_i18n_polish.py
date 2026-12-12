@@ -55,7 +55,7 @@ def test_auth_token_retry_and_logo_topbar():
     assert "response.status === 401" in PLATFORM_JS
     assert "localToken(true)" in PLATFORM_JS
     assert "tokenPromise = null" in PLATFORM_JS
-    assert "topbar-logo" in DESKTOP_HTML
+    assert "topbar-logo" not in DESKTOP_HTML  # marca unica na sidebar
     assert "Library/Application Support/MYRA/local_token" in RUST
 
 

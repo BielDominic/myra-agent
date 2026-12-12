@@ -126,5 +126,19 @@ class MacosInstallTests(unittest.TestCase):
         self.assertIn("403", ci)  # por que não está em .github/workflows
 
 
+def test_windows_sem_pygetwindow_erro_honesto_sem_crash():
+    # Venv limpo (requirements-test) no Windows nao tem pygetwindow:
+    # importar computer.windows/agent nao pode rebentar na coleta.
+    from unittest import mock
+    from computer import windows
+    with mock.patch.object(windows, "IS_WINDOWS", True), \
+            mock.patch.object(windows, "gw", None), \
+            mock.patch.object(windows, "user32", object()):
+        resultado = windows.get_windows()
+        assert resultado["status"] == "erro"
+        assert "pygetwindow" in resultado["result"]
+        assert windows.get_active_window()["status"] == "erro"
+
+
 if __name__ == "__main__":
     unittest.main()

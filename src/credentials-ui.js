@@ -17,10 +17,10 @@
     $("credential-secret-label").textContent = selected === "telegram"
       ? "Token do bot" : "Segredo / senha de aplicativo";
     $("credential-hint").textContent = selected === "gmail"
-      ? "Use uma senha de app do Google com IMAP/SMTP ativados. Não use sua senha normal. Gmail OAuth será implementado para escopos mais amplos."
+      ? "Mais fácil: ligue em Integrações (passos guiados, validação na hora). Aqui também funciona: senha de app do Google, nunca a senha normal."
       : selected === "telegram"
-        ? "Informe o token do BotFather e os IDs numéricos autorizados. Após salvar, reinicie o backend da MYRA para carregar o bot."
-        : "O segredo será criptografado localmente. Salvar não conecta automaticamente um app sem um adaptador específico.";
+        ? "Para o Telegram, use Integrações: lá o token é validado e a sua conta é pareada com um código. Guardar aqui, sozinho, não liga o bot."
+        : "O segredo fica no cofre local (0600). Salvar não conecta automaticamente um app sem um adaptador específico; GitHub e Gmail ligam-se em Integrações.";
   }
 
   async function refresh() {
@@ -88,10 +88,10 @@
       return;
     }
     button.disabled = true;
-    status.textContent = "Criptografando e salvando no cofre do Windows...";
+    status.textContent = "Salvando no cofre local...";
     try {
       const response = await fetch(API + "/credentials", {
-        method: "PUT",
+        method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           service: serviceId,
@@ -104,10 +104,10 @@
       if (!response.ok) throw new Error(data.detail || "Não foi possível salvar");
       $("credential-secret").value = "";
       status.textContent = serviceId === "telegram"
-        ? "Credencial protegida. Reinicie o backend para carregar o bot."
+        ? "Guardado no cofre. Para ligar o bot, conclua em Integrações (validar + parear)."
         : serviceId === "gmail"
-          ? "Credencial protegida e disponível para as funções de e-mail Gmail."
-          : "Credencial protegida. O conector específico ainda precisa ser configurado.";
+          ? "Guardado e disponível para as funções de e-mail Gmail. Teste em Integrações."
+          : "Guardado no cofre. O conector específico ainda precisa ser configurado.";
       await refresh();
     } catch (error) {
       status.textContent = "Falha: " + error.message;

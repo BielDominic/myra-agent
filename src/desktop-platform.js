@@ -30,47 +30,88 @@
     return tokenPromise;
   }
   const nativeFetch = window.fetch.bind(window);
+  // Circuit breaker: backend morto/CORS não pode gerar tempestade de
+  // retries (auditoria: 88 pedidos falhados em ~3,5 s). Após uma falha
+  // de rede, pedidos ao backend falham de imediato (sem rede nem erro
+  // na consola) durante um cooldown com backoff exponencial; só a
+  // sonda /health volta a tentar, uma de cada vez.
+  let backendFailures = 0, backendCooldownUntil = 0, healthInFlight = null;
+  let ensureBackendAt = 0;
+  function backendError() {
+    const e = new Error("backend da Myra não respondeu — verifique se ele está ligado");
+    e.code = "MYRA_BACKEND_UNREACHABLE";
+    return e;
+  }
+  function noteBackendFailure() {
+    backendFailures += 1;
+    const wait = Math.min(30000, 2000 * Math.pow(2, backendFailures - 1));
+    backendCooldownUntil = Date.now() + wait;
+  }
+  function noteBackendSuccess() { backendFailures = 0; backendCooldownUntil = 0; }
+  window.myraBackendState = () => ({
+    failures: backendFailures,
+    cooldownMs: Math.max(0, backendCooldownUntil - Date.now()) });
+  // Sonda sem CORS: se o servidor responde (resposta opaca) mas o
+  // pedido normal falhou, o problema é origem/CORS/autenticação —
+  // não backend morto. Se também falhar, o backend está mesmo fora.
+  window.myraProbeBackend = async () => {
+    try {
+      await nativeFetch(API + "/health", {mode: "no-cors", cache: "no-store",
+        signal: AbortSignal.timeout ? AbortSignal.timeout(4000) : undefined});
+      return true;
+    } catch (_) { return false; }
+  };
   window.fetch = async (input, init = {}) => {
     const url = typeof input === "string" ? input : input?.url || "";
-    if (url.startsWith(API)) {
-      const token = await localToken();
-      if (token) {
-        const headers = new Headers(
-          init.headers || (typeof input !== "string" ? input.headers : undefined));
-        if (!headers.has("Authorization")) {
-          headers.set("Authorization", "Bearer " + token);
+    const isApi = url.startsWith(API);
+    const isHealth = isApi && url.startsWith(API + "/health");
+    if (isApi && !isHealth && Date.now() < backendCooldownUntil)
+      throw backendError();
+    if (isHealth && healthInFlight) return healthInFlight;
+    const run = (async () => {
+      if (isApi) {
+        const token = await localToken();
+        if (token) {
+          const headers = new Headers(
+            init.headers || (typeof input !== "string" ? input.headers : undefined));
+          if (!headers.has("Authorization"))
+            headers.set("Authorization", "Bearer " + token);
+          init = { ...init, headers };
         }
-        init = { ...init, headers };
       }
-    }
-    let response;
-    try { response = await nativeFetch(input, init); }
-    catch (err) {
-      if (!url.startsWith(API)) throw err;
-      // O rodapé da sidebar é dono do status (health real); aqui só
-      // reconecta em silêncio, sem sobrescrever o estado verificado.
-      if (window.__TAURI__?.core?.invoke) {
-        try { await window.__TAURI__.core.invoke("ensure_backend"); } catch (_) {}
+      let response;
+      try { response = await nativeFetch(input, init); }
+      catch (err) {
+        if (!isApi) throw err;
+        noteBackendFailure();
+        // Pede ao Tauri para (re)arrancar o backend no máximo 1x/30 s;
+        // sem retry cego: os pollers voltam após o cooldown.
+        if (window.__TAURI__?.core?.invoke &&
+            Date.now() - ensureBackendAt > 30000) {
+          ensureBackendAt = Date.now();
+          try { await window.__TAURI__.core.invoke("ensure_backend"); } catch (_) {}
+        }
+        throw backendError();
       }
-      await new Promise(r => setTimeout(r, 1200));
-      const method = (init.method || "GET").toUpperCase();
-      if (method !== "GET") throw err; // nunca duplicar ação
-      const token = await localToken(true);
-      const headers = new Headers(init.headers || {});
-      if (token) headers.set("Authorization", "Bearer " + token);
-      response = await nativeFetch(input, { ...init, headers });
-    }
-    if (url.startsWith(API) && response.status === 401) {
-      // Token pode ter sido criado/rotacionado depois da abertura:
-      // relê do arquivo nativo e repete UMA vez (sem loop).
-      const token = await localToken(true);
-      if (token) {
+      if (isApi) noteBackendSuccess();
+      if (isApi && response.status === 401) {
+        // Token pode ter sido criado/rotacionado depois da abertura:
+        // relê do arquivo nativo e repete UMA vez (sem loop).
+        const token = await localToken(true);
         const headers = new Headers(init.headers || {});
-        headers.set("Authorization", "Bearer " + token);
-        response = await nativeFetch(input, { ...init, headers });
+        if (token && headers.get("Authorization") !== "Bearer " + token) {
+          headers.set("Authorization", "Bearer " + token);
+          response = await nativeFetch(input, { ...init, headers });
+        }
       }
+      return response;
+    })();
+    if (isHealth) {
+      healthInFlight = run;
+      run.catch(() => {}).finally(() => {
+        if (healthInFlight === run) healthInFlight = null; });
     }
-    return response;
+    return run;
   };
   window.myraPlatformFetch = (path, init) => window.fetch(API + path, init);
   const $ = id => document.getElementById(id);
@@ -83,17 +124,43 @@
       "Code Studio":"Code Studio","Pré-visualização":"Preview",
       Multiagentes:"Multi-agents",Música:"Music",Ferramentas:"Tools",
       "Integrações":"Integrations",Credenciais:"Credentials",
-      "Biblioteca de plugins":"Plugin library",
+      "Biblioteca":"Library","Biblioteca de plugins":"Plugin library",
+      "Automação":"Automation","Laboratório":"Lab",Agenda:"Calendar",
+      GPS:"GPS","Mídias e Documentos":"Media & Documents",
       "Servidores e Docker":"Servers & Docker",Autonomia:"Autonomy",
       Modelos:"Models","Primeiros passos":"Getting started",
       "Configurações":"Settings","Nova conversa":"New chat"},
   };
-  function applyLang(lang) {
+  let langToastTimer = null;
+  function langFeedback(lang) {
+    let toast = document.getElementById("myra-lang-toast");
+    if (!toast) {
+      toast = document.createElement("div");
+      toast.id = "myra-lang-toast"; toast.className = "myra-lang-toast";
+      toast.setAttribute("role", "status"); toast.setAttribute("aria-live", "polite");
+      document.body.append(toast);
+    }
+    toast.textContent = lang === "en"
+      ? "Interface in English" : "Interface em Português (Brasil)";
+    toast.classList.add("show");
+    clearTimeout(langToastTimer);
+    langToastTimer = setTimeout(() => toast.classList.remove("show"), 2600);
+  }
+  function applyLang(lang, opts) {
+    lang = lang === "en" ? "en" : "pt-BR";
     localStorage.setItem("myra-lang", lang);
     if (window.MyraI18n) window.MyraI18n.setLanguage(lang, false);
-    fetch(API + "/settings", {method: "POST",
-      headers: {"Content-Type": "application/json"},
-      body: JSON.stringify({language: lang})}).catch(() => {});
+    // Só persiste no backend quando a pessoa troca (não a cada arranque,
+    // para não gerar pedidos/erros com o backend fora do ar).
+    if (opts && opts.persist) {
+      fetch(API + "/settings", {method: "POST",
+        headers: {"Content-Type": "application/json"},
+        body: JSON.stringify({language: lang})}).catch(() => {});
+    }
+    if (opts && opts.feedback) langFeedback(lang);
+    const langValue = $("settings-language-value");
+    if (langValue) langValue.textContent =
+      lang === "en" ? "English" : "Português (Brasil)";
     document.documentElement.lang = lang === "en" ? "en" : "pt-BR";
     document.querySelectorAll(".nav-item").forEach(btn => {
       const clone = btn.cloneNode(true);
@@ -104,11 +171,19 @@
       const count = btn.querySelector(".nav-count");
       btn.textContent = "";
       if (icon) btn.append(icon);
-      btn.append(" " + (lang === "en" ? (I18N.en[pt] || pt) : pt) + " ");
+      const label = lang === "en" ? (I18N.en[pt] || pt) : pt;
+      btn.append(" " + label + " ");
       if (count) btn.append(count);
+      btn.title = label; btn.setAttribute("aria-label", label);
     });
     const btn = $("lang-toggle");
-    if (btn) btn.textContent = lang === "en" ? "PT" : "EN";
+    if (btn) {
+      btn.textContent = lang === "en" ? "EN" : "PT";
+      btn.setAttribute("aria-pressed", String(lang === "en"));
+      btn.title = lang === "en"
+        ? "Interface in English — switch to Português"
+        : "Interface em Português — switch to English";
+    }
   }
 
   /* ---------------- Multiagentes ---------------------------------- */
@@ -178,7 +253,8 @@
   async function musicSearch() {
     const q = $("music-query").value.trim();
     const host = $("music-results");
-    if (!q) return;
+    if (!q) { $("music-query")?.focus(); return; }
+    const empty = $("music-empty"); if (empty) empty.hidden = true;
     host.innerHTML = '<p class="muted-note">Buscando…</p>';
     try {
       const r = await fetch(API + "/music/search?q=" +
@@ -186,6 +262,7 @@
       const d = await r.json();
       const items = d.resultados || d.result?.resultados || d.results || [];
       if (!items.length) {
+        const empty = $("music-empty"); if (empty) empty.hidden = false;
         host.innerHTML = '<p class="muted-note">' +
 esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         return;
@@ -334,6 +411,8 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     try { const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
       if (d?.event === "onStateChange" && d?.info === 0) {
         $("music-player")?.classList.remove("music-minimizado");
+        const _ms = $("music-status");
+        if (_ms) _ms.textContent = "Terminou — toque ▶ para ouvir de novo.";
         fetch(API + "/music/state").then(r => r.json()).then(x => {
           const st = x.tocando_agora || {};
           if (st.fonte === "youtube") reportMusic(st, false, "youtube");
@@ -374,17 +453,42 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
   }
 
   /* ---------------- Code Studio ao vivo na conversa --------------- */
+  /* Requisito do utilizador: "código ao vivo" SÓ aparece quando a Myra
+     está a programar. Passos/preview antigos persistem no backend,
+     por isso mostrar por passos/preview deixava o painel preso no
+     chat normal depois de terminar. Fora de programação: oculto e
+     vazio, sem ocupar espaço; o resultado continua na resposta e
+     no Code Studio. */
+  const CODE_LIVE_ACTIVE_PHASES = ["recebida", "planejando", "executando",
+    "aguardando_aprovacao", "aguardando_resposta", "pausada"];
+  const CODE_LIVE_TOOLS = /code|write_file|read_file|edit|patch|create_dir|delete_file|move_file|search_in_files|run_tests|pytest|terminal|shell|git/i;
+  function codeLiveProgramming(panel, steps) {
+    if (!panel) return false;
+    if (panel.visivel === false || panel.programando === false) return false;
+    if (panel.programando === true && panel.visivel !== false) return true;
+    const fase = String(panel.fase || panel.phase || "").toLowerCase();
+    if (!CODE_LIVE_ACTIVE_PHASES.includes(fase)) return false;
+    const hasCodeStep = (steps || []).some(s =>
+      CODE_LIVE_TOOLS.test(String(s.ferramenta || s.tool || s.titulo || "")));
+    if (hasCodeStep) return true;
+    // Planejar um projeto de software nao e programar: objetivo
+    // sozinho so conta ja em execucao com verbo de codificacao.
+    const objetivo = String(panel.objetivo || panel.objective || "");
+    return fase === "executando" &&
+      /\b(codifica|programa|implementa|escreve o c[oó]digo|cria o site|cria a app|corrige o bug)\b/i.test(objetivo);
+  }
   let codeTimer = null;
   async function codePanelRefresh() {
     const host = $("code-live-panel");
     if (!host) return;
+    const hideCodeLive = () => { host.hidden = true; host.innerHTML = ""; };
     try {
       const r = await fetch(API + "/code/panel");
-      if (!r.ok) { host.hidden = true; return; }
+      if (!r.ok) { hideCodeLive(); return; }
       const d = await r.json();
       const panel = d.painel || d.panel || d.result || d;
       const steps = panel.passos || panel.steps || [];
-      if (!steps.length && !panel.preview) { host.hidden = true; return; }
+      if (!codeLiveProgramming(panel, steps)) { hideCodeLive(); return; }
       host.hidden = false;
       host.innerHTML = "<strong>Código ao vivo</strong>" +
         steps.slice(-8).map(s =>
@@ -401,7 +505,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         if (frame) frame.srcdoc = html;
         document.querySelector('[data-view="code"]')?.click();
       });
-    } catch (_) { /* backend offline: painel some, sem fingir */ }
+    } catch (_) { hideCodeLive(); /* backend offline: painel some */ }
   }
 
   /* ---------------- ligação com as telas -------------------------- */
@@ -412,7 +516,13 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         applyLang(e.newValue === "en" ? "en" : "pt-BR");
     });
     $("lang-toggle")?.addEventListener("click", () =>
-      applyLang(document.documentElement.lang === "en" ? "pt-BR" : "en"));
+      applyLang(document.documentElement.lang === "en" ? "pt-BR" : "en",
+                {persist: true, feedback: true}));
+    document.querySelectorAll("[data-music-suggest]").forEach(b =>
+      b.addEventListener("click", () => {
+        const q = $("music-query");
+        if (q) { q.value = b.dataset.musicSuggest; musicSearch(); }
+      }));
 
     $("multiagent-create")?.addEventListener("click", async () => {
       const objetivo = $("multiagent-objective").value.trim();
@@ -458,6 +568,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
 
     // Polling só quando a tela está visível (sem animação falsa).
     setInterval(() => {
+      if (document.hidden) return;
       if ($("view-autonomy")?.classList.contains("active")) maRefresh();
       if ($("view-chat")?.classList.contains("active")) codePanelRefresh();
       musicSync();

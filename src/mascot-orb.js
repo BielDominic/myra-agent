@@ -23,7 +23,7 @@ export const MYRA_MASCOT_STATES = {
 
 export const MASCOT_SETTINGS_KEY = "myra-mascot-settings-v1";
 export const MASCOT_DEFAULTS = {
-  shape: "round", colorMode: "identidade", color: "#f5f5f4",
+  shape: "soft", colorMode: "identidade", color: "#f5f5f4",
   eyeColor: "", eyeShape: "capsule", size: "normal", sounds: true,
 };
 // Só campos conhecidos e válidos entram (expressão manual antiga,
@@ -145,8 +145,8 @@ function myraDefinition(theme, settings = readMascotSettings()) {
   ];
   // Olhos mais largos/curtos: os antigos (34x84) liam como icone
   // de pausa "||" no tamanho pequeno do widget (foto do utilizador).
-  definition.face.eyeWidth = 44;
-  definition.face.eyeHeight = 56;
+  definition.face.eyeWidth = 52;
+  definition.face.eyeHeight = 62;
   definition.face.eyeGap = 60;
   definition.face.eyeY = -24;
   // Micro-movimentos contínuos por expressão (piscar vem do movimento).

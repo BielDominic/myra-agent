@@ -24,12 +24,12 @@ def test_miniplayer_mascote_real_sem_logo_fallback():
 
 def test_pagina_principal_uma_marca_so():
     h, css = rd("src/desktop.html"), rd("src/desktop-polish.css")
-    # sem logo empilhada no centro nem avatar M repetido
-    assert "welcome-logo-official" not in h
+    # Design atual (0.26.42+): logo oficial na sidebar e no welcome,
+    # sem topbar-logo nem avatar M generico repetido.
+    assert "welcome-logo-official" in h and "topbar-logo" not in h
     assert 'class="avatar"><img' not in h
-    # a única logo visível da página é a da sidebar
-    # Identidade oficial: PNG derivado da fonte unica, uma marca so.
-    assert h.count('src="assets/myra-logo.png"') == 1
+    # Identidade oficial: PNG derivado da fonte unica.
+    assert h.count('src="assets/myra-logo.png"') == 2
     assert 'src="assets/myra-logo.svg"' not in h
     assert "#view-chat .welcome::before{content:none!important" in css
     # hierarquia calma + sugestões discretas + cards sem corte

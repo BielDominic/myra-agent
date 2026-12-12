@@ -377,5 +377,6 @@ def test_caminho_padrao_segue_structured_memory(tmp_path, monkeypatch):
     assert goals.db_path() == str(tmp_path / "Myra" / "goals.sqlite3")
     monkeypatch.delenv("LOCALAPPDATA", raising=False)
     monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path))  # Path.home() no Windows
     assert goals.db_path() == str(
         tmp_path / ".local" / "share" / "myra" / "goals.sqlite3")

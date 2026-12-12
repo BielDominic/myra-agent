@@ -9,11 +9,12 @@ def test_termos_propriedade_consentimentos_pt_en():
     en=terms.terms('en'); pt=terms.terms('pt-BR')
     assert 'GABRIEL ENRIQUE S.C.' in en['ownership'] and '© 2026' in en['ownership']
     assert 'FUNDADOR' in pt['ownership'] and 'Todos os direitos são reservados' in pt['ownership']
-    assert [c['required'] for c in en['consents']]==[True,True,True,True,False,False]
+    assert [c['required'] for c in en['consents']]==[True,False,False]  # consolidado
     with tempfile.TemporaryDirectory() as tmp:
         os.environ['MYRA_DATA_DIR']=tmp
         try:
-            assert terms.accept_terms(terms.TERMS_VERSION, {'terms':True})['status']=='erro'
+            assert terms.accept_terms(terms.TERMS_VERSION, {})['status']=='erro'
+            assert terms.accept_terms(terms.TERMS_VERSION, {'learning':True})['status']=='erro'
             req={c['id']:True for c in terms.CONSENTS if c['required']}
             ok=terms.accept_terms(terms.TERMS_VERSION, req, 'en')
             assert ok['status']=='ok' and ok['accepted_language']=='en'

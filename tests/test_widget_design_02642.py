@@ -66,8 +66,8 @@ class MascotFaceShapesSizes(unittest.TestCase):
  def test_face_not_pause_and_shape_proportions(self):
   orb,css=rd('src/mascot-orb.js'),rd('src/widget-design.css')
   self.assertIn('const PRESETS',orb);self.assertNotIn('width: 360',orb)
-  self.assertIn('definition.face.eyeWidth = 44',orb)
-  self.assertIn('definition.face.eyeHeight = 56',orb)
+  self.assertIn('definition.face.eyeWidth = 52',orb)
+  self.assertIn('definition.face.eyeHeight = 62',orb)
   # sem boca/sorriso (Gabriel): so olhos/expressoes
   self.assertNotIn('myra-orb::after',css);self.assertNotIn('.orb-fallback-mascot::after',css)
   self.assertNotIn('sorriso',css.lower())

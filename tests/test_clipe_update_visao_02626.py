@@ -40,7 +40,7 @@ def test_imagem_roteia_para_visao_e_embedding_nao_quebra():
     assert lm.pick_chat_model(models, "nomic-embed-text") == "qwen2.5:7b"
     assert lm.pick_vision_model(models, "nomic-embed-text") == "llava:7b"
     agent = rd("agent.py")
-    assert "_myra_message_images" in agent and '"images": images' in agent
+    assert "_myra_message_images" in agent and '"images": list(images)' in agent
     assert "nenhum modelo de visão" in agent
 
 
@@ -87,16 +87,17 @@ def test_volume_sistema_real_bidirecional_mute():
     assert "IAudioEndpointVolume" in src and "osascript" in src
     assert '"/system/volume"' in rd("tasks/routes_media.py")
     js = rd("src/music.js")
-    assert "sincronizarVolumeSistema" in js and "setInterval(sincronizarVolumeSistema, 3000)" in js
+    assert "sincronizarVolumeSistema" in js and "setInterval(sincronizarVolumeSistema, 1500)" in js
     assert "Volume do sistema" in rd("src/desktop-platform.js")
 
 
 def test_widget_extras_10():
     js = rd("src/widget-extras.js")
-    for marca in ["Capturar área", "♪ Letra", "⏱ Timer", "🍅 Foco",
-                  "Não perturbe", "⬇ Download", "Encostar na borda",
-                  "Atalho global", "contextmenu", "dragover"]:
+    for marca in ["Capturar área", "Letra da música", "Timer",
+                  "Foco 25 min", "Não perturbe", "Baixar arquivo",
+                  "Encostar na borda", "Atalhos"]:
         assert marca in js, marca
+    assert "dragover" in rd("src/main.js")  # drop na ilha
     assert "lrclib" in rd("tasks/widget_extras.py")
     assert '"/widget/download"' in rd("tasks/routes_media.py")
     assert "global-shortcut" in rd("src-tauri/Cargo.toml")
@@ -135,7 +136,7 @@ def test_logo_nao_volta_python():
     lib = rd("src-tauri/src/lib.rs")
     assert "SetCurrentProcessExplicitAppUserModelID" in lib
     assert "Myra.Desktop.1" in lib and "embed_icon.py" in lib
-    assert "precisa_copiar" in lib
+    assert "if !myra_backend.exists()" in lib  # so copia se faltar
     ps1 = rd("scripts/reparar-atalhos-windows.ps1")
     assert "MyraShortcutAppId" in ps1 and "ie4uinit" in ps1
     assert "gerar_icones.py" in rd("tasks/updater.py")
@@ -143,7 +144,7 @@ def test_logo_nao_volta_python():
 
 
 def test_marquee_calmo():
-    assert "span.scrollWidth / 2 / 15" in rd("src/music.js")
+    assert "span.scrollWidth / 2 / 5" in rd("src/music.js")
     assert "0%,20%" in rd("src/style.css") and "80%,100%" in rd("src/style.css")
 
 
@@ -153,7 +154,7 @@ def test_modal_pointer_versao_welcome_release():
     assert "z-index:2147483000" in css
     assert "extras-versao" in rd("src/widget-extras.js")
     js = rd("src/desktop-welcome.js")
-    for marca in ["Novidades", "Corrigido", "Implementado", "welcome-release"]:
+    for marca in ["Novidades", "Corrigido", "Ajustes", "welcome-release"]:
         assert marca in js
     from tasks.terms import release_notes
     notas = release_notes()

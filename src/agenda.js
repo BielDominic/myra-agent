@@ -57,7 +57,7 @@
     "<button class='primary-button' id='ag-hoje' type='button'>Hoje</button></div>" +
     "<h2 id='ag-titulo'></h2><div id='ag-cal' role='grid' aria-label='Calendário do mês'></div>" +
     "<p class='muted-note' id='ag-status' role='status'></p></article>" +
-    "<div style='display:grid;grid-template-columns:1fr 1fr;gap:16px'>" +
+    "<div class='ag-two-col' style='display:grid;grid-template-columns:1fr 1fr;gap:16px'>" +
     "<article class='surface'><h2>A Myra faz</h2><div id='ag-myra'></div></article>" +
     "<article class='surface'><h2>Você faz</h2><div id='ag-voce'></div></article></div>" +
     "<article class='surface ag-lembretes' id='ag-lembretes-section' aria-label='Lembretes'>" +
@@ -104,7 +104,7 @@
     "<button class='soft-button' data-ag-hist='futuros' type='button'>Futuros</button>" +
     "<button class='soft-button' data-ag-hist='itens' type='button'>Tudo</button></div>" +
     "<div id='ag-hist'></div></article>";
-  main.appendChild(view);
+  main.insertBefore(view, main.querySelector(".statusbar")); // antes do rodapé: nunca sobreposto
 
   var hoje = new Date(), ano = hoje.getFullYear(), mes = hoje.getMonth() + 1;
   var histCache = null, histFiltro = "itens", lemFiltro = "pendentes";
@@ -154,7 +154,8 @@
           var itens = porDia[iso] || [];
           return "<button type='button' data-ag-dia='" + iso + "' style='min-height:64px;" +
             "border-radius:12px;border:1px solid rgba(128,128,128,.35);background:" +
-            (iso === hojeIso ? "rgba(80,200,120,.25)" : "transparent") + ";color:inherit;" +
+            (iso === hojeIso ? "rgba(245,245,244,.18)" : "transparent") + ";color:inherit;" +
+            (iso === hojeIso ? "outline:1px solid currentColor;outline-offset:-1px;" : "") +
             "opacity:" + (dentro ? 1 : .35) + ";text-align:left;padding:6px;cursor:pointer'>" +
             "<b>" + Number(iso.slice(8, 10)) + "</b>" +
             itens.slice(0, 2).map(function (i) {

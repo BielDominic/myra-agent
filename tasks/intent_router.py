@@ -185,6 +185,12 @@ def is_explicit_action(text) -> bool:
         # ou alvo de navegador; "escreve um poema" continua conversa/criação.
         if _has(value, r"\b(google|github|gitlab|site|pagina|website|browser|navegador|chrome|youtube|e-?mail|gmail|arquivo|pasta|nota|tela|janela|botao|campo|codigo|python|video|web|internet)\b"):
             return True
+        # Nome de ficheiro com extensao e objeto de dominio: "criar x.txt"
+        # / "escrever notas.md" pedem ferramenta de ficheiros. Sem isto
+        # caiam em conversa e o LLM declarava sucesso sem executar nada
+        # (finalizacao sem evidencia, auditoria Windows 2026-12-12).
+        if _has(value, r"\b[\w.-]+\.(txt|md|py|js|ts|json|csv|html|css|xml|ya?ml|toml|ini|log|docx?|xlsx?|pptx?|pdf|png|jpe?g|gif|mp3|mp4|zip)\b"):
+            return True
     return False
 
 

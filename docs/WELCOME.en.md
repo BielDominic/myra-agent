@@ -1,10 +1,10 @@
-# Welcome to Myra 0.26.43
+# Welcome to Myra 0.26.44
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Generated automatically from the capability registry (tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->
 
-I'm Myra (version 0.26.43), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
+I'm Myra (version 0.26.44), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
 
 ## What Myra can do
 
@@ -73,24 +73,23 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 ## What's new (changelog excerpt)
 
-## 0.26.43 — compacto música vidro desfocado e correções do widget
+## 0.26.44 — auditoria Windows: widget, plataforma, GitHub, GPS e integrações
 
-- Novo compacto com música em vidro desfocado: a capa da faixa vira o
-  fundo colorido da pílula, mascote dançando com olhos visíveis, capa,
-  título/artista, anterior/play/próxima, progresso fino embaixo,
-  engrenagem discreta e menu por clique com buscar, clipe, esconder,
-  encerrar e volume real do computador. Menor e sem perder funções.
-- Sem música, o compacto continua simples: mascote, horário no centro,
-  estado e engrenagem. Passar o mouse por cima não abre mais nada;
-  avisos só aparecem quando algo acontece de verdade.
-- Corrigido: resultados de música no widget expandido agora aparecem
-  inteiros e clicáveis; trabalhando/pensando e cronômetro não ficam
-  mais cortados nem sobrepostos no compacto, que alarga conforme o
-  conteúdo; mensagens e o indicador de trabalho não ficam mais atrás
-  da barra de prompt na plataforma.
-- Cronômetro pedido por texto ou voz começa na hora, sem planejar:
-  pausar, retomar, reiniciar e cancelar também diretos.
-- Chamada de voz: falar enquanto a Myra fala interrompe e o novo
-  pedido entra na fila sem ser descartado; pedir para abrir o Google
-  (ou outro site) foca o navegador já aberto e abre a aba mesmo com
-  outra tarefa em andamento.
+- Widget: boas-vindas/resumo sem sobreposição nem repetição, botões
+  sempre visíveis, expandido segue o conteúdo, mascote expressivo,
+  alvos de clique ≥32px, compacto sem cortes, Preferências legíveis.
+- Plataforma: sidebar mobile só ícones, Agenda sem rodapé sobreposto,
+  Code Studio com estado inicial, perfil do onboarding carregado,
+  estados vazios úteis, EN/PT consistente, offline honesto com
+  backoff, erro de idade visível no onboarding.
+- Código ao vivo só aparece quando a Myra está a programar de facto;
+  planear um projeto de software não dispara a barra.
+- GitHub real: ligar conta com token pessoal guiado, ver utilizador e
+  repositórios, testar/desconectar; projeto Git local separado.
+  Gmail/Telegram guiados passo a passo; integrações mais fáceis.
+- GPS: mapa OpenStreetMap real com rota desenhada, passo a passo,
+  localização do aparelho, favoritos e estados honestos (sem
+  trânsito ao vivo fingido).
+- Testes: caminho do README funciona em venv limpo, isolamento de
+  autenticação entre testes, ciclo autónomo recusa finalização sem
+  evidência, volume do sistema sem crash.
