@@ -144,7 +144,7 @@ def obsidian_app_path():
         if base:
             candidatos.append(Path(base) / "Obsidian" / "Obsidian.exe")
     candidatos += [Path("/Applications/Obsidian.app"),
-                   Path.home() / "Applications" / "Obsidian.app"]
+                   _home() / "Applications" / "Obsidian.app"]
     for c in candidatos:
         if c.exists():
             return str(c)
@@ -157,9 +157,9 @@ def obsidian_vaults() -> list:
     appdata = os.environ.get("APPDATA", "").strip()
     if appdata:
         bases.append(Path(appdata) / "obsidian" / "obsidian.json")
-    bases += [Path.home() / "Library" / "Application Support" / "obsidian"
+    bases += [_home() / "Library" / "Application Support" / "obsidian"
               / "obsidian.json",
-              Path.home() / ".config" / "obsidian" / "obsidian.json"]
+              _home() / ".config" / "obsidian" / "obsidian.json"]
     vaults = []
     for base in bases:
         try:
@@ -220,7 +220,7 @@ def docker_exe() -> str:
                           / "bin" / "docker.exe")
     candidatos += [Path("/usr/local/bin/docker"),
                    Path("/opt/homebrew/bin/docker"),
-                   Path.home() / ".docker" / "bin" / "docker"]
+                   _home() / ".docker" / "bin" / "docker"]
     for c in candidatos:
         if c.exists():
             return str(c)

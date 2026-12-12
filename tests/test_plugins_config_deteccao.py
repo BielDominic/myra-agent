@@ -34,8 +34,9 @@ class PluginsConfigDeteccaoTests(unittest.TestCase):
             "ha_url": "http://homeassistant.local:8123", "ha_token": ""}})
         self.assertEqual(os.environ["MYRA_HOME_ASSISTANT_TOKEN"],
                          "segredo-super-secreto")
-        # Ficheiro local protegido.
-        self.assertEqual(oct(plugin_config._path().stat().st_mode)[-3:], "600")
+        # Ficheiro local protegido (0600 onde o SO o suporta).
+        if sys.platform != "win32":
+            self.assertEqual(oct(plugin_config._path().stat().st_mode)[-3:], "600")
         # Só sai ao apagar explicitamente.
         plugin_config.apagar("home-assistant")
         self.assertNotIn("MYRA_HOME_ASSISTANT_TOKEN", os.environ)
