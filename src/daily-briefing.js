@@ -54,13 +54,19 @@
     card.id = "daily-briefing-card";
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-label", "Resumo diário");
-    // Janela pequena (widget): cartão contido dentro do viewport,
-    // sem invadir/cortar composer nem sair pelo topo/esquerda.
+    // Janela pequena (widget): cartão contido ABAIXO do cabeçalho —
+    // mascote, MYRA/status, relógio e telefone/minimizar/engrenagem
+    // ficam sempre visíveis; o resumo nunca cobre nem substitui o
+    // cabeçalho (screenshot na 0.26.43: só a pílula cortada).
     var pequeno = window.innerWidth <= 520 || window.innerHeight <= 320;
+    var cabecalho = document.querySelector(".idle-row");
+    var topo = cabecalho && pequeno
+      ? Math.round(cabecalho.getBoundingClientRect().bottom) + 8 : 8;
     card.style.cssText = "position:fixed;z-index:9999;" +
       "display:flex;flex-direction:column;gap:8px;box-sizing:border-box;" +
       (pequeno
-        ? "inset:8px;width:auto;max-height:calc(100dvh - 16px);padding:12px;"
+        ? "top:" + topo + "px;left:8px;right:8px;bottom:8px;width:auto;" +
+          "max-height:calc(100dvh - " + (topo + 8) + "px);padding:12px;"
         : "right:12px;bottom:12px;width:min(420px,calc(100vw - 24px));" +
           "max-height:calc(100dvh - 24px);padding:16px;") +
       "border-radius:18px;background:rgba(16,16,20,.92);color:#fff;" +
@@ -68,8 +74,22 @@
       "font:14px/1.5 system-ui,sans-serif;white-space:pre-wrap";
     var title = document.createElement("strong");
     title.textContent = "Resumo diário";
+    title.style.cssText = "flex:none";
     var body = document.createElement("div");
-    body.style.cssText = "overflow-y:auto;min-height:0;overscroll-behavior:contain";
+    body.className = "daily-briefing-body";
+    // Sem setas de scroll nativas (screenshot no widget
+    // 0.26.43: pílula cortada com setas à direita): rola sem barra
+    // visível, texto nunca cortado a meio pelo cartão.
+    if (!document.getElementById("daily-briefing-style")) {
+      var st = document.createElement("style");
+      st.id = "daily-briefing-style";
+      st.textContent = ".daily-briefing-body{scrollbar-width:none;" +
+        "-ms-overflow-style:none}" +
+        ".daily-briefing-body::-webkit-scrollbar{display:none;width:0;height:0}";
+      document.head.appendChild(st);
+    }
+    body.style.cssText = "overflow-y:auto;min-height:0;flex:1;" +
+      "overscroll-behavior:contain;scrollbar-width:none";
     body.textContent = cleanBriefingText(texto);
     var close = document.createElement("button");
     close.type = "button"; close.textContent = "Entendido";

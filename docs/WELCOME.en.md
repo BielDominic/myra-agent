@@ -87,9 +87,13 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 - GitHub real: ligar conta com token pessoal guiado, ver utilizador e
   repositórios, testar/desconectar; projeto Git local separado.
   Gmail/Telegram guiados passo a passo; integrações mais fáceis.
-- GPS: mapa OpenStreetMap real com rota desenhada, passo a passo,
-  localização do aparelho, favoritos e estados honestos (sem
-  trânsito ao vivo fingido).
+- GPS: aba centrada no mapa OpenStreetMap, pesquisa com sugestões e
+  auto-complete de endereços (Photon/OSM), rota desenhada, passo a
+  passo, localização do aparelho, favoritos/recentes e estados
+  honestos (sem trânsito ao vivo fingido). A Myra interage no mapa
+  por pedido no chat/widget/voz: mostrar lugar, traçar/mudar rota,
+  alternativas, zoom/centrar, favoritos, o que há perto, clima/obras,
+  limpar e estado — a aba atualiza ao vivo.
 - Testes: caminho do README funciona em venv limpo, isolamento de
   autenticação entre testes, ciclo autónomo recusa finalização sem
   evidência, volume do sistema sem crash.

@@ -32,6 +32,10 @@ class WidgetAuditoriaTest(unittest.TestCase):
 
     def test_daily_briefing_waits_for_welcome_and_persists_dismiss(self):
         self.assertIn("myra-daily-briefing-dismissed", DAILY)
+        self.assertIn("daily-briefing-body::-webkit-scrollbar{display:none", DAILY)
+        self.assertIn("scrollbar-width:none", DAILY)
+        self.assertIn(".idle-row", DAILY)  # resumo abaixo do cabecalho
+        self.assertIn("nunca cobre nem substitui", DAILY)
         self.assertIn('document.getElementById("welcome-popup")', DAILY)
         self.assertIn("cleanBriefingText", DAILY)
 

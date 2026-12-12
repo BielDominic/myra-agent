@@ -307,11 +307,37 @@ def planner_control(acao: str = "state", objetivo: str = "",
     return _post("/planner", payload)
 
 
+
+def gps_map(acao: str = "estado", lugar: str = "", origem: str = "",
+            destino: str = "", consulta: str = "", categoria: str = "",
+            modo: str = "", indice=None) -> dict:
+    """Controla a aba GPS/mapa da Myra ao vivo (acesso a tudo do GPS).
+
+    acao: abrir, mostrar (lugar), pesquisar (consulta), rota
+    (origem/destino/modo), mudar_destino, mudar_origem, alternativas
+    (indice opcional), zoom_in, zoom_out, recentrar, favorito_guardar,
+    favorito_remover, favoritos, recentes, perto (categoria), clima_obras,
+    passos, modo, trocar, limpar, estado. A UI atualiza ao vivo."""
+    payload = {"acao": acao}
+    for chave, valor in (("lugar", lugar), ("origem", origem),
+                         ("destino", destino), ("consulta", consulta),
+                         ("categoria", categoria), ("modo", modo)):
+        if valor:
+            payload[chave] = valor
+    if indice is not None:
+        payload["indice"] = indice
+    return _post("/gps/command", payload, timeout=90)
+
+
 def registrar_todas(registrar_ferramenta):
     """Registra todas as ferramentas estruturadas no simple_task."""
     registrar_ferramenta(
         "planner_control", planner_control,
         "controla o planejador geral de tarefa complexa: acao='plan' com objetivo, 'execute'/'pause'/'cancel'/'interrupt'/'state', ou 'steer' com orientacao. Pausar é retomável; cancelar é terminal."
+    )
+    registrar_ferramenta(
+        "gps_map", gps_map,
+        "controla a aba GPS/mapa ao vivo, acesso a tudo do GPS: acao=abrir|mostrar(lugar)|pesquisar(consulta)|rota(origem/destino/modo)|mudar_destino|mudar_origem|alternativas(indice)|zoom_in|zoom_out|recentrar|favorito_guardar|favoritos|perto(categoria)|clima_obras|passos|limpar|estado"
     )
     registrar_ferramenta(
         "search_google_structured", search_google_structured,

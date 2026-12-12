@@ -109,7 +109,8 @@ def test_preview_base_visivel_e_resumo_widget_contido():
     assert "#7c3aed" not in js.split('"style.css"')[1].split('"script.js"')[0]
     daily = rd("src/daily-briefing.js")
     assert "window.innerWidth <= 520" in daily
-    assert "inset:8px" in daily
+    assert ".idle-row" in daily  # resumo abaixo do cabecalho
+    assert "left:8px;right:8px;bottom:8px" in daily
     gps = rd("src/gps-skill.js")
     assert "Origem (vazio = minha cidade)" in gps
     assert "flex-wrap:wrap" in gps

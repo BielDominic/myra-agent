@@ -4603,6 +4603,66 @@ def agenda_month(ano: int = 0, mes: int = 0):
 def agenda_history():
     return {"status": "ok", **_agenda.history()}
 
+@app.post("/gps/suggest")
+def gps_suggest(payload: dict = None):
+    """GPS: auto-complete de endereços/lugares (Photon/OpenStreetMap).
+
+    Mínimo de 3 caracteres e limite de resultados no backend; o frontend
+    faz debounce. Erro do serviço é honesto, não vira "sem resultados"."""
+    payload = payload or {}
+    perto = None
+    try:
+        if payload.get("lat") is not None and payload.get("lon") is not None:
+            perto = {"lat": float(payload["lat"]), "lon": float(payload["lon"])}
+    except (TypeError, ValueError):
+        perto = None
+    try:
+        sugestoes = _gps.suggest_places(str(payload.get("q") or ""),
+                                        perto=perto,
+                                        limite=payload.get("limite") or 6)
+        return {"status": "ok", "sugestoes": sugestoes}
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc), "sugestoes": []}
+
+
+
+@app.get("/gps/state")
+def gps_state():
+    """Estado completo do mapa GPS (a Myra e a UI partilham o mesmo)."""
+    return {"status": "ok", "estado": _gps.map_state()}
+
+
+@app.get("/gps/events")
+def gps_events(desde: int = 0):
+    """Eventos de comandos do agente para a aba GPS aplicar ao vivo."""
+    return {"status": "ok", **_gps.map_events(desde)}
+
+
+@app.post("/gps/state")
+def gps_state_sync(payload: dict = None):
+    """UI sincroniza centro/campos/localização (com consentimento)."""
+    return {"status": "ok", "estado": _gps.sync_map_state(payload or {})}
+
+
+@app.post("/gps/command")
+def gps_command(payload: dict = None):
+    """Ferramenta completa do agente sobre o mapa: abrir, mostrar lugar,
+    pesquisar/sugestões, rota/alternativas, zoom/centrar, favoritos,
+    recentes, POIs perto, clima/obras, passos, modo, trocar, limpar,
+    estado. A aba GPS aplica o evento ao vivo."""
+    payload = dict(payload or {})
+    acao = str(payload.pop("acao", "") or payload.pop("action", ""))
+    if not acao:
+        return {"status": "erro", "result": "indique a ação do mapa (ex.: mostrar, rota, zoom_in, favoritos, perto, limpar, estado)"}
+    try:
+        estado, texto = _gps.executar_comando_mapa(acao, **payload)
+        return {"status": "ok", "estado": estado, "result": texto}
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc)}
+    except Exception:
+        return {"status": "erro",
+                "result": "serviço de mapa indisponível agora — tente outra vez daqui a pouco"}
+
 @app.post("/gps/route")
 def gps_route(payload: dict = None):
     """GPS: rota saindo agora ou planeamento para chegar a tempo."""
@@ -4618,7 +4678,10 @@ def gps_route(payload: dict = None):
         plano = _gps.plan(str(payload.get("origem") or ""), str(payload.get("destino") or ""),
                           str(payload.get("modo") or "carro"), chegar=chegar,
                           margem_min=max(0, min(240, int(payload.get("margem_min") or 10))),
-                          settings=_daily_briefing.load_settings())
+                          settings=_daily_briefing.load_settings(),
+                          origem_coords=payload.get("origem_coords"),
+                          destino_coords=payload.get("destino_coords"))
+        _gps._registar_plano_no_mapa(plano)
         return {"status": "ok", "plano": plano, "result": plano["texto"]}
     except ValueError as exc:
         return {"status": "erro", "result": str(exc)}
