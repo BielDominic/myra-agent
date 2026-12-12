@@ -366,10 +366,11 @@ Ordem sujeita a repriorização; cada item só sai daqui com evidência.
 - Scheduler proativo (rotinas já existem; falta iniciativa com limites e
   aprovações claras).
 
-### Voz local 📋
-- STT local (faster-whisper/whisper.cpp) e TTS local (Piper, voz pt-BR)
-  como padrão, mantendo Web Speech como reserva; validar latência/
-  qualidade e humanização nas máquinas reais.
+### Voz local ✅ parcial / 🧪 validar na máquina
+- Kokoro local (voz grave, prosódia/pausas) preferido, Piper reserva,
+  barge-in com cancelamento de eco, fila sem descartar prompts e ack
+  imediato (0.26.42/0.26.43); falta validar microfone/colunas reais e
+  latência/qualidade na máquina do utilizador.
 
 ### Aprendizado e memória ✅ parcial/📋
 - ✅ Preferências só com consentimento, conflito pendente, esquecer e
@@ -385,13 +386,11 @@ Ordem sujeita a repriorização; cada item só sai daqui com evidência.
 - Telemóvel: iOS validado em aparelho; Android 📋.
 - Mídia: vídeo/foto mais profundos (plugin já no catálogo), monitores de
   preço/voo com alertas.
-- **Player de música** ✅ testado / 🧪 contas reais (commits `dcdee31`,
-  `4cf2138`): Spotify OAuth oficial da conta do utilizador (Premium
-  exigido pelo Spotify para controlo — erro honesto), Deezer OAuth
-  oficial, YouTube incorporado oficial sem sair da plataforma, fila
-  unificada, miniplayer no widget sem quebrar mascote/transparência;
-  librespot documentado como opcional (só conta própria, sem contornar
-  Premium/anúncios/DRM).
+- **Player de música** ✅ / 🧪 validar na máquina: **só YouTube por
+  decisão do dono (2026-12-10)** — Spotify/Deezer removidos da interface
+  e sem promessa/ativação pendente; busca/seleção dentro da Myra,
+  miniplayer compacto vidro desfocado 356×58 aprovado, completo opção 5
+  ilha dinâmica, volume do sistema sincronizado, clipe principal.
 
 ### Interface 📋
 - Aba Mira ampliada ainda mais (código/preview ao vivo já ✅, §3.7).
@@ -636,6 +635,11 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   tests/test_reply_suggestions_02641.py e
   tests/test_bloco_02641_audit.py; validação Windows pendente.
 
+- 0.26.44: resumo ligado à Agenda interna + Google Calendar OAuth
+  próprio sincronizando para a Agenda sem duplicar; resumo 1x/dia ou
+  manual; plugins deteção automática/estado real/Testar no cartão/
+  engrenagem de configuração com segredo protegido; sem corte no
+  widget expandido, resumo e nome da música.
 - 0.26.43: compacto com música em vidro desfocado (ideia 3 aprovada
   por Gabriel, engrenagem discreta), sem hover no compacto, resultados
   YouTube crescem no expandido, largura dinâmica sem corte/sobreposição,

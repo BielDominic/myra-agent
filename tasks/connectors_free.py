@@ -130,6 +130,57 @@ def ollama_pull(model):
     return {"modelo": str(model), "status": last.get("status") or "concluído"}
 
 
+def _home() -> Path:
+    try:
+        return Path.home()
+    except Exception:
+        return Path(os.environ.get("USERPROFILE") or os.environ.get("HOME")
+                    or ".")
+
+
+def obsidian_app_path():
+    """Obsidian já instalado na máquina, mesmo fora do PATH."""
+    exe = shutil.which("obsidian")
+    if exe:
+        return exe
+    candidatos = []
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    if local:
+        candidatos.append(Path(local) / "Programs" / "Obsidian" / "Obsidian.exe")
+    for var in ("ProgramFiles", "ProgramFiles(x86)"):
+        base = os.environ.get(var, "").strip()
+        if base:
+            candidatos.append(Path(base) / "Obsidian" / "Obsidian.exe")
+    candidatos += [Path("/Applications/Obsidian.app"),
+                   _home() / "Applications" / "Obsidian.app"]
+    for c in candidatos:
+        if c.exists():
+            return str(c)
+    return ""
+
+
+def obsidian_vaults() -> list:
+    """Vaults que o próprio Obsidian conhece (obsidian.json dele)."""
+    bases = []
+    appdata = os.environ.get("APPDATA", "").strip()
+    if appdata:
+        bases.append(Path(appdata) / "obsidian" / "obsidian.json")
+    bases += [_home() / "Library" / "Application Support" / "obsidian"
+              / "obsidian.json",
+              _home() / ".config" / "obsidian" / "obsidian.json"]
+    vaults = []
+    for base in bases:
+        try:
+            dados = json.loads(base.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        for info in (dados.get("vaults") or {}).values():
+            caminho = str((info or {}).get("path") or "")
+            if caminho and Path(caminho).is_dir() and caminho not in vaults:
+                vaults.append(caminho)
+    return vaults
+
+
 def _vault_path(vault=None):
     if vault:
         return Path(vault).expanduser()
@@ -143,7 +194,56 @@ def _vault_path(vault=None):
             return Path(saved).expanduser()
     except Exception:
         pass
+    # Reconhecimento automático: vault já existente no Obsidian da
+    # máquina entra sozinho (e fica guardado até o utilizador mudar).
+    detectados = obsidian_vaults()
+    if detectados:
+        try:
+            from tasks import user_data
+            user_data.save_settings({"obsidian_vault": detectados[0]})
+        except Exception:
+            pass
+        os.environ["MYRA_OBSIDIAN_VAULT"] = detectados[0]
+        return Path(detectados[0])
     return Path("")
+
+
+def docker_exe() -> str:
+    """Docker CLI mesmo fora do PATH (Docker Desktop no Windows/Mac)."""
+    configurado = os.environ.get("MYRA_DOCKER_PATH", "").strip()
+    if configurado and Path(configurado).exists():
+        return configurado
+    exe = shutil.which("docker")
+    if exe:
+        return exe
+    candidatos = []
+    for var in ("ProgramFiles", "ProgramFiles(x86)"):
+        base = os.environ.get(var, "").strip()
+        if base:
+            candidatos.append(Path(base) / "Docker" / "Docker" / "resources"
+                              / "bin" / "docker.exe")
+    local = os.environ.get("LOCALAPPDATA", "").strip()
+    if local:
+        candidatos.append(Path(local) / "Programs" / "Docker" / "resources"
+                          / "bin" / "docker.exe")
+    candidatos += [Path("/usr/local/bin/docker"),
+                   Path("/opt/homebrew/bin/docker"),
+                   _home() / ".docker" / "bin" / "docker"]
+    for c in candidatos:
+        if c.exists():
+            return str(c)
+    return ""
+
+
+def docker_app_instalado() -> bool:
+    if docker_exe():
+        return True
+    for var in ("ProgramFiles", "ProgramFiles(x86)"):
+        base = os.environ.get(var, "").strip()
+        if base and (Path(base) / "Docker" / "Docker"
+                     / "Docker Desktop.exe").exists():
+            return True
+    return Path("/Applications/Docker.app").exists()
 
 
 def local_notes_search(query, vault=None, limit=10):
@@ -168,15 +268,17 @@ def local_projects(root=None, limit=50):
 
 
 def docker_status():
-    exe = shutil.which("docker")
+    exe = docker_exe()
     if not exe:
-        return {"conectado": False, "motivo": "Docker não encontrado no PATH"}
+        return {"conectado": False, "instalado": docker_app_instalado(),
+                "motivo": "Docker Desktop detectado mas CLI não encontrada"
+                if docker_app_instalado() else "Docker não detectado nesta máquina"}
     try:
         out = subprocess.run([exe, "ps", "--format", "{{.Names}}"],
                              capture_output=True, text=True, timeout=15)
         if out.returncode != 0:
             return {"conectado": False, "motivo": (out.stderr or "docker ps falhou")[:200]}
-        return {"conectado": True,
+        return {"conectado": True, "instalado": True,
                 "containers": [l for l in out.stdout.splitlines() if l.strip()]}
     except (OSError, subprocess.TimeoutExpired) as exc:
         return {"conectado": False, "motivo": type(exc).__name__}
@@ -225,9 +327,16 @@ def connectors_status():
     status["openstreetmap"] = {"conectado": True, "motivo": "Nominatim público, sem chave"}
     status["obsidian"] = {"conectado": _vault_path().is_dir(),
                           "motivo": "requer MYRA_OBSIDIAN_VAULT"}
-    status["google_calendar_drive"] = {
-        "conectado": False,
-        "motivo": "requer OAuth do usuário; fluxo ainda não configurado nesta instalação"}
+    try:
+        from tasks import google_calendar as _gc
+        _g = _gc.status()
+        status["google_calendar_drive"] = {
+            "conectado": _g["conectado"],
+            "conta": _g.get("conta", ""),
+            "motivo": _g["motivo"]}
+    except Exception as exc:
+        status["google_calendar_drive"] = {
+            "conectado": False, "motivo": type(exc).__name__}
     status["telegram"] = {
         "conectado": bool(os.environ.get("MYRA_TELEGRAM_BOT_TOKEN")
                           and os.environ.get("MYRA_TELEGRAM_ALLOWED_CHAT_IDS")),
@@ -244,8 +353,8 @@ def connectors_status():
                            "Set MYRA_HOME_ASSISTANT_URL and MYRA_HOME_ASSISTANT_TOKEN for your install."),
         "obsidian": ("Configure MYRA_OBSIDIAN_VAULT com a pasta das suas notas.",
                      "Set MYRA_OBSIDIAN_VAULT to your notes folder."),
-        "google_calendar_drive": ("Requer OAuth da sua conta Google; fluxo ainda não configurado nesta instalação.",
-                                  "Requires your Google account OAuth; flow not configured in this install yet."),
+        "google_calendar_drive": ("Toque em Conectar Google Calendar (Agenda ou Resumo diário) e entre com a sua própria conta Google; os eventos sincronizam para a Agenda da Myra.",
+                                  "Tap Connect Google Calendar (Agenda or Daily summary) and sign in with your own Google account; events sync into Myra's Agenda."),
         "docker": ("Instale/inicie o Docker local (opcional).",
                    "Install/start local Docker (optional)."),
     }

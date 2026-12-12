@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.26.44 — resumo ligado à Agenda, Google Calendar e plugins
+
+- O calendário do resumo diário é agora a Agenda da própria
+  interface: eventos, lembretes, reuniões e trabalhos de hoje vêm de
+  lá. Botão Conectar Google Calendar na Agenda e nas configurações do
+  resumo (OAuth da própria conta, só leitura): os eventos do Google
+  sincronizam para essa mesma Agenda, sem duplicar, com estado
+  conectado/desconectado, sincronizar agora e desconectar.
+- Resumo diário aparece uma vez por dia no automático ou quando você
+  acionar manualmente; nunca repete nem insiste (widget, plataforma e
+  voz contam como a mesma vez).
+- Permissões e preferências do resumo salvam de verdade e ficam até
+  você desativar.
+- Plugins: a Myra reconhece automaticamente o que já está na máquina
+  (Docker, Obsidian e vault, Ollama mesmo fora do PATH) e mostra o
+  estado real — pronto, já detectado, precisa de você ou erro — em
+  vez de oferecer Instalar para o que já existe. Instalar só corrige
+  o que falta.
+- Cada plugin tem a sua engrenagem de configuração: chave, acesso,
+  conta ou pasta conforme o plugin, permissões, testar e remover.
+  Guardado só neste computador e persistente; segredos nunca são
+  mostrados.
+- Botão Testar em todos os plugins, com progresso e resultado no
+  próprio cartão. Cartões responsivos, sem corte.
+- Corrigido: widget expandido cortado ao carregar/executar e no
+  resultado do resumo; cartão do resumo vazando para o compacto ao
+  tocar música pela plataforma; nome da música cortado no compacto
+  (agora tem mais espaço e rola calmo até ao fim).
+
 ## 0.26.43 — compacto música vidro desfocado e correções do widget
 
 - Novo compacto com música em vidro desfocado: a capa da faixa vira o

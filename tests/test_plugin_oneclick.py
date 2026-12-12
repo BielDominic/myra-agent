@@ -71,7 +71,7 @@ class TestUmClique(unittest.TestCase):
             job = plugin_installer.instalar(
                 self.entry("youtube-transcricao"), ["read", "execute"])
         self.assertEqual(job["estado"], "pronto", job)
-        self.assertTrue(any("youtube-transcript-api" in c for c in chamadas))
+        self.assertTrue(any("youtube-transcript-api" in c for c in chamadas), (job, chamadas))
 
     def test_conta_faltante_precisa_voce_sem_pronto(self):
         job = plugin_installer.instalar(self.entry("instagram-autopost"),
