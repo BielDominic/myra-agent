@@ -28,6 +28,7 @@ except Exception as e:  # pragma: no cover - ambiente sem dependencias do agent
 class RotasTaskTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="myra_http_"))
+        self._task_db_antigo = os.environ.get("MYRA_TASK_DB")
         os.environ["MYRA_TASK_DB"] = str(self.tmp / "tasks.sqlite3")
         from tasks import cancel_state
         cancel_state.resetar()
@@ -39,7 +40,10 @@ class RotasTaskTestCase(unittest.TestCase):
         from tasks import cancel_state
         cancel_state.resetar()
         cancel_state.resetar_pausa()
-        os.environ.pop("MYRA_TASK_DB", None)
+        if self._task_db_antigo is None:
+            os.environ.pop("MYRA_TASK_DB", None)
+        else:
+            os.environ["MYRA_TASK_DB"] = self._task_db_antigo
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_task_pause_marca_flag_e_responde_task_id(self):

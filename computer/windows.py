@@ -12,11 +12,25 @@ from ctypes import wintypes
 IS_WINDOWS = sys.platform == "win32"
 
 if IS_WINDOWS:
-    import pygetwindow as gw
+    # pygetwindow e dependencia desktop OPCIONAL (requirements-vision):
+    # importar incondicionalmente derrubava o backend inteiro num venv
+    # limpo so com requirements-test/core. Sem ele, as funcoes devolvem
+    # erro honesto; focar janela continua via ctypes/user32.
+    try:
+        import pygetwindow as gw
+    except Exception:  # pragma: no cover - Windows sem a dependencia
+        gw = None
     user32 = ctypes.windll.user32
 else:  # pragma: no cover - exercitado via mock nos testes
     gw = None
     user32 = None
+
+
+def _sem_pygetwindow():
+    return {"status": "erro",
+            "result": "Dependencia opcional pygetwindow nao instalada; "
+                      "instale requirements/requirements-vision.txt para "
+                      "listar janelas por titulo."}
 
 
 def _not_windows():
@@ -36,6 +50,8 @@ def get_windows() -> dict:
     try:
         if not IS_WINDOWS and gw is None and user32 is None:
             return _not_windows()
+        if gw is None:
+            return _sem_pygetwindow()
         titulos = [w.title for w in gw.getAllWindows() if w.title.strip()]
         return {"status": "ok", "result": titulos}
     except Exception as e:
@@ -47,6 +63,8 @@ def get_active_window() -> dict:
     try:
         if not IS_WINDOWS and gw is None and user32 is None:
             return _not_windows()
+        if gw is None:
+            return _sem_pygetwindow()
         w = gw.getActiveWindow()
         return {"status": "ok", "result": w.title if w else "Nenhuma"}
     except Exception as e:
@@ -105,7 +123,9 @@ def focus_window(titulo: str) -> dict:
         if _focus_by_title_ctypes(titulo):
             return {"status": "ok", "result": f"Janela focada: {titulo}"}
 
-        # Fallback: tenta com pygetwindow
+        # Fallback: tenta com pygetwindow (se instalado)
+        if gw is None:
+            return {"status": "erro", "result": f"Janela nao encontrada: {titulo}"}
         try:
             janelas = gw.getWindowsWithTitle(titulo)
             if not janelas:

@@ -16,7 +16,8 @@ def test_opcao_e_botao_esconder():
     assert "compactoModo === 'tocando' && tocando" in js
 
 def test_janela_encolhe_sem_player():
-    assert 'musicPlayerVisible === "on" ? "compact-playing"' in rd("src/main.js")
+    assert 'dataset.musicPlayerVisible === "on"' in rd("src/main.js")
+    assert '"compact-playing"' in rd("src/main.js")
     assert "musicPlayerVisible === 'on'" in rd("src/features.js")
     css = rd("src/style.css")
     assert '[data-music-player-visible="off"] .music-miniplayer{display:none!important}' in css
@@ -63,10 +64,12 @@ def test_conversa_paralela_nao_bloqueia_tarefa():
 def test_compacto_so_mascote_balao_hover():
     html, js, css = rd("src/index.html"), rd("src/main.js"), rd("src/style.css")
     assert 'id="mascot-balloon"' in html
-    assert "setupMascotBalloon" in js and "mouseenter" in js
+    assert "setupMascotBalloon" in js
+    # Sem hover (decisao do utilizador): balao so por evento real.
+    assert "mouseenter" not in js and "myraBalloonShow" in js
     assert "compact-hover" in js and "compact-hover" in rd("src-tauri/src/lib.rs")
-    assert '[data-music-player-visible="off"] #btn-open-settings{display:none}' in css
-    assert "Preciso da sua aprovação" in js
+    assert '#btn-open-settings{display:none}' in css
+    assert "Aguardando sua aprovação" in js
 
 def test_historico_pedidos_expandido():
     html, js = rd("src/index.html"), rd("src/main.js")

@@ -25,6 +25,7 @@ Documentos relacionados: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 [LIBRARIES.md](LIBRARIES.md) · [CHANGELOG.md](CHANGELOG.md) ·
 [WELCOME.md](WELCOME.md)
 
+- 0.26.44: auditoria Windows corrigida (widget/plataforma/testes), código ao vivo só a programar, conta GitHub real com repositórios, integrações guiadas e GPS com mapa/passo a passo.
 - 0.26.43: compacto música vidro desfocado aprovado, sem hover, resultados YouTube visíveis, compacto dinâmico sem corte/sobreposição, timer direto, voz com fila/barge-in e abrir site em paralelo.
 - 0.26.42: índice por modelo local (forças/fraquezas/recomendação por tarefa) + fallback automático com aviso.
 - 0.26.41: sugestões de resposta clicáveis + campo de comentário livre, auditoria de sincronia/segurança.

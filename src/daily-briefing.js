@@ -20,28 +20,90 @@
   var SUPERFICIES = [["widget", "Widget"], ["plataforma", "Plataforma"],
                      ["voz", "Ler em voz alta"]];
 
+  var DISMISSED_KEY = "myra-daily-briefing-dismissed";
+  function dismissedToday() {
+    try { return localStorage.getItem(DISMISSED_KEY) ===
+      new Date().toISOString().slice(0, 10); } catch (_) { return false; }
+  }
+  function cleanBriefingText(texto) {
+    // A frase de privacidade vinha repetida por seccao (4x no ecra):
+    // mantem uma so nota, no fim.
+    var privacy = [];
+    var kept = String(texto || "").split(/\n{2,}/).filter(function (block) {
+      if (/desligada por privacidade/i.test(block)) { privacy.push(block); return false; }
+      return block.trim();
+    });
+    if (privacy.length) kept.push(privacy[0]);
+    return kept.join("\n\n");
+  }
   function showCard(texto) {
+    if (dismissedToday()) return;
+    // Um modal de cada vez: boas-vindas/termos primeiro; o resumo
+    // espera escondido em vez de se sobrepor (auditoria 2026-12-12).
+    var welcome = document.getElementById("welcome-popup");
+    if (welcome && !welcome.hidden) {
+      var wait = setInterval(function () {
+        if (welcome.hidden) { clearInterval(wait); showCard(texto); }
+      }, 600);
+      setTimeout(function () { clearInterval(wait); }, 10 * 60 * 1000);
+      return;
+    }
     var old = document.getElementById("daily-briefing-card");
     if (old) old.remove();
     var card = document.createElement("section");
     card.id = "daily-briefing-card";
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-label", "Resumo diário");
-    card.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:9999;" +
-      "max-width:min(420px,92vw);max-height:70vh;overflow:auto;padding:16px;" +
+    // Janela pequena (widget): cartão contido ABAIXO do cabeçalho —
+    // mascote, MYRA/status, relógio e telefone/minimizar/engrenagem
+    // ficam sempre visíveis; o resumo nunca cobre nem substitui o
+    // cabeçalho (screenshot na 0.26.43: só a pílula cortada).
+    var pequeno = window.innerWidth <= 520 || window.innerHeight <= 320;
+    var cabecalho = document.querySelector(".idle-row");
+    var topo = cabecalho && pequeno
+      ? Math.round(cabecalho.getBoundingClientRect().bottom) + 8 : 8;
+    card.style.cssText = "position:fixed;z-index:9999;" +
+      "display:flex;flex-direction:column;gap:8px;box-sizing:border-box;" +
+      (pequeno
+        ? "top:" + topo + "px;left:8px;right:8px;bottom:8px;width:auto;" +
+          "max-height:calc(100dvh - " + (topo + 8) + "px);padding:12px;"
+        : "right:12px;bottom:12px;width:min(420px,calc(100vw - 24px));" +
+          "max-height:calc(100dvh - 24px);padding:16px;") +
       "border-radius:18px;background:rgba(16,16,20,.92);color:#fff;" +
       "backdrop-filter:blur(14px);box-shadow:0 18px 50px rgba(0,0,0,.45);" +
       "font:14px/1.5 system-ui,sans-serif;white-space:pre-wrap";
     var title = document.createElement("strong");
     title.textContent = "Resumo diário";
+    title.style.cssText = "flex:none";
     var body = document.createElement("div");
-    body.textContent = texto;
+    body.className = "daily-briefing-body";
+    // Sem setas de scroll nativas (screenshot no widget
+    // 0.26.43: pílula cortada com setas à direita): rola sem barra
+    // visível, texto nunca cortado a meio pelo cartão.
+    if (!document.getElementById("daily-briefing-style")) {
+      var st = document.createElement("style");
+      st.id = "daily-briefing-style";
+      st.textContent = ".daily-briefing-body{scrollbar-width:none;" +
+        "-ms-overflow-style:none}" +
+        ".daily-briefing-body::-webkit-scrollbar{display:none;width:0;height:0}";
+      document.head.appendChild(st);
+    }
+    body.style.cssText = "overflow-y:auto;min-height:0;flex:1;" +
+      "overscroll-behavior:contain;scrollbar-width:none";
+    body.textContent = cleanBriefingText(texto);
     var close = document.createElement("button");
     close.type = "button"; close.textContent = "Entendido";
-    close.style.cssText = "margin-top:12px;padding:8px 14px;border-radius:999px;" +
-      "border:0;background:#fff;color:#111;cursor:pointer";
-    close.onclick = function () { card.remove(); };
+    close.style.cssText = "flex:none;align-self:flex-start;min-height:40px;" +
+      "padding:8px 18px;border-radius:999px;" +
+      "border:0;background:#fff;color:#111;cursor:pointer;font-weight:700";
+    close.onclick = function () {
+      try { localStorage.setItem(DISMISSED_KEY,
+        new Date().toISOString().slice(0, 10)); } catch (_) {}
+      card.remove();
+    };
     card.append(title, body, close);
+    try { localStorage.setItem(DISMISSED_KEY,
+      new Date().toISOString().slice(0, 10)); } catch (_) {}
     document.body.appendChild(card);
   }
 
@@ -59,8 +121,9 @@
       if (!s.ativo) return;
       var now = new Date();
       var today = now.toDateString();
-      if (shownDay === today || s.ultimo_disparo ===
+      if (dismissedToday() || shownDay === today || s.ultimo_disparo ===
           now.toISOString().slice(0, 10)) return;
+      if (document.getElementById("myra-install-flow")) return;
       var parts = String(s.horario || "08:00").split(":");
       if (now.getHours() * 60 + now.getMinutes() <
           Number(parts[0]) * 60 + Number(parts[1])) return;
@@ -224,7 +287,8 @@
     panel.querySelector("#db-preview").addEventListener("click", function () {
       api("/daily-briefing", {}).then(function (r) {
         var box = panel.querySelector("#db-result");
-        box.textContent = (r.briefing || {}).texto || "Sem resumo.";
+        box.textContent = cleanBriefingText((r.briefing || {}).texto) ||
+          "Sem resumo.";
         box.hidden = false;
       });
     });

@@ -1,13 +1,24 @@
 # Linha de base de testes
 
-Data: 2026-12-09. Base: `main` em `1d321c8cb5de9049b5fa22dce06d9273e8ebb6d7`.
+Atualizado: 2026-12-12, após a auditoria Windows e as correções da
+branch `fix/auditoria-windows-20261212` (base `a5e49cb`, 0.26.43).
 
-Ambiente Linux, Python 3.12.3, dependências core instaladas em ambiente isolado, sem dependências pesadas de visão e sem desktop Windows:
+Caminho documentado no README, em venv limpo só com
+`requirements/requirements-test.txt` (sem dependências desktop
+pesadas; imports desktop são preguiçosos/protegidos):
 
 ```text
+python -m pytest -q
+1759 passed, 15 skipped, 48 xfailed (Linux, Python 3.12)
+
 python -m unittest discover -s tests -t .
-Ran 787 tests
-FAILED (errors=27, skipped=94, expected failures=46)
+Ran 1276 tests — OK (skipped=15, expected failures=48)
 ```
 
-Os 27 erros concentram-se em imports de desktop/Windows ausentes ou incompatíveis neste Linux. Esta linha de base não substitui a CI Windows nem o checklist manual no computador do Gabriel. Nenhum PR da sprint pode reduzir o conjunto que passava sem justificativa e teste equivalente.
+Antes das correções: pytest completo tinha 337 falhas no Windows
+(334 no Linux), sobretudo 401 por poluição de estado de autenticação
+entre testes, e a coleta rebentava sem `pygetwindow`. O unittest
+oficial tinha 1 falha (finalização sem evidência). A CI Windows
+continua a ser a referência para imports de plataforma; testes que
+precisam de bash/WSL ou de hardware real fazem skip honesto quando o
+ambiente não os suporta.

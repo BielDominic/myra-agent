@@ -22,9 +22,9 @@ def test_sem_guia_desenvolvedor_na_ui_comum():
     assert 'data-music-config' not in rd('src/desktop-platform.js')
 
 def test_miniplayer_compacto_sem_corte_tamanhos_sincronizados():
-    assert '"compact-playing": [540, 64]' in rd('src/main.js')
-    assert "'compact-playing': { w: 540, h: 64 }" in rd('src/features.js')
-    assert '"compact-playing" => (540.0, 64.0)' in rd('src-tauri/src/lib.rs')
+    assert '"compact-playing": [356, 58]' in rd('src/main.js')
+    assert "'compact-playing': { w: 356, h: 58 }" in rd('src/features.js')
+    assert '"compact-playing" => (356.0, 58.0)' in rd('src-tauri/src/lib.rs')
     css = rd('src/style.css')
     assert 'width:min(540px,100%)' in css
     assert '.music-compact-bar .music-cover' in css

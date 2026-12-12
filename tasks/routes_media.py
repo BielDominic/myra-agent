@@ -25,7 +25,11 @@ def code_panel(task_id: str = None):
     task = _deps["hub"].obter(task_id) if task_id else (
         _deps["hub"]._public(_deps["hub"].ativa()) if _deps["hub"].ativa() else None)
     if task is None:
-        return {"status": "erro", "result": "nenhuma tarefa ativa"}
+        # Ocioso: painel explicitamente oculto (programando/visivel
+        # False), para o frontend esconder um painel antigo em vez de
+        # o manter visivel por passos/preview persistidos.
+        return {"status": "ok", "result": "nenhuma tarefa ativa",
+                "painel": _code_preview.painel({}, _deps["workspace_dir"]())}
     return {"status": "ok",
             "painel": _code_preview.painel(task, _deps["workspace_dir"]())}
 

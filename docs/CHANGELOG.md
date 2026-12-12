@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.26.44 — auditoria Windows: widget, plataforma, GitHub, GPS e integrações
+
+- Widget: boas-vindas/resumo sem sobreposição nem repetição, botões
+  sempre visíveis, expandido segue o conteúdo, mascote expressivo,
+  alvos de clique ≥32px, compacto sem cortes, Preferências legíveis.
+- Plataforma: sidebar mobile só ícones, Agenda sem rodapé sobreposto,
+  Code Studio com estado inicial, perfil do onboarding carregado,
+  estados vazios úteis, EN/PT consistente, offline honesto com
+  backoff, erro de idade visível no onboarding.
+- Código ao vivo só aparece quando a Myra está a programar de facto;
+  planear um projeto de software não dispara a barra.
+- GitHub real: ligar conta com token pessoal guiado, ver utilizador e
+  repositórios, testar/desconectar; projeto Git local separado.
+  Gmail/Telegram guiados passo a passo; integrações mais fáceis.
+- GPS: aba centrada no mapa OpenStreetMap, pesquisa com sugestões e
+  auto-complete de endereços (Photon/OSM), rota desenhada, passo a
+  passo, localização do aparelho, favoritos/recentes e estados
+  honestos (sem trânsito ao vivo fingido). A Myra interage no mapa
+  por pedido no chat/widget/voz: mostrar lugar, traçar/mudar rota,
+  alternativas, zoom/centrar, favoritos, o que há perto, clima/obras,
+  limpar e estado — a aba atualiza ao vivo.
+- Testes: caminho do README funciona em venv limpo, isolamento de
+  autenticação entre testes, ciclo autónomo recusa finalização sem
+  evidência, volume do sistema sem crash.
+
 ## 0.26.43 — compacto música vidro desfocado e correções do widget
 
 - Novo compacto com música em vidro desfocado: a capa da faixa vira o

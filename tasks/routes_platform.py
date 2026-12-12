@@ -30,6 +30,9 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
 from tasks import connectors_free as _connectors
+from tasks import credentials_vault as _vault
+from tasks import github_account as _github
+from tasks import gmail_account as _gmail
 from tasks import new_features as _features
 from tasks import plugin_library as _plugin_library
 from tasks import structured_memory as _memory
@@ -753,17 +756,10 @@ def file_permissions_remove(payload: dict = None):
     return {"status": "ok", "folders": folders}
 
 
-def _credentials():
-    data = _read_state("credentials-vault.json", [])
-    return data if isinstance(data, list) else []
-
-
 @router.get("/credentials")
 def credentials_list():
     # Nunca devolve o segredo, só metadados.
-    return {"status": "ok", "credentials": [
-        {k: v for k, v in c.items() if k != "secret"}
-        for c in _credentials()]}
+    return {"status": "ok", "credentials": _vault.public_list()}
 
 
 @router.post("/credentials")
@@ -773,20 +769,85 @@ def credentials_save(payload: dict):
     secret = str((payload or {}).get("secret") or "")
     if not service or not secret:
         return _err("serviço e segredo são obrigatórios")
-    items = [c for c in _credentials() if c.get("service") != service]
-    items.append({"service": service,
-                  "label": (payload or {}).get("label") or service,
-                  "username": (payload or {}).get("username") or "",
-                  "secret": secret, "updated_at": int(time.time())})
-    _write_state("credentials-vault.json", items)
+    _vault.put(service, secret,
+               username=(payload or {}).get("username") or "",
+               label=(payload or {}).get("label") or service)
     return {"status": "ok", "service": service, "saved": True}
 
 
 @router.delete("/credentials/{service}")
 def credentials_delete(service: str):
-    items = [c for c in _credentials() if c.get("service") != service]
-    _write_state("credentials-vault.json", items)
+    _vault.remove(service)
     return {"status": "ok", "service": service, "deleted": True}
+
+
+# ------------------------------------------- contas ligadas (guiadas)
+# GitHub/Gmail: colar token/senha de app -> validar no serviço real ->
+# só então guardar no cofre. Erros específicos pt/en, segredo nunca volta.
+def _account_error(exc):
+    return JSONResponse(exc.payload(), status_code=exc.http_status)
+
+
+@router.get("/github/account")
+def github_account_status():
+    return _github.status()
+
+
+@router.post("/github/account/connect")
+def github_account_connect(payload: dict = None):
+    try:
+        return _github.connect((payload or {}).get("token"))
+    except _github.GitHubError as exc:
+        return _account_error(exc)
+
+
+@router.post("/github/account/test")
+def github_account_test():
+    try:
+        return _github.test()
+    except _github.GitHubError as exc:
+        return _account_error(exc)
+
+
+@router.get("/github/account/repos")
+def github_account_repos():
+    try:
+        return _github.repositories()
+    except _github.GitHubError as exc:
+        return _account_error(exc)
+
+
+@router.delete("/github/account")
+def github_account_disconnect():
+    return _github.disconnect()
+
+
+@router.get("/integrations/gmail")
+def gmail_status():
+    return _gmail.status()
+
+
+@router.post("/integrations/gmail/connect")
+def gmail_connect(payload: dict = None):
+    payload = payload or {}
+    try:
+        return _gmail.connect(payload.get("email"),
+                              payload.get("app_password"))
+    except _gmail.GmailError as exc:
+        return _account_error(exc)
+
+
+@router.post("/integrations/gmail/test")
+def gmail_test():
+    try:
+        return _gmail.test()
+    except _gmail.GmailError as exc:
+        return _account_error(exc)
+
+
+@router.delete("/integrations/gmail")
+def gmail_disconnect():
+    return _gmail.disconnect()
 
 
 # --------------------------------------------------------------- plugins

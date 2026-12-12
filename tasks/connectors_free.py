@@ -215,11 +215,31 @@ def connectors_status():
         status["home_assistant"] = home_assistant_status()
     except Exception as exc:
         status["home_assistant"] = {"conectado": False, "motivo": type(exc).__name__}
-    status["gmail"] = {"conectado": bool(
-        os.environ.get("GMAIL_USER") and os.environ.get("GMAIL_APP_PASSWORD")),
-        "motivo": "requer GMAIL_USER + senha de app do usuário"}
-    status["github"] = {"conectado": True,
-                        "motivo": "leitura pública sem chave; escrita usa a conta do usuário"}
+    try:
+        from tasks import gmail_account as _gmail
+        _g = _gmail.status()
+        status["gmail"] = {"conectado": _g["connected"],
+                           "motivo": ("conta ligada em Integrações"
+                                      if _g["connected"] else
+                                      "ligue em Integrações: e-mail + "
+                                      "senha de app (passos guiados)")}
+    except Exception:
+        status["gmail"] = {"conectado": False,
+                           "motivo": "ligue em Integrações (passos guiados)"}
+    try:
+        from tasks import github_account as _github
+        _gh = _github.status()
+        status["github"] = {
+            "conectado": _gh["connected"],
+            "login": _gh.get("login"),
+            "motivo": (f"conta @{_gh['login']} ligada; repositórios em "
+                       "Integrações" if _gh["connected"] else
+                       "conta não ligada: em Integrações, crie um token "
+                       "(repo + read:user) e cole — a leitura pública de "
+                       "repos continua sem conta")}
+    except Exception:
+        status["github"] = {"conectado": False,
+                            "motivo": "ligue a conta em Integrações"}
     status["rss"] = {"conectado": True, "motivo": "feeds públicos, sem chave"}
     status["wikipedia"] = {"conectado": True, "motivo": "API pública, sem chave"}
     status["openstreetmap"] = {"conectado": True, "motivo": "Nominatim público, sem chave"}
@@ -228,18 +248,28 @@ def connectors_status():
     status["google_calendar_drive"] = {
         "conectado": False,
         "motivo": "requer OAuth do usuário; fluxo ainda não configurado nesta instalação"}
-    status["telegram"] = {
-        "conectado": bool(os.environ.get("MYRA_TELEGRAM_BOT_TOKEN")
-                          and os.environ.get("MYRA_TELEGRAM_ALLOWED_CHAT_IDS")),
-        "motivo": "requer MYRA_TELEGRAM_BOT_TOKEN + MYRA_TELEGRAM_ALLOWED_CHAT_IDS do próprio usuário"}
+    try:
+        from tasks import telegram_setup as _tg
+        _t = _tg.status()
+        status["telegram"] = {
+            "conectado": bool(_t.get("configurado") and _t.get("pareado")),
+            "motivo": ("bot ligado e pareado com a sua conta"
+                       if _t.get("pareado") else
+                       "em Integrações: crie o bot no BotFather, cole o "
+                       "token e envie o código de pareamento ao bot")}
+    except Exception:
+        status["telegram"] = {"conectado": False,
+                              "motivo": "ligue em Integrações (passos guiados)"}
     # Mensagem clara do que falta, pt-BR e en, para cada conector desconectado.
     setup = {
         "ollama": ("Instale/inicie o Ollama local e baixe um modelo (sem conta).",
                    "Install/start local Ollama and pull a model (no account)."),
-        "gmail": ("Configure GMAIL_USER e a senha de app da sua própria conta.",
-                  "Set GMAIL_USER and your own account's app password."),
-        "telegram": ("Crie seu bot e configure MYRA_TELEGRAM_BOT_TOKEN e MYRA_TELEGRAM_ALLOWED_CHAT_IDS.",
-                     "Create your bot and set MYRA_TELEGRAM_BOT_TOKEN and MYRA_TELEGRAM_ALLOWED_CHAT_IDS."),
+        "gmail": ("Em Integrações: crie uma senha de app do Google, cole e-mail + senha de app e toque em Conectar.",
+                  "In Integrations: create a Google app password, paste email + app password and tap Connect."),
+        "github": ("Em Integrações: crie um token GitHub (repo + read:user pelo link guiado), cole e toque em Conectar para ver os seus repositórios.",
+                   "In Integrations: create a GitHub token (repo + read:user via the guided link), paste it and tap Connect to see your repositories."),
+        "telegram": ("Em Integrações: crie o bot no @BotFather, cole o token e envie o código de pareamento ao bot.",
+                     "In Integrations: create the bot with @BotFather, paste the token and send the pairing code to the bot."),
         "home_assistant": ("Configure MYRA_HOME_ASSISTANT_URL e MYRA_HOME_ASSISTANT_TOKEN da sua instalação.",
                            "Set MYRA_HOME_ASSISTANT_URL and MYRA_HOME_ASSISTANT_TOKEN for your install."),
         "obsidian": ("Configure MYRA_OBSIDIAN_VAULT com a pasta das suas notas.",

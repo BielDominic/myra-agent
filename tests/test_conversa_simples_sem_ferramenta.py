@@ -36,3 +36,13 @@ def test_acao_finalizar_sem_ferramenta_nao_conclui():
 def test_mensagens_com_acentos_sem_reformular():
     assert "reformular" not in simple_task._sintetizar("x", [])
     assert "Não foi executada" in simple_task._sintetizar("x", [])
+
+def test_criar_ficheiro_com_extensao_e_acao_nao_conversa():
+    # Regressao: "criar x.txt" caia em conversa e o LLM declarava
+    # sucesso sem ferramenta (finalizacao sem evidencia no Windows,
+    # onde o Ollama responde; no Linux o teste passava por acidente).
+    from tasks.intent_router import is_explicit_action
+    assert is_explicit_action("criar x.txt")
+    assert is_explicit_action("escrever notas.md")
+    assert is_explicit_action("apagar relatorio.pdf")
+    assert not is_explicit_action("escreve um poema sobre o mar")

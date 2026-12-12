@@ -62,3 +62,20 @@ class TestIsolamentoEstadoGlobal(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# Regressao auditoria Windows 2026-12-12: um teste que apaga/altera
+# variaveis MYRA_* nao pode contaminar os seguintes (401 em massa).
+# A fixture autouse do conftest restaura o ambiente apos cada teste;
+# o par a/b so passa nessa ordem se o isolamento funcionar.
+def test_ambiente_a_teste_que_apaga_token_e_data_dir():
+    import os
+    os.environ.pop("MYRA_LOCAL_TOKEN", None)
+    os.environ["MYRA_DATA_DIR"] = "/tmp/nao-deve-vazar"
+    assert "MYRA_LOCAL_TOKEN" not in os.environ
+
+
+def test_ambiente_b_token_restaurado_apos_teste_anterior():
+    import os
+    assert os.environ.get("MYRA_LOCAL_TOKEN")
+    assert os.environ.get("MYRA_DATA_DIR") != "/tmp/nao-deve-vazar"

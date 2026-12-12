@@ -129,9 +129,10 @@ class PlatformUiContractTests(unittest.TestCase):
 
     def test_every_button_id_has_handler_reference(self):
         ids = re.findall(r'<button[^>]+id="([^"]+)"', self.html)
-        all_js = self.js + self.platform + (
-            SRC / "credentials-ui.js").read_text(encoding="utf-8") + (
-            SRC / "terms-settings.js").read_text(encoding="utf-8")
+        # Handlers vivem em varios ficheiros da plataforma
+        # (desktop, platform, credentials, terms, integrations...).
+        all_js = "".join(p.read_text(encoding="utf-8")
+                         for p in sorted(SRC.glob("*.js")))
         missing = [i for i in ids if i not in all_js]
         self.assertEqual(missing, [])
 

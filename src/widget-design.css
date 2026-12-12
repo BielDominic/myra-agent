@@ -553,3 +553,54 @@ body:not([data-compact="on"])[data-mascot-state="waiting"] .view-running .label:
 body[data-compact="on"] .running-head-btn,body[data-compact="on"] .running-clock{display:none!important}
 /* balao compacto centrado na janela (pilula tambem centrada) */
 body[data-compact="on"][data-compact-balloon="on"] .island{margin-left:auto!important;margin-right:auto!important}
+
+/* ===== Auditoria Windows 2026-12-12: widget sem cortes/vazio =====
+   Alvos de clique confortaveis, expandido segue o conteudo, altura
+   compacta nao corta composer/botoes, boas-vindas com acoes sempre
+   visiveis e Preferencias legiveis. */
+body{display:flex;justify-content:center;align-items:flex-start}
+.island{flex:none;max-width:100vw}
+body:not([data-compact="on"]) .island.idle{width:min(540px,100vw)!important;height:auto!important;max-height:100dvh}
+body:not([data-compact="on"]) .view-idle{overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin}
+body:not([data-compact="on"]) .view-idle .mascot{width:40px!important;height:40px!important;min-width:40px!important;min-height:40px!important;max-width:40px!important;max-height:40px!important;flex-basis:40px!important}
+.orb-fallback-mascot{border-radius:46% 54% 52% 48%/58% 58% 42% 42%;box-shadow:inset -4px -6px 0 rgba(0,0,0,.14),inset 3px 4px 0 rgba(255,255,255,.55)}
+.orb-fallback-mascot i{top:36%;width:15%;height:24%}
+body[data-theme="light"] .orb-fallback-mascot{box-shadow:inset -4px -6px 0 rgba(255,255,255,.18),inset 3px 4px 0 rgba(0,0,0,.25)}
+#btn-minimize,#btn-open-settings,#btn-quick,#btn-extras,#btn-remira{width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:none}
+#btn-open-settings{margin-right:2px}
+body[data-compact="on"] .view-idle #btn-open-settings{width:32px!important;height:32px!important;min-width:32px!important}
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-open-settings{width:24px!important;height:32px!important;min-width:24px!important;margin-right:0}
+.quick-ask{align-items:center}
+.quick-ask input{min-height:44px;font-size:14px!important;padding:0 16px!important}
+.quick-ask input::placeholder{opacity:.78}
+.quick-ask button{width:40px!important;height:40px!important;min-width:40px;flex:none;font-size:17px}
+.widget-hoje-actions button,.widget-quick-chips button{min-height:34px}
+.welcome-popup{padding:10px;align-items:flex-start;overflow:hidden}
+.welcome-card{display:flex;flex-direction:column;width:min(480px,100%);max-height:calc(100dvh - 20px);overflow:hidden;padding:18px}
+.welcome-novidades{columns:1;max-height:22dvh;overflow-y:auto;flex:none}
+.welcome-terms{display:flex;flex-direction:column;min-height:0;flex:1 1 auto}
+#welcome-terms-text{flex:1 1 auto;min-height:72px;max-height:none;overflow-y:auto}
+.welcome-card .panel-check{flex:none;padding-top:10px}
+.welcome-card .panel-row{flex:none;position:sticky;bottom:0;display:flex;gap:8px;flex-wrap:wrap;padding:12px 0 2px;background:var(--bg-island)}
+.welcome-card .panel-row .set-btn{min-height:40px;flex:1 1 150px}
+.welcome-card .panel-status{flex:none}
+.settings-content select,.settings-content input[type="text"],.settings-content input[type="number"]{min-height:34px!important;padding:6px 10px!important;font-size:13px!important}
+.settings-content .set-section{padding:14px!important;margin-bottom:12px!important}
+.settings-content .set-row,.settings-content .setting-row{min-height:40px;gap:12px}
+@media (max-height:240px){
+  body:not([data-compact="on"]) .island.idle{height:100dvh!important;border-radius:18px}
+  body:not([data-compact="on"]) .view-idle{padding:8px 12px!important;gap:6px!important;overflow:hidden}
+  body:not([data-compact="on"]) .widget-hoje{padding:8px 12px!important}
+  body:not([data-compact="on"]) .widget-hoje p{display:none!important}
+  body:not([data-compact="on"]) .widget-quick-chips{display:none!important}
+  body:not([data-compact="on"]):not([data-music-track="on"]) .music-miniplayer{display:none!important}
+  body:not([data-compact="on"]) .quick-ask{margin-top:auto}
+  .welcome-card{padding:12px}
+  .welcome-logo{width:34px;height:34px}
+  .welcome-novidades{display:none}
+}
+@media (max-width:380px){
+  body:not([data-compact="on"]) .view-idle{padding:12px!important}
+  .widget-hoje-actions{flex-wrap:wrap}
+  .widget-hoje-actions button{flex:1 1 30%}
+}

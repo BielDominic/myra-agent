@@ -41,12 +41,22 @@ def configure(gmail_user, gmail_app_password):
         else (lambda: gmail_app_password))
 
 
+def _vault_gmail():
+    """Conta ligada em Integrações (cofre local), sem .env manual."""
+    try:
+        from tasks import gmail_account
+        user, secret, _fonte = gmail_account.credentials()
+        return user, secret
+    except Exception:
+        return "", ""
+
+
 def _gmail_user():
-    return _deps["gmail_user"]()
+    return _deps["gmail_user"]() or _vault_gmail()[0]
 
 
 def _gmail_app_password():
-    return _deps["gmail_app_password"]()
+    return _deps["gmail_app_password"]() or _vault_gmail()[1]
 
 
 class EmailList(BaseModel):

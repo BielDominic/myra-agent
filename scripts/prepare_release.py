@@ -56,14 +56,25 @@ def version_mismatches(root: Path = ROOT) -> list[str]:
 
 
 def release_notes(root: Path = ROOT) -> str:
+    """Notas SO da versao atual: seccao ``## VERSION`` do changelog.
+
+    Fallback para ``## [Unreleased]`` apenas se a versao atual ainda
+    nao tiver seccao propria (pre-release). Nunca misturar versoes
+    antigas nas notas da atual.
+    """
     text = (root / "docs" / "CHANGELOG.md").read_text(encoding="utf-8")
-    start = text.find("## [Unreleased]")
-    if start < 0:
-        return f"# Myra {VERSION}\n"
-    rest = text[start + len("## [Unreleased]"):]
-    nxt = rest.find("\n## ")
-    body = (rest if nxt < 0 else rest[:nxt]).strip()
-    return f"# Myra {VERSION}\n\n{body}\n"
+    for cabecalho in (f"## {VERSION}", "## [Unreleased]"):
+        start = text.find(cabecalho)
+        if start < 0:
+            continue
+        rest = text[start + len(cabecalho):]
+        # Descarta o resto da linha do cabecalho (titulo da seccao).
+        rest = rest.split("\n", 1)[1] if "\n" in rest else ""
+        nxt = rest.find("\n## ")
+        body = (rest if nxt < 0 else rest[:nxt]).strip()
+        if body:
+            return f"# Myra {VERSION}\n\n{body}\n"
+    return f"# Myra {VERSION}\n"
 
 
 def artifact_manifest(artifacts_dir: Path) -> list[dict]:

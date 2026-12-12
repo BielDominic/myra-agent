@@ -26,7 +26,7 @@ _READ_POSTS = frozenset({
     "/email_list", "/email_read", "/email_search", "/read_notes", "/list_dir",
     "/read_file", "/search_in_files", "/youtube_list", "/youtube_read",
     "/youtube_transcript", "/get_current_time", "/get_weather", "/memory/search",
-    "/knowledge/search", "/files/read", "/files/ask", "/files/formats", "/backup/export", "/models/status", "/gps/route",
+    "/knowledge/search", "/files/read", "/files/ask", "/files/formats", "/backup/export", "/models/status", "/gps/route", "/gps/suggest",
     "/connectors/rss", "/connectors/wikipedia", "/connectors/osm",
 })
 _PC_PREFIXES = ("/pc_", "/vision_click", "/vision_type", "/vision_locate", "/see", "/screenshot", "/click_by_description", "/screen_context")
@@ -158,6 +158,7 @@ def required_scope(method: str, path: str) -> str:
     if path.startswith(_PC_PREFIXES):
         return "pc"
     if path in _EXECUTE_POSTS or path.startswith("/tasks/") or path.startswith("/telegram/setup/") or \
+            path.startswith("/github/account") or path.startswith("/integrations/gmail") or \
             path.endswith("/install-oneclick") or path.startswith("/runtime/service/") or path in (
                 "/monitors/check",
                 "/plugins/instagram-autopost/publicar",

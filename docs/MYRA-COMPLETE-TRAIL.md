@@ -649,3 +649,5 @@ Marcos verificáveis no histórico Git (branch `novas-funcoes`, sobre a
   há dados), recomendação por tarefa e fallback automático com aviso
   no chat/visão/voz (só geração de texto, nunca repete ação).
   Testes em tests/test_model_index_02642.py; validação Windows pendente.
+
+- 0.26.44 (branch fix/auditoria-windows-20261212, PR para rever; validação Windows interativa pendente): correções da auditoria botão a botão no Windows real — widget sem cortes/sobreposições e mascote expressivo, plataforma responsiva e honesta, código ao vivo só quando programa, conta GitHub real com repositórios e integrações guiadas (Gmail/Telegram), GPS centrado no mapa OSM com pesquisa e auto-complete de endereços (Photon/OSM), passo a passo/localização/favoritos/recentes sem trânsito fingido e controlo do mapa pela Myra por chat/widget/voz (mostrar/traçar/mudar/alternativas/zoom/favoritos/POIs/limpar, aba atualiza ao vivo), testes README/pytest/unittest verdes no Linux. Evidência: relatório da auditoria e CORRECOES-MYRA.md da branch.

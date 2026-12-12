@@ -16,10 +16,14 @@ from tasks import task_store
 class TaskStoreTestCase(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="myra_store_"))
+        self._task_db_antigo = os.environ.get("MYRA_TASK_DB")
         os.environ["MYRA_TASK_DB"] = str(self.tmp / "tasks.sqlite3")
 
     def tearDown(self):
-        os.environ.pop("MYRA_TASK_DB", None)
+        if self._task_db_antigo is None:
+            os.environ.pop("MYRA_TASK_DB", None)
+        else:
+            os.environ["MYRA_TASK_DB"] = self._task_db_antigo
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     # ------------------------------------------------------------

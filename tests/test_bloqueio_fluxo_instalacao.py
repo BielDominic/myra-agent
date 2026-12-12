@@ -105,6 +105,8 @@ def test_biometria_opcional_e_honesta():
 
 def test_middleware_bloqueado_responde_423():
     with tempfile.TemporaryDirectory() as tmp:
+        _antigos = {k: os.environ.get(k)
+                    for k in ("MYRA_DATA_DIR", "MYRA_LOCAL_TOKEN")}
         os.environ["MYRA_DATA_DIR"] = tmp
         os.environ["MYRA_LOCAL_TOKEN"] = "t" * 40
         try:
@@ -134,8 +136,13 @@ def test_middleware_bloqueado_responde_423():
             ll.unlock("1234")
             assert asyncio.run(chamar("/tasks/history")) == 200
         finally:
-            os.environ.pop("MYRA_DATA_DIR", None)
-            os.environ.pop("MYRA_LOCAL_TOKEN", None)
+            # Restaurar, nunca apagar: apagar MYRA_LOCAL_TOKEN
+            # contaminava todos os testes seguintes com 401.
+            for _k, _v in _antigos.items():
+                if _v is None:
+                    os.environ.pop(_k, None)
+                else:
+                    os.environ[_k] = _v
 
 
 def test_fluxo_instalacao_ordem_e_termos_sem_pular():

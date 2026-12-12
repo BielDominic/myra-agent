@@ -349,6 +349,42 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.44": {
+        "pt": {
+            "novidades": [
+                "GitHub de verdade: ligue a sua conta em poucos passos guiados e veja os seus repositórios dentro da Myra.",
+                "Integrações mais fáceis: Gmail e Telegram com passos numerados, validação na hora e estado honesto da ligação.",
+                "GPS com mapa real: rota desenhada, instruções passo a passo, a sua localização e destinos favoritos.",
+                "Código ao vivo só aparece quando a Myra está a programar; planear um projeto já não abre a barra.",
+            ],
+            "corrigido": [
+                "Widget sem cortes: boas-vindas e resumo diário já não se sobrepõem nem repetem, e os botões ficam sempre visíveis.",
+                "Mascote expressivo de volta no cabeçalho do widget, com botões maiores e mais fáceis de clicar.",
+                "Plataforma em ecrã pequeno sem rótulos cortados, Agenda sem rodapé por cima do conteúdo e perfil carregado.",
+                "Idioma consistente: botão mostra o idioma atual e o estado a pensar acompanha a sua escolha.",
+            ],
+            "ajustes": [
+                "Resumo diário dispensado não volta a aparecer no mesmo dia.",
+            ],
+        },
+        "en": {
+            "novidades": [
+                "Real GitHub: connect your account in a few guided steps and see your repositories inside Myra.",
+                "Easier integrations: Gmail and Telegram with numbered steps, instant validation and honest connection state.",
+                "GPS with a real map: drawn route, step-by-step directions, your location and favorite destinations.",
+                "Live code only appears while Myra is actually coding; planning a project no longer opens the bar.",
+            ],
+            "corrigido": [
+                "Widget without clipping: welcome and daily summary no longer overlap or repeat, and buttons stay visible.",
+                "Expressive mascot back in the widget header, with larger, easier-to-tap buttons.",
+                "Platform on small screens without cut labels, Calendar footer no longer overlaps content, profile loads.",
+                "Consistent language: the button shows the current language and the thinking state follows your choice.",
+            ],
+            "ajustes": [
+                "A dismissed daily summary does not come back the same day.",
+            ],
+        },
+    },
     "0.26.43": {
         "pt": {
             "novidades": [

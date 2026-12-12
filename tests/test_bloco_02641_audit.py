@@ -51,8 +51,11 @@ def test_release_notes_so_versao_atual():
     sys.path.insert(0, str(ROOT / "scripts"))
     import prepare_release
     notes = prepare_release.release_notes()
-    assert "Sugestões de resposta" in notes
-    assert "## 0.26.40" not in notes
+    from tasks.version import VERSION
+    assert notes.startswith(f"# Myra {VERSION}")
+    # So a versao atual: nada de seccoes antigas (sugestoes foi 0.26.41).
+    assert "## 0.26.40" not in notes and "## 0.26.41" not in notes
+    assert len(notes.strip().splitlines()) > 3
 
 
 def test_callbacks_oauth_exigem_write_nao_read():

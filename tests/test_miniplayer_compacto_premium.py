@@ -25,9 +25,9 @@ def test_capa_youtube_e_sync_preserva_capa():
     assert "capa_url: st.capa_url" in js
     assert "pintarTextoMarquee(tituloFaixa" in js and "pintarTextoMarquee(artistaFaixa" in js
 def test_tamanhos_sincronizados_dpi():
-    assert '"compact-playing": [540, 64]' in rd("src/main.js")
-    assert "'compact-playing': { w: 540, h: 64 }" in rd("src/features.js")
-    assert '"compact-playing" => (540.0, 64.0)' in rd("src-tauri/src/lib.rs")
+    assert '"compact-playing": [356, 58]' in rd("src/main.js")
+    assert "'compact-playing': { w: 356, h: 58 }" in rd("src/features.js")
+    assert '"compact-playing" => (356.0, 58.0)' in rd("src-tauri/src/lib.rs")
     assert "width:min(540px,100%);height:min(64px,100dvh)" in rd("src/style.css")
 
 def test_assistir_clipe_expande_sem_reiniciar_e_minimizar_continua():

@@ -43,7 +43,7 @@
     "<button class='primary-button' id='ml-atualizar' type='button'>Atualizar</button></div>" +
     "<p class='muted-note' id='ml-status' role='status'></p>" +
     "<div id='ml-lista'></div></article>";
-  main.appendChild(view);
+  main.insertBefore(view, main.querySelector(".statusbar")); // antes do rodapé: nunca sobreposto
 
   var itens = [], filtro = "todos";
   function esc(s) {
