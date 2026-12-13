@@ -162,9 +162,8 @@ class PularVoltarTest(unittest.TestCase):
         self.assertIn("async function saltar(acao)", MUSIC)
         self.assertIn("historico", MUSIC)
         self.assertIn("A buscar a próxima faixa…", MUSIC)
-        # Relacionadas excluem a própria faixa.
-        self.assertIn("!== (faixaAtual.video_id || faixaAtual.id "
-                      "|| faixaAtual.titulo)", MUSIC)
+        # Relacionadas excluem tudo o que já tocou (inclui a própria).
+        self.assertIn("!tocadas.has(chaveFaixa(i))", MUSIC)
 
     def test_dono_externo_recebe_comando(self):
         bloco = MUSIC.split("async function saltar")[1].split(

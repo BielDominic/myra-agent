@@ -241,6 +241,14 @@
   // ignorados em applyMusicCommand — botão morto.
   let musicQueue = [], musicQueueIndex = -1, musicHistory = [],
       musicCurrent = null;
+  // Autoplay sem repetições (mesma regra do widget): o que já tocou
+  // nesta sessão fica fora das próximas escolhas; no fim da fila,
+  // relacionadas novas da faixa atual anexam à sequência em vez de
+  // voltar à lista inicial da pesquisa.
+  const musicTocadas = new Set();
+  const musicChave = (i) => String(i?.video_id || i?.id || i?.uri
+    || ((i?.titulo || "") + "|" + (i?.artista || ""))).toLowerCase();
+  const musicMarcarTocada = (i) => { if (i) musicTocadas.add(musicChave(i)); };
   // Reprodução automática: ligada por padrão (mesma chave do
   // widget); fim natural -> próxima da fila ou relacionada.
   let musicAutoplay = localStorage.getItem("myra-music-autoplay") !== "0";
@@ -775,32 +783,43 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       dizer("Sem faixa anterior nesta sessão.");
       return;
     }
-    if (musicQueue[musicQueueIndex + 1]) {
-      dizer("Próxima: " + (musicQueue[musicQueueIndex + 1].titulo || "faixa"));
-      await musicPlay(musicQueue[musicQueueIndex + 1], musicQueueIndex + 1);
-      return;
+    musicMarcarTocada(musicCurrent);
+    for (let i = musicQueueIndex + 1; i < musicQueue.length; i++) {
+      if (!musicTocadas.has(musicChave(musicQueue[i]))) {
+        dizer("Próxima: " + (musicQueue[i].titulo || "faixa"));
+        await musicPlay(musicQueue[i], i);
+        return;
+      }
     }
     dizer("A buscar a próxima faixa…");
     try {
-      const termo = musicCurrent.artista || musicCurrent.titulo || "";
-      const d = await (await fetch(API + "/music/search?q=" +
-        encodeURIComponent(termo) + "&fonte=youtube&limit=10")).json();
-      const itens = (d.resultados || []).filter(i =>
-        (i.video_id || i.id || i.titulo) !==
-        (musicCurrent.video_id || musicCurrent.id || musicCurrent.titulo));
+      const termos = [...new Set([
+        [musicCurrent.titulo, musicCurrent.artista].filter(Boolean).join(" "),
+        musicCurrent.artista || "", musicCurrent.titulo || "",
+      ].filter(Boolean))];
+      let itens = [];
+      for (const termo of termos) {
+        const d = await (await fetch(API + "/music/search?q=" +
+          encodeURIComponent(termo) + "&fonte=youtube&limit=20")).json();
+        itens = (d.resultados || []).filter(i =>
+          !musicTocadas.has(musicChave(i)));
+        if (itens.length) break;
+      }
       if (!itens.length) {
-        dizer(d.result || "Não encontrei uma próxima faixa relacionada.");
+        dizer("Não encontrei uma próxima faixa nova relacionada.");
         return;
       }
-      musicQueue = [musicCurrent, ...itens];
+      const base = musicQueue.length ? musicQueue : [musicCurrent];
+      musicQueue = [...base, ...itens];
       dizer("Próxima: " + (itens[0].titulo || "faixa"));
-      await musicPlay(itens[0], 1);
+      await musicPlay(itens[0], base.length);
     } catch (e) {
       dizer("Não consegui buscar a próxima: " + e.message);
     }
   }
   async function musicPlay(item, queueIndex = -1, semHistorico = false, startSeg = 0) {
     musicPausaManual = false; musicFimTratado = "";
+    musicMarcarTocada(item);
     youtubePausar(); ytDono = false;
     if (musicCurrent && musicCurrent !== item && !semHistorico)
       musicHistory.push(musicCurrent);

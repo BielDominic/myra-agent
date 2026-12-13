@@ -130,3 +130,63 @@ class TestFundoDinamicoCapa(unittest.TestCase):
         music = read("src/music.js")
         self.assertIn("setProperty('--music-cover'", music)
         self.assertIn("capa-trocando", music)
+
+
+class TestAutoplaySemRepeticoes(unittest.TestCase):
+    def test_codigo_exclui_tocadas_nas_duas_superficies(self):
+        for path, marcador in (("src/music.js", "tocadas"),
+                               ("src/desktop-platform.js", "musicTocadas")):
+            src = read(path)
+            self.assertIn(marcador, src, path)
+            self.assertIn("limit=20", src, path)
+            # anexa à sequência, nunca reinicia a lista inicial
+            self.assertNotIn("fila = [faixaAtual, ...itens]", src, path)
+            self.assertNotIn("musicQueue = [musicCurrent, ...itens]",
+                             src, path)
+
+    def test_sequencia_longa_sem_repetir(self):
+        # Simula o algoritmo: fila inicial da pesquisa (com repetições
+        # mais à frente) e relacionadas que devolvem sempre a lista
+        # inicial + novidades a partir da faixa atual.
+        script = """
+const chave = (i) => String(i.video_id || i.titulo).toLowerCase();
+const tocadas = new Set();
+let fila = ['a','b','c','a','b'].map(id=>({video_id:id,titulo:id}));
+let idx = 0, atual = fila[0];
+tocadas.add(chave(atual));
+const sequencia = [atual.video_id];
+let geracao = 0;
+function relacionadas(atual) {
+  geracao++;
+  // devolve a lista inicial outra vez + duas novas da faixa atual
+  return ['a','b','c',
+    atual.video_id + '-x' + geracao, 'n' + geracao]
+    .map(id=>({video_id:id,titulo:id}));
+}
+for (let passo = 0; passo < 11; passo++) {
+  tocadas.add(chave(atual));
+  let proxima = null;
+  for (let i = idx + 1; i < fila.length; i++) {
+    if (!tocadas.has(chave(fila[i]))) { proxima = fila[i]; idx = i; break; }
+  }
+  if (!proxima) {
+    const itens = relacionadas(atual)
+      .filter(i => !tocadas.has(chave(i)));
+    if (!itens.length) break;
+    const base = fila.length ? fila : [atual];
+    fila = [...base, ...itens];
+    proxima = itens[0]; idx = base.length;
+  }
+  atual = proxima;
+  tocadas.add(chave(atual));
+  sequencia.push(atual.video_id);
+}
+console.log(JSON.stringify(sequencia));
+"""
+        r = subprocess.run(["node", "-e", script], capture_output=True,
+                           text=True, timeout=30)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        seq = json.loads(r.stdout.strip())
+        self.assertEqual(len(seq), 12, seq)
+        self.assertEqual(len(set(seq)), 12, seq)  # zero repetições
+        self.assertEqual(seq[:3], ["a", "b", "c"])
