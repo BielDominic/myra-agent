@@ -76,10 +76,11 @@ def generate_chat(messages, model: str, timeout: int = 120, config=None, *, post
     remoto/compatível. Imagens não são aceitas aqui: a camada de chat mantém
     pedidos com imagem no motor local, evitando envio multimodal implícito.
     """
-    provider = os.environ.get("MYRA_LLM_PROVIDER", "ollama").strip().lower()
+    selected = runtime_config()
+    provider = str(selected["provider"]).strip().lower()
     if provider not in ("openai", "openai-compatible", "deepseek"):
         raise ValueError("Provider remoto não está selecionado")
-    base_url = os.environ.get("MYRA_LLM_BASE_URL", "").strip()
+    base_url = str(selected["base_url"]).strip()
     if not base_url:
         raise ValueError("Configure MYRA_LLM_BASE_URL para usar o provider remoto")
     if any(isinstance(m, dict) and m.get("images") for m in (messages or [])):
