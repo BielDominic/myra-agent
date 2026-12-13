@@ -241,6 +241,10 @@
   // ignorados em applyMusicCommand — botão morto.
   let musicQueue = [], musicQueueIndex = -1, musicHistory = [],
       musicCurrent = null;
+  // Reprodução automática: ligada por padrão (mesma chave do
+  // widget); fim natural -> próxima da fila ou relacionada.
+  let musicAutoplay = localStorage.getItem("myra-music-autoplay") !== "0";
+  let musicPausaManual = false, musicFimTratado = "";
   async function musicInit() {
     try {
       const r = await fetch(API + "/music/preferences");
@@ -329,6 +333,21 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         b.addEventListener("click", () => musicCommand(acao, st));
         host.append(b);
       });
+    const autoBtn = document.createElement("button");
+    autoBtn.type = "button"; autoBtn.className = "soft-button music-icon-btn";
+    const pintarAuto = () => {
+      autoBtn.textContent = "Reprodução automática: " +
+        (musicAutoplay ? "ligada" : "desligada");
+      autoBtn.setAttribute("aria-pressed", String(musicAutoplay));
+      autoBtn.title = "Ao terminar, tocar a próxima da fila ou uma relacionada";
+    };
+    pintarAuto();
+    autoBtn.addEventListener("click", () => {
+      musicAutoplay = !musicAutoplay;
+      localStorage.setItem("myra-music-autoplay", musicAutoplay ? "1" : "0");
+      pintarAuto();
+    });
+    host.append(autoBtn);
     // Volume REAL do sistema + mute, sincronizado nos dois sentidos.
     const mute = document.createElement("button");
     mute.type = "button"; mute.className = "soft-button music-icon-btn";
@@ -376,6 +395,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     const audio = player?.querySelector("audio");
     const frame = player?.querySelector("iframe");
     if (acao === "encerrar") {
+      musicPausaManual = true;
       // Encerra e o player some até o usuário tocar outra música.
       if (audio) { audio.pause(); audio.removeAttribute("src"); }
       if (player) { player.replaceChildren();
@@ -406,6 +426,8 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       await musicSkip(acao);
       return;
     }
+    if (acao === "pause") musicPausaManual = true;
+    if (acao === "play") { musicPausaManual = false; musicFimTratado = ""; }
     if (audio) { if (acao === "pause") audio.pause();
       if (acao === "play") { if (audio.ended) audio.currentTime = 0;
         audio.play().catch(() => {}); } }
@@ -423,6 +445,17 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     // YouTube avisa o fim (state 0): mantém player/faixa, só pausa.
     try { const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
       if (d?.event === "onStateChange" && d?.info === 0) {
+        const chaveFim = musicCurrent?.video_id || musicCurrent?.id ||
+          musicCurrent?.titulo || "";
+        if (musicAutoplay && !musicPausaManual && musicCurrent
+            && musicFimTratado !== chaveFim) {
+          musicFimTratado = chaveFim;
+          const _ms2 = $("music-status");
+          if (_ms2) _ms2.textContent =
+            "Reprodução automática: próxima faixa…";
+          musicSkip("proxima");
+          return;
+        }
         $("music-player")?.classList.remove("music-minimizado");
         const _ms = $("music-status");
         if (_ms) _ms.textContent = "Terminou — toque ▶ para ouvir de novo.";
@@ -495,6 +528,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     }
   }
   async function musicPlay(item, queueIndex = -1, semHistorico = false) {
+    musicPausaManual = false; musicFimTratado = "";
     if (musicCurrent && musicCurrent !== item && !semHistorico)
       musicHistory.push(musicCurrent);
     musicCurrent = item;

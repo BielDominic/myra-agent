@@ -33,6 +33,25 @@
   let fila = [], filaIndice = -1; // resultados p/ anterior/próxima local
   let historico = []; // faixas anteriores (botão voltar funciona mesmo sem fila)
   let capaAplicada = ''; // URL da capa já aplicada ao vidro (cache por faixa)
+  // Reprodução automática (pedido do Gabriel): ligada por padrão;
+  // só '0' guardado desliga. Fim natural da faixa -> próxima da
+  // fila ou relacionada (saltar). Pausa/paragem manual nunca avança.
+  let autoplay = localStorage.getItem('myra-music-autoplay') !== '0';
+  let pausaManual = false;
+  let fimTratado = '';
+  const toggleAutoplay = document.getElementById('music-autoplay');
+  const pintarAutoplay = () => {
+    if (toggleAutoplay) toggleAutoplay.checked = autoplay;
+    document.body.dataset.musicAutoplay = autoplay ? 'on' : 'off';
+  };
+  if (toggleAutoplay) toggleAutoplay.addEventListener('change', () => {
+    autoplay = toggleAutoplay.checked;
+    localStorage.setItem('myra-music-autoplay', autoplay ? '1' : '0');
+    pintarAutoplay();
+    feedback(autoplay ? 'Reprodução automática ligada.'
+      : 'Reprodução automática desligada.');
+  });
+  pintarAutoplay();
   let feedbackTimer = null;
   // Feedback do player SEMPRE visível quando há mensagem: antes ia
   // para .music-state, que o expandido escondia com faixa a tocar —
@@ -334,6 +353,7 @@
     return r;
   }
   function tocarResultado(item) {
+    pausaManual = false; fimTratado = '';
     if (item.fonte === 'youtube') {
       tocarYouTube(item.video_id || item.uri, item.titulo, item);
     } else if (item.fonte === 'spotify') {
@@ -447,7 +467,12 @@
       btn?.removeAttribute('aria-busy');
     }
   }
-  audio.addEventListener('ended', () => { setPlaying(false);
+  audio.addEventListener('ended', () => {
+    if (autoplay && !pausaManual && donoAtual === 'widget' && faixaAtual) {
+      feedback('Reprodução automática: próxima faixa…');
+      saltar('proxima'); return;
+    }
+    setPlaying(false);
     // Player não some no fim: faixa fica p/ ▶ ouvir de novo.
     pintarFaixa();
     state.textContent = 'Terminou' + (faixaAtual?.titulo ? ': ' + faixaAtual.titulo : '') +
@@ -456,6 +481,13 @@
   window.addEventListener('message', (ev) => {
     try { const d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
       if (d?.event === 'onStateChange' && d?.info === 0 && tocandoFonte === 'youtube') {
+        const chaveFim = faixaAtual?.video_id || faixaAtual?.id || faixaAtual?.titulo || '';
+        if (autoplay && !pausaManual && donoAtual === 'widget'
+            && faixaAtual && fimTratado !== chaveFim) {
+          fimTratado = chaveFim;
+          feedback('Reprodução automática: próxima faixa…');
+          saltar('proxima'); return;
+        }
         setPlaying(false); pintarFaixa();
         state.textContent = 'Terminou — toque ▶ para ouvir de novo.';
         if (donoAtual === 'widget') reportar(faixaAtual, false, 'youtube');
@@ -628,6 +660,7 @@
       state.textContent='Player visível.';return;
     }
     if (acao === 'encerrar') {
+      pausaManual = true;
       if (donoAtual && donoAtual !== 'widget' && tocandoFonte !== 'spotify') {
         api('/music/command', { method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -693,6 +726,7 @@
       return;
     }
     if (acao === 'pause' && tocandoFonte === 'youtube') {
+      pausaManual = true;
       frame.contentWindow?.postMessage(JSON.stringify(
         {event: 'command', func: 'pauseVideo', args: []}), '*');
       setPlaying(false); reportar(faixaAtual, false, 'youtube');
@@ -705,6 +739,7 @@
       return;
     }
     if (acao === 'play' && tocandoFonte === 'youtube') {
+      pausaManual = false; fimTratado = '';
       frame.contentWindow?.postMessage(JSON.stringify(
         {event: 'command', func: 'playVideo', args: []}), '*');
       setPlaying(true); reportar(faixaAtual, true, 'youtube'); return;
