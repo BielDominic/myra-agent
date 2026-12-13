@@ -48,6 +48,27 @@ def _content_text(content) -> str:
     return ""
 
 
+def runtime_config() -> dict:
+    """Lê preferências não secretas e chave do cofre; env tem precedência."""
+    try:
+        from tasks import user_data
+        saved = user_data.load_settings()
+    except Exception:
+        saved = {}
+    try:
+        from tasks import credentials_vault
+        credential = credentials_vault.get("myra_llm_provider") or {}
+        saved_key = credential.get("secret") or ""
+    except Exception:
+        saved_key = ""
+    return {
+        "provider": os.environ.get("MYRA_LLM_PROVIDER") or saved.get("llm_provider") or "ollama",
+        "base_url": os.environ.get("MYRA_LLM_BASE_URL") or saved.get("llm_base_url") or "",
+        "model": os.environ.get("MYRA_LLM_MODEL") or saved.get("llm_model") or "",
+        "api_key": os.environ.get("MYRA_LLM_API_KEY") or saved_key,
+    }
+
+
 def generate_chat(messages, model: str, timeout: int = 120, config=None, *, poster=None) -> dict:
     """Gera uma resposta de chat OpenAI-compatible sem serializar a conversa.
 
