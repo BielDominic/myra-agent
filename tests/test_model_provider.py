@@ -84,6 +84,17 @@ class ModelProviderTests(unittest.TestCase):
                     ollama_url="http://127.0.0.1:11434/api/generate",
                 )
 
+    def test_remote_http_endpoint_is_rejected(self):
+        with patch.dict(os.environ, {
+            "MYRA_LLM_PROVIDER": "openai-compatible",
+            "MYRA_LLM_BASE_URL": "http://example.com/v1",
+        }, clear=True):
+            with self.assertRaisesRegex(ValueError, "HTTPS"):
+                model_provider.generate(
+                    "prompt", default_model="model",
+                    ollama_url="http://127.0.0.1:11434/api/generate",
+                )
+
     def test_invalid_base_url_is_rejected(self):
         with patch.dict(os.environ, {
             "MYRA_LLM_PROVIDER": "openai-compatible",
