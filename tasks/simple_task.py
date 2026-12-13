@@ -18,6 +18,7 @@ import re
 import time
 import unicodedata
 import urllib.request
+from tasks import model_provider as _model_provider
 
 OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
 MODELO_PLANNER = "qwen2.5:3b-instruct-q5_K_M"
@@ -101,24 +102,15 @@ def registrar_ferramenta(nome: str, fn, descricao: str = ""):
 
 
 def _llm(prompt: str, system: str = "", timeout: int = 120, format_json: bool = True) -> str:
-    payload = {
-        "model": MODELO_PLANNER,
-        "prompt": prompt,
-        "system": system,
-        "stream": False,
-        "options": {"temperature": 0.1, "num_ctx": 4096},
-    }
-    if format_json:
-        payload["format"] = "json"
-    req = urllib.request.Request(
-        OLLAMA_URL,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
+    """Gera texto com Ollama (padrão) ou provider compatível configurado."""
+    return _model_provider.generate(
+        prompt,
+        system=system,
+        timeout=timeout,
+        format_json=format_json,
+        default_model=MODELO_PLANNER,
+        ollama_url=OLLAMA_URL,
     )
-    with urllib.request.urlopen(req, timeout=timeout) as r:
-        resposta = json.loads(r.read().decode("utf-8"))
-    return resposta.get("response", "").strip()
 
 
 def _extrair_json(texto: str):
