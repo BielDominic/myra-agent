@@ -19,6 +19,47 @@ from tasks.user_data import data_dir
 _LOCK = threading.RLock()
 
 
+def _dpapi_transform(secret: str, protect: bool) -> str:
+    """Protege segredos com DPAPI no Windows (escopo do usuário atual)."""
+    if sys.platform != "win32":
+        return secret
+    class DATA_BLOB(ctypes.Structure):
+        _fields_ = [("cbData", ctypes.c_uint32),
+                    ("pbData", ctypes.POINTER(ctypes.c_ubyte))]
+    raw = secret.encode("utf-8") if protect else base64.b64decode(secret)
+    source = ctypes.create_string_buffer(raw)
+    in_blob = DATA_BLOB(len(raw), ctypes.cast(source, ctypes.POINTER(ctypes.c_ubyte)))
+    out_blob = DATA_BLOB()
+    crypt32 = ctypes.windll.crypt32
+    kernel32 = ctypes.windll.kernel32
+    if protect:
+        ok = crypt32.CryptProtectData(ctypes.byref(in_blob), None, None, None, None,
+                                      0, ctypes.byref(out_blob))
+    else:
+        ok = crypt32.CryptUnprotectData(ctypes.byref(in_blob), None, None, None, None,
+                                        0, ctypes.byref(out_blob))
+    if not ok:
+        raise OSError("Windows DPAPI não conseguiu proteger/desproteger a credencial")
+    try:
+        result = ctypes.string_at(out_blob.pbData, out_blob.cbData)
+    finally:
+        kernel32.LocalFree(out_blob.pbData)
+    return base64.b64encode(result).decode("ascii") if protect else result.decode("utf-8")
+
+
+def _encode_secret(secret: str) -> tuple[str, str | None]:
+    if sys.platform == "win32":
+        return _dpapi_transform(secret, True), "dpapi"
+    return secret, None
+
+
+def _decode_entry(item: dict) -> dict:
+    result = dict(item)
+    if result.get("secret_protection") == "dpapi":
+        result["secret"] = _dpapi_transform(result.get("secret", ""), False)
+    return result
+
+
 def vault_path() -> Path:
     return data_dir() / "credentials-vault.json"
 
