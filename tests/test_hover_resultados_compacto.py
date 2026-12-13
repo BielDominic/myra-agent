@@ -121,9 +121,9 @@ def test_mascote_olhos_sempre_e_capa_oficial():
 def test_compacto_musica_menor_sem_perder_funcoes():
     css = rd("src/widget-design.css")
     assert "width:min(356px,100%)" in css and "height:min(58px" in css
-    assert '"compact-playing": [356, 58]' in rd("src/main.js")
-    assert '"compact-playing-more": [356, 98]' in rd("src/main.js")
-    assert '"compact-playing" => (356.0, 58.0)' in rd("src-tauri/src/lib.rs")
+    assert '"compact-playing": [386, 58]' in rd("src/main.js")
+    assert '"compact-playing-more": [386, 98]' in rd("src/main.js")
+    assert '"compact-playing" => (386.0, 58.0)' in rd("src-tauri/src/lib.rs")
     html = rd("src/index.html")
     for fn in ("mais-compacto","buscar-compacto","assistir","ocultar-player","encerrar"):
         assert f'data-music="{fn}"' in html

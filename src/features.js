@@ -20,7 +20,7 @@ const state = {
 const SZ = {
     idle:     { w: 540, h: 210 },
     compact:  { w: 340, h: 64 }, 'compact-no-clock': { w: 340, h: 64 }, 'compact-hover': { w: 340, h: 106 }, 'idle-history': { w: 540, h: 500 },
-    'compact-playing': { w: 356, h: 58 }, 'compact-playing-more': { w: 356, h: 98 },
+    'compact-playing': { w: 386, h: 58 }, 'compact-playing-more': { w: 386, h: 98 },
     settings: { w: 540, h: 700 },
     card:     { w: 340, h: 340 },
 };
