@@ -78,9 +78,12 @@ para seleção de provider, DeepSeek URL, payload JSON, validação de URL e
 respostas vazias. Endpoints HTTP remotos são recusados; HTTP só é permitido
 para loopback. Consulte `docs/MODEL-PROVIDERS.md`.
 
-Limite desta entrega: apenas o planner/autonomia que usa `simple_task._llm`
-é roteado pelo novo adaptador. Chat geral, voz, visão e outros clientes não
-foram migrados. Os testes ainda precisam ser executados no CI/Windows.
+O adaptador foi ligado também ao chat principal através do motor
+`remote-openai-compatible`. Com provider remoto explicitamente selecionado,
+ele é tentado antes da cadeia de modelos locais; falha/timeout cai para os
+modelos locais sem repetir ferramentas. Mensagens com imagens não seguem para
+a nuvem. Voz (STT/TTS) e visão permanecem locais. A configuração visual de
+providers ainda não existe e a validação na máquina Windows continua pendente.
 
 ### Fase A — inventário do runtime de modelos (bloqueador)
 
