@@ -168,12 +168,12 @@ def generate(
             "MYRA_LLM_PROVIDER inválido; use 'ollama' ou 'openai-compatible'"
         )
 
-    base_url = os.environ.get("MYRA_LLM_BASE_URL", "").strip()
+    base_url = str(selected["base_url"]).strip()
     if not base_url:
         raise ValueError(
             "Configure MYRA_LLM_BASE_URL para usar um provider OpenAI-compatible"
         )
-    api_key = os.environ.get("MYRA_LLM_API_KEY", "").strip()
+    api_key = str(selected["api_key"]).strip()
     messages = []
     if system:
         messages.append({"role": "system", "content": str(system)})
