@@ -32,6 +32,31 @@ def test_aliases_are_router_objects():
     for n in ("identity_info","welcome","settings_save","welcome_popup","welcome_popup_seen","terms_text","terms_accept","onboarding_status","onboarding_complete","user_data_export","user_data_reset","update_status","update_check","update_apply"):
         assert getattr(agent,n) is getattr(routes_identity,n),n
 
+def test_model_provider_routes_are_registered():
+    routes = _expanded(agent.app.routes)
+    assert ("GET", "/model-provider") in routes
+    assert ("POST", "/model-provider") in routes
+    assert ("POST", "/model-provider/test") in routes
+
+
+def test_provider_save_stores_key_in_vault_not_response():
+    with patch.object(routes_identity._model_provider, "_clean_base_url"), \
+         patch.object(routes_identity._credentials_vault, "put") as save_key, \
+         patch.object(routes_identity._model_provider, "runtime_config",
+                      return_value={"api_key": "test-key"}), \
+         patch.object(routes_identity._user_data, "save_settings",
+                      return_value={"llm_provider": "deepseek",
+                                    "llm_base_url": "https://api.deepseek.com/v1",
+                                    "llm_model": "deepseek-chat"}):
+        result = routes_identity.model_provider_save({
+            "provider": "deepseek", "api_key": "test-key"})
+    save_key.assert_called_once_with("myra_llm_provider", "test-key",
+                                     label="MYRA model provider")
+    assert result["status"] == "ok"
+    assert result["has_api_key"] is True
+    assert "api_key" not in result
+
+
 def test_welcome_reads_docs_file_both_languages():
     for lang in ("pt-BR","en"):
         r=routes_identity.welcome(lang)
