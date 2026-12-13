@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+from ipaddress import ip_address
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
@@ -19,6 +20,14 @@ def _clean_base_url(value: str) -> str:
         raise ValueError("MYRA_LLM_BASE_URL deve ser uma URL http:// ou https:// válida")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("MYRA_LLM_BASE_URL não pode conter credenciais, query ou fragmento")
+    hostname = (parsed.hostname or "").lower()
+    loopback = hostname == "localhost"
+    try:
+        loopback = loopback or ip_address(hostname).is_loopback
+    except ValueError:
+        pass
+    if parsed.scheme == "http" and not loopback:
+        raise ValueError("Endpoints HTTP remotos não são permitidos; use HTTPS")
     return base
 
 
