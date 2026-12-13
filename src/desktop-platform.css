@@ -51,20 +51,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 .music-icon{width:16px;height:16px;flex:none;display:inline-block;vertical-align:-3px}
 .music-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
 
-/* Explorar o YouTube sem pesquisar */
-.music-browse{max-width:960px;margin:14px auto}
-.music-browse-head{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;margin-bottom:10px}
-.music-browse-head span{opacity:.7;font-size:13px}
-.music-browse-chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-.music-browse-chip{border:1px solid var(--line);background:transparent;color:inherit;border-radius:999px;padding:7px 14px;cursor:pointer;font:inherit;font-size:13px}
-.music-browse-chip:hover{border-color:currentColor}
-.music-browse-chip.active{background:#f5f5f7;color:#0a0a0a;border-color:transparent;font-weight:700}
-body[data-theme="light"] .music-browse-chip.active{background:#0a0a0a;color:#fff}
-.music-browse-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:14px}
-.music-browse-card{border:1px solid var(--line);border-radius:16px;overflow:hidden;display:flex;flex-direction:column}
-.music-browse-cover{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
-.music-browse-meta{padding:10px 12px 4px;display:flex;flex-direction:column;gap:2px;min-width:0}
-.music-browse-meta strong{font-size:14px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.music-browse-meta small{opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.music-browse-actions{display:flex;gap:8px;padding:10px 12px 12px;margin-top:auto}
-@media (max-width:560px){.music-browse-grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}}
+/* YouTube real (webview filha nativa sobre o palco) */
+.youtube-view{max-width:1100px;margin:0 auto 14px}
+.youtube-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.youtube-nav-btn{min-width:40px}
+.youtube-address{flex:1;min-width:160px;opacity:.75;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);border-radius:999px;padding:7px 14px}
+.youtube-stage{position:relative;height:min(68vh,760px);min-height:420px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0f0f0f}
+.youtube-fallback{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:24px;color:#f5f5f7}
+.youtube-fallback p{max-width:520px;opacity:.8;margin:0}
+@media (max-width:560px){.youtube-stage{min-height:340px;height:58vh}}

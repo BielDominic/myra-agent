@@ -254,8 +254,8 @@
       musicSource = "youtube";
       const s = await (await fetch(API + "/music/status")).json();
       const st = s.result || s;
-      $("music-status").textContent = "YouTube pronto — explore ou busque, sem conta nem link.";
-      if (!musicBrowseCarregado) musicBrowse("tendencias");
+      $("music-status").textContent = "YouTube pronto — navegue no site real acima, ou busque para o player da Myra.";
+      youtubeIniciar();
     } catch (e) {
       $("music-status").textContent = "Backend indisponível: " + e.message;
     }
@@ -304,108 +304,146 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     }
   }
 
-  /* Navegar no YouTube sem pesquisar: tendências/categorias ao
-     abrir a aba, tocar ao clicar, adicionar à fila e relacionados
-     do que está a tocar. Fonte real: /music/youtube/browse. */
-  let musicBrowseCategoria = "tendencias";
-  let musicBrowseCarregado = false;
-  function musicBrowseChips(categorias) {
-    const host = $("music-browse-chips");
-    if (!host || !categorias?.length) return;
-    host.replaceChildren();
-    categorias.forEach(cat => {
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "music-browse-chip" +
-        (cat.id === musicBrowseCategoria ? " active" : "");
-      b.textContent = cat.rotulo;
-      b.setAttribute("role", "tab");
-      b.setAttribute("aria-selected", String(cat.id === musicBrowseCategoria));
-      b.addEventListener("click", () => musicBrowse(cat.id));
-      host.append(b);
-    });
-    if (musicCurrent) {
-      const rel = document.createElement("button");
-      rel.type = "button";
-      rel.className = "music-browse-chip" +
-        (musicBrowseCategoria === "relacionados" ? " active" : "");
-      rel.textContent = "Relacionados";
-      rel.title = "Relacionados com o que está a tocar";
-      rel.addEventListener("click", () => musicBrowse("relacionados"));
-      host.append(rel);
+  /* YouTube real dentro da Myra: webview filha nativa (Rust,
+     multiwebview) com o youtube.com verdadeiro sobre o palco da
+     aba. Iframe é bloqueado pelo YouTube, por isso nada de
+     réplica: home/recomendações/pesquisa/canais são os do site.
+     A ponte de estado (Rust) diz id/título/posição/a tocar, para
+     uma só reprodução ativa com widget e player incorporado. */
+  let ytWebviewOk = false, ytWebviewVisivel = false;
+  let ytEstado = null;        // último estado vindo da ponte
+  let ytDono = false;         // o vídeo a tocar vive na webview
+  let ytBounds = "";
+  const ytInvoke = (cmd, args) => window.__TAURI__?.core?.invoke
+    ? window.__TAURI__.core.invoke(cmd, args)
+    : Promise.reject(new Error("sem janela nativa"));
+  function youtubeFallback(mostrar) {
+    const fb = $("youtube-fallback");
+    if (fb) fb.hidden = !mostrar;
+  }
+  async function youtubeSincronizar() {
+    const stage = $("youtube-stage");
+    const view = $("view-music");
+    if (!stage || !view) return;
+    const ativa = view.classList.contains("active") && !document.hidden;
+    const rect = stage.getBoundingClientRect();
+    const dentro = ativa && rect.width > 80 && rect.height > 80
+      && rect.bottom > 0 && rect.top < window.innerHeight;
+    if (!dentro) {
+      if (ytWebviewVisivel) {
+        ytWebviewVisivel = false; ytBounds = "";
+        ytInvoke("youtube_hide").catch(() => {});
+      }
+      return;
+    }
+    const chave = [rect.left, rect.top, rect.width, rect.height]
+      .map(v => Math.round(v)).join(",");
+    if (ytWebviewVisivel && chave === ytBounds) return;
+    ytBounds = chave;
+    const args = {x: rect.left, y: rect.top,
+      width: rect.width, height: rect.height};
+    try {
+      if (!ytWebviewOk) {
+        await ytInvoke("youtube_show", args);
+        ytWebviewOk = true;
+        youtubeFallback(false);
+      } else if (!ytWebviewVisivel) {
+        await ytInvoke("youtube_show", args);
+      } else {
+        await ytInvoke("youtube_bounds", args);
+      }
+      ytWebviewVisivel = true;
+    } catch (e) {
+      // App antigo sem o comando, ou fora do Tauri: estado honesto,
+      // nunca um iframe fingido do youtube.com.
+      ytWebviewOk = false; ytWebviewVisivel = false; ytBounds = "";
+      youtubeFallback(true);
     }
   }
-  async function musicBrowse(categoria) {
-    const grid = $("music-browse-grid");
-    const status = $("music-browse-status");
-    if (!grid) return;
-    musicBrowseCategoria = categoria || musicBrowseCategoria;
-    if (status) status.textContent = "A carregar…";
-    grid.setAttribute("aria-busy", "true");
-    try {
-      const rel = musicBrowseCategoria === "relacionados"
-        ? "&relacionado=" + encodeURIComponent(
-            musicCurrent?.artista || musicCurrent?.titulo || "") : "";
-      const d = await (await fetch(API + "/music/youtube/browse?categoria=" +
-        encodeURIComponent(musicBrowseCategoria) + "&limit=12" + rel)).json();
-      musicBrowseChips(d.categorias);
-      const items = d.resultados || [];
-      grid.replaceChildren();
-      if (d.status !== "ok" || !items.length) {
-        if (status) status.textContent = d.result ||
-          "Nada para mostrar agora. Verifique a ligação e tente outra categoria.";
-        const retry = document.createElement("button");
-        retry.type = "button"; retry.className = "soft-button";
-        retry.textContent = "Tentar de novo";
-        retry.addEventListener("click", () => musicBrowse(musicBrowseCategoria));
-        grid.append(retry);
-        return;
-      }
-      musicBrowseCarregado = true;
-      if (status) status.textContent = (d.rotulo || "Explorar") +
-        " — toque num cartão para ouvir, ou adicione à fila.";
-      items.forEach((item, idx) => {
-        const card = document.createElement("article");
-        card.className = "music-browse-card";
-        const dur = item.duracao_seg
-          ? Math.floor(item.duracao_seg / 60) + ":" +
-            String(item.duracao_seg % 60).padStart(2, "0") : "";
-        card.innerHTML =
-          (item.capa_url
-            ? `<img class="music-browse-cover" src="${esc(item.capa_url)}" alt="" loading="lazy">`
-            : "") +
-          `<div class="music-browse-meta"><strong>${esc(item.titulo || "Sem título")}</strong>` +
-          `<small>${esc(item.artista || "")}${dur ? " · " + dur : ""}</small></div>`;
-        const acoes = document.createElement("div");
-        acoes.className = "music-browse-actions";
-        const play = document.createElement("button");
-        play.type = "button"; play.className = "primary-button";
-        play.innerHTML = MUSIC_ICONS.play + " Tocar";
-        play.addEventListener("click", () => {
-          musicQueue = items;
-          musicPlay(item, idx);
-          musicBrowseChips(d.categorias);
-        });
-        const filaBtn = document.createElement("button");
-        filaBtn.type = "button"; filaBtn.className = "soft-button";
-        filaBtn.textContent = "+ Fila";
-        filaBtn.title = "Adicionar à fila (toca a seguir com reprodução automática)";
-        filaBtn.addEventListener("click", () => {
-          musicQueue.push(item);
-          const ms = $("music-status");
-          if (ms) ms.textContent = "Na fila: " + (item.titulo || "faixa") +
-            " (" + musicQueue.length + " na fila).";
-        });
-        acoes.append(play, filaBtn);
-        card.append(acoes);
-        grid.append(card);
-      });
-    } catch (e) {
-      if (status) status.textContent =
-        "Não consegui carregar o YouTube agora: " + e.message;
-    } finally {
-      grid.removeAttribute("aria-busy");
+  function youtubeControlar(acao, valor) {
+    if (!ytWebviewOk) return Promise.resolve(false);
+    return ytInvoke("youtube_control", {acao, valor: valor ?? null})
+      .then(() => true).catch(() => false);
+  }
+  function youtubePausar() {
+    if (ytDono) youtubeControlar("pause");
+  }
+  let ytIniciado = false;
+  function youtubeIniciar() {
+    if (ytIniciado) { youtubeSincronizar(); return; }
+    ytIniciado = true;
+    const abrirExterno = () => {
+      const url = ytEstado?.url || "https://www.youtube.com/";
+      if (window.__TAURI__?.core?.invoke)
+        ytInvoke("open_external_url", {url}).catch(() => window.open(url));
+      else window.open(url);
+    };
+    $("youtube-back")?.addEventListener("click",
+      () => youtubeControlar("back"));
+    $("youtube-forward")?.addEventListener("click",
+      () => youtubeControlar("forward"));
+    $("youtube-reload")?.addEventListener("click",
+      () => youtubeControlar("reload"));
+    $("youtube-home")?.addEventListener("click", () =>
+      ytInvoke("youtube_navigate", {url: "https://www.youtube.com/"})
+        .catch(() => youtubeFallback(true)));
+    $("youtube-open-browser")?.addEventListener("click", abrirExterno);
+    $("youtube-fallback-open")?.addEventListener("click", abrirExterno);
+    const ouvir = window.__TAURI__?.event?.listen;
+    if (ouvir) {
+      ouvir("myra-youtube-nav", e => {
+        const url = e.payload?.url || "";
+        const addr = $("youtube-address");
+        if (addr && url) addr.textContent =
+          url.replace(/^https:\/\/(www\.)?/, "");
+      }).catch(() => {});
+      ouvir("myra-youtube-new-window", e => {
+        const url = e.payload?.url;
+        if (url) ytInvoke("youtube_navigate", {url}).catch(() => {});
+      }).catch(() => {});
+      ouvir("myra-youtube-state", e => youtubeEstado(e.payload))
+        .catch(() => {});
     }
+    window.addEventListener("resize", youtubeSincronizar);
+    document.addEventListener("scroll", youtubeSincronizar, true);
+    setInterval(youtubeSincronizar, 500);
+    youtubeSincronizar();
+  }
+  // Estado real do vídeo na webview -> estado partilhado. A tocar
+  // aqui pausa embed/widget (uma só reprodução); pausar aqui
+  // reflete no widget sem inventar faixa.
+  function youtubeEstado(estado) {
+    if (!estado) return;
+    ytEstado = estado;
+    const addr = $("youtube-address");
+    if (addr && estado.url)
+      addr.textContent = estado.url.replace(/^https:\/\/(www\.)?/, "");
+    if (!estado.video_id) {
+      if (ytDono && !estado.playing) ytDono = false;
+      return;
+    }
+    musicPosicaoSeg = estado.posicao_seg || 0;
+    const item = {fonte: "youtube", video_id: estado.video_id,
+      id: estado.video_id, titulo: estado.titulo || "YouTube",
+      artista: "YouTube", capa_url:
+        "https://i.ytimg.com/vi/" + estado.video_id + "/hqdefault.jpg",
+      uri: "https://www.youtube.com/watch?v=" + estado.video_id,
+      duracao_seg: estado.duracao_seg || null};
+    if (estado.playing) {
+      const player = $("music-player");
+      player?.querySelector("iframe")?.contentWindow?.postMessage(
+        JSON.stringify({event: "command", func: "pauseVideo", args: []}), "*");
+      player?.querySelector("audio")?.pause();
+      ytDono = true;
+      musicCurrent = item;
+      musicPausaManual = false;
+      reportMusic(item, true, "youtube");
+      const ms = $("music-status");
+      if (ms) ms.textContent = "A tocar no YouTube: " + item.titulo;
+    } else if (ytDono) {
+      reportMusic(item, false, "youtube");
+    }
+    renderNowPlaying._assinatura = "";
   }
 
   let musicCmdSeq = 0, musicStateSeq = -1;
@@ -518,6 +556,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       const frame = player?.querySelector("iframe");
       const audio = player?.querySelector("audio");
       musicPausaManual = true;
+      youtubePausar();
       frame?.contentWindow?.postMessage(JSON.stringify(
         {event: "command", func: "pauseVideo", args: []}), "*");
       audio?.pause();
@@ -568,11 +607,18 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         origem: "plataforma"})}).catch(() => {});
   }
   async function applyMusicCommand(acao) {
+    if (acao === "abrir-youtube") {
+      document.querySelector('[data-view="music"]')?.click();
+      youtubeIniciar();
+      setTimeout(youtubeSincronizar, 120);
+      return;
+    }
     const player = $("music-player");
     const audio = player?.querySelector("audio");
     const frame = player?.querySelector("iframe");
     if (acao === "encerrar") {
       musicPausaManual = true;
+      youtubePausar(); ytDono = false;
       // Encerra e o player some até o usuário tocar outra música.
       if (audio) { audio.pause(); audio.removeAttribute("src"); }
       if (player) { player.replaceChildren();
@@ -589,6 +635,18 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       // Só muda tamanho/visibilidade do MESMO iframe: sem trocar src,
       // sem recriar o player — o clipe não reinicia e a música segue.
       if (acao === "assistir") {
+        if (ytDono) {
+          // O clipe já é o vídeo real na vista do YouTube.
+          document.querySelector('[data-view="music"]')?.click();
+          youtubeIniciar();
+          setTimeout(youtubeSincronizar, 120);
+          $("youtube-stage")?.scrollIntoView(
+            {behavior: "smooth", block: "center"});
+          const ms = $("music-status");
+          if (ms) ms.textContent =
+            "A assistir ao clipe do que está a tocar, no YouTube.";
+          return;
+        }
         // Só mostrar o vídeo do que está a tocar: mesmo iframe,
         // mesmo src, mesma posição — nada de trocar/reiniciar faixa.
         if (!frame?.src) {
@@ -614,6 +672,11 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       return;
     }
     if (acao === "proxima" || acao === "anterior") {
+      if (ytDono) {
+        // Próxima do próprio YouTube; anterior volta no histórico.
+        await youtubeControlar(acao === "proxima" ? "next" : "back");
+        return;
+      }
       await musicSkip(acao);
       return;
     }
@@ -623,6 +686,8 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     }
     if (acao === "pause") musicPausaManual = true;
     if (acao === "play") { musicPausaManual = false; musicFimTratado = ""; }
+    if (ytDono && (acao === "pause" || acao === "play"))
+      await youtubeControlar(acao);
     if (audio) { if (acao === "pause") audio.pause();
       if (acao === "play") { if (audio.ended) audio.currentTime = 0;
         audio.play().catch(() => {}); } }
@@ -671,7 +736,12 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       if (stSync.transferencia_para === "plataforma"
           && stSync.origem !== "plataforma" && stSync.titulo) {
         await musicAssumirTransferencia(stSync);
-      } else renderNowPlaying(stSync);
+      } else {
+        if (stSync.origem === "widget" && stSync.playing) {
+          youtubePausar(); ytDono = false;
+        }
+        renderNowPlaying(stSync);
+      }
       for (const cmd of d.comandos || []) {
         musicCmdSeq = Math.max(musicCmdSeq, cmd.seq);
         await applyMusicCommand(cmd.acao);
@@ -731,6 +801,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
   }
   async function musicPlay(item, queueIndex = -1, semHistorico = false, startSeg = 0) {
     musicPausaManual = false; musicFimTratado = "";
+    youtubePausar(); ytDono = false;
     if (musicCurrent && musicCurrent !== item && !semHistorico)
       musicHistory.push(musicCurrent);
     musicCurrent = item;

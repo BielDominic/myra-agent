@@ -120,15 +120,18 @@ class TestNavegarYouTube(unittest.TestCase):
             music.navegar_youtube(relacionado="Artista X")
         busca.assert_called_once_with("Artista X", 12)
 
-    def test_rota_e_ui_nas_duas_superficies(self):
+    def test_explorar_rejeitado_saiu_da_ui(self):
+        # Gabriel rejeitou a réplica: navegar é no próprio YouTube
+        # (webview filha). A rota backend fica dormente, sem UI.
         self.assertIn("/music/youtube/browse", read("tasks/routes_media.py"))
         plataforma = read("src/desktop-platform.js")
-        self.assertIn("musicBrowse", plataforma)
-        self.assertIn("+ Fila", plataforma)
-        self.assertIn("music-browse-grid", read("src/desktop.html"))
+        self.assertNotIn("musicBrowse", plataforma)
+        self.assertNotIn("music-browse", read("src/desktop.html"))
+        self.assertIn("youtube-stage", read("src/desktop.html"))
         widget = read("src/music.js")
-        self.assertIn("/music/youtube/browse", widget)
-        self.assertIn("music-browse-chips", read("src/index.html"))
+        self.assertNotIn("/music/youtube/browse", widget)
+        self.assertNotIn("music-browse-chips", read("src/index.html"))
+        self.assertIn("abrir-youtube", read("src/index.html"))
 
 
 class TestAssistirClipe(unittest.TestCase):

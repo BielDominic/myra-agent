@@ -315,7 +315,6 @@
       btnClipe.title=clipOn?'Fechar clipe — volta ao miniplayer sem reiniciar':'Assistir clipe';}
     window.dispatchEvent(new CustomEvent('myra-music-open',
       { detail: { open: !!on } }));
-    if (on) { try { carregarChips(); } catch (_) { /* chips ainda a definir */ } }
   };
   const duracao = (seg) => seg
     ? Math.floor(seg / 60) + ':' + String(Math.floor(seg % 60)).padStart(2, '0')
@@ -612,54 +611,21 @@
   }
 
 
-  // Explorar sem pesquisar: chips de categorias (tendências,
-  // géneros, relacionados do que toca) reusam a lista de resultados
-  // — tocar ao clicar, fila = lista, autoplay/pular/voltar iguais.
-  const browseChips = box.querySelector('#music-browse-chips');
-  async function navegar(categoria) {
-    expandir(true);
-    state.textContent = 'A carregar…';
-    const rel = categoria === 'relacionados'
-      ? '&relacionado=' + encodeURIComponent(
-          faixaAtual?.artista || faixaAtual?.titulo || '') : '';
-    const r = await api('/music/youtube/browse?categoria=' +
-      encodeURIComponent(categoria) + '&limit=12' + rel);
-    pintarChips(r.categorias, categoria);
-    mostrarResultados(r.status === 'ok' ? r
-      : { ...r, resultados: [] });
-    if (r.status === 'ok' && r.resultados?.length)
-      state.textContent = (r.rotulo || 'Explorar') +
-        ' — toque num resultado para ouvir.';
+  // Sem réplica "Explorar" (rejeitada): navegar é no próprio
+  // YouTube, na plataforma. O widget pede para abrir essa vista.
+  async function abrirYouTubeNaMyra() {
+    feedback('A abrir o YouTube na Myra…');
+    try {
+      await window.__TAURI__?.core?.invoke('open_desktop');
+    } catch (_) { /* plataforma pode já estar aberta */ }
+    const r = await api('/music/command', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acao: 'abrir-youtube',
+        destino: 'plataforma', origem: 'widget' }) });
+    feedback(r?.status === 'ok'
+      ? 'YouTube aberto na plataforma Myra.'
+      : 'Não consegui abrir a plataforma agora.');
   }
-  function pintarChips(categorias, ativa) {
-    if (!browseChips || !categorias?.length) return;
-    browseChips.replaceChildren();
-    categorias.forEach((cat) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'music-browse-chip' + (cat.id === ativa ? ' active' : '');
-      b.textContent = cat.rotulo;
-      b.addEventListener('click', () => navegar(cat.id));
-      browseChips.appendChild(b);
-    });
-    if (faixaAtual) {
-      const rel = document.createElement('button');
-      rel.type = 'button';
-      rel.className = 'music-browse-chip' +
-        (ativa === 'relacionados' ? ' active' : '');
-      rel.textContent = 'Relacionados';
-      rel.addEventListener('click', () => navegar('relacionados'));
-      browseChips.appendChild(rel);
-    }
-  }
-  // Chips aparecem ao abrir o player expandido pela primeira vez.
-  let chipsCarregados = false;
-  const carregarChips = async () => {
-    if (chipsCarregados || !browseChips) return;
-    chipsCarregados = true;
-    const r = await api('/music/youtube/browse?categoria=tendencias&limit=1');
-    pintarChips(r.categorias, 'tendencias');
-  };
   box.querySelector('#music-search-form')
     .addEventListener('submit', (ev) => { ev.preventDefault(); buscar(); });
   tabs.forEach((tab) => tab.addEventListener('click', () => {
@@ -694,7 +660,6 @@
     if (['buscar-compacto','assistir','ocultar-player','encerrar','configuracoes']
         .includes(acao)) fecharMais();
     if (acao === 'buscar-compacto') {
-      carregarChips();
       // Do compacto direto para buscar/selecionar, sem parar a faixa.
       document.body.dataset.compact = 'off';
       localStorage.setItem('myra-compact', 'off');
@@ -704,6 +669,7 @@
       setTimeout(() => input.focus(), 60);
       return;
     }
+    if (acao === 'abrir-youtube') { abrirYouTubeNaMyra(); return; }
     if (acao === 'configuracoes') {
       // Engrenagem mora dentro do menu ⋯ (ideia 3 nao a mostra na pilula).
       document.getElementById('btn-open-settings')?.click(); return;

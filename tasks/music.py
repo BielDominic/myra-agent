@@ -576,7 +576,7 @@ def enviar_comando_reproducao(payload: dict) -> dict:
     acao = str(payload.get("acao") or "").strip().lower()
     if acao not in ("play", "pause", "proxima", "anterior", "volume",
                     "encerrar", "tocar", "timer", "assistir", "minimizar",
-                    "transferir"):
+                    "transferir", "abrir-youtube"):
         return {"status": "erro", "result": "ação de música inválida"}
     with _estado_lock:
         destino = str(payload.get("destino") or
