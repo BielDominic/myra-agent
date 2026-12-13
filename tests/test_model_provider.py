@@ -186,6 +186,19 @@ class ModelProviderTests(unittest.TestCase):
                 config = model_provider.runtime_config()
         self.assertEqual(config["provider"], "ollama")
 
+    def test_ollama_planner_ignores_saved_remote_model_name(self):
+        with patch.dict(os.environ, {}, clear=True):
+            with patch.object(model_provider, "runtime_config", return_value={
+                "provider": "ollama", "model": "deepseek-chat",
+                "base_url": "", "api_key": ""
+            }), patch.object(model_provider, "urlopen",
+                             return_value=_Response({"response": "local"})) as mocked:
+                model_provider.generate(
+                    "prompt", default_model="qwen2.5:3b",
+                    ollama_url="http://127.0.0.1:11434/api/generate")
+        body = json.loads(mocked.call_args.args[0].data.decode("utf-8"))
+        self.assertEqual(body["model"], "qwen2.5:3b")
+
 
 if __name__ == "__main__":
     unittest.main()
