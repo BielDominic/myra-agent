@@ -85,7 +85,7 @@ def generate_chat(messages, model: str, timeout: int = 120, config=None, *, post
         raise ValueError("Configure MYRA_LLM_BASE_URL para usar o provider remoto")
     if any(isinstance(m, dict) and m.get("images") for m in (messages or [])):
         raise ValueError("O provider remoto não recebe imagens; use um modelo local de visão")
-    api_key = os.environ.get("MYRA_LLM_API_KEY", "").strip()
+    api_key = str(selected["api_key"]).strip()
     payload = {"model": model, "messages": [
         {"role": str(m.get("role") or "user"),
          "content": _content_text(m.get("content"))}
