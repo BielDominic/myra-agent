@@ -134,5 +134,6 @@ def remove(service: str) -> bool:
 
 def public_list() -> list:
     """Metadados apenas — nunca o segredo."""
-    return [{k: v for k, v in c.items() if k != "secret"}
+    return [{k: v for k, v in c.items()
+             if k not in ("secret", "secret_protection")}
             for c in load() if isinstance(c, dict)]
