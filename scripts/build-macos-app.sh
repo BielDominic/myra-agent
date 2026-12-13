@@ -16,7 +16,8 @@ DRY="${MYRA_BUILD_DRY_RUN:-0}"
 run() { if [ "$DRY" = "1" ]; then printf '[dry-run] %s\n' "$*"; else "$@"; fi; }
 
 echo "== Myra.app (sem assinatura/notarização paga) =="
-python3 scripts/gerar_icones.py || { echo "Icones oficiais nao gerados; build abortado."; exit 1; }
+# Logo fixa versionada: usa o icon.icns fixo do repo, sem gerar nada.
+[ -f src-tauri/icons/icon.icns ] || { echo "Icone fixo da logo oficial ausente (src-tauri/icons/icon.icns); build abortado."; exit 1; }
 run mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$APP/Contents/Resources/myra"
 if [ "$DRY" != "1" ]; then
   # Backend + interface (sem .git, venv, caches nem dados do usuário)

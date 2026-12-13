@@ -175,6 +175,26 @@ def capabilities_text(lang="pt-BR") -> str:
     return "Funções reais da Myra: " + "; ".join(parts) + "."
 
 
+def capabilities_compact_text(lang="pt-BR") -> str:
+    """Só os NOMES das funções (~10x menor que o catálogo completo).
+
+    O catálogo com descrições (8,3 mil caracteres ≈ 2,1 mil tokens)
+    ia em TODOS os pedidos de chat/planner/voz e era a maior fatia
+    do prefill do modelo local — o delay que o utilizador sentia.
+    Perguntas de capacidade têm resposta determinística com o
+    catálogo completo (capabilities_text); no prompt basta saber
+    que as funções existem para nunca as negar.
+    """
+    lang = normalize_lang(lang)
+    key = "en" if lang == "en" else "pt"
+    names = "; ".join(cap[key][0] for cap in CAPABILITY_REGISTRY)
+    if lang == "en":
+        return ("Myra's real functions (never deny them; some need the "
+                "user's own setup): " + names + ".")
+    return ("Funções reais da Myra (nunca as negue; algumas exigem "
+            "configuração do próprio usuário): " + names + ".")
+
+
 def introduction(lang="pt-BR") -> str:
     if normalize_lang(lang) == "en":
         return (
@@ -265,7 +285,7 @@ def system_prompt(lang="pt-BR", surface="chat") -> str:
             "Reply in the user's language (Brazilian Portuguese or English). "
             "If asked who you are, introduce yourself as Myra and do not invent a creator "
             "or a backstory beyond what is documented. "
-            + capabilities_text("en")
+            + capabilities_compact_text("en")
             + " If a function depends on setup (Gmail, Telegram, Ollama, microphone), "
               "say so instead of denying the function."
         )
@@ -290,7 +310,7 @@ def system_prompt(lang="pt-BR", surface="chat") -> str:
         "Responda no idioma do usuário (português do Brasil ou inglês). "
         "Se perguntarem quem você é, apresente-se como Myra e não invente criador nem "
         "história além do documentado. "
-        + capabilities_text("pt-BR")
+        + capabilities_compact_text("pt-BR")
         + " Se uma função depende de configuração (Gmail, Telegram, Ollama, microfone), "
           "diga isso em vez de negar a função."
     )

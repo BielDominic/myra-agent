@@ -3,13 +3,16 @@ R=pathlib.Path(__file__).resolve().parents[1]
 def rd(p): return (R/p).read_text(encoding='utf-8')
 class Design(unittest.TestCase):
  def test_clock_state_sequence_and_hide(self):
+  # Cabecalho completo sempre (pos-0.26.44): mascote, MYRA+estado,
+  # relogio sempre visivel (sem toggle p/ esconder), telefone,
+  # minimizar, engrenagem; compacto base 340 medido nos elementos.
   js,css,main,rust=rd('src/widget-design.js'),rd('src/widget-design.css'),rd('src/main.js'),rd('src-tauri/src/lib.rs')
-  self.assertIn("mascot.after(clock); clock.after(state)",js)
-  self.assertIn("Mostrar horário no widget",js);self.assertIn("myra-show-clock",js)
-  self.assertIn('left:50%;top:50%;transform:translate(-50%,-50%)',css)
-  self.assertIn('padding:0 12px 0 16px',css)
+  self.assertIn("brand.appendChild(state);brand.after(clock)",js)
+  self.assertNotIn("Mostrar horário no widget",js)
+  self.assertIn("let showClock=true",js)
+  self.assertIn('body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-remira{order:6;display:flex!important',css)
   self.assertIn('.widget-state{font-size:11px',css)
-  self.assertIn('compact: [264, 64]',main);self.assertIn('"compact-no-clock" => (196.0, 64.0)',rust)
+  self.assertIn('compact: [340, 64]',main);self.assertIn('"compact-no-clock" => (340.0, 64.0)',rust)
  def test_glass_and_play(self):
   fundo,js=rd('src/widget-fundo.js'),rd('src/widget-design.js')
   self.assertIn("cfg.blur = 16",fundo);self.assertIn("cfg.opacidade = 68",fundo)

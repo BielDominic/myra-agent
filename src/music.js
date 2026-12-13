@@ -31,14 +31,62 @@
   let clipeAberto = false;
   let playerOculto = localStorage.getItem('myra-music-player-hidden')==='1';
   let fila = [], filaIndice = -1; // resultados p/ anterior/próxima local
+  let historico = []; // faixas anteriores (botão voltar funciona mesmo sem fila)
+  let capaAplicada = ''; // URL da capa já aplicada ao vidro (cache por faixa)
+  // Reprodução automática (pedido do utilizador): ligada por padrão;
+  // só '0' guardado desliga. Fim natural da faixa -> próxima da
+  // fila ou relacionada (saltar). Pausa/paragem manual nunca avança.
+  let autoplay = localStorage.getItem('myra-music-autoplay') !== '0';
+  let pausaManual = false;
+  let ytPosicaoSeg = 0; // posição real reportada pelo player oficial
+  let fimTratado = '';
+  const toggleAutoplay = document.getElementById('music-autoplay');
+  const pintarAutoplay = () => {
+    if (toggleAutoplay) toggleAutoplay.checked = autoplay;
+    document.body.dataset.musicAutoplay = autoplay ? 'on' : 'off';
+  };
+  if (toggleAutoplay) toggleAutoplay.addEventListener('change', () => {
+    autoplay = toggleAutoplay.checked;
+    localStorage.setItem('myra-music-autoplay', autoplay ? '1' : '0');
+    pintarAutoplay();
+    feedback(autoplay ? 'Reprodução automática ligada.'
+      : 'Reprodução automática desligada.');
+  });
+  pintarAutoplay();
+  let feedbackTimer = null;
+  // Feedback do player SEMPRE visível quando há mensagem: antes ia
+  // para .music-state, que o expandido escondia com faixa a tocar —
+  // clicar em próxima/anterior parecia não fazer nada.
+  const feedback = (msg) => {
+    if (!state) return;
+    state.textContent = msg;
+    document.body.dataset.musicFeedback = 'on';
+    clearTimeout(feedbackTimer);
+    feedbackTimer = setTimeout(() => {
+      document.body.dataset.musicFeedback = 'off';
+    }, 4500);
+  };
   const rotuloFaixa = box.querySelector('.music-track-label');
   const tituloFaixa = box.querySelector('.music-track-title');
   const artistaFaixa = box.querySelector('.music-track-artist');
   const capaCompacta = box.querySelector('.music-cover');
   const progressoCompacto = box.querySelector('.music-progress i');
+  const tempoAtualEl = box.querySelector('.music-time-atual');
+  const tempoTotalEl = box.querySelector('.music-time-total');
   // Progresso real da faixa: duracao conhecida + tempo efetivamente
-  // tocando (pausa congela). Sem duracao, barra some (nada inventado).
+  // tocando (pausa congela). Sem duracao, barra a zero e total "—"
+  // (nada inventado). Atualiza SÓ a barra (transform, composited,
+  // sem layout) e os tempos quando o segundo muda — nunca força
+  // re-render do widget nem resize da janela.
   let progressoBaseMs = 0, progressoDesde = 0, progressoChave = '';
+  let progressoPintado = -1, tempoPintado = '';
+  const fmtTempo = (ms) => {
+    const s = Math.max(0, Math.floor(ms / 1000));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor(s % 3600 / 60);
+    const ss = String(s % 60).padStart(2, '0');
+    return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss;
+  };
   const pintarProgresso = () => {
     const dur = Number(faixaAtual?.duracao_seg || 0) * 1000;
     const chave = [faixaAtual?.video_id, faixaAtual?.id, faixaAtual?.uri,
@@ -46,13 +94,22 @@
     if (chave !== progressoChave) {
       progressoChave = chave; progressoBaseMs = 0;
       progressoDesde = document.body.dataset.musicPlaying === 'on' ? Date.now() : 0;
+      progressoPintado = -1; tempoPintado = '';
     }
-    if (!progressoCompacto) return;
-    if (!dur) { progressoCompacto.style.width = '0%'; return; }
     const decorrido = progressoBaseMs +
       (progressoDesde ? Date.now() - progressoDesde : 0);
-    progressoCompacto.style.width =
-      Math.min(100, Math.max(0, decorrido / dur * 100)) + '%';
+    const fracao = dur
+      ? Math.min(1, Math.max(0, decorrido / dur)) : 0;
+    if (progressoCompacto && Math.abs(fracao - progressoPintado) >= 0.001) {
+      progressoPintado = fracao;
+      progressoCompacto.style.transform = 'scaleX(' + fracao + ')';
+    }
+    const tempos = fmtTempo(decorrido) + '|' + (dur ? fmtTempo(dur) : '—');
+    if (tempos !== tempoPintado) {
+      tempoPintado = tempos;
+      if (tempoAtualEl) tempoAtualEl.textContent = fmtTempo(decorrido);
+      if (tempoTotalEl) tempoTotalEl.textContent = dur ? fmtTempo(dur) : '—';
+    }
   };
   setInterval(pintarProgresso, 500);
   const selectCompacto = document.getElementById('music-compacto-modo');
@@ -88,7 +145,12 @@
       return;
     }
     capaCompacta.removeAttribute('src'); capaCompacta.hidden = true;
-    document.body.style.removeProperty('--music-cover');
+    // Nao apagar --music-cover: a capa da faixa continua a ser o
+    // vidro da pilula/expandido mesmo se a miniatura falhar a
+    // carregar (apagar fazia as cores da capa sumirem ate a
+    // proxima faixa, ex.: depois de configuracoes -> voltar).
+    if (!faixaAtual) { capaAplicada = '';
+      document.body.style.removeProperty('--music-cover'); }
   });
   const pintarTextoMarquee = (el, texto) => {
     if (!el || el.dataset.marqueeTexto === (texto || '')) return;
@@ -110,6 +172,28 @@
       }
     });
   };
+  // Estado honesto dos botões de salto: anterior desativado só
+  // quando não há histórico nem fila atrás (e o dono é o widget);
+  // próxima tem sempre caminho (fila, dono ou relacionadas).
+  function pintarBotoesSalto() {
+    const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
+    const donoExterno = donoAtual && donoAtual !== 'widget';
+    const anterior = box.querySelector('[data-music="anterior"]');
+    const proxima = box.querySelector('[data-music="proxima"]');
+    if (anterior) {
+      const pode = tem && (donoExterno || historico.length > 0
+        || filaIndice > 0 || tocandoFonte === 'spotify');
+      anterior.disabled = !pode;
+      anterior.setAttribute('aria-disabled', String(!pode));
+      anterior.title = pode ? 'Anterior'
+        : 'Sem faixa anterior nesta sessão';
+    }
+    if (proxima) {
+      proxima.disabled = !tem;
+      proxima.setAttribute('aria-disabled', String(!tem));
+      proxima.title = tem ? 'Próxima' : 'Sem faixa a tocar';
+    }
+  }
   const pintarFaixa = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
     document.body.dataset.musicTrack = tem ? 'on' : 'off';
@@ -133,11 +217,35 @@
       if (/^[\w-]{6,}$/.test(vid || ''))
         capa = 'https://i.ytimg.com/vi/' + vid + '/hqdefault.jpg';
       capaCompacta.referrerPolicy = 'no-referrer';
-      // Ideia 3: a capa real vira fundo de vidro desfocado da pilula.
-      if (capa && /^https?:\/\//.test(capa))
-        document.body.style.setProperty('--music-cover',
-          'url("' + capa.replace(/"/g, '%22') + '")');
-      else document.body.style.removeProperty('--music-cover');
+      // Ideia 3: a capa real vira fundo de vidro desfocado (pilula,
+      // compacto sem player e expandido). Extraída/aplicada UMA vez
+      // por faixa (cache capaAplicada): pintarFaixa corre a cada
+      // polling/estado e reaplicar a var forçava repaint do blur.
+      // Troca de faixa: pré-carrega a capa nova e cruza com fade
+      // curto da ilha, sem salto de cor nem flash vazio.
+      const capaValida = capa && /^https?:\/\//.test(capa) ? capa : '';
+      if (capaValida !== capaAplicada) {
+        const anterior = capaAplicada;
+        capaAplicada = capaValida;
+        const aplicarCapa = () => {
+          if (capaAplicada !== capaValida) return; // faixa já mudou
+          if (capaValida)
+            document.body.style.setProperty('--music-cover',
+              'url("' + capaValida.replace(/"/g, '%22') + '")');
+          else document.body.style.removeProperty('--music-cover');
+          const island = document.getElementById('island');
+          island?.classList.remove('capa-trocando');
+        };
+        if (capaValida && anterior) {
+          document.getElementById('island')?.classList.add('capa-trocando');
+          const pre = new Image();
+          pre.referrerPolicy = 'no-referrer';
+          pre.onload = () => setTimeout(aplicarCapa, 160);
+          pre.onerror = aplicarCapa;
+          pre.src = capaValida;
+          setTimeout(aplicarCapa, 700); // nunca fica preso no fade
+        } else aplicarCapa();
+      }
       // Capa é sempre a da faixa. Sem capa real, o espaço some —
       // nunca entra a logo M como se fosse capa.
       if (capa && /^https?:\/\//.test(capa)) {
@@ -149,22 +257,31 @@
       }
     }
     pintarProgresso();
+    pintarBotoesSalto();
+    if (typeof pintarTransferir === 'function') pintarTransferir();
     const btn = box.querySelector('.music-compact-bar [data-music="pause"]');
     if (btn) btn.innerHTML = document.body.dataset.musicPlaying === 'on'
       ? '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg>' : '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg>';
   };
   let cmdSeq = 0, estadoSeq = -1;
-  const reportar = (item, playing, fonte) => {
+  const posicaoAtualSeg = () => Math.max(0, Math.floor(
+    tocandoFonte === 'youtube' && ytPosicaoSeg ? ytPosicaoSeg
+    : (progressoBaseMs + (progressoDesde ? Date.now() - progressoDesde : 0)) / 1000));
+  const reportar = (item, playing, fonte, extra) => {
     donoAtual = 'widget'; faixaAtual = item || faixaAtual; pintarFaixa();
     return api('/music/state', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ playing, fonte: fonte || item?.fonte || tocandoFonte,
         titulo: item?.titulo || faixaAtual?.titulo || '',
         artista: item?.artista || faixaAtual?.artista || '',
-        capa_url: item?.capa_url || '', uri: item?.uri || '',
-        video_id: item?.video_id || item?.id || '',
+        capa_url: item?.capa_url || faixaAtual?.capa_url || '',
+        uri: item?.uri || faixaAtual?.uri || '',
+        video_id: item?.video_id || item?.id || faixaAtual?.video_id || '',
         duracao_seg: item?.duracao_seg || faixaAtual?.duracao_seg || null,
-        preview_url: item?.preview_url || '', origem: 'widget' }) });
+        preview_url: item?.preview_url || '',
+        posicao_seg: posicaoAtualSeg(),
+        fila, fila_indice: filaIndice, autoplay,
+        transferencia_para: '', origem: 'widget', ...(extra || {}) }) });
   };
 
   const setPlaying = (on) => {
@@ -219,13 +336,14 @@
     });
   }
 
-  async function tocarYouTube(urlOuId, titulo, item) {
-    const r = await api('/music/youtube/embed?autoplay=true&url=' +
+  async function tocarYouTube(urlOuId, titulo, item, startSeg) {
+    const r = await api('/music/youtube/embed?autoplay=true&start=' +
+      Math.max(0, Math.floor(startSeg || 0)) + '&url=' +
       encodeURIComponent(urlOuId));
     if (r.status === 'ok') {
       audio.pause();
       frame.src = r.embed_url; frame.hidden = false;
-      tocandoFonte = 'youtube'; setPlaying(true); expandir(true); reportar(item || {titulo: titulo || 'YouTube', video_id: r.video_id}, true, 'youtube');
+      tocandoFonte = 'youtube'; ytPosicaoSeg = Math.max(0, Math.floor(startSeg || 0)); setPlaying(true); expandir(true); reportar(item || {titulo: titulo || 'YouTube', video_id: r.video_id}, true, 'youtube');
       state.textContent = '▶ ' + (titulo || 'YouTube') +
         ' (player oficial incorporado)';
     } else state.textContent = r.result || 'Não consegui tocar.';
@@ -245,6 +363,7 @@
     return r;
   }
   function tocarResultado(item) {
+    pausaManual = false; fimTratado = '';
     if (item.fonte === 'youtube') {
       tocarYouTube(item.video_id || item.uri, item.titulo, item);
     } else if (item.fonte === 'spotify') {
@@ -267,7 +386,103 @@
       }
     }
   }
-  audio.addEventListener('ended', () => { setPlaying(false);
+  // Pular/voltar de verdade. Causa de "não funciona": a fila local
+  // só existia se a faixa tivesse vindo de uma busca NESTE widget;
+  // faixa vinda da plataforma/voz/arranque tinha fila vazia, o
+  // clique caía em "Fim da fila" num elemento escondido e nada
+  // acontecia. Agora: dono externo recebe o comando (a plataforma
+  // tem fila própria), fila local salta, sem fila a próxima vem de
+  // relacionadas do artista/título e a anterior do histórico da
+  // sessão. Feedback imediato e visível em todos os caminhos.
+  let saltando = false;
+  async function saltar(acao) {
+    const btn = box.querySelector('[data-music="' + acao + '"]');
+    if (!faixaAtual) { feedback('Sem faixa a tocar para saltar.'); return; }
+    if (saltando) return;
+    if (tocandoFonte === 'spotify') {
+      feedback(acao === 'proxima' ? 'A pedir a próxima ao Spotify…'
+        : 'A pedir a anterior ao Spotify…');
+      const r = await controleSpotify(acao);
+      if (r?.status !== 'ok')
+        feedback(r?.result || 'O Spotify recusou o salto.');
+      return;
+    }
+    if (donoAtual && donoAtual !== 'widget') {
+      feedback(acao === 'proxima'
+        ? 'A pedir a próxima a ' + donoAtual + '…'
+        : 'A pedir a anterior a ' + donoAtual + '…');
+      const r = await api('/music/command', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao, destino: donoAtual, origem: 'widget' }) });
+      if (r?.status !== 'ok')
+        feedback(r?.result || 'Não consegui pedir o salto a ' + donoAtual + '.');
+      return;
+    }
+    const tocarSaltando = (item, novoIndice) => {
+      // Só avançar empilha histórico; voltar pela fila não cria
+      // um "anterior" que na verdade é a faixa seguinte.
+      if (acao === 'proxima' && faixaAtual && faixaAtual !== item)
+        historico.push(faixaAtual);
+      if (novoIndice != null) filaIndice = novoIndice;
+      feedback((acao === 'proxima' ? 'Próxima: ' : 'Anterior: ')
+        + (item.titulo || 'faixa'));
+      tocarResultado(item);
+      pintarBotoesSalto();
+    };
+    if (acao === 'anterior') {
+      if (filaIndice > 0 && fila[filaIndice - 1]) {
+        const alvo = fila[filaIndice - 1];
+        if (historico.length
+            && (historico[historico.length - 1].titulo || '') === (alvo.titulo || ''))
+          historico.pop();
+        tocarSaltando(alvo, filaIndice - 1); return;
+      }
+      const anterior = historico.pop();
+      if (anterior) {
+        // voltar não empilha a atual outra vez no histórico
+        feedback('Anterior: ' + (anterior.titulo || 'faixa'));
+        tocarResultado(anterior);
+        pintarBotoesSalto();
+        return;
+      }
+      feedback('Sem faixa anterior nesta sessão.');
+      pintarBotoesSalto();
+      return;
+    }
+    if (fila[filaIndice + 1]) {
+      tocarSaltando(fila[filaIndice + 1], filaIndice + 1); return;
+    }
+    // Sem fila (faixa única, ex.: lofi radio): relacionadas reais
+    // da mesma fonte, nunca a mesma faixa outra vez.
+    saltando = true;
+    btn?.classList.add('is-busy');
+    btn?.setAttribute('aria-busy', 'true');
+    feedback('A buscar a próxima faixa…');
+    try {
+      const termo = faixaAtual.artista || faixaAtual.titulo || '';
+      const r = await api('/music/search?limit=10&fonte=youtube&q='
+        + encodeURIComponent(termo));
+      const itens = (r?.resultados || []).filter((i) =>
+        (i.video_id || i.id || i.titulo)
+        !== (faixaAtual.video_id || faixaAtual.id || faixaAtual.titulo));
+      if (r?.status !== 'ok' || !itens.length) {
+        feedback(r?.result || 'Não encontrei uma próxima faixa relacionada.');
+        return;
+      }
+      fila = [faixaAtual, ...itens];
+      tocarSaltando(itens[0], 1);
+    } finally {
+      saltando = false;
+      btn?.classList.remove('is-busy');
+      btn?.removeAttribute('aria-busy');
+    }
+  }
+  audio.addEventListener('ended', () => {
+    if (autoplay && !pausaManual && donoAtual === 'widget' && faixaAtual) {
+      feedback('Reprodução automática: próxima faixa…');
+      saltar('proxima'); return;
+    }
+    setPlaying(false);
     // Player não some no fim: faixa fica p/ ▶ ouvir de novo.
     pintarFaixa();
     state.textContent = 'Terminou' + (faixaAtual?.titulo ? ': ' + faixaAtual.titulo : '') +
@@ -275,7 +490,16 @@
     if (donoAtual === 'widget') reportar(faixaAtual, false, 'deezer'); });
   window.addEventListener('message', (ev) => {
     try { const d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (d?.event === 'infoDelivery' && typeof d?.info?.currentTime === 'number')
+        ytPosicaoSeg = d.info.currentTime;
       if (d?.event === 'onStateChange' && d?.info === 0 && tocandoFonte === 'youtube') {
+        const chaveFim = faixaAtual?.video_id || faixaAtual?.id || faixaAtual?.titulo || '';
+        if (autoplay && !pausaManual && donoAtual === 'widget'
+            && faixaAtual && fimTratado !== chaveFim) {
+          fimTratado = chaveFim;
+          feedback('Reprodução automática: próxima faixa…');
+          saltar('proxima'); return;
+        }
         setPlaying(false); pintarFaixa();
         state.textContent = 'Terminou — toque ▶ para ouvir de novo.';
         if (donoAtual === 'widget') reportar(faixaAtual, false, 'youtube');
@@ -386,6 +610,22 @@
     if (avisar) state.textContent = msg;
   }
 
+
+  // Sem réplica "Explorar" (rejeitada): navegar é no próprio
+  // YouTube, na plataforma. O widget pede para abrir essa vista.
+  async function abrirYouTubeNaMyra() {
+    feedback('A abrir o YouTube na Myra…');
+    try {
+      await window.__TAURI__?.core?.invoke('open_desktop');
+    } catch (_) { /* plataforma pode já estar aberta */ }
+    const r = await api('/music/command', { method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ acao: 'abrir-youtube',
+        destino: 'plataforma', origem: 'widget' }) });
+    feedback(r?.status === 'ok'
+      ? 'YouTube aberto na plataforma Myra.'
+      : 'Não consegui abrir a plataforma agora.');
+  }
   box.querySelector('#music-search-form')
     .addEventListener('submit', (ev) => { ev.preventDefault(); buscar(); });
   tabs.forEach((tab) => tab.addEventListener('click', () => {
@@ -429,6 +669,7 @@
       setTimeout(() => input.focus(), 60);
       return;
     }
+    if (acao === 'abrir-youtube') { abrirYouTubeNaMyra(); return; }
     if (acao === 'configuracoes') {
       // Engrenagem mora dentro do menu ⋯ (ideia 3 nao a mostra na pilula).
       document.getElementById('btn-open-settings')?.click(); return;
@@ -448,6 +689,7 @@
       state.textContent='Player visível.';return;
     }
     if (acao === 'encerrar') {
+      pausaManual = true;
       if (donoAtual && donoAtual !== 'widget' && tocandoFonte !== 'spotify') {
         api('/music/command', { method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -456,7 +698,7 @@
       if (tocandoFonte === 'spotify') controleSpotify('pause');
       audio.pause(); audio.removeAttribute('src');
       frame.hidden = true; frame.removeAttribute('src');
-      faixaAtual = null; fila = []; filaIndice = -1; donoAtual = ''; playerOculto=false;localStorage.removeItem('myra-music-player-hidden');
+      faixaAtual = null; fila = []; filaIndice = -1; historico = []; donoAtual = ''; playerOculto=false;localStorage.removeItem('myra-music-player-hidden');
       setPlaying(false); expandir(false); pintarFaixa();
       api('/music/state', { method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -494,13 +736,12 @@
       if (window.myraSetCompact) window.myraSetCompact(true);
       return;
     }
-    if ((acao === 'proxima' || acao === 'anterior') &&
-        (tocandoFonte === 'youtube' || tocandoFonte === 'deezer')) {
-      const prox = filaIndice + (acao === 'proxima' ? 1 : -1);
-      if (fila[prox]) { filaIndice = prox; tocarResultado(fila[prox]); }
-      else state.textContent = acao === 'proxima'
-        ? 'Fim da fila desta busca. Busque outra música.'
-        : 'Início da fila desta busca.';
+    if (acao === 'proxima' || acao === 'anterior') {
+      saltar(acao);
+      return;
+    }
+    if (acao === 'transferir') {
+      transferirPara(donoAtual === 'plataforma' ? 'widget' : 'plataforma');
       return;
     }
     if (acao === 'youtube-link') {
@@ -518,6 +759,7 @@
       return;
     }
     if (acao === 'pause' && tocandoFonte === 'youtube') {
+      pausaManual = true;
       frame.contentWindow?.postMessage(JSON.stringify(
         {event: 'command', func: 'pauseVideo', args: []}), '*');
       setPlaying(false); reportar(faixaAtual, false, 'youtube');
@@ -530,6 +772,7 @@
       return;
     }
     if (acao === 'play' && tocandoFonte === 'youtube') {
+      pausaManual = false; fimTratado = '';
       frame.contentWindow?.postMessage(JSON.stringify(
         {event: 'command', func: 'playVideo', args: []}), '*');
       setPlaying(true); reportar(faixaAtual, true, 'youtube'); return;
@@ -543,8 +786,14 @@
   });
   let volumeSistema = null, mudoSistema = false, volumeMexendo = false;
   let volumeTimer = null, volumePendente = null;
+  let volumePintado = '';
   const pintarVolume = () => {
     if (volumeSistema == null) return;
+    // Polling de 1,5s sem mudança não escreve no DOM (title/
+    // aria-label a cada tick alimentavam observers e repaint).
+    const chave = volumeSistema + '|' + mudoSistema + '|' + volumeMexendo;
+    if (chave === volumePintado) return;
+    volumePintado = chave;
     box.querySelectorAll('.music-volume').forEach((o) => {
       if (!volumeMexendo) o.value = mudoSistema ? 0 : volumeSistema;
       o.title = 'Volume do computador: ' + (mudoSistema ? 'mudo' : volumeSistema + '%');
@@ -569,12 +818,18 @@
     if (volumeMexendo) return;
     const r = await api('/system/volume');
     if (r && r.suportado && r.volume != null) {
+      const mudou = r.volume !== volumeSistema
+        || Boolean(r.muted) !== mudoSistema;
       volumeSistema = r.volume; mudoSistema = Boolean(r.muted);
-      audio.volume = 1; audio.muted = false;
-      frame.contentWindow?.postMessage(JSON.stringify(
-        {event: 'command', func: 'setVolume', args: [100]}), '*');
-      frame.contentWindow?.postMessage(JSON.stringify(
-        {event: 'command', func: 'unMute', args: []}), '*');
+      // setVolume/unMute ao iframe só quando algo muda (antes era
+      // de 1,5 em 1,5s, a mexer no player do YouTube sem razão).
+      if (mudou) {
+        audio.volume = 1; audio.muted = false;
+        frame.contentWindow?.postMessage(JSON.stringify(
+          {event: 'command', func: 'setVolume', args: [100]}), '*');
+        frame.contentWindow?.postMessage(JSON.stringify(
+          {event: 'command', func: 'unMute', args: []}), '*');
+      }
       pintarVolume();
     }
   };
@@ -620,6 +875,71 @@
     }
   });
 
+
+  // Uma só reprodução ativa: transferir widget<->plataforma
+  // continuando da mesma posição, com fila e autoplay preservados.
+  function pintarTransferir() {
+    const btn = box.querySelector('[data-music="transferir"]');
+    const rotulo = document.getElementById('music-transfer-label');
+    if (!btn) return;
+    const tem = !!(faixaAtual && faixaAtual.titulo);
+    btn.hidden = !tem;
+    if (rotulo) rotulo.textContent = donoAtual === 'plataforma'
+      ? 'Assistir aqui' : 'Continuar na Myra';
+    btn.title = donoAtual === 'plataforma'
+      ? 'Continuar aqui no widget, de onde parou'
+      : 'Continuar na plataforma Myra, de onde parou';
+  }
+  function pausarLocal() {
+    pausaManual = true;
+    frame.contentWindow?.postMessage(JSON.stringify(
+      {event: 'command', func: 'pauseVideo', args: []}), '*');
+    audio.pause();
+    setPlaying(false);
+  }
+  async function transferirPara(para) {
+    if (!faixaAtual) { feedback('Sem faixa a tocar para transferir.'); return; }
+    if (para === 'plataforma' && donoAtual === 'widget') {
+      // Eu sou o dono: pauso, publico posição/fila e a plataforma
+      // assume de onde parou (transferencia_para). Sem duplicar.
+      const pos = posicaoAtualSeg();
+      pausarLocal();
+      feedback('A continuar na Myra, de onde parou…');
+      await reportar(faixaAtual, false, tocandoFonte,
+        { posicao_seg: pos, transferencia_para: 'plataforma' });
+      donoAtual = 'plataforma';
+      pintarTransferir();
+      return;
+    }
+    if (para === 'widget' && donoAtual === 'plataforma') {
+      feedback('A trazer para o widget, de onde parou…');
+      const r = await api('/music/command', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao: 'transferir', destino: 'plataforma',
+          para: 'widget', origem: 'widget' }) });
+      if (r?.status !== 'ok')
+        feedback(r?.result || 'Não consegui transferir agora.');
+    }
+  }
+  async function assumirTransferencia(st) {
+    // A plataforma pausou e passou a vez: começo na mesma posição,
+    // com a mesma fila e o mesmo autoplay. Nada toca nos dois lados.
+    fila = Array.isArray(st.fila) ? st.fila : [];
+    filaIndice = typeof st.fila_indice === 'number' ? st.fila_indice : -1;
+    if (typeof st.autoplay === 'boolean') {
+      autoplay = st.autoplay;
+      localStorage.setItem('myra-music-autoplay', autoplay ? '1' : '0');
+      pintarAutoplay();
+    }
+    const item = { fonte: 'youtube', titulo: st.titulo, artista: st.artista,
+      capa_url: st.capa_url, uri: st.uri, video_id: st.video_id,
+      id: st.video_id, duracao_seg: st.duracao_seg };
+    faixaAtual = item;
+    feedback('A continuar aqui, de onde parou.');
+    await tocarYouTube(st.video_id || st.uri, st.titulo, item,
+      st.posicao_seg || 0);
+    pintarTransferir();
+  }
   async function sincronizarMusica() {
     try {
       const d = await api('/music/state?destino=widget&desde=' + cmdSeq);
@@ -640,9 +960,26 @@
           else if (cmd.acao === 'play' && document.body.dataset.musicPlaying !== 'on') btn?.click();
           else if (cmd.acao === 'encerrar')
             box.querySelector('[data-music="encerrar"]')?.click();
-          else if (['proxima', 'anterior'].includes(cmd.acao) && tocandoFonte === 'spotify')
-            controleSpotify(cmd.acao);
+          else if (['proxima', 'anterior'].includes(cmd.acao))
+            saltar(cmd.acao);
+          else if (cmd.acao === 'transferir' && cmd.para) {
+            transferirPara(cmd.para);
+          }
+          else if (cmd.acao === 'assistir' || cmd.acao === 'minimizar') {
+            // Mostrar/esconder o vídeo do que toca aqui: mesmo
+            // iframe, sem trocar src nem reiniciar a posição.
+            const b = box.querySelector('[data-music="' + cmd.acao + '"]');
+            if (b) b.click();
+            else if (cmd.acao === 'assistir') expandir(true);
+            else expandir(false);
+          }
         }
+      }
+      if (st.transferencia_para === 'widget' && st.origem !== 'widget'
+          && st.titulo) {
+        estadoSeq = st.seq;
+        await assumirTransferencia(st);
+        return;
       }
       if (st.seq === estadoSeq) return;
       estadoSeq = st.seq;
@@ -662,7 +999,9 @@
         (st.titulo || 'Música') +
         (st.artista ? ' — ' + st.artista : '') +
         ' · ' + (ROTULO[st.fonte] || st.fonte) +
-        (st.origem && st.origem !== 'widget' ? ' · via ' + st.origem : '');
+        (st.origem && st.origem !== 'widget'
+          ? ' · a tocar na ' + st.origem : '');
+      pintarTransferir();
     } catch (_) { /* próximo polling reconcilia */ }
   }
   sincronizarMusica();
@@ -728,6 +1067,10 @@
   window.myraMusicCommand=musicCommand;
   window.myraMusicParse=parseMusicCommand;
 
+  // Voltar das configuracoes repinta faixa/capa (vidro da capa
+  // reaplicado sem esperar pelo proximo polling/faixa).
+  window.addEventListener('myra-settings-closed', () => pintarFaixa());
   window.MyraMusic = { buscar, tocarYouTube, controleSpotify, pedirMusica,
-                       musicCommand, definirPredominante, definirCompactoModo };
+                       musicCommand, definirPredominante, definirCompactoModo,
+                       saltar, repintar: pintarFaixa };
 })();

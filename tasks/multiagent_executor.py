@@ -54,10 +54,12 @@ _PESQUISA = {
     "browser_read_page", "browser_read_active_tab", "browser_get_tabs",
     "browser_search_google", "get_current_url", "read_page_structured",
     "knowledge_search", "memory_search", "read_file", "list_dir",
-    "search_in_files", "read_notes", "get_current_time", "get_weather",
+    "search_in_files", "glob_files", "todo_write", "read_notes",
+    "get_current_time", "get_weather",
 }
 _CODIGO = {
     "read_file", "list_dir", "search_in_files", "write_file",
+    "edit_file", "glob_files", "todo_write",
     "create_dir", "move_file", "delete_file",
     "code_analyze", "code_explain", "code_review", "code_refactor",
     "code_generate", "code_test", "code_lint", "code_diff",
@@ -83,7 +85,7 @@ _DESKTOP = {
     "browser_search_google_visivel",
 }
 _REVISAO = {
-    "read_file", "list_dir", "search_in_files",
+    "read_file", "list_dir", "search_in_files", "glob_files",
     "code_review", "code_analyze", "code_lint", "code_metrics",
     "code_dependencies", "code_diff", "rea_status",
     "approvals_list", "notifications_list", "daily_summary",

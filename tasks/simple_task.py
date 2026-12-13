@@ -10,7 +10,7 @@ import json
 from tasks.cancel_state import (definir_tarefa_corrente, esta_cancelada,
                                esta_pausada, resetar, resetar_pausa,
                                restaurar_tarefa_corrente)
-from tasks import autonomy, steering, task_store
+from tasks import autonomy, steering, task_store, todo_list
 from tasks import structured_memory
 from tasks import intent_router
 from tasks import identity as _identity
@@ -31,9 +31,18 @@ MAX_PASSOS_PADRAO = 15
 # motivo explicito da recuperacao (com o ultimo erro) seja sempre o que
 # encerra a task, em vez de um contador generico.
 MAX_ERROS_CONSECUTIVOS = autonomy.LIMITE_RECUPERACOES + 1
+# 1a repetição idêntica: lembrete ao modelo (não executa, não aborta);
+# repetir depois do lembrete aborta. Conceito: guard/repeat-tool-reminder
+# do DeepSeek Harness (MIT), reimplementado — antes abortava logo.
 MAX_REPETICOES_MESMA_ACAO = 1
-TAMANHO_MAX_RESULTADO_HISTORICO = 5000
-TAMANHO_MAX_CONTEXTO_SINTESE = 12000
+TAMANHO_MAX_RESULTADO_HISTORICO = 2500
+# Poda do histórico no prompt (conceito compaction-tool-result-pruner/
+# spill do harness): args longos (ex.: o HTML inteiro de um write_file)
+# NÃO são repetidos em cada decisão — era o que inchava o prompt até ao
+# timeout em tarefas de código. Fica prévia + tamanho + hash.
+TAMANHO_MAX_ARG_HISTORICO = 600
+TAMANHO_MAX_HISTORICO_PROMPT = 8000
+TAMANHO_MAX_CONTEXTO_SINTESE = 6000
 MAX_FINALIZACOES_RECUSADAS = 2      # vezes que recusamos "finalizar" sem evidencia
 MAX_RECUPERACOES = autonomy.LIMITE_RECUPERACOES
 PASSOS_EXTRA_AO_RETOMAR = 5         # folga de passos ao retomar uma task pausada
@@ -111,6 +120,24 @@ def _llm(prompt: str, system: str = "", timeout: int = 120, format_json: bool = 
         default_model=MODELO_PLANNER,
         ollama_url=OLLAMA_URL,
     )
+
+
+def _llm_stream(prompt: str, system: str = "", timeout: int = 120,
+                on_parcial=None) -> str:
+    """Resposta em streaming: cada chunk vai para ``on_parcial``
+    (texto acumulado) assim que chega — o widget mostra a primeira
+    palavra sem esperar a resposta inteira. Sem callback, agrega."""
+    partes = []
+    for chunk in _model_provider.generate_stream(
+            prompt, system=system, timeout=timeout,
+            default_model=MODELO_PLANNER, ollama_url=OLLAMA_URL):
+        partes.append(chunk)
+        if on_parcial is not None:
+            try:
+                on_parcial("".join(partes))
+            except Exception:
+                pass  # UI nunca derruba a geração
+    return "".join(partes)
 
 
 def _extrair_json(texto: str):
@@ -217,14 +244,32 @@ def _adicionar_observacao_ao_historico_str(historico: list) -> str:
         base += "\n\nOBSERVACOES / VERIFICACOES:\n" + "\n".join(extras)
     return base
 
+def _resumir_arg(valor, _profundidade=0):
+    """Pré-visualização limitada de um arg para o prompt do planner."""
+    if isinstance(valor, str) and len(valor) > TAMANHO_MAX_ARG_HISTORICO:
+        import hashlib
+        resumo = hashlib.sha256(valor.encode("utf-8")).hexdigest()[:8]
+        return (valor[:300] + f"...[truncado: {len(valor)} caracteres, "
+                f"sha256:{resumo}; o conteudo completo ja foi executado, "
+                "nao o repita]")
+    if isinstance(valor, dict) and _profundidade < 3:
+        return {k: _resumir_arg(v, _profundidade + 1)
+                for k, v in list(valor.items())[:20]}
+    if isinstance(valor, (list, tuple)) and _profundidade < 3:
+        return [_resumir_arg(v, _profundidade + 1) for v in list(valor)[:20]]
+    return valor
+
+
 def _formatar_historico(historico: list) -> str:
     if not historico:
         return "(nenhum passo executado ainda)"
-    linhas = []
+    blocos = []
     for h in historico:
+        linhas = []
         linhas.append(f"--- PASSO {h['passo']} ---")
         linhas.append(f"Ferramenta: {h['ferramenta']}")
-        linhas.append(f"Args: {json.dumps(h['args'], ensure_ascii=False)}")
+        linhas.append("Args: " + json.dumps(
+            _resumir_arg(h.get("args") or {}), ensure_ascii=False))
         if h["ok"]:
             res = h["resultado"]
             if isinstance(res, dict):
@@ -244,8 +289,67 @@ def _formatar_historico(historico: list) -> str:
         else:
             linhas.append(f"ERRO: {h['erro']}")
         linhas.append("")
-    return "\n".join(linhas)
+        blocos.append(linhas)
+    # Orçamento total: poda resultados antigos primeiro (os 3 passos mais
+    # recentes ficam integrais) para o prompt não crescer sem limite.
+    total = sum(len(linha) + 1 for bloco in blocos for linha in bloco)
+    for bloco in blocos[:-3]:
+        if total <= TAMANHO_MAX_HISTORICO_PROMPT:
+            break
+        for i, linha in enumerate(bloco):
+            if linha.startswith("Resultado: ") and len(linha) > 320:
+                podada = linha[:320] + "...(resultado antigo podado)"
+                total -= len(linha) - len(podada)
+                bloco[i] = podada
+    return "\n".join(linha for bloco in blocos for linha in bloco)
 
+
+# Latência do planner: o bloco com TODAS as ferramentas (107+
+# descrições ≈ 2,6 mil tokens) ia em cada passo e, somado ao
+# system prompt e às regras, estourava o num_ctx=4096 — truncagem
+# e reprocessamento a cada decisão. Agora vão só as relevantes
+# para o objetivo/histórico (máx. 28, descrição curta); a seleção
+# é refeita a cada passo, por isso um passo seguinte de outro
+# domínio volta a ver as ferramentas desse domínio.
+_FERRAMENTAS_CORE = {
+    "get_current_time", "get_weather", "todo_write", "read_file",
+    "write_file", "edit_file", "list_dir", "glob_files",
+    "search_in_files", "run_python", "save_note", "read_notes",
+    "memory_search", "browser_new_tab", "browser_search_google",
+    "browser_read_page", "web_search_structured", "email_list",
+    "pc_screenshot", "screen_context", "gps_map",
+}
+_MAX_FERRAMENTAS_PROMPT = 28
+_MAX_DESCRICAO_FERRAMENTA = 120
+
+
+def _ferramentas_relevantes(objetivo, historico, nomes):
+    """Subconjunto relevante de ``nomes`` para este passo do planner."""
+    if len(nomes) <= _MAX_FERRAMENTAS_PROMPT:
+        return list(nomes)
+    texto = intent_router.normalize(objetivo or "")
+    if historico:
+        ultimo = historico[-1]
+        texto += " " + intent_router.normalize(
+            str(ultimo.get("ferramenta") or "") + " " +
+            str(ultimo.get("resultado") or "")[:600])
+    palavras = {w for w in re.split(r"[^a-z0-9]+", texto) if len(w) > 3}
+    usadas = {str(h.get("ferramenta") or "") for h in (historico or [])}
+    pontuadas = []
+    for nome in nomes:
+        descricao = intent_router.normalize(
+            FERRAMENTAS_DESCRICOES.get(nome, ""))
+        alvo = set(re.split(r"[^a-z0-9]+", nome + " " + descricao))
+        pontos = len(palavras & alvo)
+        if nome in _FERRAMENTAS_CORE:
+            pontos += 2
+        if nome in usadas:
+            pontos += 5
+        pontuadas.append((-pontos, nome))
+    pontuadas.sort()
+    escolhidas = {nome for _p, nome in pontuadas[:_MAX_FERRAMENTAS_PROMPT]}
+    escolhidas |= (usadas & set(nomes))
+    return sorted(escolhidas & set(nomes))
 
 def _decidir_proximo_passo(
     objetivo: str,
@@ -255,6 +359,17 @@ def _decidir_proximo_passo(
 ) -> dict:
     # Em pedidos de navegação, priorize o navegador Playwright local isolado.
     # Mantemos as ferramentas de pesquisa disponíveis para outros tipos de objetivo.
+    # Latência: intenção clara e segura (hora, clima, e-mails,
+    # notas, YouTube...) não precisa de uma chamada ao planner só
+    # para ele escolher a ferramenta óbvia — antes o LLM era
+    # chamado primeiro e o fallback determinístico só corrigia
+    # decisões inválidas, ou seja, pagava-se a chamada sempre.
+    if not historico and not diretriz_recuperacao and not acoes_bloqueadas:
+        intencao = intent_router.direct_intent(objetivo)
+        if intencao and intencao[0] in FERRAMENTAS_DISPONIVEIS:
+            return {"acao": "chamar", "ferramenta": intencao[0],
+                    "args": intencao[1],
+                    "motivo": "intencao clara detectada; consultar a ferramenta real"}
     objetivo_lower = intent_router.normalize(objetivo)
     termos_navegacao = ("abre", "abra", "abrir", "navega", "visita", "acesse", "acessa", "vai para", "entre no site", "entre em", "no navegador", "chrome", "pesquise")
     eh_navegacao = any(t in objetivo_lower for t in termos_navegacao)
@@ -270,6 +385,9 @@ def _decidir_proximo_passo(
         "arquivo", "pasta", "diretorio", "ler arquivo", "apagar arquivo",
         "deletar arquivo", "mover arquivo", "renomear arquivo", "listar arquivos",
         "criar diretorio", "apagar pasta",
+        "landing", "criar site", "criar pagina", "criar app",
+        "site para", "pagina para", "fazer um site", "faca um site",
+        "faca uma pagina", "fazer uma pagina",
     )
     eh_arquivo = any(t in objetivo_lower for t in termos_arquivo)
     ferramentas_ocultas_arquivo = {
@@ -292,9 +410,10 @@ def _decidir_proximo_passo(
         if not (eh_navegacao and nome in ferramentas_ocultas_navegacao)
         and not (eh_arquivo and nome in ferramentas_ocultas_arquivo)
     )
+    nomes_prompt = _ferramentas_relevantes(objetivo, historico, nomes_prompt)
     if FERRAMENTAS_DESCRICOES:
         ferramentas_str = "\n".join(
-            f"- {nome}: {FERRAMENTAS_DESCRICOES.get(nome, 'sem descricao')}"
+            f"- {nome}: {str(FERRAMENTAS_DESCRICOES.get(nome, 'sem descricao'))[:_MAX_DESCRICAO_FERRAMENTA]}"
             for nome in nomes_prompt
         )
     else:
@@ -334,88 +453,27 @@ HISTORICO DE PASSOS JA EXECUTADOS:
 FERRAMENTAS DISPONIVEIS:
 {ferramentas_str}
 
-REGRA CRITICA ANTI-ALUCINACAO (LEIA ANTES DE TUDO):
+REGRA CRITICA ANTI-ALUCINACAO: o historico mostra apenas passos JA executados; se esta VAZIO, voce NAO chamou ferramenta nenhuma. NUNCA finalize dizendo que uma ferramenta retornou algo sem a ter chamado. Ex. ERRADO: finalizar com motivo 'get_current_time retornou a hora'; CERTO: chamar get_current_time.
 
-- Voce NUNCA executou nada ainda. O historico mostra apenas passos JA executados.
-- Se o historico esta VAZIO, voce NAO chamou nenhuma ferramenta ainda.
-- NUNCA finalize dizendo que uma ferramenta retornou algo se voce NAO chamou ela neste passo.
-- Se o objetivo pede hora, VOCE DEVE CHAMAR get_current_time AGORA. Nao diga que ja chamou.
-- Exemplo ERRADO: acao=finalizar, motivo='get_current_time retornou a hora'
-- Exemplo CERTO:  acao=chamar, ferramenta=get_current_time, motivo='obter hora'
-
-REGRAS DE TEMA (LEIA PRIMEIRO - PRIORIDADE MAXIMA):
-
-Se o objetivo menciona HORA, DATA, DIA, MES ou ANO:
-  -> use get_current_time().
-  Exemplos: "que horas sao", "que dia e hoje", "qual a data".
-
-Se o objetivo menciona CLIMA, TEMPO, TEMPERATURA, CHUVA, FRIO ou CALOR:
-  -> use get_weather(cidade="...").
-  Exemplos: "clima em Dublin", "vai chover hoje", "esta frio?".
-
-Se o objetivo menciona CRIAR, ESCREVER ou SALVAR arquivo:
-  -> use write_file(caminho, conteudo).
-  Exemplos: "escreve um arquivo texto.txt com ola".
-
-Se o objetivo menciona LER ou MOSTRAR arquivo:
-  -> use read_file(caminho) ou list_dir.
-
-Se o objetivo menciona LISTAR arquivos de uma pasta:
-  -> use list_dir(caminho).
-
-Se o objetivo menciona APAGAR ou DELETAR arquivo:
-  -> use delete_file(caminho).
-
-Se o objetivo menciona EXECUTAR ou RODAR codigo Python:
-  -> use code_run(codigo) ou run_python(codigo).
-
-Se o objetivo menciona NOTAS, ANOTACOES, SALVAR ANOTACAO:
-  -> use save_note(texto) ou read_notes().
-
-Se o objetivo menciona EMAIL, GMAIL, CAIXA DE ENTRADA:
-  -> use email_list/email_read/email_send/email_search.
-
-Se o objetivo menciona ABRIR SITE, NAVEGAR, PESQUISAR NO GOOGLE:
-  -> use browser_new_tab(url) ou browser_search_google(termo).
-
-Se o objetivo menciona engenharia reversa autorizada de um app JavaScript/Electron:
-  -> use rea_analyze_javascript(target) para produzir evidencias locais.
-  -> target precisa estar dentro de MYRA_REA_ALLOWED_ROOTS; se houver erro de permissao, nao tente contornar a restricao.
-  -> use somente em software proprio ou para o qual o usuario tenha autorizacao explicita.
-  -> nao instale dependencias globais nem execute instaladores como parte da analise.
-
-Se o objetivo menciona CLICAR, DIGITAR, VISUALMENTE em elemento da tela:
-  -> use vision_click(descricao) ou vision_type(descricao, texto).
-
-Se o objetivo menciona ROLAR a pagina:
-  -> use browser_scroll(direcao, quantidade).
-
-Se o objetivo menciona FECHAR aba do navegador:
-  -> use browser_close_tab(tab_id).
-
-REGRA CRITICA: se o tema NAO envolve navegador, NAO use browser_*.
-Se o tema NAO envolve arquivo, NAO use write_file/read_file.
+REGRAS DE TEMA (prioridade maxima):
+- HORA/DATA -> get_current_time(); CLIMA/TEMPERATURA/CHUVA -> get_weather(cidade="...")
+- CRIAR/ESCREVER/SALVAR arquivo -> write_file(caminho, conteudo); LER/MOSTRAR -> read_file/list_dir; APAGAR -> delete_file(caminho)
+- CRIAR SITE/PAGINA/LANDING/APP ou varios arquivos: PRIMEIRO todo_write com os passos (um em_progresso, atualize a cada arquivo); um write_file por arquivo (index.html, style.css, script.js separados quando fizer sentido) com conteudo completo; CORRIGIR arquivo ja criado -> edit_file(caminho, trecho_antigo, trecho_novo) exato e unico, NAO reescreva o arquivo inteiro; localizar -> glob_files(padrao); confira com read_file/glob_files antes de finalizar
+- EXECUTAR/RODAR Python -> code_run(codigo) ou run_python(codigo); NOTAS -> save_note(texto)/read_notes()
+- EMAIL/GMAIL -> email_list/email_read/email_send/email_search
+- ABRIR SITE/NAVEGAR/PESQUISAR GOOGLE -> browser_new_tab(url)/browser_search_google(termo); ROLAR -> browser_scroll(direcao, quantidade); FECHAR aba -> browser_close_tab(tab_id)
+- CLICAR/DIGITAR visualmente na tela -> vision_click(descricao)/vision_type(descricao, texto)
+- Engenharia reversa autorizada JS/Electron -> rea_analyze_javascript(target) dentro de MYRA_REA_ALLOWED_ROOTS, so software proprio/autorizado, sem contornar permissoes nem instalar dependencias globais/instaladores
+- Tema sem navegador: NAO use browser_*; tema sem arquivo: NAO use write_file/read_file
 
 OUTRAS REGRAS:
-
-- Escolha UMA ferramenta por vez, ou finalize se o objetivo ja foi atingido.
-- Escolha a ferramenta MAIS ESPECIFICA pro proximo passo.
-- REGRA CRITICA: se uma ferramenta de LEITURA SIMPLES (get_current_time,
-  get_weather, read_notes, email_list, list_dir) retornou com sucesso,
-  o objetivo JA FOI ATINGIDO. FINALIZE com o resultado. NAO chame de novo.
-- Se o historico ja tem a informacao necessaria, FINALIZE.
-- Se algo deu errado no historico, MUDE DE ESTRATEGIA; nao repita a mesma ferramenta com os mesmos argumentos.
-- Se uma ferramenta falhou 2 vezes, use uma ferramenta DIFERENTE ou finalize explicando o bloqueio.
-- NUNCA chame a mesma ferramenta com os mesmos argumentos mais de uma vez.
-- FINALIZE somente quando o objetivo estiver COMPLETAMENTE atendido.
-- So finalize com EVIDENCIA observavel nos resultados; se as OBSERVACOES/VERIFICACOES mostrarem falha, tente outra estrategia antes de finalizar.
-- Se houver DIRETRIZ DE RECUPERACAO, siga-a e nunca repita uma ACAO BLOQUEADA.
-- Se o observer indicar "objetivo_atingido: true" e "sucesso: true", pode finalizar.
-- Se o usuario pedir para preencher ou digitar em campo de pagina aberta, use browser_type_text; leia a pagina primeiro se nao estiver claro.
-- Para ler a pagina atual, use browser_read_active_tab ou browser_read_page.
-- Se um passo devolveu links/URLs, use browser_new_tab para abrir ou browser_read_page para ler.
-- DIFERENCA CRITICA: read_page_structured le o DOM/HTML. vision_locate/vision_click/vision_type olham os PIXELS. Use vision_* para CLICAR em algo visual.
-
+- UMA ferramenta por vez (a mais especifica), ou finalize se o objetivo ja foi atingido.
+- Leitura simples com sucesso (get_current_time, get_weather, read_notes, email_list, list_dir) = objetivo atingido: FINALIZE, nao chame de novo.
+- Se o historico ja tem a informacao, FINALIZE; so com EVIDENCIA observavel nos resultados. Observacoes/verificacoes com falha: tente outra estrategia antes de finalizar.
+- Erro no historico: MUDE DE ESTRATEGIA; nunca repita a mesma ferramenta com os mesmos argumentos (falhou 2x: ferramenta diferente ou finalize explicando o bloqueio).
+- DIRETRIZ DE RECUPERACAO e obrigatoria; nunca repita ACAO BLOQUEADA. Observer com objetivo_atingido+sucesso true: pode finalizar.
+- Preencher/digitar em pagina aberta: browser_type_text (leia a pagina antes se nao estiver claro); ler pagina: browser_read_active_tab/browser_read_page; links no resultado: browser_new_tab/browser_read_page.
+- read_page_structured le o DOM; vision_locate/vision_click/vision_type olham os PIXELS (use vision_* para clicar em algo visual).
 
 FORMATO DA RESPOSTA (JSON puro):
 
@@ -496,7 +554,7 @@ FERRAMENTAS_OBSERVAVEIS = {
     "email_send", "email_reply", "email_delete_by_search",
     "email_mark_read", "email_mark_unread", "email_move",
     # Arquivos
-    "write_file", "delete_file", "move_file", "create_dir",
+    "write_file", "edit_file", "delete_file", "move_file", "create_dir",
     # Codigo
     "code_run", "run_python",
 }
@@ -507,10 +565,29 @@ def _deve_observar(ferramenta: str) -> bool:
     return ferramenta in FERRAMENTAS_OBSERVAVEIS
 
 
+# Ferramentas cujo sucesso é evidência determinística (resultado
+# estruturado ok): observar com LLM+ screenshot era uma chamada
+# sequencial extra por passo sem informação nova. Só ações
+# visuais/de navegador/PC precisam do observer.
+_FERRAMENTAS_EVIDENCIA_DETERMINISTICA = {
+    "write_file", "edit_file", "delete_file", "move_file",
+    "create_dir", "code_run", "run_python", "email_send",
+    "email_reply", "email_delete", "email_delete_by_search",
+    "email_mark_read", "email_mark_unread", "email_move",
+}
+
+
 def _observar(objetivo: str, ferramenta: str, args: dict, resultado, erro) -> dict | None:
     """Chama o observer. Retorna None se der erro ou nao precisar observar."""
     if not _deve_observar(ferramenta):
         return None
+    if ferramenta in _FERRAMENTAS_EVIDENCIA_DETERMINISTICA and not erro:
+        if not (isinstance(resultado, dict)
+                and str(resultado.get("status") or "").lower() in _STATUS_FALHA):
+            return {"status": "ok", "sucesso": True,
+                    "objetivo_atingido": None,
+                    "motivo": f"{ferramenta} retornou sucesso (evidência determinística)",
+                    "proximo_passo_sugerido": ""}
     try:
         from computer.observer import observar
         obs = observar(objetivo, {
@@ -532,6 +609,7 @@ def _observar(objetivo: str, ferramenta: str, args: dict, resultado, erro) -> di
 _FERRAMENTAS_NAO_REPETIVEIS = {
     "email_send", "email_reply", "email_delete", "email_delete_by_search",
     "email_mark_read", "email_mark_unread", "email_move", "write_file",
+    "edit_file",
     "delete_file", "move_file", "create_dir", "save_note", "memory_remember",
     "pc_click", "pc_double_click", "pc_right_click", "pc_type_text",
     "pc_press_key", "pc_hotkey", "pc_move_mouse", "pc_scroll",
@@ -543,7 +621,8 @@ _FERRAMENTAS_NAO_REPETIVEIS = {
     "youtube_save", "telegram_start", "telegram_stop",
 }
 _FERRAMENTAS_REPETIVEIS = {
-    "get_current_time", "get_weather", "email_list", "email_read",
+    "get_current_time", "get_weather", "glob_files",
+    "email_list", "email_read",
     "email_search", "list_dir", "read_file", "read_notes", "search_in_files",
     "pc_screenshot", "pc_get_windows", "pc_get_active_window", "pc_get_chats",
     "browser_get_tabs", "browser_read_active_tab", "browser_read_page",
@@ -578,6 +657,10 @@ _SINONIMOS_ARGS = {
     "texto": ("text", "conteudo", "content"),
     "text": ("texto", "conteudo", "content"),
     "caminho": ("path", "arquivo", "file", "nome"),
+    "trecho_antigo": ("old_text", "antigo", "buscar", "trecho"),
+    "trecho_novo": ("new_text", "novo", "substituir_por"),
+    "padrao": ("pattern", "glob", "mascara"),
+    "itens": ("items", "tarefas", "lista", "todos"),
     "descricao": ("description", "elemento", "alvo", "text", "texto"),
     "url": ("link", "endereco", "site"),
     "cidade": ("city", "local"),
@@ -643,7 +726,23 @@ def _executar_passo(ferramenta: str, args: dict, tentativas: int = 2) -> dict:
     return {"ok": False, "resultado": None, "erro": ultimo_erro}
 
 
-def _sintetizar(objetivo: str, historico: list) -> str:
+_FERRAMENTAS_SINTESE_DIRETA = {
+    "get_current_time", "get_weather", "read_notes", "list_dir",
+    "get_current_url", "pc_get_windows", "pc_get_active_window",
+}
+
+
+def _sintetizar(objetivo: str, historico: list, on_parcial=None) -> str:
+    # Latência: um único passo de leitura simples com resultado
+    # curto já É a resposta; sintetizar era outra chamada completa
+    # ao modelo para reescrever a hora/clima/lista.
+    if len(historico or []) == 1 and historico[0].get("ok") \
+            and historico[0].get("ferramenta") in _FERRAMENTAS_SINTESE_DIRETA:
+        resultado = historico[0].get("resultado")
+        texto = (resultado.get("result") if isinstance(resultado, dict)
+                 else resultado)
+        if isinstance(texto, str) and texto.strip() and len(texto) <= 1500:
+            return texto.strip()
     if not historico:
         return "Não foi executada nenhuma ferramenta, então não considero o pedido concluído. Tente de novo."
     contexto = _formatar_historico(historico)
@@ -658,10 +757,10 @@ def _sintetizar(objetivo: str, historico: list) -> str:
         f"Dados estruturados costumam estar em tabelas ou listas."
     )
     try:
-        return _llm(
+        return _llm_stream(
             prompt,
             "Voce responde de forma clara e objetiva em portugues. Nunca responda em outro idioma.",
-            format_json=False,
+            on_parcial=on_parcial,
         )
     except Exception as e:
         # Fallback deterministico: preserva os resultados obtidos mesmo se o LLM falhar.
@@ -729,6 +828,7 @@ def _executar_task_impl(
     passo_inicial: int = 1,
     persistir: bool = True,
     origem: str = "sistema",
+    on_parcial=None,
 ) -> dict:
     """Loop adaptativo completo: decide -> executa -> observa -> verifica ->
     recupera -> persiste.
@@ -753,10 +853,10 @@ def _executar_task_impl(
     if not historico and not esta_cancelada() and not esta_pausada() \
             and not intent_router.is_explicit_action(objetivo):
         try:
-            resposta = _llm(
+            resposta = _llm_stream(
                 str(objetivo),
                 _identity.system_prompt(_identity.detect_language(objetivo), "chat"),
-                format_json=False,
+                on_parcial=on_parcial,
             ).strip()
         except Exception as e:
             return _resposta(
@@ -778,6 +878,8 @@ def _executar_task_impl(
     historico = list(historico or [])
     erros_consecutivos = 0
     acoes_repetidas = {}
+    repeticoes_avisadas = set()
+    todo_list.restaurar_de_historico(historico, chave=task_id)
     acoes_bloqueadas: list = []
     recuperacoes_usadas = 0
     finalizacoes_recusadas = 0
@@ -1036,6 +1138,29 @@ def _executar_task_impl(
                 continue
 
             if acoes_repetidas[chave] > MAX_REPETICOES_MESMA_ACAO:
+                if chave not in repeticoes_avisadas:
+                    # Lembrete antes de abortar: não executa a repetição,
+                    # diz ao modelo para mudar de abordagem ou finalizar.
+                    repeticoes_avisadas.add(chave)
+                    lembrete = (
+                        f"Você repetiu a mesma chamada ({ferramenta} com os "
+                        "mesmos argumentos) e ela NÃO foi executada de novo. "
+                        "Mude de abordagem: use outra ferramenta/argumentos "
+                        "(ex.: edit_file em vez de reescrever, glob_files/"
+                        "read_file para verificar) ou finalize se o objetivo "
+                        "já foi atingido. Repetir outra vez encerra a tarefa.")
+                    historico.append({
+                        "passo": passo_num, "ferramenta": ferramenta,
+                        "args": args, "motivo": motivo, "ok": False,
+                        "resultado": None,
+                        "erro": "repeticao detectada: chamada identica nao "
+                                "executada (lembrete anti-repeticao)",
+                        "timestamp": time.time(),
+                    })
+                    diretriz_recuperacao = lembrete
+                    _evento(task_id, "repeticao_avisada", chave, passo=passo_num)
+                    _persistir(task_id, historico=historico, passo_atual=passo_num)
+                    continue
                 print(f"[TASK] Acao repetida {acoes_repetidas[chave]}x. Abortando.")
                 erro_encerramento = (
                     f"acao repetida {acoes_repetidas[chave]}x sem progresso: {chave}"
@@ -1140,6 +1265,17 @@ def _executar_task_impl(
                     erro_encerramento = f"{erros_consecutivos} erros consecutivos sem recuperacao"
                     break
 
+            # Lista de tarefas parada: lembrar de reconciliar (todo_write
+            # em si não conta como passo sem atualizar).
+            if ferramenta != "todo_write":
+                todo_list.registrar_passo(chave=task_id)
+                _lembrete_todo = todo_list.lembrete_se_parado(chave=task_id)
+                if _lembrete_todo:
+                    diretriz_recuperacao = (
+                        (diretriz_recuperacao + "\n" + _lembrete_todo).strip())
+                    _evento(task_id, "todo_parado", _lembrete_todo[:200],
+                            passo=passo_num)
+
             continue
 
         print(f"[TASK] acao desconhecida: {acao}")
@@ -1172,7 +1308,7 @@ def _executar_task_impl(
             motivo_encerramento=erro_encerramento,
         )
 
-    resultado_final = _sintetizar(objetivo, historico)
+    resultado_final = _sintetizar(objetivo, historico, on_parcial=on_parcial)
     _persistir(
         task_id,
         historico=historico,

@@ -19,7 +19,7 @@ const state = {
 // ---------- Tamanhos ----------
 const SZ = {
     idle:     { w: 540, h: 210 },
-    compact:  { w: 264, h: 64 }, 'compact-no-clock': { w: 196, h: 64 }, 'compact-hover': { w: 264, h: 106 }, 'idle-history': { w: 540, h: 500 },
+    compact:  { w: 340, h: 64 }, 'compact-no-clock': { w: 340, h: 64 }, 'compact-hover': { w: 340, h: 106 }, 'idle-history': { w: 540, h: 500 },
     'compact-playing': { w: 356, h: 58 }, 'compact-playing-more': { w: 356, h: 98 },
     settings: { w: 540, h: 700 },
     card:     { w: 340, h: 340 },
@@ -142,7 +142,10 @@ const particles = {
         this.ctx = this.canvas.getContext('2d');
         this.resize();
         window.addEventListener('resize', () => this.resize());
-        this.loop();
+        // Sem loop perpétuo: o rAF só corre enquanto há partículas.
+        // Antes clearRect da janela inteira a 60fps para sempre,
+        // mesmo com a lista vazia, forçava recomposição contínua da
+        // janela transparente sobre o vidro da capa (flicker/lag).
     },
     resize() {
         if (!this.canvas) return;
@@ -150,7 +153,8 @@ const particles = {
         this.canvas.height = window.innerHeight;
     },
     burst() {
-        if (state.dnd) return;
+        if (state.dnd || !this.ctx) return;
+        const estavaParado = this.list.length === 0;
         const cx = window.innerWidth / 2;
         const cy = window.innerHeight / 2;
         for (let i = 0; i < 30; i++) {
@@ -164,6 +168,7 @@ const particles = {
                 color: '#e5e5e5',
             });
         }
+        if (estavaParado) requestAnimationFrame(() => this.loop());
     },
     loop() {
         if (!this.ctx) return;
@@ -181,7 +186,9 @@ const particles = {
             ctx.fill();
         }
         ctx.globalAlpha = 1;
-        requestAnimationFrame(() => this.loop());
+        // Última partícula morreu: limpa uma vez e para o loop.
+        if (this.list.length) requestAnimationFrame(() => this.loop());
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 };
 
@@ -207,34 +214,26 @@ async function pollGpu() {
     } catch (e) { /* silencio */ }
 }
 
-// ---------- Cursor tracking (olhos do Orb seguem o mouse global) ----------
-async function trackGlobalCursor() {
-    try {
-        const pos = await _invoke('get_cursor_relative_to_window');
-        if (!pos || !pos.ok) return;
-        document.querySelectorAll('.view.active myra-orb')
-            .forEach(orb => orb._trackGlobalCursor?.(pos.dx, pos.dy));
-    } catch (e) { /* silencio */ }
-}
+// Cursor global (olhos do Orb): fonte única em main.js
+// (pollGlobalCursor, 55ms). Havia um segundo polling idêntico aqui
+// a 60ms: ~35 IPC/s duplicados a alimentar o mesmo olhar.
 
 // ---------- Hooks ----------
 window.myraOnDone = function() {
     playSound('chime');
     fireConfetti();
     particles.burst();
-    setTimeout(() => {
-        if (!document.getElementById('island')?.classList.contains('settings')) {
-            _invoke('resize_window', { width: 440, height: 340 }).catch(() => {});
-        }
-    }, 350);
+    // Sem resize fixo 440x340: lutava com a altura medida da
+    // resposta (janela a oscilar e texto cortado). Quem manda no
+    // tamanho é a medição do conteúdo em main.js.
+    setTimeout(() => window.myraSyncWidgetSize?.(), 350);
 };
 window.myraOnError = function() {
     playSound('error');
-    setTimeout(() => {
-        if (!document.getElementById('island')?.classList.contains('settings')) {
-            _invoke('resize_window', { width: 440, height: 340 }).catch(() => {});
-        }
-    }, 350);
+    // Sem resize fixo 440x340: lutava com a altura medida da
+    // resposta (janela a oscilar e texto cortado). Quem manda no
+    // tamanho é a medição do conteúdo em main.js.
+    setTimeout(() => window.myraSyncWidgetSize?.(), 350);
 };
 
 // ---------- Abrir/fechar settings ----------
@@ -286,6 +285,13 @@ function closeSettings() {
     if (v) v.classList.add('active');
     if (typeof setWindowSize === 'function') setWindowSize(prev);
     else applyWindowSize(prev === 'idle' ? 'idle' : 'card');
+    // Voltar das configuracoes reaplica tema/fundo/capa guardados e
+    // descarrega a sincronizacao pendente: nada de cores perdidas
+    // nem cabecalho incompleto depois do voltar.
+    applyTheme();
+    if (window.myraFundo?.reaplicar) window.myraFundo.reaplicar();
+    if (window.myraWidgetSettingsSync?.flush) window.myraWidgetSettingsSync.flush();
+    window.dispatchEvent(new Event('myra-settings-closed'));
 }
 
 // ---------- Binds ----------
@@ -424,6 +430,4 @@ window.addEventListener('DOMContentLoaded', () => {
     pollGpu();
     setInterval(pollGpu, 30000);
 
-    // Cursor tracking a cada 60ms (~16 fps)
-    setInterval(trackGlobalCursor, 60);
 });

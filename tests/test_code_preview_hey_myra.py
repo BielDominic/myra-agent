@@ -65,13 +65,14 @@ def test_painel_visivel_a_programar(tmp_path):
     painel = code_preview.painel(task, tmp_path)
     assert painel["programando"] is True
     assert painel["visivel"] is True
-    # Evidencia pelo objetivo, ainda a planear (sem passos).
+    # Regra reforcada 0.26.45: objetivo/planeamento sem passos NAO
+    # mostra (pedido ainda nao iniciado); pausada tambem nao -- so
+    # enquanto estiver codando de facto, com conteudo ao vivo.
     task2 = {"task_id": "t4", "objetivo": "criar um site em html",
              "fase": "planejando", "historico": []}
-    assert code_preview.painel(task2, tmp_path)["visivel"] is True
-    # Pausada a meio da programacao continua visivel.
+    assert code_preview.painel(task2, tmp_path)["visivel"] is False
     task3 = dict(task, fase="pausada")
-    assert code_preview.painel(task3, tmp_path)["visivel"] is True
+    assert code_preview.painel(task3, tmp_path)["visivel"] is False
 
 
 def test_painel_oculto_apos_terminar_mesmo_com_preview(tmp_path):

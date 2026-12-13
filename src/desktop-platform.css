@@ -50,3 +50,13 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-vis
 /* Icones do player: conjunto SVG premium consistente, sem emoji. */
 .music-icon{width:16px;height:16px;flex:none;display:inline-block;vertical-align:-3px}
 .music-icon-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px}
+
+/* YouTube real (webview filha nativa sobre o palco) */
+.youtube-view{max-width:1100px;margin:0 auto 14px}
+.youtube-toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.youtube-nav-btn{min-width:40px}
+.youtube-address{flex:1;min-width:160px;opacity:.75;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border:1px solid var(--line);border-radius:999px;padding:7px 14px}
+.youtube-stage{position:relative;height:min(68vh,760px);min-height:420px;border:1px solid var(--line);border-radius:16px;overflow:hidden;background:#0f0f0f}
+.youtube-fallback{position:absolute;inset:0;display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;padding:24px;color:#f5f5f7}
+.youtube-fallback p{max-width:520px;opacity:.8;margin:0}
+@media (max-width:560px){.youtube-stage{min-height:340px;height:58vh}}

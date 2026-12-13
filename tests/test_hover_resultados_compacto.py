@@ -16,9 +16,9 @@ def test_balao_fora_da_pilula_janela_cresce():
     assert "bottom:calc(100% + 8px)" in css
     assert "margin-top:42px" in css
     js = rd("src/main.js")
-    assert '"compact-hover": [264, 106]' in js
+    assert '"compact-hover": [340, 106]' in js
     assert 'return "compact-hover"' in js
-    assert '"compact-hover" => (264.0, 106.0)' in rd("src-tauri/src/lib.rs")
+    assert '"compact-hover" => (340.0, 106.0)' in rd("src-tauri/src/lib.rs")
 
 def test_resultados_youtube_altura_real_e_resize():
     js = rd("src/main.js")
@@ -84,8 +84,8 @@ def test_sem_hover_balao_so_evento_real():
 def test_timer_estado_sem_overlap_medida_real():
     js = rd("src/main.js")
     # largura medida nos elementos visiveis, nao estimativa canvas
-    assert "getBoundingClientRect().width" in js
-    assert "widget-timer-btns" in js and "respiro = 14" in js
+    assert "offsetWidth" in js  # layout, nao rect: hover nao desloca
+    assert "widget-timer-btns" in js and "widget-brand" in js  # cabecalho completo medido
     assert "measureText" not in js
     wd = rd("src/widget-design.js")
     assert "mudou" in wd  # texto do timer muda de tamanho -> resize
@@ -109,7 +109,10 @@ def test_mascote_olhos_sempre_e_capa_oficial():
     orb = rd("src/mascot-orb.js")
     assert "ensureContrast(personalizada" in orb  # olhos vs corpo
     assert "blobColor, 3" in orb
-    assert 'dataset.musicPlaying === "on"' in orb  # nao congela piscar
+    # Orb VISIVEL anima sempre (nao congela piscar); escondidos
+    # pausam — resume() em todos era o flicker (~7k mutacoes/s).
+    assert "_syncVisibility" in orb
+    assert 'closest(".view.active, .view-settings.active")' in orb
     js = rd("src/music.js")
     assert "i.ytimg.com/vi/' + vid + '/hqdefault.jpg" in js
     assert "mqdefault" in js and "no-referrer" in js
@@ -170,21 +173,21 @@ def test_expandido_opcao5_ilha_dinamica():
     assert 'id="chip-buscar-musica"' in html  # busca so pelo botao
     assert ':not([data-music-open="on"]) .music-miniplayer{display:none!important}' in css
     js = rd("src/main.js")
-    assert 'querySelector(".header")' in js  # player fundido sob cabecalho
+    assert 'Player PERSISTENTE' in js  # player nunca muda de sitio
     assert "appendChild(mini)" not in js  # nunca apos o rodape (vazio)
 
 def test_musica_executando_trabalho_prioridade():
     css = rd("src/widget-design.css"); js = rd("src/main.js")
     assert "dataset.mascotState = orbState" in js
     assert 'body[data-music-playing="on"]:not([data-mascot-state="idle"])' in css  # sem danca trabalhando
-    assert 'getElementById("music-miniplayer")' in js and ".view-running" in js  # musica visivel executando
+    assert 'parte.id === "music-miniplayer"' in js and ".view-running" in js  # musica visivel executando
     assert "running-music" in js
 
 def test_aprovacao_sugestoes_compacto_completo():
     html=rd("src/index.html"); js=rd("src/main.js"); ex=rd("src/execution.js"); css=rd("src/widget-design.css")
     assert 'id="compact-balloon"' in html and 'compact-balloon-approve' in html
     assert "myraCompactBalloon" in js and "myraControlarTarefa" in js  # Aprovar/Recusar reais
-    assert "kind: \"aprovacao\"" in ex and "kind: \"sugestoes\"" in js
+    assert "kind: \"aprovacao\"" in ex and 'kind: "sugestoes"' not in js  # resposta sem balao duplicado
     assert "compact-balloon" in js and "bottom:calc(100% + 10px)" in css  # fora da pilula
     assert "mouseenter" not in js.split("setupCompactBalloon")[1].split("setupWidgetExtras")[0]  # sem hover
     assert "#running-pending" in css and ".reply-free-send" in css  # completo chips+campo

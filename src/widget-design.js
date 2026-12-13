@@ -2,14 +2,21 @@
 (function(){
  const row=document.querySelector('.idle-row'), mascot=document.getElementById('mascot');
  if(!row||!mascot) return;
- const clock=document.createElement('span'); clock.className='widget-clock'; clock.id='widget-clock'; clock.setAttribute('aria-label','Horário');
+ const clock=document.createElement('span'); clock.className='widget-clock'; clock.id='widget-clock'; clock.dataset.widgetClock=''; clock.setAttribute('aria-label','Horário');
  const state=document.createElement('span'); state.className='widget-state'; state.id='widget-state'; state.textContent='Pronta';
- mascot.after(clock); clock.after(state);
- let showClock=localStorage.getItem('myra-show-clock')!=='off';
+ // Cabecalho completo sempre (modelo aprovado): mascote, MYRA+estado
+ // empilhados, relogio, telefone, minimizar, engrenagem — compacto,
+ // expandido e depois de configuracoes -> voltar.
+ const brand=row.querySelector('.widget-brand');
+ if(brand){brand.appendChild(state);brand.after(clock);}
+ else{mascot.after(clock);clock.after(state);}
+ // Relogio faz parte do cabecalho: sempre visivel e a atualizar
+ // (sem toggle para o esconder; valor antigo 'off' e ignorado).
+ let showClock=true;
  let play=localStorage.getItem('myra-play-mascot')!=='off';
- const tick=()=>{const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');clock.textContent=t;const rc=document.getElementById('running-clock');if(rc)rc.textContent=t;};
- tick(); setInterval(()=>{if(!timer)tick();},1000);
  let activity=null, timer=null;
+ const tick=()=>{const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');document.querySelectorAll('[data-widget-clock]').forEach(el=>{if(timer&&el===clock)return;if(el.textContent!==t)el.textContent=t;});};
+ tick(); setInterval(tick,1000);
  const labels={idle:'Pronta',listening:'Ouvindo',thinking:'Pensando',working:'A trabalhar',waiting:'Precisa de você',paused:'Pausada',success:'Concluído',error:'Erro',sleeping:'Dormindo'};
  const syncState=()=>{const s=mascot.querySelector('myra-orb')?.dataset.state||'idle';if(!timer&&!activity){const novo=labels[s]||'Pronta';if(state.textContent!==novo){state.textContent=novo;window.myraSyncWidgetSize?.();}}document.body.dataset.mascotState=s;};
  new MutationObserver(syncState).observe(mascot,{attributes:true,subtree:true,attributeFilter:['data-state','class']}); syncState();
@@ -24,8 +31,7 @@
    b.onclick=()=>{set(!get());paint();}; paint();
  }
  function applyClock(){document.body.dataset.showClock=showClock?'on':'off';localStorage.setItem('myra-show-clock',showClock?'on':'off');window.dispatchEvent(new Event('myra-clock-visibility'));window.myraSyncWidgetSize?.();}
- addToggle('btn-show-clock','Mostrar horário no widget','Relógio no centro do compacto',()=>showClock,v=>{showClock=v;applyClock();});
- addToggle('btn-play-mascot','Brincar com o mascote','Reações ao clicar, puxar e segurar quando ocioso',()=>play,v=>{play=v;localStorage.setItem('myra-play-mascot',v?'on':'off');});
+ addToggle('btn-play-mascot','Brincar com o mascote','Reações ao clicar e puxar quando ocioso (não ativa o microfone)',()=>play,v=>{play=v;localStorage.setItem('myra-play-mascot',v?'on':'off');});
  applyClock();
  // Play only idle, no music dance priority, reduced motion respected in CSS
  let down=null,moved=0,holdTimer=null,lastX=0,shake=0;

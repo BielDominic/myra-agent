@@ -216,19 +216,49 @@ class MyraOrb extends HTMLElement {
       this._themeObserver.observe(document.body,
         { attributes: true, attributeFilter: ["data-theme", "data-fundo-claro"] });
     }
-    // Só anima o Orb visível (há um por view); os outros pausam.
-    this._visibility = new IntersectionObserver((entries) => {
-      for (const entry of entries) {
-        // Compacto/musica: mascote sempre vivo (danca + olhos). Pausar
-        // por interseccao congelava o piscar de olhos fechados e o
-        // mascote virava circulo sem olhos na foto.
-        const vivo = document.body?.dataset.compact === "on"
-          || document.body?.dataset.musicPlaying === "on";
-        if (entry.isIntersecting || vivo) this._mascot.resume();
-        else this._mascot.pause();
-      }
-    });
+    // Só anima o Orb REALMENTE visível (há 7: idle, running, done,
+    // erro, 3x configurações). Antes, compacto OU música a tocar
+    // fazia resume() em TODOS os Orbs, mesmo escondidos nas views
+    // inativas: 7 motores SVG a escrever ~17 atributos/frame a
+    // 60fps = ~7.000 mutações DOM/s, sobre o vidro desfocado da
+    // capa = widget a piscar/lagado/a tremer (medição headless
+    // 2026-12-13; expandido sem música, só 1 Orb: ~1.000/s).
+    // O mascote visível continua vivo (dança + olhos): visível é
+    // medido no layout real, não assumido pelo modo.
+    this._animando = true;
+    this._syncVisibility = () => {
+      if (!this._mascot) return;
+      const r = this.getBoundingClientRect();
+      const cs = getComputedStyle(this);
+      const visivel = r.width > 0 && r.height > 0
+        && cs.display !== "none" && cs.visibility !== "hidden"
+        && r.bottom > 0 && r.right > 0
+        && r.top < window.innerHeight && r.left < window.innerWidth
+        && !!this.closest(".view.active, .view-settings.active");
+      if (visivel === this._animando) return;
+      this._animando = visivel;
+      if (visivel) this._mascot.resume();
+      else this._pausar();
+    };
+    // Pausar de facto: pause() sozinho não para o rAF do motor se
+    // o olhar do cursor estiver ativo (lookFollowing mantém o tick
+    // vivo); clearLookTarget deixa o olhar assentar e o loop morre.
+    this._pausar = () => {
+      this._mascot?.pause();
+      this._mascot?.clearLookTarget();
+    };
+    this._visibility = new IntersectionObserver(() => this._syncVisibility());
     this._visibility.observe(this);
+    // Troca de view/modo muda quem está visível sem sempre disparar
+    // interseção (ex.: settings por cima do idle): reavaliar nesses
+    // sinais, sem polling.
+    this._viewObserver = new MutationObserver(() => this._syncVisibility());
+    const island = document.getElementById("island");
+    if (island) this._viewObserver.observe(island,
+      { attributes: true, attributeFilter: ["class"], subtree: true });
+    if (document.body) this._viewObserver.observe(document.body,
+      { attributes: true, attributeFilter: ["data-compact", "data-music-playing"] });
+    requestAnimationFrame(() => this._syncVisibility());
     this._applySize();
     this._onSettings = (event) => {
       // Prévia/salvo vêm no detail (rascunho não está no localStorage);
@@ -294,6 +324,7 @@ class MyraOrb extends HTMLElement {
       window.removeEventListener("myra-mascot-settings", this._onSettings);
     }
     this._visibility?.disconnect();
+    this._viewObserver?.disconnect();
     this._mascot?.destroy();
     this._mascot = null;
   }
@@ -309,6 +340,11 @@ class MyraOrb extends HTMLElement {
 
   _play(animation) {
     try { this._mascot?.play(animation); } catch (_) { /* estado válido sempre */ }
+    // play()/setDefinition() ressuscitam o loop mesmo escondido
+    // (tema, prévia de configurações, troca de estado): Orb não
+    // visível volta a pausar logo a seguir, com a animação certa
+    // já registada p/ quando aparecer.
+    if (this._animando === false) this._pausar?.();
     this._transparentStage();
   }
 
@@ -324,7 +360,8 @@ class MyraOrb extends HTMLElement {
   // nativo Windows/macOS). Normaliza com saturação suave: longe da
   // janela o olhar fica no limite, nunca gira de forma impossível.
   _trackGlobalCursor(dx, dy) {
-    if (!this._mascot) return;
+    // setLookTarget também ressuscita o rAF: escondido, ignora.
+    if (!this._mascot || this._animando === false) return;
     const norm = (v) => Math.max(-1, Math.min(1, v / 420));
     this._mascot.setLookTarget({ x: norm(dx), y: norm(dy) });
   }

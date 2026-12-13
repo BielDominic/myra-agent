@@ -197,13 +197,19 @@ body[data-compact="on"] .view-idle #btn-minimize { display: none; }
     padding: 0;
     margin-left: 2px;
     opacity: 0.75;
-    transition: all 200ms ease;
+    /* Sem transform/transition-all: rodar a engrenagem no hover
+       crescia o bounding rect (32->45px), a largura do compacto era
+       medida por esse rect e a janela/pilula alargava e deslocava
+       sem necessidade (foto/relato do Gabriel). Hover = só destaque. */
+    transition: opacity 200ms ease, background-color 200ms ease;
 }
 #btn-open-settings:hover {
     opacity: 1;
     background: var(--ui-strong);
-    transform: rotate(45deg);
 }
+/* Compacto: nenhum hover mexe em layout/dimensões, só destaque. */
+body[data-compact="on"] .view-idle button:hover,
+body[data-compact="on"] .view-idle .mascot:hover{transform:none!important}
 
 body[data-compact="on"] .view-idle .label,
 body[data-compact="on"] .view-idle .status-dot { display: none; }
@@ -1529,12 +1535,17 @@ body[data-compact="on"][data-music-track="on"] .music-miniplayer .music-compact-
 .island.done,.island.error{width:min(340px,100vw);height:100dvh;max-height:100dvh}
 .view-done,.view-error{display:flex;flex-direction:column;height:100%;min-height:0}
 .view-done .result-header,.view-error .result-header{flex:none}
-.view-done .result-content,.view-error .result-content{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;overflow:hidden}
-.view-done .result-text,.view-error .result-text{flex:0 1 auto;min-height:0;overflow-y:auto}
+.view-done .result-content,.view-error .result-content{flex:none;min-height:0;display:flex;flex-direction:column;overflow:visible}
+.view-done .result-text,.view-error .result-text{flex:none;min-height:52px;max-height:240px;overflow-y:auto;overflow-wrap:anywhere}
+.resposta-bloco p{margin:0}
+.resposta-bloco+.resposta-bloco{margin-top:8px}
+.resposta-bloco pre{margin:0;overflow-x:auto;white-space:pre-wrap}
+.resposta-bloco ul{margin:0;padding-left:18px}
+.view-done .result-footer .btn-ok,.view-error .result-footer .btn-ok{height:40px;min-height:40px;max-height:40px}
 .view-done .quick-actions,.view-error .quick-actions{flex:none}
 .view-done .result-footer,.view-error .result-footer{flex:none;padding-bottom:18px}
 body[data-conversa="on"] .view-done .meta,body[data-conversa="on"] .view-error .meta{display:none!important}
-body[data-conversa="on"] .view-done .result-text{max-height:none;overflow:visible}
+body[data-conversa="on"] .view-done .result-text{max-height:240px;overflow-y:auto}
 .island.done #gpu-badge,.island.error #gpu-badge{display:none!important}
 
 /* Título/artista longos: marquee suave em loop, pausa no hover */
@@ -1763,3 +1774,34 @@ body[data-music-open="on"]:not([data-compact="on"]) .music-extra{flex:1 1 auto;m
 body[data-music-open="on"]:not([data-compact="on"]) .music-results{flex:1 1 auto;min-height:0;max-height:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:2px}
 body[data-music-open="on"]:not([data-compact="on"]) .music-result{cursor:pointer}
 body[data-music-open="on"]:not([data-compact="on"]) .music-result:focus-visible{outline:2px solid var(--ui-accent);outline-offset:1px}
+
+/* Player persistente durante tarefa/resposta: a view-idle (dona
+   do #music-miniplayer) vira sobreposição só com a barra do
+   player. O nó NUNCA muda de pai — mover o iframe recarregava
+   o YouTube e resetava a música a cada interação. */
+body[data-music-track="on"] .island.running .view-idle,
+body[data-music-track="on"] .island.done .view-idle,
+body[data-music-track="on"] .island.error .view-idle{
+  display:flex!important;position:absolute;inset:auto 8px 8px 8px;
+  height:auto;z-index:6;pointer-events:none;background:transparent;
+  flex-direction:column;align-items:stretch;justify-content:flex-end;
+  padding:0;gap:0}
+body[data-music-track="on"] .island.running .view-idle>*:not(#music-miniplayer),
+body[data-music-track="on"] .island.done .view-idle>*:not(#music-miniplayer),
+body[data-music-track="on"] .island.error .view-idle>*:not(#music-miniplayer){
+  display:none!important}
+body[data-music-track="on"] .island.running #music-miniplayer,
+body[data-music-track="on"] .island.done #music-miniplayer,
+body[data-music-track="on"] .island.error #music-miniplayer{
+  pointer-events:auto}
+body[data-music-track="on"] .island.running #music-miniplayer .music-row,
+body[data-music-track="on"] .island.running #music-miniplayer .music-extra,
+body[data-music-track="on"] .island.done #music-miniplayer .music-row,
+body[data-music-track="on"] .island.done #music-miniplayer .music-extra,
+body[data-music-track="on"] .island.error #music-miniplayer .music-row,
+body[data-music-track="on"] .island.error #music-miniplayer .music-extra{
+  display:none!important}
+
+/* Explorar YouTube no widget: chips sem layout shift */
+.music-open-youtube{width:100%;border:1px solid var(--border-accent-soft);background:transparent;color:var(--text-main);border-radius:999px;padding:7px 12px;cursor:pointer;font:inherit;font-size:12px}
+.music-open-youtube:hover{border-color:currentColor}

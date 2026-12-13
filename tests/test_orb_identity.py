@@ -12,14 +12,11 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 
 
 def setUpModule():
-    # Logo/favicon sao binarios gerados da fonte oficial versionada;
-    # checkout limpo (CI) gera antes de conferir, nunca M generico.
+    # Logo/favicon sao assets FIXOS versionados (sem gerador): num
+    # checkout limpo eles ja vem no repo, nunca M generico.
     logo = Path(ROOT) / "src" / "assets" / "myra-logo.png"
-    if not logo.exists():
-        import subprocess, sys
-        subprocess.run([sys.executable,
-                        str(Path(ROOT) / "scripts" / "gerar_icones.py")],
-                       check=True, capture_output=True, timeout=120)
+    assert logo.exists(), "logo fixa versionada ausente"
+    assert not (Path(ROOT) / "scripts" / "gerar_icones.py").exists()
 
 
 def read(*parts):

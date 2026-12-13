@@ -129,10 +129,19 @@
         const tarefas = snapshot.tarefas || [];
         const destaque = tarefas.find((t) => t.task_id === snapshot.task_id) ||
             tarefas[0] || null;
+        // Streaming da resposta gera snapshots a cada ~80ms: reconstruir
+        // lista/controles/pergunta a cada um travava o widget. Só
+        // reconstrói quando a estrutura muda (fase/controles/pergunta);
+        // o texto parcial é tratado por myraRenderExecucao.
+        const assinatura = JSON.stringify(tarefas.slice(0, 6).map((t) => [
+            t.task_id, t.fase, t.objetivo, t.controles, t.pergunta,
+            t.passo_num, t.passo_total, t.cancelamento_solicitado]));
+        const estruturaMudou = assinatura !== render._assinatura;
+        render._assinatura = assinatura;
 
         // Lista de tarefas (várias ao mesmo tempo, com origem e fase)
         const lista = $("exec-tasks");
-        if (lista) {
+        if (lista && estruturaMudou) {
             lista.replaceChildren();
             tarefas.slice(0, 6).forEach((task) => {
                 const item = document.createElement("div");
@@ -162,7 +171,7 @@
 
         // Pergunta/aprovação pendente da tarefa em destaque
         const pendente = $("exec-pending");
-        if (pendente && destaque) {
+        if (pendente && destaque && estruturaMudou) {
             const aguardando = ["aguardando_aprovacao", "aguardando_resposta"]
                 .includes(destaque.fase);
             pendente.hidden = !aguardando;
@@ -174,12 +183,12 @@
                 form.dataset.taskId = destaque.task_id;
                 renderControles($("exec-pending-controls"), destaque);
             }
-        } else if (pendente) {
+        } else if (pendente && estruturaMudou) {
             pendente.hidden = true;
         }
         // Mesma pendência no cartão expandido (aprovar sem abrir settings)
         const runningPending = $("running-pending");
-        if (runningPending) {
+        if (runningPending && estruturaMudou) {
             const aguardando = destaque &&
                 ["aguardando_aprovacao", "aguardando_resposta"].includes(destaque.fase);
             runningPending.hidden = !aguardando;
@@ -236,8 +245,8 @@
         }
     }
 
-    async function controlar(task, acao, btn) {
-        if (DESTRUTIVOS.has(acao) && !await myraConfirm(
+    async function controlar(task, acao, btn, opcoes) {
+        if (DESTRUTIVOS.has(acao) && !(opcoes && opcoes.semConfirmacao) && !await myraConfirm(
                 L("Tem certeza? ", "Are you sure? ") +
                 (CONTROLES[acao] ? L(CONTROLES[acao][0], CONTROLES[acao][1]) : acao) +
                 " — " + (task.objetivo || ""))) {

@@ -1,18 +1,30 @@
 {
   "name": "MYRA official logo",
-  "description": "M prateado de fita dobrada sobre quadrado preto arredondado. Imagem enviada por Gabriel; fonte unica oficial. Nao redesenhar, nao reinterpretar: todo icone deriva DESTA imagem.",
+  "description": "M prateado de fita dobrada sobre quadrado preto arredondado. Imagem enviada por Gabriel em 2026-12-13; fonte unica oficial. Logo FIXA, sem as bordas: recorte justo ao quadrado preto, fundo transparente fora dos cantos arredondados, sem halo branco. Nunca gerar, redesenhar ou reinterpretar.",
   "source_file": "assets/brand/myra-logo-official.jpg.b64",
-  "source_format": "JPEG 1206x1206 (base64 p/ versionar como texto)",
-  "sha256": "1191511fa3448ac22464aceed7e06128052e48106eabbbc959fd22db71c736a0",
-  "generator": "scripts/gerar_icones.py",
-  "derived": [
-    "src-tauri/icons/*.png",
-    "src-tauri/icons/icon.ico",
-    "src-tauri/icons/icon.icns",
+  "source_format": "JPEG 1254x1254 (base64 p/ versionar como texto); assets fixos recortados uma unica vez ao quadrado preto (1104x1104, cantos transparentes)",
+  "sha256": "0bf2c84d462f0266d789c6ccba08a0411c05a0515da5308c6dad0e17f77dab48",
+  "fixed_assets": [
     "src/assets/myra-logo.png",
     "src/assets/favicon.png",
     "src/assets/favicon.ico",
-    "docs/assets/myra-logo.png"
+    "docs/assets/myra-logo.png",
+    "src-tauri/icons/32x32.png",
+    "src-tauri/icons/128x128.png",
+    "src-tauri/icons/128x128@2x.png",
+    "src-tauri/icons/icon.png",
+    "src-tauri/icons/icon.ico",
+    "src-tauri/icons/icon.icns",
+    "src-tauri/icons/Square30x30Logo.png",
+    "src-tauri/icons/Square44x44Logo.png",
+    "src-tauri/icons/Square71x71Logo.png",
+    "src-tauri/icons/Square89x89Logo.png",
+    "src-tauri/icons/Square107x107Logo.png",
+    "src-tauri/icons/Square142x142Logo.png",
+    "src-tauri/icons/Square150x150Logo.png",
+    "src-tauri/icons/Square284x284Logo.png",
+    "src-tauri/icons/Square310x310Logo.png",
+    "src-tauri/icons/StoreLogo.png"
   ],
-  "rule": "Build/update falha se a fonte estiver ausente ou o hash divergir. Nunca placeholder, Tauri, Python ou icone generico."
+  "rule": "Logo fixa versionada no repositorio, derivada uma unica vez desta fonte por redimensionamento fiel. Nao ha gerador de logotipo: build, update e runtime usam os assets fixos acima e nunca geram nem redesenham logo nenhuma. Sem variantes (sem SVG redesenhado, sem versao invertida/clara)."
 }

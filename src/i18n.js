@@ -6,6 +6,34 @@
   "use strict";
   var KEY = "myra-lang";
   var DICT = {
+    "O próprio YouTube, dentro da Myra: navegue, pesquise e toque sem sair daqui.": "YouTube itself, inside Myra: browse, search and play without leaving.",
+    "Início": "Home",
+    "Abrir no navegador": "Open in browser",
+    "Abrir o YouTube na Myra": "Open YouTube in Myra",
+    "Custo zero: a voz é sempre local/open-source (Kokoro Apache-2.0, Piper ou voz do sistema). Nenhum serviço pago nem envio de áudio para a nuvem. A instalação baixa o modelo uma vez (~327 MB) e depois funciona offline.": "Zero cost: voice is always local/open-source (Kokoro Apache-2.0, Piper or system voice). No paid service and no audio sent to the cloud. Installation downloads the model once (~327 MB) and then works offline.",
+    "Instalar voz natural (grátis, local)": "Install natural voice (free, local)",
+    "Natural da voz (recomendado)": "Natural voice (recommended)",
+    "Ouvir amostra": "Hear sample",
+    "A chave nunca é exibida novamente. No Windows, é protegida pelo sistema na conta deste utilizador.": "The key is never shown again. On Windows, it is stored with your account protection.",
+    "Ao selecionar um provider remoto, mensagens e contexto textual da conversa e os prompts do planner (planeamento de tarefas) são enviados ao serviço escolhido, que pode cobrar pelo uso. Se o remoto falhar, o planner volta ao Ollama local. O teste usa a configuração guardada (guarde antes de testar) e também envia uma mensagem curta; com Ollama, testa a ligação local real. Imagens e visão permanecem locais nesta versão; voz mantém STT/TTS local.": "When you select a remote provider, chat messages, text context and planner prompts (task planning) are sent to the chosen service, which may charge for use. If the remote fails, the planner falls back to local Ollama. Testing uses the saved configuration (save before testing) and also sends a short message; with Ollama, it tests the real local connection. Images and vision stay local in this version; voice keeps local STT/TTS.",
+    "Chave API": "API key",
+    "Cole uma chave para guardar ou substituir": "Paste a key to save or replace it",
+    "DeepSeek API": "DeepSeek API",
+    "Endpoint API": "API endpoint",
+    "Ex.: deepseek-chat. Não substitui os modelos locais instalados.": "E.g. deepseek-chat. It does not replace your installed local models.",
+    "Modelo remoto": "Remote model",
+    "Ollama (local)": "Ollama (local)",
+    "Ollama local permanece ativo.": "Local Ollama stays active.",
+    "Ollama é local e padrão. Providers externos só são usados quando você os seleciona aqui. Com um provider remoto ativo, mensagens do chat e prompts do planner (planeamento de tarefas) são enviados a esse serviço; o modo só-local força o Ollama.": "Ollama is local and the default. External providers are only used when you select them here. With a remote provider active, chat messages and planner prompts (task planning) are sent to that service; local-only mode forces Ollama.",
+    "OpenAI API": "OpenAI API",
+    "OpenAI-compatible": "OpenAI-compatible",
+    "Para DeepSeek: https://api.deepseek.com/v1. Endpoints remotos exigem HTTPS.": "For DeepSeek: https://api.deepseek.com/v1. Remote endpoints require HTTPS.",
+    "Provedor de conversa": "Chat provider",
+    "Remover chave": "Remove key",
+    "Salvar provedor": "Save provider",
+    "Testar configuração guardada": "Test saved configuration",
+    "deepseek-chat": "deepseek-chat",
+    "https://api.deepseek.com/v1": "https://api.deepseek.com/v1",
     "Pense além. Crie com a": "Think beyond. Create with",
     "SEU AMBIENTE DE INTELIGÊNCIA": "YOUR INTELLIGENCE WORKSPACE",
     "Uma IA local para explorar ideias, desenvolver projetos e transformar planos em ação.": "A local AI to explore ideas, build projects and turn plans into action.",
@@ -24,6 +52,7 @@
     "Quase natural": "Nearly natural",
     "Levemente aguda": "Slightly high",
     "Santa - masculina grave": "Santa - deep male",
+    "Dora - feminina (padrão)": "Dora - female (default)",
     "Mais grave engrossa a voz sem distorcer; ajuste fino em semitons.":
       "Deeper thickens the voice without distortion; fine-tune in semitones.",
     "Pausas e ritmo da conversa: natural, calma, animada ou direta.":
@@ -1109,11 +1138,33 @@
     var btn = document.getElementById("btn-language");
     if (btn) btn.addEventListener("click", function () { window.MyraI18n.toggle(); });
     if (window.MutationObserver && document.body) {
+      // Traduz só os nós que mudaram. Antes qualquer mutação (o
+      // relógio a cada 1s, o aria-label que o motor do mascote
+      // escreve a cada frame) agendava translateNode(document.body)
+      // de 30 em 30ms: varrer o DOM inteiro ~33x/s era parte do
+      // widget a piscar/lagado. Nós protegidos (mascote) nem entram.
       var scheduled = false;
-      new MutationObserver(function () {
-        if (scheduled) return;
+      var pendentes = new Set();
+      new MutationObserver(function (records) {
+        for (var i = 0; i < records.length; i++) {
+          var alvo = records[i].target;
+          if (!isProtected(alvo)) pendentes.add(alvo);
+          if (records[i].addedNodes) {
+            records[i].addedNodes.forEach(function (n) {
+              if (!isProtected(n)) pendentes.add(n);
+            });
+          }
+        }
+        if (scheduled || !pendentes.size) return;
         scheduled = true;
-        setTimeout(function () { scheduled = false; if (document.body) translateNode(document.body); }, 30);
+        setTimeout(function () {
+          scheduled = false;
+          var nos = Array.from(pendentes);
+          pendentes.clear();
+          nos.forEach(function (n) {
+            if (n.isConnected !== false) translateNode(n);
+          });
+        }, 30);
       }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
     }
   });

@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Testes severos de ``tasks/system_tools.py`` (27 wrappers + helper ``_post``).
+"""Testes severos de ``tasks/system_tools.py`` (29 wrappers + helper ``_post``).
 
 Estrategia
 ----------
@@ -52,6 +52,8 @@ TABELA = (
     ("delete_file", "/delete_file", ("a.txt",), {}),
     ("create_dir", "/create_dir", ("nova",), {}),
     ("move_file", "/move_file", ("a.txt", "b.txt"), {}),
+    ("edit_file", "/edit_file", ("a.txt", "velho", "novo"), {}),
+    ("glob_files", "/glob_files", ("**/*.py",), {}),
     ("search_in_files", "/search_in_files", ("termo",), {}),
     ("code_run", "/code_run", ("print(1)",), {}),
     ("run_python", "/run_python", ("print(1)",), {}),
@@ -683,10 +685,10 @@ class RotasEPayloadsTestCase(_BaseComCaptura):
 
     def test_tabela_de_rotas_completa_e_sem_duplicados(self):
         rotas_esperadas = [linha[1] for linha in TABELA]
-        self.assertEqual(len(rotas_esperadas), 27)
-        self.assertEqual(len(set(rotas_esperadas)), 27, "cada rota deve ser unica")
+        self.assertEqual(len(rotas_esperadas), 29)
+        self.assertEqual(len(set(rotas_esperadas)), 29, "cada rota deve ser unica")
         nomes = [linha[0] for linha in TABELA]
-        self.assertEqual(len(set(nomes)), 27)
+        self.assertEqual(len(set(nomes)), 29)
         for nome, rota, _args, _kwargs in TABELA:
             with self.subTest(nome=nome):
                 self.assertTrue(callable(getattr(st, nome)))
@@ -700,14 +702,14 @@ class RotasEPayloadsTestCase(_BaseComCaptura):
 class IntegracaoWrapperTestCase(_BaseComCaptura):
     """Sem mocks do _post: o wrapper tem de produzir o pedido HTTP correcto."""
 
-    def test_todos_os_27_wrappers_geram_pedidos_nas_rotas_certas(self):
+    def test_todos_os_29_wrappers_geram_pedidos_nas_rotas_certas(self):
         with HTTPFalso(RespostaHTTPFalsa({"status": "ok", "result": "ok"})) as http, sem_rede():
             for nome, _rota, args, kwargs in TABELA:
                 with self.subTest(nome=nome):
                     resultado = getattr(st, nome)(*args, **kwargs)
                     self.assertEqual(resultado, {"status": "ok", "result": "ok"})
         self.assertEqual([p["rota"] for p in http.pedidos], [linha[1] for linha in TABELA])
-        self.assertEqual(len(http.pedidos), 27)
+        self.assertEqual(len(http.pedidos), 29)
         self.assertTrue(all(p["metodo"] == "POST" for p in http.pedidos))
         self.assertTrue(all(p["timeout"] == 120 for p in http.pedidos))
 
@@ -1012,7 +1014,7 @@ class SemEfeitosReaisTestCase(_BaseComCaptura):
             for nome, _rota, args, kwargs in TABELA:
                 with self.subTest(nome=nome):
                     self.assertEqual(getattr(st, nome)(*args, **kwargs), {"status": "ok"})
-        self.assertEqual(m.call_count, 27)
+        self.assertEqual(m.call_count, 29)
 
     def test_todos_os_wrappers_devolvem_erro_estruturado_sem_rede(self):
         with sem_rede():
@@ -1043,16 +1045,16 @@ class SemEfeitosReaisTestCase(_BaseComCaptura):
 # ============================================================
 
 class RegistroTestCase(_BaseComCaptura):
-    """``registrar_todas`` expõe 82 ferramentas (27 originais + 45 da auditoria funcional)."""
+    """``registrar_todas`` expõe 85 ferramentas (82 anteriores + 3 do harness DeepSeek: edit_file, glob_files, todo_write local)."""
 
     def _coletar(self):
         registros: dict[str, tuple] = {}
         st.registrar_todas(lambda nome, fn, desc: registros.__setitem__(nome, (fn, desc)))
         return registros
 
-    def test_registra_82_ferramentas(self):
+    def test_registra_85_ferramentas(self):
         registros = self._coletar()
-        self.assertEqual(len(registros), 82)
+        self.assertEqual(len(registros), 85)
         self.assertTrue({linha[0] for linha in TABELA}.issubset(registros))
 
     def test_mapeia_cada_nome_para_a_funcao_certa(self):
@@ -1073,9 +1075,14 @@ class RegistroTestCase(_BaseComCaptura):
     def test_nomes_sao_unicos_e_ordenados_por_grupo(self):
         nomes = []
         st.registrar_todas(lambda nome, fn, desc: nomes.append(nome))
-        self.assertEqual(len(nomes), 82)
-        self.assertEqual(len(set(nomes)), 82)
-        self.assertEqual(nomes[:len(TABELA)], [linha[0] for linha in TABELA])
+        self.assertEqual(len(nomes), 85)
+        self.assertEqual(len(set(nomes)), 85)
+        # todo_write e local (sem rota HTTP): fora da TABELA de rotas,
+        # mas registado no grupo de codigo.
+        self.assertIn("todo_write", nomes)
+        sem_locais = [n for n in nomes if n != "todo_write"]
+        self.assertEqual(sem_locais[:len(TABELA)],
+                         [linha[0] for linha in TABELA])
 
     def test_todos_os_wrappers_publicos_estao_registrados(self):
         registros = self._coletar()
@@ -1096,11 +1103,11 @@ class RegistroTestCase(_BaseComCaptura):
         with self.assertRaises(TypeError):
             st.registrar_todas()
 
-    def test_registrar_duas_vezes_produz_os_mesmos_82(self):
+    def test_registrar_duas_vezes_produz_os_mesmos_85(self):
         primeiro = set(self._coletar())
         segundo = set(self._coletar())
         self.assertEqual(primeiro, segundo)
-        self.assertEqual(len(segundo), 82)
+        self.assertEqual(len(segundo), 85)
 
     def test_registrador_recebe_sempre_tres_argumentos_do_tipo_certo(self):
         vistos = []

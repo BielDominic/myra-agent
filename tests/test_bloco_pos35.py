@@ -143,7 +143,8 @@ def test_atualizacao_release_baixa_substitui_preserva_dados():
                             "assets": [{"name": "outro.zip",
                                         "browser_download_url": "https://example.invalid/o"},
                                        {"name": "myra-0.26.99.zip",
-                                        "browser_download_url": "https://example.invalid/myra"}],
+                                        "browser_download_url": "https://example.invalid/myra",
+                                        "digest": "sha256:" + __import__("hashlib").sha256(pacote).hexdigest()}],
                             "body": "novidades"}
                 raise RuntimeError("sem branch neste teste")
             def fake_download(url, dest):

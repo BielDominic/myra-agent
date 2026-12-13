@@ -98,6 +98,7 @@
     const loaders = {};
     const loadedOnce = new Set();
     function showPanel(name, focus) {
+        if (!$("panel-" + name)) name = "rotinas"; // painel removido (resumo)
         document.querySelectorAll(".panel-tab").forEach((tab) => {
             const active = tab.dataset.panel === name;
             tab.classList.toggle("active", active);
@@ -661,19 +662,6 @@
                 return "Diagnóstico pronto para rever. Nada foi enviado.";
             }));
     }
-
-    // ---------- Resumo do dia ----------
-    async function loadResumo(button) {
-        await run("resumo", button, "Buscando o resumo do dia…", async () => {
-            const data = await post("/daily_summary", {});
-            const box = $("result-resumo");
-            box.textContent = data.result || "Sem resumo disponível.";
-            box.hidden = false;
-            return "Resumo atualizado.";
-        });
-    }
-    loaders.resumo = () => loadResumo(null);
-    wireObjetivos();
 
     // ---------- Rotinas agendadas (backend) ----------
     function scheduleFromForm() {
@@ -1348,7 +1336,6 @@
             showPanel(next.dataset.panel, false);
         });
 
-        $("btn-panel-resumo")?.addEventListener("click", (e) => void loadResumo(e.currentTarget));
 
         const kindSelect = $("routine-schedule-kind");
         const syncScheduleFields = () => {
@@ -1693,9 +1680,11 @@
             }).observe(island, { attributes: true, attributeFilter: ["class"] });
         }
         // Restaura o último painel usado.
-        let saved = "resumo";
-        try { saved = localStorage.getItem("myra-panel") || "resumo"; } catch (_) {}
-        if (!$("panel-" + saved)) saved = "resumo";
+        // Resumo diario saiu do widget: painel guardado antigo
+        // ("resumo") cai para Rotinas, nunca num painel inexistente.
+        let saved = "rotinas";
+        try { saved = localStorage.getItem("myra-panel") || "rotinas"; } catch (_) {}
+        if (!$("panel-" + saved)) saved = "rotinas";
         showPanel(saved, false);
     });
 })();

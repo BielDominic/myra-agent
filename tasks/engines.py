@@ -26,6 +26,20 @@ import urllib.request
 from tasks import local_models as _models
 
 
+def keep_alive(config=None):
+    """Quanto tempo o Ollama mantém o modelo carregado.
+
+    Sem isto vale o padrão do Ollama (5 min): voltar à Myra depois
+    de uma pausa pagava o cold start inteiro (recarregar vários GB)
+    antes do primeiro token. 30m por omissão, configurável por
+    pedido (config) ou MYRA_KEEP_ALIVE; "0" desliga.
+    """
+    config = config or {}
+    if "keep_alive" in config:
+        return config["keep_alive"]
+    return os.environ.get("MYRA_KEEP_ALIVE", "").strip() or "30m"
+
+
 def _loopback_base(value, default):
     raw = str(value or "").strip().rstrip("/") or default
     if "://" not in raw:
@@ -128,17 +142,32 @@ def detect_engines(start_service=False, getter=None) -> dict:
             "message": detected["message"]}
 
 
-def chat(engine, model, messages, timeout=120, config=None, poster=None) -> dict:
-    """Uma conversa real com o motor local. Devolve texto + usage se houver."""
+def chat(engine, model, messages, timeout=180, config=None, poster=None) -> dict:
+    """Uma conversa real com o motor local. Devolve texto + usage se houver.
+
+    Sem ``poster`` agrega o streaming real: ``timeout`` e de
+    inatividade por leitura, nao total (geracoes longas nao morrem
+    aos 120s). Com ``poster`` mantem o caminho sincrono dos testes.
+    """
     config = config or {}
+    if poster is None and engine in ("ollama", "lmstudio", "llamacpp",
+                                     "openai-compat",
+                                     "remote-openai-compatible"):
+        text = "".join(chat_stream(engine, model, messages,
+                                   timeout=timeout, config=config)).strip()
+        return {"text": text,
+                "usage": {"prompt_tokens": None, "completion_tokens": None},
+                "engine": engine, "model": model}
     if engine == "remote-openai-compatible":
         from tasks import model_provider
         return model_provider.generate_chat(
             messages, model, timeout=timeout, config=config, poster=poster)
     if engine == "ollama":
-        body = {"model": model, "messages": messages, "stream": False}
+        body = {"model": model, "messages": messages, "stream": False,
+                "keep_alive": keep_alive(config)}
         options = {k: config[k] for k in
-                   ("temperature", "num_predict", "top_p") if k in config}
+                   ("temperature", "num_predict", "num_ctx", "top_p")
+                   if k in config}
         if options:
             body["options"] = options
         data = _post(_models.ollama_base() + "/api/chat", body, timeout, poster)
@@ -154,6 +183,8 @@ def chat(engine, model, messages, timeout=120, config=None, poster=None) -> dict
                              "(MYRA_OPENAI_COMPAT_HOST)")
         msgs=[({"role":m.get("role"),"content":[{"type":"text","text":m.get("content") or ""}]+[{"type":"image_url","image_url":{"url":"data:image/png;base64,"+i}} for i in (m.get("images") or [])]} if m.get("images") else m) for m in messages]
         body = {"model": model, "messages": msgs}
+        if "max_tokens" not in config and "num_predict" in config:
+            config = {**config, "max_tokens": config["num_predict"]}
         for key in ("temperature", "max_tokens", "top_p"):
             if key in config:
                 body[key] = config[key]
@@ -176,3 +207,77 @@ def _post(url, body, timeout, poster=None):
         headers={"Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+def chat_stream(engine, model, messages, timeout=180, config=None, opener=None):
+    """Streaming real de tokens do motor local (yields de texto).
+
+    ``timeout`` e de INATIVIDADE por leitura, nao total: com um modelo
+    local tipico (qwen2.5:7b/qwen3:8b) uma landing page pode demorar
+    mais de 120s a gerar sem estar presa -- sem streaming morria no
+    timeout total do backend enquanto o frontend esperava 180s
+    (evidencia 0.26.44). Decoding sempre UTF-8 explicito.
+    """
+    config = config or {}
+    if engine == "remote-openai-compatible":
+        from tasks import model_provider
+        yield from model_provider.generate_chat_stream(
+            messages, model, timeout=timeout, config=config, opener=opener)
+        return
+    from tasks import model_provider as _mp
+    if engine == "ollama":
+        body = {"model": model, "messages": messages, "stream": True,
+                "keep_alive": keep_alive(config)}
+        options = {k: config[k] for k in
+                   ("temperature", "num_predict", "num_ctx", "top_p")
+                   if k in config}
+        if options:
+            body["options"] = options
+        url = _models.ollama_base() + "/api/chat"
+        parse = "ollama"
+    elif engine in ("lmstudio", "llamacpp", "openai-compat"):
+        base = {"lmstudio": _models.lmstudio_base(),
+                "llamacpp": llamacpp_base(),
+                "openai-compat": openai_compat_base()}[engine]
+        if not base:
+            raise ValueError("motor openai-compat não configurado "
+                             "(MYRA_OPENAI_COMPAT_HOST)")
+        msgs = [({"role": m.get("role"),
+                  "content": [{"type": "text", "text": m.get("content") or ""}]
+                  + [{"type": "image_url",
+                      "image_url": {"url": "data:image/png;base64," + i}}
+                     for i in (m.get("images") or [])]}
+                 if m.get("images") else m) for m in messages]
+        body = {"model": model, "messages": msgs, "stream": True}
+        if "max_tokens" not in config and "num_predict" in config:
+            config = {**config, "max_tokens": config["num_predict"]}
+        for key in ("temperature", "max_tokens", "top_p"):
+            if key in config:
+                body[key] = config[key]
+        url = base + "/v1/chat/completions"
+        parse = "sse"
+    else:
+        raise ValueError(f"motor desconhecido: {engine}")
+    req = urllib.request.Request(
+        url, data=json.dumps(body).encode("utf-8"),
+        headers={"Content-Type": "application/json; charset=utf-8"})
+    open_fn = opener or urllib.request.urlopen
+    with open_fn(req, timeout=max(1, int(timeout))) as resp:
+        for line in _mp._iter_lines(resp):
+            if parse == "sse":
+                text = _mp._sse_delta_text(line)
+                if text:
+                    yield text
+                continue
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                data = json.loads(line)
+            except ValueError:
+                continue
+            if data.get("error"):
+                raise RuntimeError("Ollama: " + str(data["error"])[:300])
+            text = ((data.get("message") or {}).get("content") or "")
+            if text:
+                yield text

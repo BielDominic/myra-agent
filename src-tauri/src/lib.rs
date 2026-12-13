@@ -233,11 +233,14 @@ fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
         "idle" => (380.0, 196.0),
         "pill" => (252.0, 44.0),
         "running" | "done" | "error" => (340.0, 340.0),
-        "compact" => (264.0, 64.0),
-        "compact-timer" => (296.0, 64.0),
-        "compact-no-clock" => (196.0, 64.0),
-        "compact-hover" => (264.0, 106.0),
-        "compact-timer-hover" => (296.0, 106.0),
+        // Compacto com cabecalho completo (mascote, MYRA+estado,
+        // relogio, telefone, minimizar, engrenagem); a largura real
+        // e medida no JS (larguraCompacto) via resize_window.
+        "compact" => (340.0, 64.0),
+        "compact-timer" => (420.0, 64.0),
+        "compact-no-clock" => (340.0, 64.0),
+        "compact-hover" => (340.0, 106.0),
+        "compact-timer-hover" => (420.0, 106.0),
         "compact-playing" => (356.0, 58.0),
         "compact-playing-more" => (356.0, 98.0),
         _ => return Err(format!("unknown widget size: {size}")),
@@ -372,12 +375,12 @@ fn get_widget_visible(app: tauri::AppHandle) -> bool {
     app.get_webview_window("main")
         .and_then(|w| w.is_visible().ok()).unwrap_or(false)
 }
-#[tauri::command]
-fn open_external_url(url: String) -> Result<bool, String> {
+fn abrir_url_externa(url: &str) -> Result<bool, String> {
     // Só http/https; nunca file:// ou esquemas arbitrários da webview.
     if !(url.starts_with("https://") || url.starts_with("http://")) {
         return Err("URL externa inválida".to_string());
     }
+    let url = url.to_string();
     #[cfg(target_os = "windows")]
     let mut cmd = { let mut c = std::process::Command::new("rundll32");
         c.args(["url.dll,FileProtocolHandler", &url]); c };
@@ -390,6 +393,10 @@ fn open_external_url(url: String) -> Result<bool, String> {
     hide_console(&mut cmd);
     cmd.spawn().map_err(|e| e.to_string())?;
     Ok(true)
+}
+#[tauri::command]
+fn open_external_url(url: String) -> Result<bool, String> {
+    abrir_url_externa(&url)
 }
 #[tauri::command]
 fn toggle_always_on_top(app: tauri::AppHandle, on_top: bool) -> Result<bool, String> {
@@ -509,6 +516,236 @@ async fn get_task_status() -> Result<serde_json::Value, String> { backend_http("
 
 #[tauri::command]
 async fn cancel_task() -> Result<serde_json::Value, String> { backend_http("POST","/task_cancel") }
+
+
+// ============================================================
+// YouTube real dentro da Myra (webview filha nativa)
+// ============================================================
+// O utilizador rejeitou a réplica "Explorar": quer o próprio
+// YouTube. youtube.com recusa iframe (X-Frame-Options), por isso
+// a via real é uma webview filha (multiwebview, feature
+// "unstable") posicionada sobre o palco da aba Música. É o site
+// verdadeiro: home, recomendações, pesquisa, canais, playlists.
+// Sem IPC para a página remota (nada de token/comandos expostos
+// ao youtube.com): o estado do vídeo (id/título/posição/a tocar)
+// volta por uma ponte mínima via document.title, lida em
+// on_document_title_changed e emitida só para a janela desktop.
+
+const YOUTUBE_LABEL: &str = "youtube";
+const YOUTUBE_HOME: &str = "https://www.youtube.com/";
+
+fn youtube_host_permitido(host: &str) -> bool {
+    // YouTube + fluxo de login/consentimento Google. Qualquer outro
+    // destino (links externos em descrições etc.) abre no navegador
+    // do sistema, nunca dentro da Myra.
+    host == "youtube.com" || host.ends_with(".youtube.com")
+        || host == "youtu.be"
+        || matches!(host,
+            "accounts.google.com" | "consent.google.com"
+            | "www.google.com" | "myaccount.google.com")
+}
+
+fn youtube_url_permitida(url: &str) -> bool {
+    let Some(resto) = url.strip_prefix("https://") else { return false };
+    let host = resto.split(['/', '?', '#', ':']).next().unwrap_or("");
+    youtube_host_permitido(host)
+}
+
+// Ponte de estado injetada só em páginas do YouTube: lê o <video>
+// real e publica id/título/posição/a tocar via document.title.
+// Também expõe __myraYtControl para pause/play/seek/next vindos
+// dos comandos Rust (ações fixas, nunca JS arbitrário do frontend).
+const YOUTUBE_BRIDGE: &str = r#"
+(() => {
+  if (!/(^|\.)youtube\.com$/.test(location.hostname)) return;
+  if (window.__myraYtBridge) return;
+  window.__myraYtBridge = true;
+  const videoId = () => {
+    const u = new URL(location.href);
+    if (u.pathname === '/watch') return u.searchParams.get('v') || '';
+    const m = u.pathname.match(/^\/(shorts|live|embed)\/([\w-]{6,})/);
+    return m ? m[2] : '';
+  };
+  window.__myraYtControl = (acao, valor) => {
+    const v = document.querySelector('video');
+    if (acao === 'pause') v && v.pause();
+    else if (acao === 'play') v && v.play();
+    else if (acao === 'seek' && v && isFinite(valor)) v.currentTime = valor;
+    else if (acao === 'next') {
+      const b = document.querySelector('.ytp-next-button');
+      if (b) b.click();
+    }
+  };
+  let ultimo = '';
+  const publicar = () => {
+    try {
+      const v = document.querySelector('video');
+      const estado = {
+        video_id: videoId(),
+        titulo: document.title.replace(/ - YouTube$/, ''),
+        url: location.href,
+        playing: !!(v && !v.paused && !v.ended && v.readyState > 2),
+        posicao_seg: v ? Math.floor(v.currentTime || 0) : 0,
+        duracao_seg: v && isFinite(v.duration) ? Math.floor(v.duration) : 0,
+      };
+      const chave = [estado.video_id, estado.titulo, estado.playing,
+        Math.floor(estado.posicao_seg / 2)].join('|');
+      if (chave === ultimo) return;
+      ultimo = chave;
+      const original = document.title;
+      document.title = 'MYRA_YT_STATE:' +
+        encodeURIComponent(JSON.stringify(estado));
+      setTimeout(() => {
+        if (document.title.startsWith('MYRA_YT_STATE:'))
+          document.title = original;
+      }, 60);
+    } catch (_) {}
+  };
+  setInterval(publicar, 1000);
+  document.addEventListener('yt-navigate-finish', publicar);
+})();
+"#;
+
+fn percent_decode(texto: &str) -> String {
+    let bytes = texto.as_bytes();
+    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        if bytes[i] == b'%' && i + 2 < bytes.len() {
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+            if let Ok(b) = u8::from_str_radix(hex, 16) {
+                out.push(b); i += 3; continue;
+            }
+        }
+        out.push(bytes[i]); i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+fn youtube_webview(app: &tauri::AppHandle)
+    -> Result<tauri::webview::Webview, String> {
+    app.get_webview(YOUTUBE_LABEL)
+        .ok_or_else(|| "YouTube ainda não foi aberto".to_string())
+}
+
+/// Mostra (criando se preciso) o youtube.com real sobre o palco da
+/// aba Música. Async de propósito: criar webview em comando
+/// síncrono faz deadlock no Windows (WebView2).
+#[tauri::command]
+async fn youtube_show(app: tauri::AppHandle, x: f64, y: f64,
+                      width: f64, height: f64,
+                      url: Option<String>) -> Result<bool, String> {
+    let pos = tauri::LogicalPosition::new(x.max(0.0), y.max(0.0));
+    let size = tauri::LogicalSize::new(width.max(50.0), height.max(50.0));
+    if let Some(webview) = app.get_webview(YOUTUBE_LABEL) {
+        webview.set_position(pos).map_err(|e| e.to_string())?;
+        webview.set_size(size).map_err(|e| e.to_string())?;
+        webview.show().map_err(|e| e.to_string())?;
+        if let Some(url) = url.filter(|u| youtube_url_permitida(u)) {
+            let parsed: tauri::Url = url.parse().map_err(|e| e.to_string())?;
+            webview.navigate(parsed).map_err(|e| e.to_string())?;
+        }
+        return Ok(true);
+    }
+    let janela = app.get_window("desktop")
+        .ok_or_else(|| "janela da plataforma não encontrada".to_string())?;
+    let inicial = url.filter(|u| youtube_url_permitida(u))
+        .unwrap_or_else(|| YOUTUBE_HOME.to_string());
+    let parsed: tauri::Url = inicial.parse()
+        .map_err(|e| e.to_string())?;
+    let app_nav = app.clone();
+    let app_titulo = app.clone();
+    let app_janela = app.clone();
+    let builder = tauri::webview::WebviewBuilder::new(
+            YOUTUBE_LABEL, tauri::WebviewUrl::External(parsed))
+        .initialization_script(YOUTUBE_BRIDGE)
+        .on_navigation(move |url| {
+            let texto = url.to_string();
+            let _ = app_nav.emit_to("desktop", "myra-youtube-nav",
+                serde_json::json!({ "url": texto }));
+            if texto == "about:blank" { return true; }
+            if youtube_url_permitida(&texto) { return true; }
+            // Link externo: navegador do sistema, nunca aqui dentro.
+            let _ = abrir_url_externa(&texto);
+            false
+        })
+        .on_new_window(move |url, _features| {
+            let texto = url.to_string();
+            if youtube_url_permitida(&texto) {
+                // target=_blank do próprio YouTube navega na mesma vista.
+                let _ = app_janela.emit_to("desktop",
+                    "myra-youtube-new-window",
+                    serde_json::json!({ "url": texto }));
+            } else {
+                let _ = abrir_url_externa(&texto);
+            }
+            tauri::webview::NewWindowResponse::Deny
+        })
+        .on_document_title_changed(move |_webview, titulo| {
+            if let Some(payload) = titulo.strip_prefix("MYRA_YT_STATE:") {
+                if let Ok(estado) = serde_json::from_str::<serde_json::Value>(
+                        &percent_decode(payload)) {
+                    let _ = app_titulo.emit_to("desktop",
+                        "myra-youtube-state", estado);
+                }
+            }
+        });
+    janela.add_child(builder, pos, size).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn youtube_bounds(app: tauri::AppHandle, x: f64, y: f64,
+                  width: f64, height: f64) -> Result<bool, String> {
+    let webview = youtube_webview(&app)?;
+    webview.set_position(tauri::LogicalPosition::new(x.max(0.0), y.max(0.0)))
+        .map_err(|e| e.to_string())?;
+    webview.set_size(tauri::LogicalSize::new(width.max(50.0), height.max(50.0)))
+        .map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+#[tauri::command]
+fn youtube_hide(app: tauri::AppHandle) -> Result<bool, String> {
+    if let Some(webview) = app.get_webview(YOUTUBE_LABEL) {
+        webview.hide().map_err(|e| e.to_string())?;
+    }
+    Ok(true)
+}
+
+#[tauri::command]
+fn youtube_navigate(app: tauri::AppHandle, url: String)
+    -> Result<bool, String> {
+    if !youtube_url_permitida(&url) {
+        return Err("só URLs do YouTube podem abrir nesta vista".to_string());
+    }
+    let parsed: tauri::Url = url.parse()
+        .map_err(|e| e.to_string())?;
+    youtube_webview(&app)?.navigate(parsed).map_err(|e| e.to_string())?;
+    Ok(true)
+}
+
+/// Voltar/avançar/recarregar e controlo do vídeo real. Ações fixas
+/// mapeadas aqui — o frontend nunca injeta JS arbitrário.
+#[tauri::command]
+fn youtube_control(app: tauri::AppHandle, acao: String,
+                   valor: Option<f64>) -> Result<bool, String> {
+    let webview = youtube_webview(&app)?;
+    let script = match acao.as_str() {
+        "back" => "history.back()".to_string(),
+        "forward" => "history.forward()".to_string(),
+        "reload" => { webview.reload().map_err(|e| e.to_string())?;
+                      return Ok(true); }
+        "pause" | "play" | "next" =>
+            format!("window.__myraYtControl && __myraYtControl('{acao}')"),
+        "seek" => format!(
+            "window.__myraYtControl && __myraYtControl('seek', {})",
+            valor.unwrap_or(0.0).max(0.0)),
+        _ => return Err(format!("ação do YouTube inválida: {acao}")),
+    };
+    webview.eval(script).map_err(|e| e.to_string())?;
+    Ok(true)
+}
 
 // ============================================================
 // RUN
@@ -640,7 +877,12 @@ pub fn run() {
             set_ignore_cursor_events,
             set_overlay_visible,
             get_local_token,
-            restart_app
+            restart_app,
+            youtube_show,
+            youtube_bounds,
+            youtube_hide,
+            youtube_navigate,
+            youtube_control
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

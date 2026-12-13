@@ -64,13 +64,24 @@ fi
 if [ "$PRECISA" -eq 1 ]; then
   command -v cargo >/dev/null \
     || falha "cargo (Rust) não encontrado e o widget precisa recompilar. Instale em https://rustup.rs. Sem isso, o binário antigo mostraria a interface VELHA."
-  python3 scripts/gerar_icones.py || falha "geracao dos icones oficiais falhou; nao abrir com identidade antiga."
+  # Logo fixa versionada: build usa os icones fixos do repo, sem gerar nada.
   (cd src-tauri && cargo build) || falha "cargo build falhou; widget antigo NÃO foi aberto."
   [ -x "$WIDGET" ] || falha "build terminou mas $WIDGET não existe."
   echo "  Widget recompilado com a interface atual."
 else
   echo "  Widget já atualizado."
 fi
+
+echo "==> Invalidando cache da interface e bytecode"
+# Sem isto o WebView pode servir a UI velha mesmo com codigo/binario novos.
+for base in "$HOME/Library/Application Support/com.myra.widget" \
+            "$HOME/.local/share/com.myra.widget"; do
+  rm -rf "$base/EBWebView/Default/Cache" "$base/EBWebView/Default/Code Cache" \
+         "$base/EBWebView/Default/GPUCache" \
+         "$base/EBWebView/Default/Service Worker/CacheStorage" 2>/dev/null || true
+done
+find . -path ./venv -prune -o -path ./.venv -prune -o -path ./.git -prune \
+  -o -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
 
 echo "==> Parando Myra antiga e subindo a nova"
 pkill -f "myra-widget" 2>/dev/null || true

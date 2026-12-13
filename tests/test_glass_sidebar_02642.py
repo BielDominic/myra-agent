@@ -19,13 +19,14 @@ def test_logo_oficial_sem_m_generico():
     assert not (R/'src/assets/myra-logo.svg').exists()
     assert 'myra-logo-official.jpg.b64' in (R/'assets/brand/manifest.json').read_text()
 
-def test_claro_degrade_continuo_e_logo_invertida():
+def test_claro_degrade_continuo_e_logo_fixa_unica():
     c=(R/'src/desktop-glass.css').read_text(encoding='utf-8')
     assert 'body[data-theme="light"] .app-shell' in c
     assert 'body[data-theme="light"] .topbar{background:transparent' in c
-    assert 'myra-logo-light.png' in c
-    g=(R/'scripts/gerar_icones.py').read_text(encoding='utf-8')
-    assert 'ImageOps.invert' in g and 'myra-logo-light.png' in g
+    # Logo fixa unica do Gabriel: sem variante invertida/clara, sem gerador
+    assert 'myra-logo-light' not in c
+    assert not (R/'scripts/gerar_icones.py').exists()
+    assert (R/'src/assets/myra-logo.png').exists()
 
 def test_home_igual_referencia_gabriel():
     h=(R/'src/desktop.html').read_text(encoding='utf-8')

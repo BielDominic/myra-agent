@@ -349,6 +349,42 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.45": {
+        "pt": {
+            "novidades": [
+                "GitHub de verdade continua: ligue a sua conta em poucos passos guiados e veja os seus repositórios dentro da Myra.",
+                "Pedir uma página ou site funciona de ponta a ponta, com a resposta a aparecer enquanto a Myra trabalha.",
+                "A Myra edita ficheiros com precisão, encontra ficheiros por padrão e mantém a lista de passos da tarefa visível.",
+                "Pode escolher um serviço de conversa externo nas configurações, com aviso claro do que é enviado; o modo só-local continua a forçar o modelo da sua máquina.",
+            ],
+            "corrigido": [
+                "Widget sem resumo diário e com cabeçalho completo: mascote, nome, relógio e botões sempre visíveis, também ao voltar das configurações.",
+                "Plataforma sem resumo sobreposto, fundo contínuo sem corte e sem setas estranhas nas caixas de texto.",
+                "Código ao vivo só aparece enquanto a Myra está a programar; erros já não deixam a tela presa em a trabalhar.",
+                "A atualização traz a versão nova completa e confere tudo no fim; se algo falhar, volta atrás sozinha.",
+            ],
+            "ajustes": [
+                "A logo oficial é a mesma em todo o lado, sem bordas brancas.",
+            ],
+        },
+        "en": {
+            "novidades": [
+                "Real GitHub stays: connect your account in a few guided steps and see your repositories inside Myra.",
+                "Asking for a page or site works end to end, with the reply appearing while Myra works.",
+                "Myra edits files precisely, finds files by pattern and keeps the task step list visible.",
+                "You can choose an external chat service in settings, with a clear notice of what is sent; local-only mode still forces the model on your machine.",
+            ],
+            "corrigido": [
+                "Widget without a daily summary and with a complete header: mascot, name, clock and buttons always visible, including after returning from settings.",
+                "Platform without an overlapping summary, continuous background with no cut and no stray arrows in text boxes.",
+                "Live code only appears while Myra is coding; errors no longer leave the screen stuck on working.",
+                "Updating brings the complete new version and checks everything at the end; if something fails, it rolls back on its own.",
+            ],
+            "ajustes": [
+                "The official logo is the same everywhere, without white borders.",
+            ],
+        },
+    },
     "0.26.44": {
         "pt": {
             "novidades": [

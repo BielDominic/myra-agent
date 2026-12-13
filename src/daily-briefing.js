@@ -1,6 +1,10 @@
 /* Resumo diário configurável: e-mails, trânsito, clima, calendário,
-   tarefas e notícias. Configurações na plataforma; aparição no
-   horário escolhido no widget/plataforma e leitura em voz opcional.
+   tarefas e notícias. Decisões do utilizador: SEM resumo diário no
+   widget (nem cartão, nem pílula, nem disparo; o script nem é
+   carregado pelo index.html do widget) e na plataforma só aparece
+   quando pede explicitamente ("Ver agora" nas configurações) --
+   nunca disparo automático a sobrepor-se ao chat (evidência
+   0.26.44). Leitura em voz opcional.
    Privacidade: seções sensíveis só leem com consentimento marcado. */
 (function () {
   "use strict";
@@ -17,7 +21,7 @@
     ["transito", "Trânsito da minha região", true],
     ["clima", "Clima", true], ["calendario", "Calendário", true],
     ["tarefas", "Tarefas e rotinas", false], ["noticias", "Notícias", false]];
-  var SUPERFICIES = [["widget", "Widget"], ["plataforma", "Plataforma"],
+  var SUPERFICIES = [["plataforma", "Plataforma"],
                      ["voz", "Ler em voz alta"]];
 
   var DISMISSED_KEY = "myra-daily-briefing-dismissed";
@@ -108,14 +112,31 @@
   }
 
   function speak(texto) {
-    if (!("speechSynthesis" in window)) return;
-    var u = new SpeechSynthesisUtterance(texto.slice(0, 1200));
-    u.lang = "pt-BR";
-    window.speechSynthesis.speak(u);
+    // Tenta primeiro a voz natural local (grátis); voz do sistema
+    // (robotizada) só como reserva, com texto limpo e melhor voz pt-BR.
+    var limpo = String(texto || "").replace(/[#*_`>|]/g, " ")
+      .replace(/https?:\/\/\S+/g, "link").replace(/\s+/g, " ").trim();
+    fetch("http://127.0.0.1:8000/voice/speak", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text: limpo.slice(0, 1200), language: "pt-br"})})
+      .then(function (r) { if (!r.ok) throw new Error("reserva"); return r.blob(); })
+      .then(function (blob) { new Audio(URL.createObjectURL(blob)).play(); })
+      .catch(function () {
+        if (!("speechSynthesis" in window)) return;
+        var u = new SpeechSynthesisUtterance(limpo.slice(0, 1200));
+        u.lang = "pt-BR"; u.rate = 0.98; u.pitch = 1.0;
+        var voices = window.speechSynthesis.getVoices()
+          .filter(function (v) { return /^pt[-_]BR/i.test(v.lang); });
+        u.voice = voices.find(function (v) {
+          return /natural|neural|francisca|maria|luciana|fernanda/i.test(v.name); })
+          || voices[0] || null;
+        window.speechSynthesis.speak(u);
+      });
   }
 
   var shownDay = "";
   function checkDue(isWidget) {
+    if (isWidget) return; // widget: zero resumo, zero disparo
     return api("/daily-briefing/settings").then(function (d) {
       var s = d.settings || {};
       if (!s.ativo) return;
@@ -192,7 +213,7 @@
       "id='db-save' type='button'>Salvar resumo diário</button>" +
       "<button class='soft-button' id='db-preview' type='button'>Ver agora</button>" +
       "<span id='db-status' role='status'></span></div>" +
-      "<pre id='db-result' hidden style='white-space:pre-wrap'></pre>";
+      "<pre id='db-result' class='daily-briefing-result' hidden></pre>";
     content.appendChild(panel);
     tab.addEventListener("click", function () {
       nav.querySelectorAll("button").forEach(function (b) {
@@ -293,11 +314,10 @@
       });
     });
     load();
-    checkDue(false);
-    setInterval(function () { checkDue(false); }, 60000);
-  } else {
-    // Widget: só aparição no horário, sem painel de configurações aqui.
-    checkDue(true);
-    setInterval(function () { checkDue(true); }, 60000);
+    // SEM disparo automático em nenhuma superfície (nem checkDue
+    // inicial nem polling de 60s): widget nunca, plataforma só a
+    // pedido explícito contido no painel ("Ver agora").
   }
+  // Sem painel de configurações da plataforma (ex.: widget): nada
+  // dispara aqui. O resumo vive na plataforma/chat a pedido.
 })();

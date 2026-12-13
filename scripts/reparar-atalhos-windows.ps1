@@ -26,7 +26,7 @@ $WorkDir = Split-Path $ExePath -Parent
 # project_root() do app procura agent.py subindo pastas; se o exe estiver em
 # target\release, a pasta de trabalho correcta e a raiz do projeto.
 if (Test-Path (Join-Path $Root "agent.py")) { $WorkDir = $Root }
-python (Join-Path $Root "scripts\gerar_icones.py")
+# Logo fixa versionada: nada e gerado; so embute o icon.ico fixo.
 # Icone oficial embutido no backend (copia do pythonw = icone Python).
 foreach ($backend in @((Join-Path $Root "venv\Scripts\MyraBackend.exe"),
                        (Join-Path $Root ".venv\Scripts\MyraBackend.exe"))) {

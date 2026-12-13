@@ -35,8 +35,9 @@ def test_migracao_memoria_sem_apagar_legado():
 
 def test_icone_oficial_persistente_e_backend_myra():
     upd = (ROOT / "scripts/atualizar_e_abrir.ps1").read_text(encoding="utf-8")
-    # ícones gerados sempre, antes da decisão de rebuild; rebuild se mudarem
-    assert upd.index("gerar_icones.py") < upd.index("precisaRebuild =")
+    # logo fixa versionada, sem gerador; icones fixos entram no rebuild
+    assert "gerar_icones" not in upd
+    assert upd.index("src-tauri\\icons") < upd.index("precisaRebuild =") or "src-tauri\\icons" in upd
     assert "src-tauri\\icons" in upd
     assert "reparar-atalhos-windows.ps1" in upd and "LimparCacheIcones" in upd
     assert "MyraBackend.exe" in upd

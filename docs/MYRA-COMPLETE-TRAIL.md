@@ -56,7 +56,8 @@ resultados antes de declarar sucesso.
 - Nome: **Myra**. O botão de chamada de voz chama-se **"Hey Myra"**
   (não "Remira" — nome antigo, substituído).
 - Identidade visual **preto e branco premium**, baseada na logo "M"
-  prateado sobre preto (`docs/assets/myra-logo.png` / `.svg`); identidade
+  prateado sobre preto (`docs/assets/myra-logo.png`, logo fixa
+  versionada, sem gerador nem variantes); identidade
   roxa antiga removida do repositório.
 - Fontes locais: **Michroma** (marca/títulos) + **Sora** (corpo), ambas
   SIL OFL 1.1 (ver [LIBRARIES.md](LIBRARIES.md)), coerentes em modo

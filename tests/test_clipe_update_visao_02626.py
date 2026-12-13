@@ -51,7 +51,7 @@ def test_oi_conversa_direta_sem_passos():
     assert "conversa=not _myra_explicit_action(user_msg)" in agent
     assert 'conversa ? "idle"' in main
     assert "passos.hidden = conversa" in main
-    assert "Math.max(150, Math.min(360" in main
+    assert "Math.max(190, Math.min(520" in main
 
 
 def test_duplo_clique_orb_alterna_sem_conflitar_arrastar():
@@ -139,7 +139,8 @@ def test_logo_nao_volta_python():
     assert "if !myra_backend.exists()" in lib  # so copia se faltar
     ps1 = rd("scripts/reparar-atalhos-windows.ps1")
     assert "MyraShortcutAppId" in ps1 and "ie4uinit" in ps1
-    assert "gerar_icones.py" in rd("tasks/updater.py")
+    assert "gerar_icones" not in rd("tasks/updater.py")  # logo fixa, sem gerador
+    assert "myra-logo.png" in rd("tasks/updater.py")
     assert "RT_GROUP_ICON" in rd("scripts/embed_icon.py")
 
 
@@ -188,4 +189,4 @@ def test_resposta_real_widget_janela_conteudo():
     main = rd("src/main.js") #(encoding="utf-8")
     assert "__myraLastAnswer" in desktop
     assert 'resultado:"Resposta enviada na plataforma."' not in desktop
-    assert "Math.max(150" in main and "Math.max(224" not in main
+    assert "Math.max(190" in main and "Math.max(224" not in main

@@ -5,7 +5,8 @@ from tasks import simple_task
 def _rodar(objetivo, decisao=None, llm="Olá! Tudo bem?"):
     with mock.patch.dict(simple_task.FERRAMENTAS_DISPONIVEIS,
                          {"get_current_time": lambda: {"status": "ok", "result": "12:00"}}, clear=True), \
-         mock.patch.object(simple_task, "_llm", return_value=llm) as m, \
+         mock.patch.object(simple_task, "_llm_stream",
+                           side_effect=lambda *a, **k: llm) as m, \
          mock.patch.object(simple_task, "_decidir_proximo_passo",
                            return_value=decisao or {"acao": "finalizar", "motivo": "pronto"}), \
          mock.patch.object(simple_task, "_widget_notify"):
@@ -21,7 +22,7 @@ def test_pergunta_conhecimento_sem_ferramenta():
     assert r["status"] == "ok" and "processo" in r["resultado_final"]
 
 def test_modelo_falha_erro_honesto_nao_concluido():
-    with mock.patch.object(simple_task, "_llm", side_effect=ConnectionError("ollama fora")), \
+    with mock.patch.object(simple_task, "_llm_stream", side_effect=ConnectionError("ollama fora")), \
          mock.patch.object(simple_task, "_widget_notify"):
         r = simple_task.executar_task("oi", persistir=False)
     assert r["status"] == "falhou" and "Não consegui responder" in r["erro"]

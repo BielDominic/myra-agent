@@ -11,7 +11,8 @@ class ResultPageTest(unittest.TestCase):
         self.assertIn("Entendido",HTML); self.assertNotIn("&#9989;",HTML)
         self.assertNotIn("&#128203;",HTML)
     def test_height_fits_content(self):
-        self.assertIn("alturaResposta",MAIN); self.assertIn("Math.max(170",MAIN)  # altura pelo conteudo medido
+        self.assertIn("alturaResposta",MAIN); self.assertIn("Math.max(190",MAIN)  # altura pelo conteudo intrinseco (scrollHeight), sem linha cortada
+        self.assertIn("scrollHeight",MAIN)
         self.assertIn('size === "done" || size === "error"',MAIN)
     def test_light_dark_pt_en(self):
         self.assertIn('body[data-theme="light"] .view-done .result-text',CSS)

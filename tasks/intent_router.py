@@ -38,7 +38,8 @@ def _has(value: str, *patterns: str) -> bool:
 
 # Perguntas de conhecimento puro: NÃO são ação (preserva comportamento antigo).
 _KNOWLEDGE_QUESTION = re.compile(
-    r"^(como funciona|como e|o que e|o que sao|quem e|quem foi|qual e a diferenca|"
+    r"^(como funciona|como e|como fazer|como criar|como montar|como construir|"
+    r"o que e|o que sao|quem e|quem foi|qual e a diferenca|"
     r"por que|porque|quando foi|onde fica|explique|explica|me explica|"
     r"how does|what is|who is|why|explain)\b"
 )
@@ -85,6 +86,12 @@ _DOMAIN_RULES = (
     (r"\b(youtube|video|videos)\b",
      r"\b(busca|buscar|procura|procurar|pesquisa|pesquisar|lista|listar|resume|resuma|resumir|resumo|"
      r"transcreve|transcreva|transcrever|transcricao|abre|abrir|mostra|ultimos|recentes|salva|salvar|pergunta)\b"),
+    # artefatos de código/site: "faça uma landing page para venda de
+    # celular" tem de entrar no loop de ferramentas (todo_write +
+    # write_file/edit_file por ficheiro). Sem esta regra caía no chat de
+    # uma só chamada e gerava a página inteira numa resposta -> timeout.
+    (r"\b(landing page|landing|site|pagina web|website|web app|aplicativo|app|jogo|programa|script|bot|api|dashboard|portfolio|loja virtual|e-?commerce)\b",
+     r"\b(faz|faca|fazer|cria|crie|criar|monta|monte|montar|desenvolve|desenvolva|desenvolver|gera|gere|gerar|constroi|construir|programa|programar|codifica|codificar|build|create|make)\b"),
     # código
     (r"\b(codigo|python|script|programa)\b",
      r"\b(executa|executar|roda|rodar|analisa|analisar|revisa|revisar|refatora|refatorar|"
@@ -119,6 +126,13 @@ _DOMAIN_RULES = (
      r"\b(toca|toque|tocar|pausa|pausar|busca|buscar|procura|procurar|proxima|anterior|play)\b"),
     (r"\b(pdf|apresentacao|planilha|documento)\b",
      r"\b(gera|gere|gerar|cria|crie|criar|leia|ler|resume|resumir|exporta|exportar)\b"),
+    # Criar um artefacto de software e tarefa real (executor escreve
+    # ficheiros), nao conversa: "faca um landing page para venda de
+    # celular" caia no chat sem streaming e morria no timeout de 120s
+    # do modelo (evidencia 0.26.44). Perguntas de conhecimento
+    # ("como fazer um site?") continuam conversa: sao filtradas antes.
+    (r"\b(landing page|pagina web|site|website|aplicativo|app|programa|script|software)\b",
+     r"\b(faz|faca|fazer|cria|crie|criar|monta|monte|montar|constroi|construa|construir|desenvolve|desenvolva|desenvolver|programa|programe|programar|gera|gere|gerar|build|make|create)\b"),
     (r"\b(diagnostico|suporte|modo leve|pc fraco)\b",
      r"\b(gera|gere|gerar|faz|faca|fazer|ativa|ative|ativar|abre|abrir|como)\b"),
     # planejador geral (chat/voz/telegram/widget: mesmo controle real)

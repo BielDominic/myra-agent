@@ -7,6 +7,7 @@ como corrigir quando nada é encontrado.
 """
 from __future__ import annotations
 
+import copy
 import json
 import os
 import re
@@ -256,7 +257,33 @@ def _ollama_manifest_models():
     return sorted(models, key=lambda m: m["name"])
 
 
-def detect(start_service=True):
+# Cache da deteção no caminho quente: cada mensagem de chat chamava
+# detect() (Ollama + LM Studio + scan de GGUFs no disco) antes de
+# sequer falar com o modelo. TTL curto; a UI que pede refresh usa
+# start_service=True/force e vê sempre o estado fresco.
+_DETECT_CACHE = {"quando": 0.0, "resultado": None}
+
+
+def _detect_ttl():
+    try:
+        return max(0.0, float(os.environ.get("MYRA_MODELS_CACHE_TTL", "30")))
+    except ValueError:
+        return 30.0
+
+
+def detect(start_service=True, force=False):
+    if not start_service and not force and _detect_ttl() > 0:
+        cached = _DETECT_CACHE["resultado"]
+        if cached is not None and time.monotonic() - _DETECT_CACHE["quando"] < _detect_ttl():
+            return copy.deepcopy(cached)
+    resultado = _detect_sem_cache(start_service)
+    if not start_service:
+        _DETECT_CACHE["quando"] = time.monotonic()
+        _DETECT_CACHE["resultado"] = copy.deepcopy(resultado)
+    return resultado
+
+
+def _detect_sem_cache(start_service=True):
     ollama, ollama_installed, ollama_running = _ollama_models(start_service)
     if not ollama:
         baixados = _ollama_manifest_models()

@@ -6,7 +6,7 @@ botão Salvar só mudava o texto de status; o backend
 (/widget/preferences) nem conhecia o mascote, então reabrir em outro
 WebView/reiniciar perdia tudo. Agora: prévia = rascunho em memória,
 Salvar = localStorage + POST /widget/preferences (validado), abrir/
-reiniciar relê o GET, cancelar/fechar sem salvar reverte.
+reiniciar relê o GET, cancelar reverte e voltar guarda (pos-0.26.44).
 
 Também: botão de chamada do widget é só ícone de telefone SVG (sem
 texto visível "Hey Myra"; aria-label/tooltip mantêm o nome e os
@@ -211,9 +211,10 @@ class MascoteFrontendContratoTest(unittest.TestCase):
         trecho = self.trecho_avatar()
         self.assertIn("const loadFromBackend", trecho)
         self.assertIn("void loadFromBackend();", trecho)
-        # Abrir configurações relê; fechar sem salvar reverte.
+        # Abrir configurações relê; voltar guarda o rascunho (cores
+        # nao se perdem no voltar, como tema/fundo).
         self.assertIn("if (isSettings) { void loadFromBackend(); }", trecho)
-        self.assertIn("else revert(false);", trecho)
+        self.assertIn("else if (isDirty()) { void save(); }", trecho)
         self.assertIn("syncControls();", trecho)
         self.assertIn('id="mascot-cancel"', HTML)
 
@@ -221,7 +222,7 @@ class MascoteFrontendContratoTest(unittest.TestCase):
         trecho = self.trecho_avatar()
         self.assertIn("draft = { ...saved };", trecho)
         self.assertIn("applyToOrbs(saved, false);", trecho)
-        self.assertIn("revert(false)", trecho)  # fechar sem salvar reverte
+        self.assertIn("revert(true)", trecho)  # só Cancelar descarta
 
     def test_orbs_aplicam_detail_em_todos_os_modos(self):
         self.assertIn("event?.detail?.settings", ORB)

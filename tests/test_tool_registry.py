@@ -113,7 +113,7 @@ OCULTAS_EM_NAVEGACAO = frozenset({
 # planner: hoje toda observável está registrada.
 OBSERVAVEIS_NAO_REGISTADOS_DOCUMENTADOS = frozenset()
 
-TOTAL_OBSERVAVEIS = 27
+TOTAL_OBSERVAVEIS = 28  # +edit_file (harness)
 
 # Nomes das ferramentas renderizados no prompt: "- nome: descricao".
 _RE_LINHA_FERRAMENTA = re.compile(r"^- ([A-Za-z0-9_]+):", re.M)
@@ -358,22 +358,32 @@ class RegistoRealTestCase(_BaseRegisto):
         return capturado["prompt"]
 
     def test_prompt_lista_as_ferramentas_com_a_sua_descricao(self):
+        # Latência: o prompt lista só as ferramentas relevantes
+        # (máx. 28, descrição curta) — listar as 107+ estourava o
+        # num_ctx do planner a cada passo. Todas continuam
+        # registadas e selecionáveis em passos de outro domínio.
         prompt = self._prompt_para("some dois numeros e diga o resultado")
         nomes_no_prompt = _RE_LINHA_FERRAMENTA.findall(prompt)
         self.assertEqual(len(nomes_no_prompt), len(set(nomes_no_prompt)), "nome duplicado")
-        self.assertEqual(
-            frozenset(nomes_no_prompt), frozenset(simple_task.FERRAMENTAS_DISPONIVEIS)
-        )
-        for nome, descricao in sorted(simple_task.FERRAMENTAS_DESCRICOES.items()):
+        self.assertLessEqual(len(nomes_no_prompt), 30)
+        self.assertTrue(nomes_no_prompt)
+        self.assertLessEqual(frozenset(nomes_no_prompt),
+                             frozenset(simple_task.FERRAMENTAS_DISPONIVEIS))
+        for nome in nomes_no_prompt:
             with self.subTest(ferramenta=nome):
-                self.assertIn(f"- {nome}: {descricao}", prompt)
+                descricao = simple_task.FERRAMENTAS_DESCRICOES.get(nome, "")
+                self.assertIn(f"- {nome}: {descricao[:120]}", prompt)
 
     def test_prompt_de_navegacao_esconde_ferramentas_de_pesquisa(self):
         prompt = self._prompt_para("abrir o site example.com no navegador")
         nomes_no_prompt = frozenset(_RE_LINHA_FERRAMENTA.findall(prompt))
         escondidas = OCULTAS_EM_NAVEGACAO & frozenset(simple_task.FERRAMENTAS_DISPONIVEIS)
         self.assertTrue(escondidas, "nenhuma ferramenta de pesquisa registada")
-        self.assertEqual(nomes_no_prompt, frozenset(simple_task.FERRAMENTAS_DISPONIVEIS) - escondidas)
+        # Subconjunto relevante (latência), nunca as escondidas, e
+        # com as ferramentas de navegador presentes.
+        self.assertLessEqual(nomes_no_prompt,
+                             frozenset(simple_task.FERRAMENTAS_DISPONIVEIS) - escondidas)
+        self.assertIn("browser_new_tab", nomes_no_prompt)
         for nome in sorted(escondidas):
             with self.subTest(ferramenta=nome):
                 self.assertNotIn(f"- {nome}:", prompt)

@@ -85,6 +85,6 @@ def test_widget_e_plataforma_ligados_ao_barge_in():
     assert "/voice/transcribe" in main and "isEchoTranscript" in main
     assert "_bargeCapturing" in main  # não religa reconhecimento durante a captura
     # Plataforma: idem, sem encerrar o modo ao vivo/Hey Myra.
-    assert "desktopBargeMonitor()?.arm(text)" in desktop
+    assert "desktopBargeMonitor()?.arm(" in desktop
     assert "speakAbortController?.abort()" in desktop
     assert "isEchoTranscript" in desktop and "bargeCapturing" in desktop

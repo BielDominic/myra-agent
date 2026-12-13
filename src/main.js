@@ -19,6 +19,7 @@ const CARD_W = 440, CARD_H = 340;
 const SETTINGS_W = 540, SETTINGS_H = 700;
 
 let lastState = null;
+let lastChaveEstado = null;
 let resetting = false;
 // Impede consultas assíncronas sobrepostas: uma resposta antiga "running"
 // não pode chegar depois de "done" e reabrir o estado de execução.
@@ -37,13 +38,14 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 106], "compact-timer-hover": [296, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 470], "compact-balloon": [356, 178],
+    idle: [540, 210], "idle-history": [540, 500], compact: [340, 64], "compact-timer": [420, 64], "compact-no-clock": [340, 64], "compact-hover": [340, 106], "compact-timer-hover": [420, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 470], "compact-balloon": [356, 178],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
     music: [540, 640],
 };
 let __ultimoResizePedido = "";
+let __ultimoResizeAplicado = { chave: "", inner: "", t: 0 };
 // Altura do expandido medida do conteudo REAL (cabecalho+pergunta+
 // busca+player unico+estado, ou +abas/resultados/clipe quando aberto)
 // com margem segura. Fim da altura fixa que cortava a ultima fileira
@@ -112,48 +114,44 @@ function alturaIdle() {
     const teto = document.body.dataset.musicOpen === "on" ? 640 : 760;
     total = Math.min(teto, total);
     const island = document.getElementById("island");
-    if (island) island.style.setProperty("--idle-h", total + "px");
+    if (island && island.style.getPropertyValue("--idle-h") !== total + "px")
+        island.style.setProperty("--idle-h", total + "px");
     return total;
 }
-// Largura do compacto medida nos elementos VISIVEIS reais (foto:
-// "00:03" sobrepunha "Concluido" — estimativa por canvas ignorava
-// ponto de atividade, padding, fonte real e controles do timer).
-// Relogio absoluto no centro exato: largura simetrica em torno dele
-// (zona maior manda) + respiro minimo de 14px de cada lado, para
-// mascote/horario-timer/estado/controles/engrenagem nunca se
-// tocarem em estado nenhum (idle, pensando, concluido, timer
-// correndo/pausado, chamada, sem relogio) nem em DPI algum.
+// Largura do compacto medida nos elementos VISIVEIS reais do
+// cabecalho completo (mascote + MYRA/estado + relogio/timer +
+// telefone + minimizar + engrenagem, + botoes do timer/mostrar
+// player quando visiveis): a pilula cresce com o estado real
+// ("Precisa de voce", timer) e nada fica cortado nem sobreposto,
+// em DPI algum. Antes media so mascote/relogio/estado/engrenagem
+// porque MYRA/telefone/minimizar estavam escondidos no compacto.
 function larguraCompacto() {
     const visivel = (el) => {
         if (!el || el.hidden) return 0;
         const cs = getComputedStyle(el);
         if (cs.display === "none" || cs.visibility === "hidden") return 0;
-        return Math.ceil(Math.max(el.getBoundingClientRect().width,
+        // offsetWidth (layout), nunca o rect: transform de hover
+        // (rotação/escala) inflava o rect e a pilula crescia/deslocava.
+        return Math.ceil(Math.max(el.offsetWidth || 0,
             el.scrollWidth || 0));
     };
-    const timerOn = document.body.dataset.timer === "on";
-    const mostrarRelogio = document.body.dataset.showClock !== "off" || timerOn;
-    const relogioW = mostrarRelogio
-        ? Math.max(52, visivel(document.getElementById("widget-clock")) + 4) : 0;
-    const esquerda = 16 + Math.max(44,
-        visivel(document.getElementById("mascot"))); // padding + mascote
-    // zona direita: tudo o que estiver visivel (estado com ponto de
-    // atividade, botoes do timer, telefone da chamada) + engrenagem
-    const direitaEls = ["widget-state", "btn-remira", "music-show-player"]
-        .map(id => visivel(document.getElementById(id))).filter(w => w > 0);
-    const timerBtns = document.querySelector(".widget-timer-btns");
-    if (timerOn && visivel(timerBtns) > 0) direitaEls.push(visivel(timerBtns));
-    const engrenagem = Math.max(30,
-        visivel(document.getElementById("btn-open-settings")));
-    const direita = 12 + engrenagem
-        + direitaEls.reduce((a, w) => a + w + 8, 0); // padding + gaps
-    const respiro = 14;
-    const total = mostrarRelogio
-        ? Math.max(264, Math.min(440,
-            relogioW + 2 * (Math.max(esquerda, direita) + respiro)))
-        : Math.max(196, Math.min(440, esquerda + direita + respiro));
-    document.documentElement.style.setProperty(
-        "--compact-w", total + "px");
+    const partes = [
+        Math.max(40, visivel(document.getElementById("mascot"))),
+        Math.max(48, visivel(document.querySelector(".widget-brand"))),
+        Math.max(52, visivel(document.getElementById("widget-clock"))),
+        visivel(document.querySelector(".widget-timer-btns")),
+        visivel(document.getElementById("music-show-player")),
+        Math.max(32, visivel(document.getElementById("btn-remira"))),
+        Math.max(32, visivel(document.getElementById("btn-minimize"))),
+        Math.max(32, visivel(document.getElementById("btn-open-settings"))),
+    ].filter(w => w > 0);
+    const gaps = 7 * Math.max(0, partes.length - 1);
+    const total = Math.max(320, Math.min(540,
+        24 + gaps + partes.reduce((a, w) => a + w, 0) + 6));
+    if (document.documentElement.style.getPropertyValue("--compact-w")
+            !== total + "px")
+        document.documentElement.style.setProperty(
+            "--compact-w", total + "px");
     return total;
 }
 window.myraLarguraCompacto = larguraCompacto;
@@ -168,10 +166,25 @@ async function pedirResizeJanela(size, tentativa = 0) {
     if (alvo && size.startsWith("compact") && !size.startsWith("compact-playing"))
         alvo = [larguraCompacto(), alvo[1]];
     if (!alvo) return;
-    if (window.innerWidth === alvo[0] && window.innerHeight === alvo[1]) return;
+    // Histerese de 1px: medições com ceil oscilavam 1px entre
+    // frames (DPI fracionário) e cada oscilação era um set_size
+    // nativo = janela a tremer. Dentro de 1px, tamanho estável.
+    if (Math.abs(window.innerWidth - alvo[0]) <= 1
+            && Math.abs(window.innerHeight - alvo[1]) <= 1) return;
     const chaveResize = size + ":" + alvo.join("x");
     if (__ultimoResizePedido === chaveResize) return;
+    // Se a janela nativa nunca ficar exatamente no alvo (DPI,
+    // clamp ao monitor), não repetir o mesmo set_size em loop:
+    // mesmo pedido + mesmo innerWidth em 3s = no-op. Sem isto,
+    // ResizeObserver/MutationObserver re-disparavam cadeias de
+    // autocorreção para sempre (janela a tremer).
+    const innerAgora = window.innerWidth + "x" + window.innerHeight;
+    if (__ultimoResizeAplicado.chave === chaveResize
+            && __ultimoResizeAplicado.inner === innerAgora
+            && Date.now() - __ultimoResizeAplicado.t < 3000) return;
     __ultimoResizePedido = chaveResize;
+    __ultimoResizeAplicado = { chave: chaveResize, inner: innerAgora,
+        t: Date.now() };
     try {
         if (size.startsWith("compact") && !size.startsWith("compact-playing"))
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
@@ -185,7 +198,8 @@ async function pedirResizeJanela(size, tentativa = 0) {
             // Autocorreção: se a janela não ficou do tamanho da ilha
             // (corrida/falha nativa), pede de novo em vez de deixar a
             // pílula vazia/cortada numa janela divergente.
-            if ((window.innerWidth !== alvo[0] || window.innerHeight !== alvo[1])
+            if ((Math.abs(window.innerWidth - alvo[0]) > 1
+                    || Math.abs(window.innerHeight - alvo[1]) > 1)
                 && tamanhoJanelaAtual() === size && tentativa < 4) {
                 pedirResizeJanela(size, tentativa + 1);
             }
@@ -205,26 +219,49 @@ function alturaRunning() {
     return Math.max(320, Math.min(640, total));
 }
 function alturaResposta() {
-    // Altura pelo conteúdo REAL medido no DOM (cabeçalho + resposta +
-    // ações + rodapé) + padding seguro embaixo: o botão Entendido
-    // nunca fica cortado, em qualquer DPI/escala (unidades lógicas).
+    // Altura pelo conteúdo INTRÍNSECO: medir rects dentro de uma
+    // janela pequena era circular — o flex esmagava .result-text a
+    // ~26px (linha pontilhada cortada da foto reportada), a medição
+    // devolvia essa altura esmagada e a janela nunca crescia.
+    // scrollHeight dá a altura real do texto mesmo cortado.
     const view = document.querySelector(".view-done.active, .view-error.active")
         || document.querySelector(".view-done");
     if (view) {
         let total = 18; // padding seguro inferior
-        for (const parte of view.children)
-            total += Math.ceil(parte.getBoundingClientRect().height);
-        if (total > 80) return document.body.dataset.conversa === "on"
-            ? Math.max(150, Math.min(360, total))
-            : Math.max(170, Math.min(440, total));
+        for (const parte of view.children) {
+            const cs = getComputedStyle(parte);
+            if (cs.display === "none" || parte.hidden) continue;
+            if (parte.classList.contains("result-content")) {
+                let conteudo = (parseFloat(cs.paddingTop) || 0)
+                    + (parseFloat(cs.paddingBottom) || 0);
+                const gap = parseFloat(cs.rowGap) || 0;
+                let visiveis = 0;
+                for (const filho of parte.children) {
+                    const fcs = getComputedStyle(filho);
+                    if (fcs.display === "none" || filho.hidden) continue;
+                    let h = Math.max(filho.getBoundingClientRect().height,
+                        filho.scrollHeight || 0);
+                    // Texto da resposta: teto com scroll interno.
+                    if (filho.classList.contains("result-text"))
+                        h = Math.min(240, Math.max(52, h));
+                    conteudo += Math.ceil(h);
+                    visiveis++;
+                }
+                if (visiveis > 1) conteudo += gap * (visiveis - 1);
+                total += Math.ceil(conteudo);
+            } else {
+                total += Math.ceil(Math.max(
+                    parte.getBoundingClientRect().height,
+                    parte.scrollHeight || 0));
+            }
+        }
+        if (total > 80) return Math.max(190, Math.min(520, total));
     }
     const el = document.getElementById("result-text");
     const texto = (el?.textContent || "").trim();
     const linhas = Math.max(1, Math.ceil(texto.length / 34)
         + (texto.match(/\n/g) || []).length);
-    return document.body.dataset.conversa === "on"
-        ? Math.max(150, Math.min(360, 104 + linhas * 22))
-        : Math.max(170, Math.min(440, 150 + linhas * 22));
+    return Math.max(190, Math.min(520, 150 + linhas * 22));
 }
 function tamanhoJanelaAtual() {
     const island = document.getElementById("island");
@@ -248,13 +285,24 @@ function tamanhoJanelaAtual() {
         if (document.body.dataset.timer === "on")
             return balao ? "compact-timer-hover" : "compact-timer";
         if (balao) return "compact-hover";
-        return document.body.dataset.showClock === "off"
-            ? "compact-no-clock" : "compact";
+        return "compact"; // relogio sempre no cabecalho completo
     }
     if (document.body.dataset.musicOpen === "on") return "music";
     return document.body.dataset.history === "on" ? "idle-history" : "idle";
 }
-function sincronizarJanelaComIlha() { pedirResizeJanela(tamanhoJanelaAtual()); }
+// Coalesce pedidos: MutationObserver + ResizeObserver + eventos
+// disparam em rajada no mesmo frame; medir/pedir uma vez por frame
+// chega e evita layout forçado repetido (alturaIdle/larguraCompacto
+// lêem rects de todos os filhos).
+let __syncAgendado = false;
+function sincronizarJanelaComIlha() {
+    if (__syncAgendado) return;
+    __syncAgendado = true;
+    requestAnimationFrame(() => {
+        __syncAgendado = false;
+        pedirResizeJanela(tamanhoJanelaAtual());
+    });
+}
 async function setWindowSize(state) {
     const compact = document.body.dataset.compact === "on";
     let size;
@@ -365,23 +413,14 @@ function updateMascotState(state, fase) {
           waiting: "Precisa de você", paused: "Pausada",
           success: "Concluído", error: "Erro", sleeping: "Dormindo",
           listening: "Ouvindo" }[orbState] || "Pronta";
-    // Musica visivel tambem executando: o miniplayer (mesmo no, sem
-    // reiniciar a faixa) mora na view running durante a tarefa e
-    // volta p/ idle depois. Compacto idem (pilula cresce, ver CSS).
-    const mini = document.getElementById("music-miniplayer");
-    if (mini) {
-        const destino = state === "running"
-            ? document.querySelector(".view-running")
-            : document.querySelector(".view-idle");
-        if (destino && mini.parentElement !== destino) {
-            // Opcao 5 ilha dinamica: player fundido logo abaixo do
-            // cabecalho (nunca no fim, apos o rodape — era o vazio).
-            if (state === "running") destino.querySelector(".header")
-                ?.after(mini);
-            else destino.insertBefore(mini,
-                document.getElementById("music-show-player"));
-        }
-    }
+    // Player PERSISTENTE: nunca mover #music-miniplayer no DOM.
+    // Mover um <iframe> (append/after/insertBefore) recarrega-o —
+    // era a causa de "qualquer mensagem/interação reseta a
+    // música": enviar mensagem mudava idle->running e o player
+    // saltava de view, reiniciando a faixa; a resposta fazia o
+    // caminho inverso e reiniciava outra vez. O nó fica sempre
+    // na view-idle; durante running/done/error o CSS mostra só
+    // a barra do player como sobreposição, sem tocar no nó.
 }
 
 function setupMascotClick() {
@@ -412,7 +451,7 @@ async function closeWidget() {
 }
 
 async function resetWidget() {
-    // OK/Entendido só volta ao compacto (mascote+engrenagem); nunca
+    // OK/Entendido só volta ao compacto (cabecalho completo); nunca
     // fecha/oculta o widget — isso é só o toggle da plataforma.
     await closeWidget();
     document.body.dataset.compact = "on";
@@ -421,9 +460,14 @@ async function resetWidget() {
 }
 
 async function cancelTask() {
-    // Cancelar pede ao backend (com confirmação) e aguarda ele confirmar;
-    // a interface não finge idle nem conclui por conta própria.
-    await controlarAtiva("cancelar");
+    // X da pílula é intenção explícita: cancela direto no backend.
+    // A confirmação modal não cabe numa pílula de 44px — ficava
+    // invisível e o X parecia não fazer nada ("preso a Pensando").
+    const status = window.__ultimoStatus || {};
+    if (!status.task_id || typeof window.myraControlarTarefa !== "function") return;
+    const task = (status.tarefas || []).find(t => t.task_id === status.task_id) || status;
+    await window.myraControlarTarefa(task, "cancelar", null,
+        { semConfirmacao: true });
 }
 
 async function pollStatus() {
@@ -438,15 +482,97 @@ async function pollStatus() {
     } catch (e) { /* offline: mantém último estado confirmado */ }
 }
 
+
+// ---------- resposta em streaming (incremental, sem re-render total)
+// A resposta chega token a token (resposta_parcial via SSE). Renderizar
+// tudo a cada token travava a interface; aqui os blocos markdown já
+// fechados ficam intactos no DOM e só o último bloco (o que está a
+// crescer) é re-renderizado, uma vez por frame (rAF coalesce rajadas).
+let __respostaPendente = null;
+let __respostaFrame = 0;
+const __respostaEstado = { taskId: "", blocos: [] };
+
+function __escHtml(t) {
+    return String(t).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[c]));
+}
+function __mdInline(t) {
+    return __escHtml(t)
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+}
+function __mdBloco(bloco) {
+    const linhas = bloco.split("\n");
+    if (linhas[0].startsWith("```")) {
+        const codigo = linhas.slice(1).join("\n").replace(/```\s*$/, "");
+        return "<pre><code>" + __escHtml(codigo) + "</code></pre>";
+    }
+    if (linhas.every((l) => /^\s*[-*]\s+/.test(l) || !l.trim())) {
+        return "<ul>" + linhas.filter((l) => l.trim())
+            .map((l) => "<li>" + __mdInline(l.replace(/^\s*[-*]\s+/, "")) + "</li>")
+            .join("") + "</ul>";
+    }
+    const titulo = bloco.match(/^(#{1,3})\s+(.*)$/);
+    if (titulo && linhas.length === 1)
+        return "<strong>" + __mdInline(titulo[2]) + "</strong>";
+    return "<p>" + linhas.map(__mdInline).join("<br>") + "</p>";
+}
+function renderRespostaTexto(el, texto, taskId) {
+    if (!el) return;
+    if (__respostaEstado.taskId !== taskId) {
+        __respostaEstado.taskId = taskId;
+        __respostaEstado.blocos = [];
+        el.replaceChildren();
+    }
+    const blocos = String(texto || "").split(/\n{2,}/);
+    // Remove blocos a mais (texto encolheu: erro/recomeço honesto).
+    while (el.children.length > blocos.length) {
+        el.lastElementChild.remove();
+        __respostaEstado.blocos.pop();
+    }
+    blocos.forEach((bloco, i) => {
+        if (__respostaEstado.blocos[i] === bloco) return; // já renderizado
+        __respostaEstado.blocos[i] = bloco;
+        let node = el.children[i];
+        if (!node) {
+            node = document.createElement("div");
+            node.className = "resposta-bloco";
+            el.appendChild(node);
+        }
+        node.innerHTML = __mdBloco(bloco);
+    });
+    // Scroll acompanha sem saltos: só se o utilizador já estava no fim.
+    const pertoDoFim = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    if (pertoDoFim) el.scrollTop = el.scrollHeight;
+}
+function agendarResposta(el, texto, taskId) {
+    __respostaPendente = { el, texto, taskId };
+    if (__respostaFrame) return;
+    __respostaFrame = requestAnimationFrame(() => {
+        __respostaFrame = 0;
+        const pendente = __respostaPendente;
+        __respostaPendente = null;
+        if (pendente) {
+            renderRespostaTexto(pendente.el, pendente.texto, pendente.taskId);
+            sincronizarJanelaComIlha();
+        }
+    });
+}
+
 function renderExecucao(snapshot, destaque) {
     const task = destaque || snapshot;
     const fase = task.fase || null;
     const conversa = Boolean(task.conversa);
     document.body.dataset.conversa = conversa ? "on" : "off";
+    const parcial = String(task.resposta_parcial || "");
+    const aResponder = !!parcial && fase !== "concluida" && fase !== "falhou";
     const state = !task.task_id || task.dispensada ? "idle"
         : fase === "concluida" ? "done"
         : fase === "falhou" ? "error"
         : fase === "cancelada" ? "idle"
+        : aResponder ? "done"  // resposta a crescer no cartão, token a token
         : conversa ? "idle"  // conversa: mascote pensando, sem janela de passos
         : "running";
     renderTaskProgress(snapshot);
@@ -493,11 +619,55 @@ function renderExecucao(snapshot, destaque) {
     if (pillTimer && task.iniciado_em) {
         pillTimer.textContent = Math.max(0, Math.floor(Date.now() / 1000 - task.iniciado_em)) + "s";
     }
-    if (state !== lastState) {
+    // Tempo a pensar avança ao segundo, mesmo sem snapshots novos:
+    // antes a pílula ficava presa em "2s · Pensando" até ao fim.
+    window.__pensandoDesde = (task.task_id && task.iniciado_em
+        && !["concluida", "falhou", "cancelada"].includes(fase))
+        ? task.iniciado_em : null;
+    if (window.__pensandoDesde && !window.__pensandoTicker) {
+        window.__pensandoTicker = setInterval(() => {
+            const desde = window.__pensandoDesde;
+            if (!desde) {
+                clearInterval(window.__pensandoTicker);
+                window.__pensandoTicker = null;
+                return;
+            }
+            const seg = Math.max(0, Math.floor(Date.now() / 1000 - desde));
+            const pt = document.getElementById("pill-timer");
+            if (pt) pt.textContent = seg + "s";
+            const mt = document.getElementById("meta-tempo");
+            if (mt) mt.textContent = "\u23F1 " + seg + "s";
+        }, 1000);
+    }
+    // Resposta (parcial ou final) renderiza a cada snapshot, mesmo
+    // sem mudança de estado — era o "travado": só pintava na transição.
+    if (state === "done") {
+        const result = document.getElementById("result-text");
+        const texto = fase === "concluida"
+            ? (task.resultado || "(sem resultado)") : parcial;
+        if (result && texto) agendarResposta(result, texto, task.task_id || "");
+        const pill = document.querySelector(".view-done .result-state-pill span");
+        if (pill) pill.textContent = fase === "concluida" ? "Concluído" : "A responder…";
+        const okBtn = document.querySelector(".view-done .btn-ok");
+        if (okBtn) okBtn.hidden = fase !== "concluida";
+        const acoes = document.querySelector(".view-done .quick-actions");
+        if (acoes) acoes.hidden = fase !== "concluida";
+    }
+    if (state === "error") {
+        const err = document.getElementById("error-text");
+        const textoErro = parcial
+            ? parcial + "\n\n⚠ " + (task.erro || "Algo falhou.")
+            : (task.erro || "(sem mensagem)");
+        if (err) agendarResposta(err, textoErro, (task.task_id || "") + ":erro");
+    }
+    // Streaming -> concluida mantem state "done": a finalizacao
+    // (sugestoes/historico/balao) corre na transicao de FASE.
+    const chaveEstado = state + ":" + (fase || "");
+    if (chaveEstado !== lastChaveEstado) {
+        const mudouView = state !== lastState;
+        lastChaveEstado = chaveEstado;
         lastState = state;
-        if (state === "done") {
-            const result = document.getElementById("result-text");
-            if (result) result.textContent = task.resultado || "(sem resultado)";
+        if (state === "done" && fase === "concluida") {
             const sug = document.getElementById("widget-reply-suggestions");
             if (sug && window.MyraReplySuggestions) {
                 window.MyraReplySuggestions.render(sug, task.resultado || "", {
@@ -509,24 +679,20 @@ function renderExecucao(snapshot, destaque) {
             }
             saveTaskHistory(snapshot, "done");
             if (window.myraOnDone) window.myraOnDone();
-            if (document.body.dataset.compact === "on" && window.myraCompactBalloon) {
-                const resumo = String(task.resultado || "Concluído.").trim();
-                window.myraCompactBalloon({ kind: "sugestoes", destino: "done",
-                    texto: "Concluído: " + (resumo.length > 110
-                        ? resumo.slice(0, 107) + "…" : resumo) });
-            }
+            // Um só fluxo de resposta: nada de cartão "Concluído: …"
+            // sobreposto à pílula com Ver sugestões/Fechar. A resposta
+            // legível e as sugestões em pílulas vivem no cartão done.
+            if (window.myraCompactBalloonHide) window.myraCompactBalloonHide();
         }
         if (state === "error") {
-            const err = document.getElementById("error-text");
-            if (err) err.textContent = task.erro || "(sem mensagem)";
             saveTaskHistory(snapshot, "error");
             if (window.myraOnError) window.myraOnError();
         }
-        // Compacto concluido/erro: fica na pilula com aviso/resumo;
-        // chips + campo livre so no completo (Ver sugestoes expande).
-        if (document.body.dataset.compact === "on"
-            && (state === "done" || state === "error")) {
-            switchView("idle");
+        // Concluído/erro abre direto o cartão da resposta, mesmo em
+        // compacto: sem duplicar em balão sobreposto nem exigir
+        // "Ver sugestões/Fechar" para continuar a conversa.
+        if (!mudouView && !aResponder && state !== "done" && state !== "error") {
+            /* mesma view: sem resize */
         } else switchView(state);
     }
 }
@@ -535,6 +701,10 @@ function renderRecentActions(snapshot) {
     const box = document.getElementById("exec-recent");
     if (!box) return;
     const tarefas = (snapshot && snapshot.tarefas) || [];
+    const assinatura = tarefas.slice(0, 5)
+        .map((t) => t.task_id + ":" + t.fase).join("|");
+    if (box.dataset.assinatura === assinatura) return;
+    box.dataset.assinatura = assinatura;
     box.replaceChildren();
     tarefas.slice(0, 5).forEach((t) => {
         const row = document.createElement("div");
@@ -992,6 +1162,9 @@ window.runMyraObjective = runMyraObjective;
 async function runMyraObjective(objective) {
     const goal = String(objective || "").trim();
     if (!goal) return;
+    // Feedback imediato: mascote a pensar já, sem esperar o backend
+    // registar a tarefa (o snapshot confirma logo a seguir).
+    updateMascotState("running", "planejando");
     // Várias tarefas podem existir; o backend registra e executa em fila.
     try {
         window.__ultimoObjetivo = goal;
@@ -1111,7 +1284,7 @@ window.myraVoltarCompacto = () => {
     window.myraVoltarIdle();
 };
 window.addEventListener("DOMContentLoaded", () => {
-    // Abertura: sempre compacto com mascote (+engrenagem), nunca em
+    // Abertura: sempre compacto com cabecalho completo, nunca em
     // configuracoes nem expandido por estado antigo.
     document.body.dataset.compact = "on";
     localStorage.setItem("myra-compact", "on");
@@ -1124,7 +1297,7 @@ window.addEventListener("DOMContentLoaded", () => {
     setupLocalTaskTools();
     document.getElementById("btn-minimize")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        // Minimizado: só mascote + engrenagem (modo compacto persistido).
+        // Minimizado: cabecalho compacto completo (modo compacto persistido).
         if (window.myraSetCompact) window.myraSetCompact(true);
         else { document.body.dataset.compact = "on";
             localStorage.setItem("myra-compact", "on"); }
@@ -1133,7 +1306,6 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btn-quick")?.addEventListener("click", (e) => {
         e.stopPropagation();
         document.getElementById("btn-open-settings")?.click();
-        if (window.myraShowPanel) window.myraShowPanel("resumo", false);
     });
     setInterval(pollStatus, 5000);
 });
@@ -1162,7 +1334,10 @@ function setupAvatarSettings() {
     // - Salvar grava localStorage + backend POST /widget/preferences e
     //   aplica na hora; se o backend falhar, mantém o local e avisa;
     // - ao abrir/reiniciar relê o backend (GET) e sincroniza controles;
-    // - cancelar/fechar sem salvar reverte a prévia p/ o salvo.
+    // - Cancelar reverte a prévia p/ o salvo; voltar das
+    //   configurações GUARDA o rascunho (como tema/fundo, que
+    //   aplicam e persistem na hora): antes voltar revertia em
+    //   silêncio e as cores escolhidas "não eram aplicadas".
     // (Antes a prévia gravava direto no localStorage e Salvar só mudava
     // o texto de status; o backend nem conhecia o mascote.)
     const key = "myra-mascot-settings-v1";
@@ -1221,7 +1396,7 @@ function setupAvatarSettings() {
             soundsBtn.setAttribute("aria-pressed", String(draft.sounds));
         }
         status(isDirty()
-            ? "Prévia ao vivo — toque em Salvar mascote para manter."
+            ? "Prévia ao vivo — Salvar mascote ou voltar guarda; Cancelar descarta."
             : "");
     };
     const revert = (avisar) => {
@@ -1257,6 +1432,7 @@ function setupAvatarSettings() {
         status("Salvando mascote…");
         try {
             const data = await postBackend(saved);
+            try { localStorage.removeItem("myra-mascot-pending"); } catch (_) {}
             if (data?.mascot) {
                 saved = sanitize(data.mascot);
                 draft = { ...saved };
@@ -1267,6 +1443,9 @@ function setupAvatarSettings() {
             status("Mascote salvo.");
         } catch (error) {
             console.warn("[MASCOT SAVE]", error);
+            // Marca pendente: ao reabrir, o backend antigo nao pode
+            // apagar esta cor local mais nova (loadFromBackend sobe-a).
+            try { localStorage.setItem("myra-mascot-pending", "1"); } catch (_) {}
             status("Mascote salvo neste aparelho, mas o backend não " +
                 "respondeu — ao reabrir com o backend ligado, salve de novo.");
         } finally {
@@ -1284,6 +1463,17 @@ function setupAvatarSettings() {
             const data = await response.json();
             if (data?.mascot) {
                 if (isDirty()) return;
+                let pendente = false;
+                try { pendente = localStorage.getItem("myra-mascot-pending") === "1"; } catch (_) {}
+                if (pendente && hadLocal
+                    && JSON.stringify(sanitize(data.mascot)) !== JSON.stringify(saved)) {
+                    // Guardado local ainda nao confirmado pelo backend:
+                    // sobe o local em vez de adotar o antigo do backend.
+                    postBackend(saved).then(() => {
+                        try { localStorage.removeItem("myra-mascot-pending"); } catch (_) {}
+                    }).catch(() => {});
+                    return;
+                }
                 saved = sanitize(data.mascot);
                 draft = { ...saved };
                 persistLocal(saved);
@@ -1320,8 +1510,9 @@ function setupAvatarSettings() {
         draft = { ...defaults }; syncControls(); showPreview();
         status("Padrão preto/branco na prévia. Toque em Salvar mascote para manter.");
     });
-    // Fechar configurações (voltar/Esc/ocultar) sem salvar reverte a
-    // prévia; abrir relê o backend e sincroniza os controles.
+    // Voltar das configurações guarda o rascunho do mascote (cores/
+    // forma persistem, como tema/fundo); só Cancelar descarta.
+    // Abrir relê o backend e sincroniza os controles.
     const island = document.getElementById("island");
     if (island) {
         let wasSettings = island.classList.contains("settings");
@@ -1330,7 +1521,7 @@ function setupAvatarSettings() {
             if (isSettings === wasSettings) return;
             wasSettings = isSettings;
             if (isSettings) { void loadFromBackend(); }
-            else revert(false);
+            else if (isDirty()) { void save(); }
         }).observe(island, { attributes: true, attributeFilter: ["class"] });
     }
     window.myraMascotSettings = {
@@ -1418,7 +1609,6 @@ function setupOrbQuickActions() {
         rapidas.addEventListener("click", () => {
             fechar();
             document.getElementById("btn-open-settings")?.click();
-            if (window.myraShowPanel) window.myraShowPanel("resumo", false);
         });
         menu.append(rapidas);
         // No compacto a janela tem 56x56: menu nasceria fora dela.
@@ -1587,8 +1777,13 @@ window.addEventListener("DOMContentLoaded", () => {
             document.body.dataset.runningMode = runningMode;
             localStorage.setItem("myra-running-mode", runningMode);
             updateToggleBtn();
-            // Redimensiona janela
-            setWindowSize(lastState || "running");
+            // Expandir com resposta a chegar abre o cartão em
+            // streaming (não a vista de tarefa vazia).
+            const snap = window.__ultimoStatus || {};
+            if (runningMode === "full" && snap.resposta_parcial) {
+                switchView("done");
+                setWindowSize("done");
+            } else setWindowSize(lastState || "running");
         });
     }
 
@@ -1841,18 +2036,41 @@ function remiraBargeMonitor() {
     }
     return remira._barge || null;
 }
-async function remiraSpeak(text) {
-    // Voz humana local (Kokoro) por frase; speechSynthesis só como reserva.
+async function remiraVoicePrefs() {
+    // Preferências guardadas na plataforma (voz/velocidade/estilo/tom);
+    // o widget ignorava-as e forçava tom grave = voz abafada/robotizada.
+    if (remira._voicePrefs && Date.now() - remira._voicePrefsAt < 30000)
+        return remira._voicePrefs;
+    let prefs = {};
+    try {
+        const r = await myraAuthFetch("http://127.0.0.1:8000/runtime/config");
+        if (r.ok) prefs = (await r.json()).voice || {};
+    } catch (_) {}
+    remira._voicePrefs = prefs; remira._voicePrefsAt = Date.now();
+    return prefs;
+}
+async function remiraFetchSpeech(text, controller) {
+    const prefs = await remiraVoicePrefs();
+    const response = await myraAuthFetch("http://127.0.0.1:8000/voice/speak", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({text, language:"pt-br",
+            voice:prefs.pt_voice || "pf_dora",
+            speed:prefs.tts_speed || 0.98,
+            estilo:prefs.tts_style || "natural",
+            tom:prefs.tts_tone ?? 0}),
+        signal:controller.signal});
+    if (!response.ok) throw new Error("Kokoro indisponível");
+    return URL.createObjectURL(await response.blob());
+}
+async function remiraSpeak(text, prefetched) {
+    // Voz natural local (Kokoro, grátis) por frase; speechSynthesis
+    // (voz do sistema, robotizada) só como reserva honesta.
     remira.speaking = true; remiraSetState("speaking", text);
     const controller = new AbortController(); remira._speakAbort = controller;
     await remiraBargeMonitor()?.arm(text);
     try {
-        const response = await myraAuthFetch("http://127.0.0.1:8000/voice/speak", {
-            method:"POST", headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({text, language:"pt-br", voice:"pm_santa", speed:0.98, estilo:"natural", tom:-1.5}),
-            signal:controller.signal});
-        if (!response.ok) throw new Error("Kokoro indisponível");
-        const url = URL.createObjectURL(await response.blob());
+        const url = prefetched ? await prefetched
+                               : await remiraFetchSpeech(text, controller);
         await new Promise((resolve) => {
             const audio = new Audio(url); remira._audio = audio;
             audio.onended = audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
@@ -1863,9 +2081,9 @@ async function remiraSpeak(text) {
         if (!controller.signal.aborted && "speechSynthesis" in window) {
             await new Promise((resolve) => {
                 const u = new SpeechSynthesisUtterance(text);
-                u.lang = "pt-BR"; u.rate = 0.96; u.pitch = 0.82;
+                u.lang = "pt-BR"; u.rate = 0.98; u.pitch = 1.0; // pitch forçado soava robotizado
                 const voices = window.speechSynthesis.getVoices().filter(v => /^pt[-_]BR/i.test(v.lang));
-                u.voice = voices.find(v => /natural|neural|francisca|antonio|antônio/i.test(v.name)) || voices[0] || null;
+                u.voice = voices.find(v => /natural|neural|francisca|maria|luciana|fernanda/i.test(v.name)) || voices[0] || null;
                 u.onend = u.onerror = resolve;
                 controller.signal.addEventListener("abort", () => resolve());
                 window.speechSynthesis.speak(u);
@@ -1924,10 +2142,18 @@ async function remiraTurn(text) {
         const enqueueSentences = (flush) => {
             const parts = pendingSpeech.split(/(?<=[.!?…])\s+/);
             pendingSpeech = flush ? "" : parts.pop();
-            for (const sentence of parts) if (sentence.trim()) speakQueue.push(sentence.trim());
-            if (flush && pendingSpeech.trim()) speakQueue.push(pendingSpeech.trim());
+            for (const sentence of parts) if (sentence.trim()) speakQueue.push({text: sentence.trim(), promise: null});
+            if (flush && pendingSpeech.trim()) speakQueue.push({text: pendingSpeech.trim(), promise: null});
             speakingPromise = speakingPromise.then(async () => {
-                while (speakQueue.length && remira.active && (remira._turnGen || 0) === turnGen) await remiraSpeak(speakQueue.shift());
+                while (speakQueue.length && remira.active && (remira._turnGen || 0) === turnGen) {
+                    const atual = speakQueue.shift();
+                    const seguinte = speakQueue[0];
+                    // Prefetch: sintetiza a próxima enquanto esta toca.
+                    if (seguinte && !seguinte.promise)
+                        seguinte.promise = remiraFetchSpeech(
+                            seguinte.text, new AbortController()).catch(() => null);
+                    await remiraSpeak(atual.text, atual.promise);
+                }
                 return true;
             });
         };
@@ -2061,14 +2287,3 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btn-remira-settings")?.addEventListener("click", () => void toggleRemira());
 });
 
-// Resumo do dia: abre Configurações > Funções > Resumo (o botão saiu da
-// pílula idle, onde ficava cortado; a função continua a um toque da engrenagem).
-function showDailySummary() {
-    const island = document.getElementById("island");
-    if (island && !island.classList.contains("settings")) {
-        document.getElementById("btn-open-settings")?.click();
-    }
-    if (window.myraShowPanel) window.myraShowPanel("resumo", false);
-    document.getElementById("btn-panel-resumo")?.click();
-}
-window.showDailySummary = showDailySummary;

@@ -1,7 +1,9 @@
 /* Extras de vida diária + aprendizagem de comportamento.
    Mesmo painel no widget e na plataforma; estado real do backend
    (/daily-life/*). Aprendizagem: consentimento visível, corrigir e
-   esquecer por item. Hold-to-talk: segurar fala, soltar envia. */
+   esquecer por item. Voz/microfone: só pelo botão de ligar
+   (telefone) do cabeçalho — segurar o mascote não ativa o mic
+   (decisão do utilizador). */
 (function () {
   "use strict";
   var API = "http://127.0.0.1:8000";
@@ -22,7 +24,6 @@
   box.innerHTML =
     "<div class='set-title'>Vida diária e aprendizagem</div><p class='ev-help'>Comportamento do mascote e do widget, num só lugar.</p>" +
     "<div class='ev-grid'>" +
-    "<button type='button' id='ev-hold'>Segurar o mascote para falar</button>" +
     "<button type='button' id='ev-retorno'>Retorno de ausência</button>" +
     "<button type='button' id='ev-reuniao'>Modo reunião</button>" +
     "<button type='button' id='ev-clipboard'>Clipboard inteligente</button>" +
@@ -89,45 +90,6 @@
     }).catch(function () { show("Backend offline."); });
   }
 
-  // Hold-to-talk: segurar ouve, soltar envia para o campo de mensagem.
-  var recognition = null, transcript = "";
-  var hold = box.querySelector("#ev-hold");
-  hold.addEventListener("pointerdown", function () {
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) { show("Reconhecimento de voz indisponível aqui; " +
-                    "use o botão de chamada Hey Myra."); return; }
-    transcript = "";
-    recognition = new SR();
-    recognition.lang = "pt-BR"; recognition.interimResults = true;
-    recognition.onresult = function (e) {
-      transcript = Array.from(e.results)
-        .map(function (r) { return r[0].transcript; }).join(" ");
-      show("Ouvindo: " + transcript);
-    };
-    recognition.start();
-    hold.textContent = "Ouvindo… solte para enviar";
-  });
-  ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
-    hold.addEventListener(ev, function () {
-      if (!recognition) return;
-      recognition.stop(); recognition = null;
-      hold.textContent = "Segurar para falar";
-      var text = transcript.trim();
-      if (!text) { show("Nada ouvido."); return; }
-      var input = document.getElementById("message-input") ||
-                  document.getElementById("quick-ask-input");
-      if (input) {
-        input.value = text;
-        input.dispatchEvent(new Event("input", { bubbles: true }));
-        var send = document.getElementById("send-button");
-        if (send) send.click();
-        else input.dispatchEvent(new KeyboardEvent("keydown",
-          { key: "Enter", bubbles: true }));
-        show("Enviado: " + text);
-      } else show("Você disse: " + text);
-    });
-  });
-
   box.querySelector("#ev-retorno").addEventListener("click", function () {
     api("/daily-life/retorno", {}).then(function (d) {
       show((d.result || {}).resumo || "Sem resumo."); });
@@ -192,28 +154,6 @@
           { ativo: box.dataset.consentimento !== "on" }).then(refresh);
     });
 
-  // Segurar o MASCOTE para falar: 0,5s inicia a chamada Hey Myra,
-  // soltar encerra e envia (mesmo fluxo do botao de telefone).
-  var mascote = document.getElementById("mascot");
-  if (mascote) {
-    var holdTimer = null, holdAtivo = false;
-    mascote.addEventListener("pointerdown", function () {
-      holdTimer = setTimeout(function () {
-        holdAtivo = true;
-        document.getElementById("btn-remira")?.click();
-        show("Ouvindo… solte o mascote para enviar.");
-      }, 500);
-    });
-    ["pointerup", "pointerleave", "pointercancel"].forEach(function (ev) {
-      mascote.addEventListener(ev, function () {
-        clearTimeout(holdTimer);
-        if (holdAtivo) {
-          holdAtivo = false;
-          document.getElementById("btn-remira")?.click();
-        }
-      });
-    });
-  }
   // Posição por tela: guarda/restaura onde o widget ficou neste monitor.
   var tela = (window.screen ? screen.width + "x" + screen.height : "principal");
   api("/daily-life/posicao", { tela: tela }).then(function (d) {

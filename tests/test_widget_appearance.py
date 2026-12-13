@@ -53,7 +53,7 @@ class ResizeSincronizadoTest(unittest.TestCase):
             "sincronizarJanelaComIlha)", MAIN)
 
     def test_tamanhos_janela_batem_com_ilha(self):
-        for size, wh in [("idle", "[540, 210]"), ("compact", "[264, 64]"),
+        for size, wh in [("idle", "[540, 210]"), ("compact", "[340, 64]"),
                          ("compact-playing", "[356, 58]"),
                          ("pill", "[252, 44]"), ("running", "[340, 340]")]:
             self.assertIn(f"{size}: {wh}" if "-" not in size

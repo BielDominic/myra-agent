@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.26.45 — pós-release: widget/plataforma funcionais, updater 100%, DeepSeek harness e logo fixa
+
+- Widget: sem resumo diário; cabeçalho sempre completo (mascote com
+  cores da capa, MYRA/estado, relógio, telefone, minimizar,
+  engrenagem), incluindo voltar das configurações; cores/fundo/
+  mascote aplicados e persistidos; sem setas nativas.
+- Plataforma: resumo só a pedido; degradê contínuo em toda a vista;
+  sem setas nativas; Biblioteca preto/branco; encoding pt-BR
+  ("Não"); estados limpos após erro/timeout com tentar novamente;
+  código ao vivo só codando de facto com conteúdo.
+- Chat/tarefas: streaming real com timeout de inatividade (pedido de
+  landing page já não morre aos 120s); ferramentas do harness
+  DeepSeek reimplementadas: edit_file, glob_files, todo_write, poda
+  do histórico e lembrete anti-repetição.
+- Providers (PR #54): escopo execute, chave amarrada a provider+host,
+  sem redirects que vazem a chave, planner com fallback local e
+  divulgação de envio à nuvem, teste honesto.
+- Updater: traz literalmente 100% do código alvo (manifest/hash, SHA
+  fixo, apaga obsoletos, reparação na mesma versão, cache invalidada,
+  verificação pós-atualização, rollback real), preservando só
+  dados/config/segredos.
+- Logo fixa do Gabriel sem bordas brancas em todo o lado; gerador de
+  logotipo removido do repositório.
+
 ## 0.26.44 — auditoria Windows: widget, plataforma, GitHub, GPS e integrações
 
 - Widget: boas-vindas/resumo sem sobreposição nem repetição, botões

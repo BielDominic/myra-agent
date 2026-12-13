@@ -122,3 +122,17 @@ def test_pergunta_pendente_reutiliza_campo_livre_sem_duplicar():
     assert "externalInput" in exec_js and "running-answer" in exec_js
     # Digitar a resposta livre não esconde mais as sugestões no widget.
     assert 'sug.hidden = true' not in exec_js
+
+
+def test_pergunta_aberta_especifica_sem_sim_nao_generico():
+    rotulos = labels(
+        "Claro, posso ajudar com várias coisas. Você gostaria de "
+        "fazer algo específico hoje?", "pt-BR")
+    assert rotulos == ["Sim, quero…", "Só conversar por agora",
+                       "Mostra o que sabes fazer"]
+
+
+def test_personalizado_e_pilula_que_expande():
+    js = (ROOT / "src/reply-suggestions.js").read_text(encoding="utf-8")
+    assert "reply-free-pill" in js and "Escrever o meu…" in js
+    assert "form.hidden = true" in js
