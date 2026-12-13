@@ -137,7 +137,10 @@ def generate(
     """
     selected = runtime_config()
     provider = str(selected["provider"]).strip().lower()
-    model = str(selected["model"]).strip() or default_model
+    env_model = os.environ.get("MYRA_LLM_MODEL", "").strip()
+    model = env_model or (
+        str(selected["model"]).strip()
+        if provider not in ("ollama", "local") else default_model)
     timeout = max(1, int(timeout))
 
     if provider in ("ollama", "local"):
