@@ -1,10 +1,10 @@
-# Welcome to Myra 0.26.45
+# Welcome to Myra 0.26.46
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Generated automatically from the capability registry (tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->
 
-I'm Myra (version 0.26.45), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
+I'm Myra (version 0.26.46), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
 
 ## What Myra can do
 
@@ -73,26 +73,18 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 ## What's new (changelog excerpt)
 
-## 0.26.45 — pós-release: widget/plataforma funcionais, updater 100%, DeepSeek harness e logo fixa
+## 0.26.46 — selo/brilho que expiram, clipe compacto, fundo da capa, autoplay sem repetir
 
-- Widget: sem resumo diário; cabeçalho sempre completo (mascote com
-  cores da capa, MYRA/estado, relógio, telefone, minimizar,
-  engrenagem), incluindo voltar das configurações; cores/fundo/
-  mascote aplicados e persistidos; sem setas nativas.
-- Plataforma: resumo só a pedido; degradê contínuo em toda a vista;
-  sem setas nativas; Biblioteca preto/branco; encoding pt-BR
-  ("Não"); estados limpos após erro/timeout com tentar novamente;
-  código ao vivo só codando de facto com conteúdo.
-- Chat/tarefas: streaming real com timeout de inatividade (pedido de
-  landing page já não morre aos 120s); ferramentas do harness
-  DeepSeek reimplementadas: edit_file, glob_files, todo_write, poda
-  do histórico e lembrete anti-repetição.
-- Providers (PR #54): escopo execute, chave amarrada a provider+host,
-  sem redirects que vazem a chave, planner com fallback local e
-  divulgação de envio à nuvem, teste honesto.
-- Updater: traz literalmente 100% do código alvo (manifest/hash, SHA
-  fixo, apaga obsoletos, reparação na mesma versão, cache invalidada,
-  verificação pós-atualização, rollback real), preservando só
-  dados/config/segredos.
-- Logo fixa do Gabriel sem bordas brancas em todo o lado; gerador de
-  logotipo removido do repositório.
+- Widget: selo "Concluído"/"Erro" na pílula compacta expira sozinho
+  após 6s sem ação pendente (aprovação/resposta nunca expira); o
+  brilho/cor de estado atrás do mascote apaga junto, com fade suave.
+  Resposta e música intactas.
+- Assistir clipe: controlos logo abaixo do vídeo, sem vão vazio;
+  altura do widget segue o conteúdo.
+- Fundo do widget segue as cores da capa que está a tocar, no
+  compacto e no expandido, com transição suave; sem música volta
+  ao tema normal.
+- Reprodução automática sem repetições: o que já tocou na sessão
+  fica fora das próximas escolhas; no fim da sequência entram
+  relacionadas novas da faixa atual, sem voltar à lista inicial
+  da pesquisa nem loop entre sugestões (widget e plataforma).

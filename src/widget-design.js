@@ -174,7 +174,7 @@
    document.body.dataset.activity=kind||'off';
    const a=kind?ACT[kind]:null;
    document.body.style.setProperty('--activity-cor',a?a.cor:'transparent');
-   for(const c of[chip,chipIdle]){c.hidden=!a;if(a){c.textContent=a.icon+' '+a.label;c.style.color=a.cor;c.style.borderColor=a.cor+'66';}}
+   for(const c of[chip,chipIdle]){c.hidden=!a||kind==='pensando'||kind==='trabalhando';if(a){c.textContent=a.icon+' '+a.label;c.style.color=a.cor;c.style.borderColor=a.cor+'66';}}
    if(a&&!timer&&state.textContent!==a.label)state.textContent=a.label;
    window.myraSyncWidgetSize?.(); // ponto/cor do estado mudam a largura
    if(!a)syncState();

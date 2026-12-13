@@ -80,7 +80,29 @@ function alturaIdle() {
             && document.body.dataset.musicOpen === "on") {
             const lista = parte.querySelector("#music-results");
             const n = lista ? lista.children.length : 0;
-            if (n) {
+            // Modo clipe: resultados estão escondidos; contá-los
+            // inflava a altura e deixava um vão vazio enorme entre
+            // o vídeo e os controlos (foto do utilizador). Mede só o
+            // vídeo 16:9 + barra de controlos.
+            if (document.body.dataset.musicClip === "on") {
+                let resto = 0;
+                for (const filho of parte.children) {
+                    const fcs = getComputedStyle(filho);
+                    if (fcs.display === "none" || filho.hidden) continue;
+                    if (filho.classList.contains("music-extra")) {
+                        const clip = filho.querySelector(".music-clip-wrap");
+                        if (clip && !clip.hidden) {
+                            const larg = clip.getBoundingClientRect().width
+                                || parte.getBoundingClientRect().width || 480;
+                            resto += Math.ceil(larg * 9 / 16) + 6;
+                        }
+                    } else {
+                        resto += Math.max(filho.getBoundingClientRect().height,
+                            filho.scrollHeight || 0) + 6;
+                    }
+                }
+                if (resto) h = resto;
+            } else if (n) {
                 const listaH = Math.min(320, Math.max(
                     lista.scrollHeight || 0, n * 54));
                 let resto = 0;
@@ -561,6 +583,51 @@ function agendarResposta(el, texto, taskId) {
     });
 }
 
+// Selo terminal ("Concluído"/"Erro") na pílula compacta expira
+// sozinho: sem ação pendente do utilizador, após alguns segundos o
+// widget volta ao estado normal (relógio/Pronta ou player). Não
+// apaga a resposta nem toca na música — só o selo/estado do mascote.
+// Ação pendente (aprovação/resposta) nunca expira.
+const ESTADO_TERMINAL_MS = 6000;
+let __estadoTerminalChave = "";
+let __estadoTerminalExpiraEm = 0;
+let __estadoTerminalTimer = null;
+function estadoTerminalExpirado(task, fase) {
+    const pendente = fase === "aguardando_aprovacao"
+        || fase === "aguardando_resposta";
+    const terminal = (fase === "concluida" || fase === "falhou")
+        && !pendente && !task.dispensada;
+    if (!terminal) {
+        __estadoTerminalChave = "";
+        __estadoTerminalExpiraEm = 0;
+        if (__estadoTerminalTimer) {
+            clearTimeout(__estadoTerminalTimer);
+            __estadoTerminalTimer = null;
+        }
+        return false;
+    }
+    const chave = [task.task_id || "", fase,
+        task.terminado_em || ""].join(":");
+    if (chave !== __estadoTerminalChave) {
+        __estadoTerminalChave = chave;
+        __estadoTerminalExpiraEm = Date.now() + ESTADO_TERMINAL_MS;
+        if (__estadoTerminalTimer) clearTimeout(__estadoTerminalTimer);
+        __estadoTerminalTimer = setTimeout(() => {
+            __estadoTerminalTimer = null;
+            if (__estadoTerminalChave !== chave) return;
+            // Só o selo expira: resposta, vista e música intactos.
+            // O brilho/cor de estado atrás do mascote apaga junto.
+            updateMascotState("idle", null);
+            if (window.myraActivityReflect) window.myraActivityReflect(null);
+            const notice = document.getElementById("mascot-notice");
+            if (notice && notice.dataset.kind !== "pendente") {
+                notice.hidden = true;
+            }
+        }, ESTADO_TERMINAL_MS);
+    }
+    return Date.now() >= __estadoTerminalExpiraEm;
+}
+
 function renderExecucao(snapshot, destaque) {
     const task = destaque || snapshot;
     const fase = task.fase || null;
@@ -577,11 +644,14 @@ function renderExecucao(snapshot, destaque) {
         : "running";
     renderTaskProgress(snapshot);
     updatePauseResumeButton(snapshot);
-    updateMascotState(state, fase);
+    const seloExpirado = estadoTerminalExpirado(task, fase);
+    updateMascotState(seloExpirado ? "idle" : state,
+        seloExpirado ? null : fase);
     const notice = document.getElementById("mascot-notice");
     if (notice) {
         const kind = fase === "aguardando_aprovacao" || fase === "aguardando_resposta"
-            ? "pendente" : fase === "concluida" ? "concluida"
+            ? "pendente" : seloExpirado ? null
+            : fase === "concluida" ? "concluida"
             : fase === "falhou" ? "erro" : null;
         notice.hidden = !kind || task.dispensada;
         if (kind) {
@@ -594,7 +664,11 @@ function renderExecucao(snapshot, destaque) {
     }
     renderRecentActions(snapshot);
     const tool = document.getElementById("tool-name");
-    const actKind = window.myraActivityReflect ? window.myraActivityReflect(task) : null;
+    // Selo expirado: sem reflexo de atividade (brilho apagado),
+    // mesmo que o backend continue a reportar a tarefa terminal.
+    const actKind = seloExpirado
+        ? (window.myraActivityReflect && window.myraActivityReflect(null), null)
+        : window.myraActivityReflect ? window.myraActivityReflect(task) : null;
     if (tool) {
         const act = actKind && window.myraActivity?.labels?.[actKind];
         tool.textContent = act ? act.icon + " " + act.label +
@@ -602,7 +676,8 @@ function renderExecucao(snapshot, destaque) {
             : task.ferramenta || task.passo_atual || "—";
         tool.style.color = act ? act.cor : "";
         if (tool.parentElement) tool.parentElement.hidden =
-            !act && !(task.ferramenta || task.passo_atual);
+            (!act && !(task.ferramenta || task.passo_atual))
+            || actKind === "pensando" || actKind === "trabalhando";
     }
     const tempo = document.getElementById("meta-tempo");
     if (tempo && task.iniciado_em) {
@@ -1031,6 +1106,14 @@ function renderTaskProgress(status) {
         total > 0 ? ("Etapa " + Math.min(current || 1, total) + " de " + total) :
         faseTexto || "Planejando";
     percent.textContent = value === null ? "" : value + "%";
+    // Sem passos reais não há barra nem caption: "Planejando" já
+    // está na linha de estado; barra indeterminada + caption +
+    // timeline vazia eram três estados duplicados sem sentido.
+    const semPassos = !total && value === null
+        && !(Array.isArray(status.historico) && status.historico.length);
+    if (bar) bar.hidden = semPassos;
+    const caption = document.querySelector(".task-progress-caption");
+    if (caption) caption.hidden = semPassos;
     const history = Array.isArray(status.historico) ? status.historico : [];
     const recent = history.slice(-4);
     const signature = JSON.stringify(recent);
@@ -1038,12 +1121,11 @@ function renderTaskProgress(status) {
     _lastTimelineSignature = signature;
     timeline.replaceChildren();
     if (!recent.length) {
-        const item = document.createElement("div");
-        item.className = "timeline-empty";
-        item.textContent = "As etapas executadas aparecerão aqui.";
-        timeline.appendChild(item);
+        // Sem etapas reais, sem placeholder a fingir timeline.
+        timeline.hidden = true;
         return;
     }
+    timeline.hidden = false;
     recent.forEach(step => {
         const row = document.createElement("div");
         row.className = "timeline-item" + (step.ok === false ? " failed" : " complete");

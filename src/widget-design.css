@@ -711,7 +711,7 @@ body[data-music-track="on"] .island.running::after{backdrop-filter:none!importan
 /* Expandido: UMA barra de player coerente em grelha —
    capa+título+⋯ / progresso / tempos+transporte centrado / menu.
    Antes flex-wrap partia anterior+pausa p/ a direita do título e
-   próxima+⋯ p/ baixo à esquerda (foto do Gabriel). */
+   próxima+⋯ p/ baixo à esquerda (foto do utilizador). */
 body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar{display:grid!important;grid-template-columns:42px 1fr 38px 48px 38px 1fr 34px;grid-template-areas:"capa titulo titulo titulo titulo titulo menu" "prog prog prog prog prog prog prog" "tatual tatual anterior pause proxima ttotal ttotal" "mais mais mais mais mais mais mais";align-items:center;column-gap:8px;row-gap:7px;flex-wrap:nowrap!important}
 body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-cover{grid-area:capa}
 body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-track-label{grid-area:titulo;min-width:0}
@@ -738,3 +738,34 @@ body:not([data-compact="on"])[data-music-track="on"] .music-miniplayer{padding-b
    estado estava escondido no expandido com faixa. */
 body:not([data-compact="on"])[data-music-feedback="on"] .music-state{display:block!important;font-size:11.5px;font-weight:600;opacity:.92;margin:8px 2px 0}
 body[data-compact="on"] .music-state{display:none!important}
+
+/* Fundo dinâmico da capa (utilizador: "a cor do widget também no
+   fundo, está fixa"): regras acima pintavam --widget-fundo-bg
+   opaco na ilha, por cima do ::before com a capa desfocada
+   (z-index:-2) — a cor ficava fixa. Com faixa a tocar, a ilha é
+   transparente e quem pinta o fundo é a capa atual, no compacto e
+   no expandido; troca de faixa cruza com fade (capa-trocando).
+   Sem música, volta o tema/fundo escolhido. */
+body[data-music-track="on"] .island.idle,
+body[data-music-track="on"] .island.running,
+body[data-music-track="on"] .island.done,
+body[data-music-track="on"] .island.error{
+  position:relative;isolation:isolate;overflow:hidden!important;
+  background:transparent!important;
+  transition:background-color .55s ease}
+body[data-music-track="on"] .island.done::before,
+body[data-music-track="on"] .island.error::before{
+  content:"";position:absolute;inset:-36px;z-index:-2;
+  background-image:var(--music-cover,none);background-size:cover;
+  background-position:center;filter:blur(26px) saturate(1.35) brightness(.78);
+  transform:scale(1.08);opacity:1;transition:opacity .55s ease}
+body[data-music-track="on"] .island.done::after,
+body[data-music-track="on"] .island.error::after{
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(165deg,rgba(8,8,14,.42),rgba(8,8,14,.58) 55%,rgba(8,8,14,.72))}
+@media (prefers-reduced-motion:reduce){
+  body[data-music-track="on"] .island{transition:none}}
+
+/* Brilho de estado atrás do mascote apaga suave ao expirar. */
+#mascot,#mascot-running{transition:filter .55s ease}
+@media (prefers-reduced-motion:reduce){#mascot,#mascot-running{transition:none}}

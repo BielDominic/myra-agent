@@ -32,6 +32,14 @@
   let playerOculto = localStorage.getItem('myra-music-player-hidden')==='1';
   let fila = [], filaIndice = -1; // resultados p/ anterior/próxima local
   let historico = []; // faixas anteriores (botão voltar funciona mesmo sem fila)
+  // Autoplay sem repetições: tudo o que já tocou nesta sessão fica
+  // fora das próximas escolhas. Sem isto, no fim da fila a busca de
+  // relacionadas devolvia a lista inicial da pesquisa e a sequência
+  // recomeçava sempre nos mesmos vídeos (loop entre sugestões).
+  const tocadas = new Set();
+  const chaveFaixa = (i) => String(i?.video_id || i?.id || i?.uri
+    || ((i?.titulo || '') + '|' + (i?.artista || ''))).toLowerCase();
+  const marcarTocada = (i) => { if (i) tocadas.add(chaveFaixa(i)); };
   let capaAplicada = ''; // URL da capa já aplicada ao vidro (cache por faixa)
   // Reprodução automática (pedido do utilizador): ligada por padrão;
   // só '0' guardado desliga. Fim natural da faixa -> próxima da
@@ -364,6 +372,7 @@
   }
   function tocarResultado(item) {
     pausaManual = false; fimTratado = '';
+    marcarTocada(item);
     if (item.fonte === 'youtube') {
       tocarYouTube(item.video_id || item.uri, item.titulo, item);
     } else if (item.fonte === 'spotify') {
@@ -449,28 +458,41 @@
       pintarBotoesSalto();
       return;
     }
-    if (fila[filaIndice + 1]) {
-      tocarSaltando(fila[filaIndice + 1], filaIndice + 1); return;
+    marcarTocada(faixaAtual);
+    // Avança pela sequência saltando o que já tocou (a fila pode
+    // trazer repetições da pesquisa inicial mais à frente).
+    for (let i = filaIndice + 1; i < fila.length; i++) {
+      if (!tocadas.has(chaveFaixa(fila[i]))) {
+        tocarSaltando(fila[i], i); return;
+      }
     }
-    // Sem fila (faixa única, ex.: lofi radio): relacionadas reais
-    // da mesma fonte, nunca a mesma faixa outra vez.
+    // Fim da sequência: relacionadas NOVAS a partir da faixa atual
+    // (título+artista primeiro), excluindo tudo o que já tocou;
+    // anexa ao fim da fila em vez de recomeçar a lista inicial.
     saltando = true;
     btn?.classList.add('is-busy');
     btn?.setAttribute('aria-busy', 'true');
     feedback('A buscar a próxima faixa…');
     try {
-      const termo = faixaAtual.artista || faixaAtual.titulo || '';
-      const r = await api('/music/search?limit=10&fonte=youtube&q='
-        + encodeURIComponent(termo));
-      const itens = (r?.resultados || []).filter((i) =>
-        (i.video_id || i.id || i.titulo)
-        !== (faixaAtual.video_id || faixaAtual.id || faixaAtual.titulo));
-      if (r?.status !== 'ok' || !itens.length) {
-        feedback(r?.result || 'Não encontrei uma próxima faixa relacionada.');
+      const termos = [...new Set([
+        [faixaAtual.titulo, faixaAtual.artista].filter(Boolean).join(' '),
+        faixaAtual.artista || '', faixaAtual.titulo || '',
+      ].filter(Boolean))];
+      let itens = [];
+      for (const termo of termos) {
+        const r = await api('/music/search?limit=20&fonte=youtube&q='
+          + encodeURIComponent(termo));
+        itens = (r?.resultados || []).filter((i) =>
+          !tocadas.has(chaveFaixa(i)));
+        if (itens.length) break;
+      }
+      if (!itens.length) {
+        feedback('Não encontrei uma próxima faixa nova relacionada.');
         return;
       }
-      fila = [faixaAtual, ...itens];
-      tocarSaltando(itens[0], 1);
+      const base = fila.length ? fila : [faixaAtual];
+      fila = [...base, ...itens];
+      tocarSaltando(itens[0], base.length);
     } finally {
       saltando = false;
       btn?.classList.remove('is-busy');

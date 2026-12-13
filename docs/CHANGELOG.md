@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.26.46 — selo/brilho que expiram, clipe compacto, fundo da capa, autoplay sem repetir
+
+- Widget: selo "Concluído"/"Erro" na pílula compacta expira sozinho
+  após 6s sem ação pendente (aprovação/resposta nunca expira); o
+  brilho/cor de estado atrás do mascote apaga junto, com fade suave.
+  Resposta e música intactas.
+- Assistir clipe: controlos logo abaixo do vídeo, sem vão vazio;
+  altura do widget segue o conteúdo.
+- Fundo do widget segue as cores da capa que está a tocar, no
+  compacto e no expandido, com transição suave; sem música volta
+  ao tema normal.
+- Reprodução automática sem repetições: o que já tocou na sessão
+  fica fora das próximas escolhas; no fim da sequência entram
+  relacionadas novas da faixa atual, sem voltar à lista inicial
+  da pesquisa nem loop entre sugestões (widget e plataforma).
+
 ## 0.26.45 — pós-release: widget/plataforma funcionais, updater 100%, DeepSeek harness e logo fixa
 
 - Widget: sem resumo diário; cabeçalho sempre completo (mascote com

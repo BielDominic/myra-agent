@@ -349,6 +349,36 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.46": {
+        "pt": {
+            "novidades": [
+                "O fundo do widget segue as cores da capa da música que está a tocar, no compacto e no expandido.",
+                "A reprodução automática continua a sequência sem repetir as músicas que já tocaram.",
+                "Assistir ao clipe ficou mais compacto, com os controlos logo abaixo do vídeo e sugestões clicáveis.",
+                "O selo de concluído e o brilho do mascote apagam sozinhos passado um bocado, sem apagar a resposta.",
+                "GitHub de verdade continua: ligue a sua conta e veja os seus repositórios dentro da Myra.",
+            ],
+            "corrigido": [
+                "A pensar com música já não sobrepõe o cartão aos controlos do player, nem duplica estados.",
+                "A pílula compacta já não mostra conteúdo cortado por baixo.",
+            ],
+            "ajustes": [],
+        },
+        "en": {
+            "novidades": [
+                "The widget background follows the colours of the playing track's cover, compact and expanded.",
+                "Autoplay continues the sequence without repeating tracks that already played.",
+                "Watching the clip is more compact, with controls right below the video and clickable suggestions.",
+                "The done badge and the mascot glow fade away on their own after a while, without erasing the reply.",
+                "Real GitHub stays: connect your account and see your repositories inside Myra.",
+            ],
+            "corrigido": [
+                "Thinking with music no longer overlaps the card over the player controls or duplicates states.",
+                "The compact pill no longer shows clipped content underneath.",
+            ],
+            "ajustes": [],
+        },
+    },
     "0.26.45": {
         "pt": {
             "novidades": [
