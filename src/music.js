@@ -129,6 +129,13 @@
     const visivel = tem && !playerOculto && (compactoModo === 'sempre' ||
       (compactoModo === 'tocando' && tocando));
     document.body.dataset.musicPlayerHidden = playerOculto ? 'on' : 'off';
+    // Olho ao lado da engrenagem (compacto e expandido): estado
+    // claro — aberto = player visível, riscado = escondido.
+    document.querySelectorAll('.btn-eye-player').forEach((olho) => {
+      olho.setAttribute('aria-pressed', playerOculto ? 'true' : 'false');
+      olho.title = playerOculto ? 'Mostrar player' : 'Esconder player';
+      olho.setAttribute('aria-label', olho.title);
+    });
     const mostrar=document.getElementById('music-show-player');
     if(mostrar) mostrar.hidden=!(playerOculto&&tem);
     document.body.dataset.musicPlayerVisible = visivel ? 'on' : 'off';
@@ -660,8 +667,28 @@
   }));
   if (select) select.addEventListener('change', () =>
     definirPredominante(select.value, true));
+  // Olho do cabeçalho: esconder/mostrar sem parar a música, sem
+  // perder posição/fila/autoplay e sem mudar compacto/expandido.
+  // Mostrar volta como estava (clipe aberto reabre o clipe).
+  let clipeAntesDeOcultar = false;
+  const definirPlayerOculto = (oculto) => {
+    if (oculto) {
+      clipeAntesDeOcultar = clipeAberto;
+      playerOculto = true;
+      localStorage.setItem('myra-music-player-hidden', '1');
+      expandir(false);
+    } else {
+      playerOculto = false;
+      localStorage.removeItem('myra-music-player-hidden');
+      definirCompactoModo('sempre');
+      if (clipeAntesDeOcultar && tocandoFonte === 'youtube' && frame.src)
+        expandir(true);
+      clipeAntesDeOcultar = false;
+    }
+    pintarVisibilidadeCompacto();
+  };
   document.addEventListener('click', (ev) => {
-    if(!box.contains(ev.target)&&ev.target.closest?.('#music-show-player')==null)return;
+    if(!box.contains(ev.target)&&ev.target.closest?.('#music-show-player,#btn-eye-player')==null)return;
     // closest: clique no SVG do olho (ou no titulo/marquee) cai no
     // filho, nao no botao — sem isto esconder player nao funcionava.
     const botao = ev.target.closest && ev.target.closest('[data-music]');
@@ -697,17 +724,23 @@
       document.getElementById('btn-open-settings')?.click(); return;
     }
     if (acao === 'fechar' || acao === 'fechar-clipe') { expandir(false); return; }
+    if (acao === 'alternar-player') {
+      fecharMais();
+      definirPlayerOculto(!playerOculto);
+      state.textContent = playerOculto
+        ? 'Player escondido — música continua. Toque no olho para mostrar.'
+        : 'Player visível.';
+      return;
+    }
     if (acao === 'ocultar-player') {
-      playerOculto=true;localStorage.setItem('myra-music-player-hidden','1');
-      expandir(false);pintarVisibilidadeCompacto();
+      definirPlayerOculto(true);
       document.body.dataset.compact='on';localStorage.setItem('myra-compact','on');
       if(window.myraSetCompact)window.myraSetCompact(true);
-      state.textContent='Player oculto — música continua. Use Mostrar player para voltar.';
+      state.textContent='Player oculto — música continua. Use o olho para voltar.';
       return;
     }
     if (acao === 'mostrar-player' || acao === 'mostrar-compacto') {
-      playerOculto=false;localStorage.removeItem('myra-music-player-hidden');
-      definirCompactoModo('sempre');pintarVisibilidadeCompacto();
+      definirPlayerOculto(false);
       state.textContent='Player visível.';return;
     }
     if (acao === 'encerrar') {

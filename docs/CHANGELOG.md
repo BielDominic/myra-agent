@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.26.47 — olho de esconder o player, horário no meio, espaço/Enter sem ativar
+
+- Widget compacto e expandido: olho ao lado da engrenagem esconde/mostra
+  o player sem parar a música nem perder posição/fila/autoplay;
+  preferência guardada.
+- Sem o player, o horário/timer fica no meio do widget.
+- Barra de espaço/Enter já não ativam o player por foco residual
+  depois de clicar num controlo.
+
 ## 0.26.46 — selo/brilho que expiram, clipe compacto, fundo da capa, autoplay sem repetir
 
 - Widget: selo "Concluído"/"Erro" na pílula compacta expira sozinho

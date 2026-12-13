@@ -769,3 +769,55 @@ body[data-music-track="on"] .island.error::after{
 /* Brilho de estado atrás do mascote apaga suave ao expirar. */
 #mascot,#mascot-running{transition:filter .55s ease}
 @media (prefers-reduced-motion:reduce){#mascot,#mascot-running{transition:none}}
+
+/* Olho de esconder/mostrar o player (pedido do Gabriel): ao lado
+   da engrenagem no cabecalho, compacto e expandido. Aberto =
+   player visivel; riscado = escondido (musica continua). O botao
+   antigo "Mostrar player" sai: o olho e o unico alternador. */
+#music-show-player{display:none!important}
+.btn-eye-player{display:flex!important;align-items:center;justify-content:center;flex:none;width:32px;height:32px;min-width:32px;padding:0;border-radius:50%;cursor:pointer;color:inherit;background:transparent;border:1px solid transparent}
+.btn-eye-player svg{width:17px;height:17px;display:block}
+.btn-eye-player .eye-closed{display:none}
+body[data-music-player-hidden="on"] .btn-eye-player .eye-open{display:none}
+body[data-music-player-hidden="on"] .btn-eye-player .eye-closed{display:block}
+body[data-music-player-hidden="on"] .btn-eye-player{opacity:.75}
+.btn-eye-player:hover,.btn-eye-player:focus-visible{opacity:1;background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.28)}
+body[data-theme="light"] .btn-eye-player:hover,body[data-theme="light"] .btn-eye-player:focus-visible{background:rgba(9,9,11,.07);border-color:rgba(9,9,11,.20)}
+/* Expandido: ... minimizar, olho, engrenagem */
+body:not([data-compact="on"]) .idle-row #btn-eye-player{order:8}
+body:not([data-compact="on"]) .idle-row #btn-open-settings{order:9}
+/* Compacto sem player visivel: cabecalho completo, olho antes da
+   engrenagem, largura medida inclui o olho (main.js). */
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-eye-player{order:8!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-open-settings{order:9!important}
+/* Compacto com player: pilula cresce 356->386 p/ olho+engrenagem
+   discretos a direita, sem cortar capa/titulo/controlos. */
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle{width:min(386px,100%)!important}
+body[data-compact="on"][data-music-player-visible="on"] .idle-row #btn-eye-player{order:3;width:24px!important;height:28px!important;min-width:24px!important;background:transparent!important;border:0!important;box-shadow:none!important;color:rgba(255,255,255,.82)!important;opacity:.9}
+body[data-compact="on"][data-music-player-visible="on"] .idle-row #btn-eye-player:hover{opacity:1;color:#fff!important;background:transparent!important}
+body[data-theme="light"][data-compact="on"][data-music-player-visible="on"] .idle-row #btn-eye-player{color:rgba(9,9,11,.68)!important}
+body[data-theme="light"][data-compact="on"][data-music-player-visible="on"] .idle-row #btn-eye-player:hover{color:#09090b!important}
+body[data-compact="on"][data-music-player-visible="on"] .idle-row #btn-open-settings{order:4!important}
+/* Player escondido: fora do fluxo (altura ajusta, sem corte nem
+   sobreposicao) mas o no/iframe ficam vivos 1x1 — nunca
+   display:none no expandido, a faixa nao para nem reinicia. */
+body[data-music-player-hidden="on"] .music-miniplayer{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;padding:0!important;margin:0!important;border:0!important}
+
+/* Player escondido (olho): o horario/timer fica no meio do widget,
+   compacto e expandido. Com o player visivel, layout aprovado
+   intocado (regras so com data-music-player-hidden="on"). */
+body[data-music-player-hidden="on"] .idle-row{position:relative}
+body[data-music-player-hidden="on"] .view-running .header{position:relative}
+body[data-compact="on"][data-music-player-hidden="on"] .idle-row .widget-clock,
+body:not([data-compact="on"])[data-music-player-hidden="on"] .idle-row .widget-clock,
+body[data-music-player-hidden="on"] .view-running .running-clock{position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;padding-left:0!important;text-align:center;z-index:2;pointer-events:none}
+/* Compacto: sem o relogio no fluxo, o grupo da direita encosta a
+   direita como antes (telefone/minimizar/olho/engrenagem). */
+body[data-compact="on"][data-music-player-hidden="on"] .idle-row #btn-remira{margin-left:auto!important}
+/* Timer ativo: relogio+controlos centrados como grupo — relogio
+   desloca meia largura dos botoes p/ esquerda, botoes logo a
+   direita dele, sem sobrepor marca nem controlos do cabecalho. */
+body[data-compact="on"][data-music-player-hidden="on"][data-timer="on"] .idle-row .widget-clock{transform:translate(calc(-50% - 30px),-50%)!important}
+body[data-compact="on"][data-music-player-hidden="on"][data-timer="on"] .idle-row .widget-timer-btns{position:absolute!important;left:calc(50% + 8px);top:50%;transform:translateY(-50%);margin:0!important;z-index:2}
+body:not([data-compact="on"])[data-music-player-hidden="on"][data-timer="on"] .idle-row .widget-clock{transform:translate(calc(-50% - 44px),-50%)!important}
+body:not([data-compact="on"])[data-music-player-hidden="on"][data-timer="on"] .idle-row .widget-timer-btns{position:absolute!important;left:calc(50% + 8px);top:50%;transform:translateY(-50%);margin:0!important;z-index:2}

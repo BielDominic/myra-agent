@@ -241,8 +241,8 @@ fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
         "compact-no-clock" => (340.0, 64.0),
         "compact-hover" => (340.0, 106.0),
         "compact-timer-hover" => (420.0, 106.0),
-        "compact-playing" => (356.0, 58.0),
-        "compact-playing-more" => (356.0, 98.0),
+        "compact-playing" => (386.0, 58.0),
+        "compact-playing-more" => (386.0, 98.0),
         _ => return Err(format!("unknown widget size: {size}")),
     };
     window

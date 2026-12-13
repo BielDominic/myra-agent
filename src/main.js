@@ -38,7 +38,7 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [540, 210], "idle-history": [540, 500], compact: [340, 64], "compact-timer": [420, 64], "compact-no-clock": [340, 64], "compact-hover": [340, 106], "compact-timer-hover": [420, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 470], "compact-balloon": [356, 178],
+    idle: [540, 210], "idle-history": [540, 500], compact: [340, 64], "compact-timer": [420, 64], "compact-no-clock": [340, 64], "compact-hover": [340, 106], "compact-timer-hover": [420, 106], "compact-playing": [386, 58], "compact-playing-more": [386, 98], "running-music": [540, 470], "compact-balloon": [356, 178],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
@@ -165,6 +165,7 @@ function larguraCompacto() {
         visivel(document.getElementById("music-show-player")),
         Math.max(32, visivel(document.getElementById("btn-remira"))),
         Math.max(32, visivel(document.getElementById("btn-minimize"))),
+        Math.max(32, visivel(document.getElementById("btn-eye-player"))),
         Math.max(32, visivel(document.getElementById("btn-open-settings"))),
     ].filter(w => w > 0);
     const gaps = 7 * Math.max(0, partes.length - 1);
