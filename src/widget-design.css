@@ -711,7 +711,7 @@ body[data-music-track="on"] .island.running::after{backdrop-filter:none!importan
 /* Expandido: UMA barra de player coerente em grelha —
    capa+título+⋯ / progresso / tempos+transporte centrado / menu.
    Antes flex-wrap partia anterior+pausa p/ a direita do título e
-   próxima+⋯ p/ baixo à esquerda (foto do Gabriel). */
+   próxima+⋯ p/ baixo à esquerda (foto do utilizador). */
 body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar{display:grid!important;grid-template-columns:42px 1fr 38px 48px 38px 1fr 34px;grid-template-areas:"capa titulo titulo titulo titulo titulo menu" "prog prog prog prog prog prog prog" "tatual tatual anterior pause proxima ttotal ttotal" "mais mais mais mais mais mais mais";align-items:center;column-gap:8px;row-gap:7px;flex-wrap:nowrap!important}
 body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-cover{grid-area:capa}
 body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar .music-track-label{grid-area:titulo;min-width:0}
@@ -739,7 +739,7 @@ body:not([data-compact="on"])[data-music-track="on"] .music-miniplayer{padding-b
 body:not([data-compact="on"])[data-music-feedback="on"] .music-state{display:block!important;font-size:11.5px;font-weight:600;opacity:.92;margin:8px 2px 0}
 body[data-compact="on"] .music-state{display:none!important}
 
-/* Fundo dinâmico da capa (Gabriel: "a cor do widget também no
+/* Fundo dinâmico da capa (utilizador: "a cor do widget também no
    fundo, está fixa"): regras acima pintavam --widget-fundo-bg
    opaco na ilha, por cima do ::before com a capa desfocada
    (z-index:-2) — a cor ficava fixa. Com faixa a tocar, a ilha é

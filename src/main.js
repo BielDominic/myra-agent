@@ -82,7 +82,7 @@ function alturaIdle() {
             const n = lista ? lista.children.length : 0;
             // Modo clipe: resultados estão escondidos; contá-los
             // inflava a altura e deixava um vão vazio enorme entre
-            // o vídeo e os controlos (foto do Gabriel). Mede só o
+            // o vídeo e os controlos (foto do utilizador). Mede só o
             // vídeo 16:9 + barra de controlos.
             if (document.body.dataset.musicClip === "on") {
                 let resto = 0;
