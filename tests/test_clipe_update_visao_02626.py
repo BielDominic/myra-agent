@@ -51,7 +51,7 @@ def test_oi_conversa_direta_sem_passos():
     assert "conversa=not _myra_explicit_action(user_msg)" in agent
     assert 'conversa ? "idle"' in main
     assert "passos.hidden = conversa" in main
-    assert "Math.max(150, Math.min(360" in main
+    assert "Math.max(190, Math.min(520" in main
 
 
 def test_duplo_clique_orb_alterna_sem_conflitar_arrastar():
@@ -189,4 +189,4 @@ def test_resposta_real_widget_janela_conteudo():
     main = rd("src/main.js") #(encoding="utf-8")
     assert "__myraLastAnswer" in desktop
     assert 'resultado:"Resposta enviada na plataforma."' not in desktop
-    assert "Math.max(150" in main and "Math.max(224" not in main
+    assert "Math.max(190" in main and "Math.max(224" not in main

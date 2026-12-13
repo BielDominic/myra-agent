@@ -3644,6 +3644,29 @@ except Exception as _e:
     print(f"[STORE] aviso: nao foi possivel marcar tasks interrompidas: {_e}")
 
 
+
+def _parcial_para_hub(task_id):
+    """Callback de streaming: publica a resposta parcial no hub
+    (SSE -> widget) no máximo a cada 80ms, e sempre a primeira
+    palavra de imediato. Sem isto o widget só via a resposta no
+    fim — parecia travado durante toda a geração."""
+    estado = {"ultimo": 0.0, "texto": ""}
+
+    def _on_parcial(texto):
+        texto = str(texto or "")
+        agora = time.monotonic()
+        if texto == estado["texto"]:
+            return
+        if estado["texto"] and agora - estado["ultimo"] < 0.08:
+            return
+        estado["ultimo"] = agora
+        estado["texto"] = texto
+        _hub.atualizar(task_id, tipo="resposta_parcial",
+                       resposta_parcial=texto)
+
+    return _on_parcial
+
+
 @app.post("/task_simple")
 def task_simple(data: TaskSimple):
     """Executa uma task: recebida -> planejando -> passos -> terminal real.
@@ -3660,7 +3683,8 @@ def task_simple(data: TaskSimple):
     resetar_pausa(task_id)
     if _hub.obter(task_id) is None:
         _hub.registrar(data.objetivo, origem=origem, task_id=task_id,
-                       passo_total=data.max_passos)
+                       passo_total=data.max_passos,
+                       conversa=not _myra_explicit_action(data.objetivo))
     try:
         # Deterministico ANTES de anunciar "Planejando": timer/volume/
         # agenda nao podem ficar 77s em planejando (foto do timer).
@@ -3677,7 +3701,8 @@ def task_simple(data: TaskSimple):
                        passo_num=0, passo_total=data.max_passos,
                        historico=[], resultado=None, erro=None)
         resultado = executar_task(data.objetivo, max_passos=data.max_passos,
-                                  task_id=task_id, origem=origem)
+                                  task_id=task_id, origem=origem,
+                                  on_parcial=_parcial_para_hub(task_id))
         historico = [{"ferramenta": h.get("ferramenta"), "ok": h.get("ok")}
                      for h in resultado.get("historico", [])]
         status = resultado.get("status")
@@ -3688,6 +3713,7 @@ def task_simple(data: TaskSimple):
         if status == "ok":
             _hub.atualizar(task_id, fase=_execution.CONCLUIDA, tipo="concluida",
                            resultado=resultado.get("resultado_final"),
+                           resposta_parcial="",
                            erro=None, historico=historico,
                            pode_desfazer=pode_desfazer)
         elif status == "pausado":
@@ -4557,17 +4583,20 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
     _hub.atualizar(task_id, fase=_execution.PLANEJANDO, tipo="planejando")
     emitted = []
 
+    _parcial_hub = _parcial_para_hub(task_id)
+
     async def _emit(chunk):
         if not emitted:
             _timer.mark("primeiro_token_ms")
         emitted.append(chunk)
+        _parcial_hub("".join(emitted))
         if emit is not None:
             await emit(chunk)
 
     try:
         answer = await _myra_route_message_inner(
             data, messages, user_msg, model, origem=origem,
-            emit=_emit if emit is not None else None)
+            emit=_emit)
         if emit is not None and not emitted and answer:
             # Ramos deterministicos (identidade, hora, tarefa): a
             # resposta inteira vai como um chunk final.
@@ -4587,7 +4616,8 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
             task_id,
             fase=_execution.FALHOU if falhou else _execution.CONCLUIDA,
             tipo="falhou" if falhou else "concluida",
-            resultado=None if falhou else texto[:500],
+            resultado=None if falhou else texto,
+            resposta_parcial="",
             erro=texto[:500] if falhou else None)
     return answer
 

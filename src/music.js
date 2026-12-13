@@ -33,11 +33,12 @@
   let fila = [], filaIndice = -1; // resultados p/ anterior/próxima local
   let historico = []; // faixas anteriores (botão voltar funciona mesmo sem fila)
   let capaAplicada = ''; // URL da capa já aplicada ao vidro (cache por faixa)
-  // Reprodução automática (pedido do Gabriel): ligada por padrão;
+  // Reprodução automática (pedido do utilizador): ligada por padrão;
   // só '0' guardado desliga. Fim natural da faixa -> próxima da
   // fila ou relacionada (saltar). Pausa/paragem manual nunca avança.
   let autoplay = localStorage.getItem('myra-music-autoplay') !== '0';
   let pausaManual = false;
+  let ytPosicaoSeg = 0; // posição real reportada pelo player oficial
   let fimTratado = '';
   const toggleAutoplay = document.getElementById('music-autoplay');
   const pintarAutoplay = () => {
@@ -257,22 +258,30 @@
     }
     pintarProgresso();
     pintarBotoesSalto();
+    if (typeof pintarTransferir === 'function') pintarTransferir();
     const btn = box.querySelector('.music-compact-bar [data-music="pause"]');
     if (btn) btn.innerHTML = document.body.dataset.musicPlaying === 'on'
       ? '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg>' : '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg>';
   };
   let cmdSeq = 0, estadoSeq = -1;
-  const reportar = (item, playing, fonte) => {
+  const posicaoAtualSeg = () => Math.max(0, Math.floor(
+    tocandoFonte === 'youtube' && ytPosicaoSeg ? ytPosicaoSeg
+    : (progressoBaseMs + (progressoDesde ? Date.now() - progressoDesde : 0)) / 1000));
+  const reportar = (item, playing, fonte, extra) => {
     donoAtual = 'widget'; faixaAtual = item || faixaAtual; pintarFaixa();
     return api('/music/state', { method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ playing, fonte: fonte || item?.fonte || tocandoFonte,
         titulo: item?.titulo || faixaAtual?.titulo || '',
         artista: item?.artista || faixaAtual?.artista || '',
-        capa_url: item?.capa_url || '', uri: item?.uri || '',
-        video_id: item?.video_id || item?.id || '',
+        capa_url: item?.capa_url || faixaAtual?.capa_url || '',
+        uri: item?.uri || faixaAtual?.uri || '',
+        video_id: item?.video_id || item?.id || faixaAtual?.video_id || '',
         duracao_seg: item?.duracao_seg || faixaAtual?.duracao_seg || null,
-        preview_url: item?.preview_url || '', origem: 'widget' }) });
+        preview_url: item?.preview_url || '',
+        posicao_seg: posicaoAtualSeg(),
+        fila, fila_indice: filaIndice, autoplay,
+        transferencia_para: '', origem: 'widget', ...(extra || {}) }) });
   };
 
   const setPlaying = (on) => {
@@ -306,6 +315,7 @@
       btnClipe.title=clipOn?'Fechar clipe — volta ao miniplayer sem reiniciar':'Assistir clipe';}
     window.dispatchEvent(new CustomEvent('myra-music-open',
       { detail: { open: !!on } }));
+    if (on) { try { carregarChips(); } catch (_) { /* chips ainda a definir */ } }
   };
   const duracao = (seg) => seg
     ? Math.floor(seg / 60) + ':' + String(Math.floor(seg % 60)).padStart(2, '0')
@@ -327,13 +337,14 @@
     });
   }
 
-  async function tocarYouTube(urlOuId, titulo, item) {
-    const r = await api('/music/youtube/embed?autoplay=true&url=' +
+  async function tocarYouTube(urlOuId, titulo, item, startSeg) {
+    const r = await api('/music/youtube/embed?autoplay=true&start=' +
+      Math.max(0, Math.floor(startSeg || 0)) + '&url=' +
       encodeURIComponent(urlOuId));
     if (r.status === 'ok') {
       audio.pause();
       frame.src = r.embed_url; frame.hidden = false;
-      tocandoFonte = 'youtube'; setPlaying(true); expandir(true); reportar(item || {titulo: titulo || 'YouTube', video_id: r.video_id}, true, 'youtube');
+      tocandoFonte = 'youtube'; ytPosicaoSeg = Math.max(0, Math.floor(startSeg || 0)); setPlaying(true); expandir(true); reportar(item || {titulo: titulo || 'YouTube', video_id: r.video_id}, true, 'youtube');
       state.textContent = '▶ ' + (titulo || 'YouTube') +
         ' (player oficial incorporado)';
     } else state.textContent = r.result || 'Não consegui tocar.';
@@ -480,6 +491,8 @@
     if (donoAtual === 'widget') reportar(faixaAtual, false, 'deezer'); });
   window.addEventListener('message', (ev) => {
     try { const d = typeof ev.data === 'string' ? JSON.parse(ev.data) : ev.data;
+      if (d?.event === 'infoDelivery' && typeof d?.info?.currentTime === 'number')
+        ytPosicaoSeg = d.info.currentTime;
       if (d?.event === 'onStateChange' && d?.info === 0 && tocandoFonte === 'youtube') {
         const chaveFim = faixaAtual?.video_id || faixaAtual?.id || faixaAtual?.titulo || '';
         if (autoplay && !pausaManual && donoAtual === 'widget'
@@ -598,6 +611,55 @@
     if (avisar) state.textContent = msg;
   }
 
+
+  // Explorar sem pesquisar: chips de categorias (tendências,
+  // géneros, relacionados do que toca) reusam a lista de resultados
+  // — tocar ao clicar, fila = lista, autoplay/pular/voltar iguais.
+  const browseChips = box.querySelector('#music-browse-chips');
+  async function navegar(categoria) {
+    expandir(true);
+    state.textContent = 'A carregar…';
+    const rel = categoria === 'relacionados'
+      ? '&relacionado=' + encodeURIComponent(
+          faixaAtual?.artista || faixaAtual?.titulo || '') : '';
+    const r = await api('/music/youtube/browse?categoria=' +
+      encodeURIComponent(categoria) + '&limit=12' + rel);
+    pintarChips(r.categorias, categoria);
+    mostrarResultados(r.status === 'ok' ? r
+      : { ...r, resultados: [] });
+    if (r.status === 'ok' && r.resultados?.length)
+      state.textContent = (r.rotulo || 'Explorar') +
+        ' — toque num resultado para ouvir.';
+  }
+  function pintarChips(categorias, ativa) {
+    if (!browseChips || !categorias?.length) return;
+    browseChips.replaceChildren();
+    categorias.forEach((cat) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'music-browse-chip' + (cat.id === ativa ? ' active' : '');
+      b.textContent = cat.rotulo;
+      b.addEventListener('click', () => navegar(cat.id));
+      browseChips.appendChild(b);
+    });
+    if (faixaAtual) {
+      const rel = document.createElement('button');
+      rel.type = 'button';
+      rel.className = 'music-browse-chip' +
+        (ativa === 'relacionados' ? ' active' : '');
+      rel.textContent = 'Relacionados';
+      rel.addEventListener('click', () => navegar('relacionados'));
+      browseChips.appendChild(rel);
+    }
+  }
+  // Chips aparecem ao abrir o player expandido pela primeira vez.
+  let chipsCarregados = false;
+  const carregarChips = async () => {
+    if (chipsCarregados || !browseChips) return;
+    chipsCarregados = true;
+    const r = await api('/music/youtube/browse?categoria=tendencias&limit=1');
+    pintarChips(r.categorias, 'tendencias');
+  };
   box.querySelector('#music-search-form')
     .addEventListener('submit', (ev) => { ev.preventDefault(); buscar(); });
   tabs.forEach((tab) => tab.addEventListener('click', () => {
@@ -632,6 +694,7 @@
     if (['buscar-compacto','assistir','ocultar-player','encerrar','configuracoes']
         .includes(acao)) fecharMais();
     if (acao === 'buscar-compacto') {
+      carregarChips();
       // Do compacto direto para buscar/selecionar, sem parar a faixa.
       document.body.dataset.compact = 'off';
       localStorage.setItem('myra-compact', 'off');
@@ -709,6 +772,10 @@
     }
     if (acao === 'proxima' || acao === 'anterior') {
       saltar(acao);
+      return;
+    }
+    if (acao === 'transferir') {
+      transferirPara(donoAtual === 'plataforma' ? 'widget' : 'plataforma');
       return;
     }
     if (acao === 'youtube-link') {
@@ -842,6 +909,71 @@
     }
   });
 
+
+  // Uma só reprodução ativa: transferir widget<->plataforma
+  // continuando da mesma posição, com fila e autoplay preservados.
+  function pintarTransferir() {
+    const btn = box.querySelector('[data-music="transferir"]');
+    const rotulo = document.getElementById('music-transfer-label');
+    if (!btn) return;
+    const tem = !!(faixaAtual && faixaAtual.titulo);
+    btn.hidden = !tem;
+    if (rotulo) rotulo.textContent = donoAtual === 'plataforma'
+      ? 'Assistir aqui' : 'Continuar na Myra';
+    btn.title = donoAtual === 'plataforma'
+      ? 'Continuar aqui no widget, de onde parou'
+      : 'Continuar na plataforma Myra, de onde parou';
+  }
+  function pausarLocal() {
+    pausaManual = true;
+    frame.contentWindow?.postMessage(JSON.stringify(
+      {event: 'command', func: 'pauseVideo', args: []}), '*');
+    audio.pause();
+    setPlaying(false);
+  }
+  async function transferirPara(para) {
+    if (!faixaAtual) { feedback('Sem faixa a tocar para transferir.'); return; }
+    if (para === 'plataforma' && donoAtual === 'widget') {
+      // Eu sou o dono: pauso, publico posição/fila e a plataforma
+      // assume de onde parou (transferencia_para). Sem duplicar.
+      const pos = posicaoAtualSeg();
+      pausarLocal();
+      feedback('A continuar na Myra, de onde parou…');
+      await reportar(faixaAtual, false, tocandoFonte,
+        { posicao_seg: pos, transferencia_para: 'plataforma' });
+      donoAtual = 'plataforma';
+      pintarTransferir();
+      return;
+    }
+    if (para === 'widget' && donoAtual === 'plataforma') {
+      feedback('A trazer para o widget, de onde parou…');
+      const r = await api('/music/command', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ acao: 'transferir', destino: 'plataforma',
+          para: 'widget', origem: 'widget' }) });
+      if (r?.status !== 'ok')
+        feedback(r?.result || 'Não consegui transferir agora.');
+    }
+  }
+  async function assumirTransferencia(st) {
+    // A plataforma pausou e passou a vez: começo na mesma posição,
+    // com a mesma fila e o mesmo autoplay. Nada toca nos dois lados.
+    fila = Array.isArray(st.fila) ? st.fila : [];
+    filaIndice = typeof st.fila_indice === 'number' ? st.fila_indice : -1;
+    if (typeof st.autoplay === 'boolean') {
+      autoplay = st.autoplay;
+      localStorage.setItem('myra-music-autoplay', autoplay ? '1' : '0');
+      pintarAutoplay();
+    }
+    const item = { fonte: 'youtube', titulo: st.titulo, artista: st.artista,
+      capa_url: st.capa_url, uri: st.uri, video_id: st.video_id,
+      id: st.video_id, duracao_seg: st.duracao_seg };
+    faixaAtual = item;
+    feedback('A continuar aqui, de onde parou.');
+    await tocarYouTube(st.video_id || st.uri, st.titulo, item,
+      st.posicao_seg || 0);
+    pintarTransferir();
+  }
   async function sincronizarMusica() {
     try {
       const d = await api('/music/state?destino=widget&desde=' + cmdSeq);
@@ -864,7 +996,24 @@
             box.querySelector('[data-music="encerrar"]')?.click();
           else if (['proxima', 'anterior'].includes(cmd.acao))
             saltar(cmd.acao);
+          else if (cmd.acao === 'transferir' && cmd.para) {
+            transferirPara(cmd.para);
+          }
+          else if (cmd.acao === 'assistir' || cmd.acao === 'minimizar') {
+            // Mostrar/esconder o vídeo do que toca aqui: mesmo
+            // iframe, sem trocar src nem reiniciar a posição.
+            const b = box.querySelector('[data-music="' + cmd.acao + '"]');
+            if (b) b.click();
+            else if (cmd.acao === 'assistir') expandir(true);
+            else expandir(false);
+          }
         }
+      }
+      if (st.transferencia_para === 'widget' && st.origem !== 'widget'
+          && st.titulo) {
+        estadoSeq = st.seq;
+        await assumirTransferencia(st);
+        return;
       }
       if (st.seq === estadoSeq) return;
       estadoSeq = st.seq;
@@ -884,7 +1033,9 @@
         (st.titulo || 'Música') +
         (st.artista ? ' — ' + st.artista : '') +
         ' · ' + (ROTULO[st.fonte] || st.fonte) +
-        (st.origem && st.origem !== 'widget' ? ' · via ' + st.origem : '');
+        (st.origem && st.origem !== 'widget'
+          ? ' · a tocar na ' + st.origem : '');
+      pintarTransferir();
     } catch (_) { /* próximo polling reconcilia */ }
   }
   sincronizarMusica();

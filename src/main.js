@@ -19,6 +19,7 @@ const CARD_W = 440, CARD_H = 340;
 const SETTINGS_W = 540, SETTINGS_H = 700;
 
 let lastState = null;
+let lastChaveEstado = null;
 let resetting = false;
 // Impede consultas assíncronas sobrepostas: uma resposta antiga "running"
 // não pode chegar depois de "done" e reabrir o estado de execução.
@@ -129,7 +130,9 @@ function larguraCompacto() {
         if (!el || el.hidden) return 0;
         const cs = getComputedStyle(el);
         if (cs.display === "none" || cs.visibility === "hidden") return 0;
-        return Math.ceil(Math.max(el.getBoundingClientRect().width,
+        // offsetWidth (layout), nunca o rect: transform de hover
+        // (rotação/escala) inflava o rect e a pilula crescia/deslocava.
+        return Math.ceil(Math.max(el.offsetWidth || 0,
             el.scrollWidth || 0));
     };
     const partes = [
@@ -216,26 +219,49 @@ function alturaRunning() {
     return Math.max(320, Math.min(640, total));
 }
 function alturaResposta() {
-    // Altura pelo conteúdo REAL medido no DOM (cabeçalho + resposta +
-    // ações + rodapé) + padding seguro embaixo: o botão Entendido
-    // nunca fica cortado, em qualquer DPI/escala (unidades lógicas).
+    // Altura pelo conteúdo INTRÍNSECO: medir rects dentro de uma
+    // janela pequena era circular — o flex esmagava .result-text a
+    // ~26px (linha pontilhada cortada da foto reportada), a medição
+    // devolvia essa altura esmagada e a janela nunca crescia.
+    // scrollHeight dá a altura real do texto mesmo cortado.
     const view = document.querySelector(".view-done.active, .view-error.active")
         || document.querySelector(".view-done");
     if (view) {
         let total = 18; // padding seguro inferior
-        for (const parte of view.children)
-            total += Math.ceil(parte.getBoundingClientRect().height);
-        if (total > 80) return document.body.dataset.conversa === "on"
-            ? Math.max(150, Math.min(360, total))
-            : Math.max(170, Math.min(440, total));
+        for (const parte of view.children) {
+            const cs = getComputedStyle(parte);
+            if (cs.display === "none" || parte.hidden) continue;
+            if (parte.classList.contains("result-content")) {
+                let conteudo = (parseFloat(cs.paddingTop) || 0)
+                    + (parseFloat(cs.paddingBottom) || 0);
+                const gap = parseFloat(cs.rowGap) || 0;
+                let visiveis = 0;
+                for (const filho of parte.children) {
+                    const fcs = getComputedStyle(filho);
+                    if (fcs.display === "none" || filho.hidden) continue;
+                    let h = Math.max(filho.getBoundingClientRect().height,
+                        filho.scrollHeight || 0);
+                    // Texto da resposta: teto com scroll interno.
+                    if (filho.classList.contains("result-text"))
+                        h = Math.min(240, Math.max(52, h));
+                    conteudo += Math.ceil(h);
+                    visiveis++;
+                }
+                if (visiveis > 1) conteudo += gap * (visiveis - 1);
+                total += Math.ceil(conteudo);
+            } else {
+                total += Math.ceil(Math.max(
+                    parte.getBoundingClientRect().height,
+                    parte.scrollHeight || 0));
+            }
+        }
+        if (total > 80) return Math.max(190, Math.min(520, total));
     }
     const el = document.getElementById("result-text");
     const texto = (el?.textContent || "").trim();
     const linhas = Math.max(1, Math.ceil(texto.length / 34)
         + (texto.match(/\n/g) || []).length);
-    return document.body.dataset.conversa === "on"
-        ? Math.max(150, Math.min(360, 104 + linhas * 22))
-        : Math.max(170, Math.min(440, 150 + linhas * 22));
+    return Math.max(190, Math.min(520, 150 + linhas * 22));
 }
 function tamanhoJanelaAtual() {
     const island = document.getElementById("island");
@@ -434,9 +460,14 @@ async function resetWidget() {
 }
 
 async function cancelTask() {
-    // Cancelar pede ao backend (com confirmação) e aguarda ele confirmar;
-    // a interface não finge idle nem conclui por conta própria.
-    await controlarAtiva("cancelar");
+    // X da pílula é intenção explícita: cancela direto no backend.
+    // A confirmação modal não cabe numa pílula de 44px — ficava
+    // invisível e o X parecia não fazer nada ("preso a Pensando").
+    const status = window.__ultimoStatus || {};
+    if (!status.task_id || typeof window.myraControlarTarefa !== "function") return;
+    const task = (status.tarefas || []).find(t => t.task_id === status.task_id) || status;
+    await window.myraControlarTarefa(task, "cancelar", null,
+        { semConfirmacao: true });
 }
 
 async function pollStatus() {
@@ -451,15 +482,97 @@ async function pollStatus() {
     } catch (e) { /* offline: mantém último estado confirmado */ }
 }
 
+
+// ---------- resposta em streaming (incremental, sem re-render total)
+// A resposta chega token a token (resposta_parcial via SSE). Renderizar
+// tudo a cada token travava a interface; aqui os blocos markdown já
+// fechados ficam intactos no DOM e só o último bloco (o que está a
+// crescer) é re-renderizado, uma vez por frame (rAF coalesce rajadas).
+let __respostaPendente = null;
+let __respostaFrame = 0;
+const __respostaEstado = { taskId: "", blocos: [] };
+
+function __escHtml(t) {
+    return String(t).replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[c]));
+}
+function __mdInline(t) {
+    return __escHtml(t)
+        .replace(/`([^`]+)`/g, "<code>$1</code>")
+        .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+        .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+}
+function __mdBloco(bloco) {
+    const linhas = bloco.split("\n");
+    if (linhas[0].startsWith("```")) {
+        const codigo = linhas.slice(1).join("\n").replace(/```\s*$/, "");
+        return "<pre><code>" + __escHtml(codigo) + "</code></pre>";
+    }
+    if (linhas.every((l) => /^\s*[-*]\s+/.test(l) || !l.trim())) {
+        return "<ul>" + linhas.filter((l) => l.trim())
+            .map((l) => "<li>" + __mdInline(l.replace(/^\s*[-*]\s+/, "")) + "</li>")
+            .join("") + "</ul>";
+    }
+    const titulo = bloco.match(/^(#{1,3})\s+(.*)$/);
+    if (titulo && linhas.length === 1)
+        return "<strong>" + __mdInline(titulo[2]) + "</strong>";
+    return "<p>" + linhas.map(__mdInline).join("<br>") + "</p>";
+}
+function renderRespostaTexto(el, texto, taskId) {
+    if (!el) return;
+    if (__respostaEstado.taskId !== taskId) {
+        __respostaEstado.taskId = taskId;
+        __respostaEstado.blocos = [];
+        el.replaceChildren();
+    }
+    const blocos = String(texto || "").split(/\n{2,}/);
+    // Remove blocos a mais (texto encolheu: erro/recomeço honesto).
+    while (el.children.length > blocos.length) {
+        el.lastElementChild.remove();
+        __respostaEstado.blocos.pop();
+    }
+    blocos.forEach((bloco, i) => {
+        if (__respostaEstado.blocos[i] === bloco) return; // já renderizado
+        __respostaEstado.blocos[i] = bloco;
+        let node = el.children[i];
+        if (!node) {
+            node = document.createElement("div");
+            node.className = "resposta-bloco";
+            el.appendChild(node);
+        }
+        node.innerHTML = __mdBloco(bloco);
+    });
+    // Scroll acompanha sem saltos: só se o utilizador já estava no fim.
+    const pertoDoFim = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+    if (pertoDoFim) el.scrollTop = el.scrollHeight;
+}
+function agendarResposta(el, texto, taskId) {
+    __respostaPendente = { el, texto, taskId };
+    if (__respostaFrame) return;
+    __respostaFrame = requestAnimationFrame(() => {
+        __respostaFrame = 0;
+        const pendente = __respostaPendente;
+        __respostaPendente = null;
+        if (pendente) {
+            renderRespostaTexto(pendente.el, pendente.texto, pendente.taskId);
+            sincronizarJanelaComIlha();
+        }
+    });
+}
+
 function renderExecucao(snapshot, destaque) {
     const task = destaque || snapshot;
     const fase = task.fase || null;
     const conversa = Boolean(task.conversa);
     document.body.dataset.conversa = conversa ? "on" : "off";
+    const parcial = String(task.resposta_parcial || "");
+    const aResponder = !!parcial && fase !== "concluida" && fase !== "falhou";
     const state = !task.task_id || task.dispensada ? "idle"
         : fase === "concluida" ? "done"
         : fase === "falhou" ? "error"
         : fase === "cancelada" ? "idle"
+        : aResponder ? "done"  // resposta a crescer no cartão, token a token
         : conversa ? "idle"  // conversa: mascote pensando, sem janela de passos
         : "running";
     renderTaskProgress(snapshot);
@@ -506,11 +619,55 @@ function renderExecucao(snapshot, destaque) {
     if (pillTimer && task.iniciado_em) {
         pillTimer.textContent = Math.max(0, Math.floor(Date.now() / 1000 - task.iniciado_em)) + "s";
     }
-    if (state !== lastState) {
+    // Tempo a pensar avança ao segundo, mesmo sem snapshots novos:
+    // antes a pílula ficava presa em "2s · Pensando" até ao fim.
+    window.__pensandoDesde = (task.task_id && task.iniciado_em
+        && !["concluida", "falhou", "cancelada"].includes(fase))
+        ? task.iniciado_em : null;
+    if (window.__pensandoDesde && !window.__pensandoTicker) {
+        window.__pensandoTicker = setInterval(() => {
+            const desde = window.__pensandoDesde;
+            if (!desde) {
+                clearInterval(window.__pensandoTicker);
+                window.__pensandoTicker = null;
+                return;
+            }
+            const seg = Math.max(0, Math.floor(Date.now() / 1000 - desde));
+            const pt = document.getElementById("pill-timer");
+            if (pt) pt.textContent = seg + "s";
+            const mt = document.getElementById("meta-tempo");
+            if (mt) mt.textContent = "\u23F1 " + seg + "s";
+        }, 1000);
+    }
+    // Resposta (parcial ou final) renderiza a cada snapshot, mesmo
+    // sem mudança de estado — era o "travado": só pintava na transição.
+    if (state === "done") {
+        const result = document.getElementById("result-text");
+        const texto = fase === "concluida"
+            ? (task.resultado || "(sem resultado)") : parcial;
+        if (result && texto) agendarResposta(result, texto, task.task_id || "");
+        const pill = document.querySelector(".view-done .result-state-pill span");
+        if (pill) pill.textContent = fase === "concluida" ? "Concluído" : "A responder…";
+        const okBtn = document.querySelector(".view-done .btn-ok");
+        if (okBtn) okBtn.hidden = fase !== "concluida";
+        const acoes = document.querySelector(".view-done .quick-actions");
+        if (acoes) acoes.hidden = fase !== "concluida";
+    }
+    if (state === "error") {
+        const err = document.getElementById("error-text");
+        const textoErro = parcial
+            ? parcial + "\n\n⚠ " + (task.erro || "Algo falhou.")
+            : (task.erro || "(sem mensagem)");
+        if (err) agendarResposta(err, textoErro, (task.task_id || "") + ":erro");
+    }
+    // Streaming -> concluida mantem state "done": a finalizacao
+    // (sugestoes/historico/balao) corre na transicao de FASE.
+    const chaveEstado = state + ":" + (fase || "");
+    if (chaveEstado !== lastChaveEstado) {
+        const mudouView = state !== lastState;
+        lastChaveEstado = chaveEstado;
         lastState = state;
-        if (state === "done") {
-            const result = document.getElementById("result-text");
-            if (result) result.textContent = task.resultado || "(sem resultado)";
+        if (state === "done" && fase === "concluida") {
             const sug = document.getElementById("widget-reply-suggestions");
             if (sug && window.MyraReplySuggestions) {
                 window.MyraReplySuggestions.render(sug, task.resultado || "", {
@@ -530,14 +687,13 @@ function renderExecucao(snapshot, destaque) {
             }
         }
         if (state === "error") {
-            const err = document.getElementById("error-text");
-            if (err) err.textContent = task.erro || "(sem mensagem)";
             saveTaskHistory(snapshot, "error");
             if (window.myraOnError) window.myraOnError();
         }
         // Compacto concluido/erro: fica na pilula com aviso/resumo;
         // chips + campo livre so no completo (Ver sugestoes expande).
-        if (document.body.dataset.compact === "on"
+        if (!mudouView && !aResponder) { /* mesma view: sem resize */ }
+        else if (document.body.dataset.compact === "on" && !aResponder
             && (state === "done" || state === "error")) {
             switchView("idle");
         } else switchView(state);
@@ -548,6 +704,10 @@ function renderRecentActions(snapshot) {
     const box = document.getElementById("exec-recent");
     if (!box) return;
     const tarefas = (snapshot && snapshot.tarefas) || [];
+    const assinatura = tarefas.slice(0, 5)
+        .map((t) => t.task_id + ":" + t.fase).join("|");
+    if (box.dataset.assinatura === assinatura) return;
+    box.dataset.assinatura = assinatura;
     box.replaceChildren();
     tarefas.slice(0, 5).forEach((t) => {
         const row = document.createElement("div");
@@ -1005,6 +1165,9 @@ window.runMyraObjective = runMyraObjective;
 async function runMyraObjective(objective) {
     const goal = String(objective || "").trim();
     if (!goal) return;
+    // Feedback imediato: mascote a pensar já, sem esperar o backend
+    // registar a tarefa (o snapshot confirma logo a seguir).
+    updateMascotState("running", "planejando");
     // Várias tarefas podem existir; o backend registra e executa em fila.
     try {
         window.__ultimoObjetivo = goal;
@@ -1617,8 +1780,13 @@ window.addEventListener("DOMContentLoaded", () => {
             document.body.dataset.runningMode = runningMode;
             localStorage.setItem("myra-running-mode", runningMode);
             updateToggleBtn();
-            // Redimensiona janela
-            setWindowSize(lastState || "running");
+            // Expandir com resposta a chegar abre o cartão em
+            // streaming (não a vista de tarefa vazia).
+            const snap = window.__ultimoStatus || {};
+            if (runningMode === "full" && snap.resposta_parcial) {
+                switchView("done");
+                setWindowSize("done");
+            } else setWindowSize(lastState || "running");
         });
     }
 

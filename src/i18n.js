@@ -6,6 +6,10 @@
   "use strict";
   var KEY = "myra-lang";
   var DICT = {
+    "Explorar o YouTube": "Explore YouTube",
+    "Categorias do YouTube": "YouTube categories",
+    "sem precisar pesquisar — toque numa categoria": "no searching needed — tap a category",
+    "Explore tendências e categorias, ou busque por nome ou artista — toque pelo YouTube, sem link nem conta.": "Explore trends and categories, or search by name or artist — play via YouTube, no link or account needed.",
     "Custo zero: a voz é sempre local/open-source (Kokoro Apache-2.0, Piper ou voz do sistema). Nenhum serviço pago nem envio de áudio para a nuvem. A instalação baixa o modelo uma vez (~327 MB) e depois funciona offline.": "Zero cost: voice is always local/open-source (Kokoro Apache-2.0, Piper or system voice). No paid service and no audio sent to the cloud. Installation downloads the model once (~327 MB) and then works offline.",
     "Instalar voz natural (grátis, local)": "Install natural voice (free, local)",
     "Natural da voz (recomendado)": "Natural voice (recommended)",

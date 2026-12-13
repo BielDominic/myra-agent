@@ -329,7 +329,8 @@ def generate_chat(messages, model: str, timeout: int = 120, config=None, *, post
             "engine": "remote-openai-compatible", "model": model}
 
 
-def _generate_ollama(prompt, system, timeout, format_json, model, ollama_url) -> str:
+def _stream_ollama(prompt, system, timeout, format_json, model, ollama_url):
+    """Chunks de texto do Ollama local, token a token (NDJSON)."""
     payload = {
         "model": model,
         "prompt": str(prompt),
@@ -351,7 +352,6 @@ def _generate_ollama(prompt, system, timeout, format_json, model, ollama_url) ->
         headers={"Content-Type": "application/json"},
         method="POST",
     )
-    parts = []
     total = 0
     try:
         with urlopen(request, timeout=max(0.1, float(timeout))) as response:
@@ -372,14 +372,18 @@ def _generate_ollama(prompt, system, timeout, format_json, model, ollama_url) ->
                     continue
                 if data.get("error"):
                     raise RuntimeError("Ollama: " + str(data["error"])[:300])
-                parts.append(str(data.get("response", "") or ""))
+                chunk = str(data.get("response", "") or "")
+                if chunk:
+                    yield chunk
     except HTTPError as exc:
         raise RuntimeError(f"O Ollama local respondeu HTTP {exc.code}") from exc
     except URLError as exc:
         raise RuntimeError(f"Não foi possível ligar a O Ollama local: {exc.reason}") from exc
     except TimeoutError as exc:
         raise RuntimeError("O Ollama local não respondeu dentro do prazo") from exc
-    text = "".join(parts).strip()
+def _generate_ollama(prompt, system, timeout, format_json, model, ollama_url) -> str:
+    text = "".join(_stream_ollama(
+        prompt, system, timeout, format_json, model, ollama_url)).strip()
     if not text:
         raise RuntimeError("Ollama retornou uma resposta vazia")
     return text
@@ -460,6 +464,60 @@ def generate(
             raise RuntimeError(
                 f"Provider remoto falhou ({remote_exc}) e o fallback "
                 f"local também falhou ({local_exc})") from local_exc
+
+
+def generate_stream(
+    prompt: str,
+    system: str = "",
+    timeout: int = 120,
+    *,
+    default_model: str,
+    ollama_url: str,
+):
+    """Streaming token a token da resposta (conversa/síntese).
+
+    Mesmo provider selecionado de ``generate``: Ollama local por
+    padrão; remoto só se explicitamente configurado. Se o remoto
+    falhar ANTES do primeiro chunk, cai para o Ollama local; depois
+    de já ter emitido texto, o erro propaga (a UI mostra o parcial
+    + erro, nunca recomeça a resposta em silêncio).
+    """
+    selected = runtime_config()
+    provider = str(selected["provider"]).strip().lower()
+    timeout = max(1, int(timeout))
+    if provider in ("ollama", "local"):
+        yield from _stream_ollama(prompt, system, timeout, False,
+                                  default_model, ollama_url)
+        return
+    if provider not in REMOTE_PROVIDERS:
+        raise ValueError(
+            "MYRA_LLM_PROVIDER inválido; use 'ollama' ou 'openai-compatible'"
+        )
+    messages = []
+    if system:
+        messages.append({"role": "system", "content": str(system)})
+    messages.append({"role": "user", "content": str(prompt)})
+    deadline = time.monotonic() + timeout
+    reserve = min(30.0, timeout / 3.0) if timeout > 10 else 0.0
+    emitted = False
+    try:
+        for chunk in generate_chat_stream(
+                messages, "", timeout=max(1.0, timeout - reserve),
+                config={"temperature": 0.1}):
+            emitted = True
+            yield chunk
+    except Exception as remote_exc:
+        if emitted:
+            raise
+        remaining = deadline - time.monotonic()
+        if remaining < 1.0:
+            raise RuntimeError(
+                "Provider remoto falhou e não restou prazo para o "
+                f"fallback local: {remote_exc}") from remote_exc
+        logger.warning("Streaming: provider remoto falhou (%s); "
+                       "fallback para Ollama local.", remote_exc)
+        yield from _stream_ollama(prompt, system, remaining, False,
+                                  default_model, ollama_url)
 
 
 def test_ollama(timeout: int = 5) -> dict:

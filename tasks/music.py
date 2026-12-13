@@ -454,12 +454,18 @@ def youtube_playlist_id(url: str) -> str | None:
     return lista if re.fullmatch(r"[\w-]{10,}", lista or "") else None
 
 
-def youtube_embed(url_ou_id: str, autoplay: bool = False) -> dict:
+def youtube_embed(url_ou_id: str, autoplay: bool = False,
+                  start: int = 0) -> dict:
     video_id = youtube_video_id(url_ou_id)
     playlist = youtube_playlist_id(url_ou_id)
+    try:
+        start = max(0, min(86400, int(start or 0)))
+    except (TypeError, ValueError):
+        start = 0
     params = urllib.parse.urlencode({
         "enablejsapi": 1, "rel": 0,
-        "autoplay": 1 if autoplay else 0})
+        "autoplay": 1 if autoplay else 0,
+        **({"start": start} if start else {})})
     if video_id:
         extra = f"&list={playlist}" if playlist else ""
         return {"status": "ok", "video_id": video_id,
@@ -492,6 +498,11 @@ _estado_reproducao = {
     "playing": False, "fonte": "", "titulo": "", "artista": "",
     "capa_url": "", "uri": "", "video_id": "", "preview_url": "",
     "duracao_seg": None, "origem": "", "atualizado_em": 0.0, "seq": 0,
+    # Uma só reprodução ativa: onde toca (origem), em que posição,
+    # com que fila/autoplay — para transferir widget<->plataforma
+    # continuando de onde parou, sem duplicar áudio.
+    "posicao_seg": 0, "fila": [], "fila_indice": -1,
+    "autoplay": True, "transferencia_para": "",
 }
 _comandos: list[dict] = []
 _comando_seq = 0
@@ -521,6 +532,38 @@ def definir_estado_reproducao(payload: dict) -> dict:
             _estado_reproducao["duracao_seg"] = (
                 max(0, min(int(dur), 86400))
                 if isinstance(dur, (int, float)) and dur else None)
+        if "posicao_seg" in payload:
+            pos = payload.get("posicao_seg")
+            _estado_reproducao["posicao_seg"] = (
+                max(0, min(int(pos), 86400))
+                if isinstance(pos, (int, float)) else 0)
+        if "fila" in payload and isinstance(payload.get("fila"), list):
+            fila_limpa = []
+            for item in payload["fila"][:24]:
+                if not isinstance(item, dict):
+                    continue
+                fila_limpa.append({
+                    chave: str(item.get(chave) or "")[:500]
+                    for chave in ("fonte", "id", "titulo", "artista",
+                                  "capa_url", "uri", "video_id",
+                                  "preview_url", "link")})
+                dur = item.get("duracao_seg")
+                fila_limpa[-1]["duracao_seg"] = (
+                    max(0, min(int(dur), 86400))
+                    if isinstance(dur, (int, float)) and dur else None)
+            _estado_reproducao["fila"] = fila_limpa
+        if "fila_indice" in payload:
+            try:
+                _estado_reproducao["fila_indice"] = max(
+                    -1, min(23, int(payload.get("fila_indice"))))
+            except (TypeError, ValueError):
+                pass
+        if "autoplay" in payload:
+            _estado_reproducao["autoplay"] = bool(payload.get("autoplay"))
+        if "transferencia_para" in payload:
+            destino = str(payload.get("transferencia_para") or "").strip()
+            _estado_reproducao["transferencia_para"] = (
+                destino if destino in ("widget", "plataforma") else "")
         _estado_reproducao["atualizado_em"] = time.time()
         _estado_reproducao["seq"] += 1
         return {"status": "ok", "tocando_agora": dict(_estado_reproducao),
@@ -531,7 +574,9 @@ def enviar_comando_reproducao(payload: dict) -> dict:
     global _comando_seq
     payload = payload or {}
     acao = str(payload.get("acao") or "").strip().lower()
-    if acao not in ("play", "pause", "proxima", "anterior", "volume", "encerrar", "tocar", "timer"):
+    if acao not in ("play", "pause", "proxima", "anterior", "volume",
+                    "encerrar", "tocar", "timer", "assistir", "minimizar",
+                    "transferir"):
         return {"status": "erro", "result": "ação de música inválida"}
     with _estado_lock:
         destino = str(payload.get("destino") or
@@ -542,6 +587,7 @@ def enviar_comando_reproducao(payload: dict) -> dict:
                     "result": "Nenhuma música ativa para controlar."}
         _comando_seq += 1
         comando = {"seq": _comando_seq, "acao": acao, "destino": destino,
+                   "para": str(payload.get("para") or "")[:30],
                    "volume": payload.get("volume"), "termo": str(payload.get("termo") or "")[:200],
                    "origem": str(payload.get("origem") or ""),
                    "criado_em": time.time()}
@@ -567,7 +613,9 @@ def limpar_estado_reproducao() -> None:
         _estado_reproducao.update({
             "playing": False, "fonte": "", "titulo": "", "artista": "",
             "capa_url": "", "uri": "", "video_id": "", "preview_url": "",
-            "duracao_seg": None, "origem": "", "atualizado_em": 0.0, "seq": 0})
+            "duracao_seg": None, "origem": "", "atualizado_em": 0.0, "seq": 0,
+            "posicao_seg": 0, "fila": [], "fila_indice": -1,
+            "autoplay": True, "transferencia_para": ""})
         _comandos.clear()
         _comando_seq = 0
 
@@ -884,3 +932,86 @@ def handle_music_prompt(texto):
     r = enviar_comando_reproducao({"acao": "tocar", "destino": "widget",
                                    "origem": "chat", "termo": q})
     return r, f"Pesquisando “{q}” no YouTube do widget para tocar lá."
+
+
+# --- Navegar no YouTube sem pesquisar -----------------------------------
+# Página inicial navegável: tendências e
+# categorias/géneros para explorar sem escrever nada, tocar ao
+# clicar e relacionados do que está a tocar. Fonte: yt-dlp
+# (metadados, custo zero, sem chave de API); tocar continua pelo
+# embed oficial. Cache curto por categoria para não martelar a rede
+# a cada abertura da aba; erro de rede é estado honesto, sem fingir.
+CATEGORIAS_YOUTUBE = (
+    {"id": "tendencias", "rotulo": "Em alta",
+     "termo": "músicas em alta agora mais tocadas"},
+    {"id": "lofi", "rotulo": "Lo-fi",
+     "termo": "lofi hip hop radio beats to relax study"},
+    {"id": "pop", "rotulo": "Pop", "termo": "pop hits mais tocados"},
+    {"id": "rock", "rotulo": "Rock", "termo": "rock clássicos mais tocados"},
+    {"id": "sertanejo", "rotulo": "Sertanejo",
+     "termo": "sertanejo mais tocadas agora"},
+    {"id": "funk", "rotulo": "Funk", "termo": "funk mais tocadas agora"},
+    {"id": "jazz", "rotulo": "Jazz", "termo": "jazz instrumental relaxante"},
+    {"id": "classica", "rotulo": "Clássica",
+     "termo": "música clássica piano relaxante"},
+    {"id": "noticias", "rotulo": "Notícias",
+     "termo": "notícias hoje jornal ao vivo"},
+    {"id": "gaming", "rotulo": "Gaming",
+     "termo": "gameplay mais assistidos agora"},
+    {"id": "podcasts", "rotulo": "Podcasts",
+     "termo": "podcast episódios mais ouvidos"},
+    {"id": "treino", "rotulo": "Treino",
+     "termo": "música para treino academia motivação"},
+)
+_CATEGORIA_POR_ID = {c["id"]: c for c in CATEGORIAS_YOUTUBE}
+_browse_cache: dict = {}
+_BROWSE_CACHE_TTL = 600  # 10 min
+
+
+def categorias_youtube() -> list[dict]:
+    return [{"id": c["id"], "rotulo": c["rotulo"]}
+            for c in CATEGORIAS_YOUTUBE]
+
+
+def navegar_youtube(categoria: str = "tendencias", limit: int = 12,
+                    relacionado: str = "") -> dict:
+    """Explorar sem pesquisar: categoria ou relacionados do que toca."""
+    try:
+        limit = max(1, min(24, int(limit or 12)))
+    except (TypeError, ValueError):
+        limit = 12
+    relacionado = str(relacionado or "").strip()[:200]
+    if relacionado:
+        chave = ("relacionados", relacionado.lower(), limit)
+        termo = relacionado
+        rotulo = "Relacionados"
+        categoria_id = "relacionados"
+    else:
+        cat = _CATEGORIA_POR_ID.get(str(categoria or "").strip().lower())
+        if cat is None:
+            return {"status": "erro",
+                    "result": "Categoria desconhecida. Escolha uma das "
+                              "categorias para navegar.",
+                    "categorias": categorias_youtube(), "resultados": []}
+        chave = (cat["id"], limit)
+        termo = cat["termo"]
+        rotulo = cat["rotulo"]
+        categoria_id = cat["id"]
+    agora = time.time()
+    em_cache = _browse_cache.get(chave)
+    if em_cache and agora - em_cache[0] < _BROWSE_CACHE_TTL:
+        return {**em_cache[1], "cache": True}
+    resposta = buscar_youtube(termo, limit)
+    resultado = {
+        "status": resposta.get("status", "erro"),
+        "result": resposta.get("result", ""),
+        "categoria": categoria_id,
+        "rotulo": rotulo,
+        "categorias": categorias_youtube(),
+        "resultados": resposta.get("resultados", []),
+        "aviso": resposta.get("aviso", ""),
+        "cache": False,
+    }
+    if resultado["status"] == "ok" and resultado["resultados"]:
+        _browse_cache[chave] = (agora, resultado)
+    return resultado

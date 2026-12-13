@@ -59,6 +59,7 @@ except Exception as exc:  # pragma: no cover
 
 CHAVES_WIDGET = {
     "state",
+    "resposta_parcial",
     "task_id",
     "objetivo",
     "passo_atual",

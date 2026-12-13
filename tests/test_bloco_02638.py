@@ -38,9 +38,13 @@ def test_drop_ilha_e_menu_direito():
     for rotulo in ('Perguntar à Myra','Capturar área da tela','Chamada de voz','Configurações do widget'):
         assert rotulo in main
 
-def test_segurar_mascote_e_clipboard_real():
+def test_mic_so_pelo_botao_de_ligar_e_clipboard_real():
+    # Decisão do Gabriel: segurar o mascote NÃO ativa o microfone;
+    # voz só pelo botão de ligar (telefone) do cabeçalho.
     vida = read('src/extras-vida.js')
-    assert 'Segurar o MASCOTE' in vida or 'mascote para falar' in vida
+    assert 'ev-hold' not in vida
+    assert 'mascote.addEventListener("pointerdown"' not in vida
+    assert 'btn-remira' not in vida
     assert 'navigator.clipboard.readText' in vida
     assert '/clipboard/transform' in vida
 

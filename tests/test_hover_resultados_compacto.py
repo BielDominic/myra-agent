@@ -84,7 +84,7 @@ def test_sem_hover_balao_so_evento_real():
 def test_timer_estado_sem_overlap_medida_real():
     js = rd("src/main.js")
     # largura medida nos elementos visiveis, nao estimativa canvas
-    assert "getBoundingClientRect().width" in js
+    assert "offsetWidth" in js  # layout, nao rect: hover nao desloca
     assert "widget-timer-btns" in js and "widget-brand" in js  # cabecalho completo medido
     assert "measureText" not in js
     wd = rd("src/widget-design.js")
@@ -173,14 +173,14 @@ def test_expandido_opcao5_ilha_dinamica():
     assert 'id="chip-buscar-musica"' in html  # busca so pelo botao
     assert ':not([data-music-open="on"]) .music-miniplayer{display:none!important}' in css
     js = rd("src/main.js")
-    assert 'querySelector(".header")' in js  # player fundido sob cabecalho
+    assert 'Player PERSISTENTE' in js  # player nunca muda de sitio
     assert "appendChild(mini)" not in js  # nunca apos o rodape (vazio)
 
 def test_musica_executando_trabalho_prioridade():
     css = rd("src/widget-design.css"); js = rd("src/main.js")
     assert "dataset.mascotState = orbState" in js
     assert 'body[data-music-playing="on"]:not([data-mascot-state="idle"])' in css  # sem danca trabalhando
-    assert 'getElementById("music-miniplayer")' in js and ".view-running" in js  # musica visivel executando
+    assert 'parte.id === "music-miniplayer"' in js and ".view-running" in js  # musica visivel executando
     assert "running-music" in js
 
 def test_aprovacao_sugestoes_compacto_completo():

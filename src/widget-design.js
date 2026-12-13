@@ -31,7 +31,7 @@
    b.onclick=()=>{set(!get());paint();}; paint();
  }
  function applyClock(){document.body.dataset.showClock=showClock?'on':'off';localStorage.setItem('myra-show-clock',showClock?'on':'off');window.dispatchEvent(new Event('myra-clock-visibility'));window.myraSyncWidgetSize?.();}
- addToggle('btn-play-mascot','Brincar com o mascote','Reações ao clicar, puxar e segurar quando ocioso',()=>play,v=>{play=v;localStorage.setItem('myra-play-mascot',v?'on':'off');});
+ addToggle('btn-play-mascot','Brincar com o mascote','Reações ao clicar e puxar quando ocioso (não ativa o microfone)',()=>play,v=>{play=v;localStorage.setItem('myra-play-mascot',v?'on':'off');});
  applyClock();
  // Play only idle, no music dance priority, reduced motion respected in CSS
  let down=null,moved=0,holdTimer=null,lastX=0,shake=0;

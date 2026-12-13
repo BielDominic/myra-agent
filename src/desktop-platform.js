@@ -245,6 +245,7 @@
   // widget); fim natural -> próxima da fila ou relacionada.
   let musicAutoplay = localStorage.getItem("myra-music-autoplay") !== "0";
   let musicPausaManual = false, musicFimTratado = "";
+  let musicPosicaoSeg = 0; // posição real (infoDelivery do player)
   async function musicInit() {
     try {
       const r = await fetch(API + "/music/preferences");
@@ -253,7 +254,8 @@
       musicSource = "youtube";
       const s = await (await fetch(API + "/music/status")).json();
       const st = s.result || s;
-      $("music-status").textContent = "YouTube pronto — busca sem conta nem link.";
+      $("music-status").textContent = "YouTube pronto — explore ou busque, sem conta nem link.";
+      if (!musicBrowseCarregado) musicBrowse("tendencias");
     } catch (e) {
       $("music-status").textContent = "Backend indisponível: " + e.message;
     }
@@ -301,8 +303,113 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         esc(e.message) + "</p>";
     }
   }
+
+  /* Navegar no YouTube sem pesquisar: tendências/categorias ao
+     abrir a aba, tocar ao clicar, adicionar à fila e relacionados
+     do que está a tocar. Fonte real: /music/youtube/browse. */
+  let musicBrowseCategoria = "tendencias";
+  let musicBrowseCarregado = false;
+  function musicBrowseChips(categorias) {
+    const host = $("music-browse-chips");
+    if (!host || !categorias?.length) return;
+    host.replaceChildren();
+    categorias.forEach(cat => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "music-browse-chip" +
+        (cat.id === musicBrowseCategoria ? " active" : "");
+      b.textContent = cat.rotulo;
+      b.setAttribute("role", "tab");
+      b.setAttribute("aria-selected", String(cat.id === musicBrowseCategoria));
+      b.addEventListener("click", () => musicBrowse(cat.id));
+      host.append(b);
+    });
+    if (musicCurrent) {
+      const rel = document.createElement("button");
+      rel.type = "button";
+      rel.className = "music-browse-chip" +
+        (musicBrowseCategoria === "relacionados" ? " active" : "");
+      rel.textContent = "Relacionados";
+      rel.title = "Relacionados com o que está a tocar";
+      rel.addEventListener("click", () => musicBrowse("relacionados"));
+      host.append(rel);
+    }
+  }
+  async function musicBrowse(categoria) {
+    const grid = $("music-browse-grid");
+    const status = $("music-browse-status");
+    if (!grid) return;
+    musicBrowseCategoria = categoria || musicBrowseCategoria;
+    if (status) status.textContent = "A carregar…";
+    grid.setAttribute("aria-busy", "true");
+    try {
+      const rel = musicBrowseCategoria === "relacionados"
+        ? "&relacionado=" + encodeURIComponent(
+            musicCurrent?.artista || musicCurrent?.titulo || "") : "";
+      const d = await (await fetch(API + "/music/youtube/browse?categoria=" +
+        encodeURIComponent(musicBrowseCategoria) + "&limit=12" + rel)).json();
+      musicBrowseChips(d.categorias);
+      const items = d.resultados || [];
+      grid.replaceChildren();
+      if (d.status !== "ok" || !items.length) {
+        if (status) status.textContent = d.result ||
+          "Nada para mostrar agora. Verifique a ligação e tente outra categoria.";
+        const retry = document.createElement("button");
+        retry.type = "button"; retry.className = "soft-button";
+        retry.textContent = "Tentar de novo";
+        retry.addEventListener("click", () => musicBrowse(musicBrowseCategoria));
+        grid.append(retry);
+        return;
+      }
+      musicBrowseCarregado = true;
+      if (status) status.textContent = (d.rotulo || "Explorar") +
+        " — toque num cartão para ouvir, ou adicione à fila.";
+      items.forEach((item, idx) => {
+        const card = document.createElement("article");
+        card.className = "music-browse-card";
+        const dur = item.duracao_seg
+          ? Math.floor(item.duracao_seg / 60) + ":" +
+            String(item.duracao_seg % 60).padStart(2, "0") : "";
+        card.innerHTML =
+          (item.capa_url
+            ? `<img class="music-browse-cover" src="${esc(item.capa_url)}" alt="" loading="lazy">`
+            : "") +
+          `<div class="music-browse-meta"><strong>${esc(item.titulo || "Sem título")}</strong>` +
+          `<small>${esc(item.artista || "")}${dur ? " · " + dur : ""}</small></div>`;
+        const acoes = document.createElement("div");
+        acoes.className = "music-browse-actions";
+        const play = document.createElement("button");
+        play.type = "button"; play.className = "primary-button";
+        play.innerHTML = MUSIC_ICONS.play + " Tocar";
+        play.addEventListener("click", () => {
+          musicQueue = items;
+          musicPlay(item, idx);
+          musicBrowseChips(d.categorias);
+        });
+        const filaBtn = document.createElement("button");
+        filaBtn.type = "button"; filaBtn.className = "soft-button";
+        filaBtn.textContent = "+ Fila";
+        filaBtn.title = "Adicionar à fila (toca a seguir com reprodução automática)";
+        filaBtn.addEventListener("click", () => {
+          musicQueue.push(item);
+          const ms = $("music-status");
+          if (ms) ms.textContent = "Na fila: " + (item.titulo || "faixa") +
+            " (" + musicQueue.length + " na fila).";
+        });
+        acoes.append(play, filaBtn);
+        card.append(acoes);
+        grid.append(card);
+      });
+    } catch (e) {
+      if (status) status.textContent =
+        "Não consegui carregar o YouTube agora: " + e.message;
+    } finally {
+      grid.removeAttribute("aria-busy");
+    }
+  }
+
   let musicCmdSeq = 0, musicStateSeq = -1;
-  async function reportMusic(item, playing, fonte) {
+  async function reportMusic(item, playing, fonte, extra) {
     try { await fetch(API + "/music/state", {method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({playing, fonte: fonte || item?.fonte || "",
@@ -311,16 +418,27 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         capa_url: item?.capa_url || "", uri: item?.uri || "",
         duracao_seg: item?.duracao_seg || null,
         video_id: item?.video_id || item?.id || "",
-        preview_url: item?.preview_url || "", origem: "plataforma"})});
+        preview_url: item?.preview_url || "",
+        posicao_seg: Math.max(0, Math.floor(musicPosicaoSeg || 0)),
+        fila: musicQueue, fila_indice: musicQueueIndex,
+        autoplay: musicAutoplay, transferencia_para: "", ...(extra || {}),
+        origem: "plataforma"})});
     } catch (_) {}
   }
   function renderNowPlaying(st) {
     const host = $("music-now-playing"); if (!host || !st) return;
-    if (st.seq === musicStateSeq) return; musicStateSeq = st.seq;
+    const assinatura = [st.titulo, st.artista, st.playing, st.origem,
+      st.fonte, st.transferencia_para].join("|");
+    if (assinatura === renderNowPlaying._assinatura) return;
+    renderNowPlaying._assinatura = assinatura;
+    musicStateSeq = st.seq;
     if (!st.titulo && !st.fonte) { host.replaceChildren(); return; }
     host.innerHTML = `<strong>${st.playing ? "Tocando" : "Pausado"}: ` +
       `${esc(st.titulo || "Música")}</strong> <span>${esc(st.artista || "")}` +
-      ` · ${esc(st.fonte || "")} · via ${esc(st.origem || "")}</span> `;
+      ` · ${esc(st.fonte || "")} · ` +
+      (st.origem === "widget" ? "a tocar no widget"
+        : st.origem === "plataforma" ? "a tocar aqui na Myra"
+        : "via " + esc(st.origem || "")) + `</span> `;
     [["anterior",MUSIC_ICONS.anterior],["pause",MUSIC_ICONS.pause],
      ["play",MUSIC_ICONS.play],["proxima",MUSIC_ICONS.proxima],
      ["assistir",MUSIC_ICONS.clipe + " Assistir clipe"],
@@ -348,6 +466,17 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       pintarAuto();
     });
     host.append(autoBtn);
+    const transferBtn = document.createElement("button");
+    transferBtn.type = "button";
+    transferBtn.className = "soft-button music-icon-btn";
+    transferBtn.textContent = st.origem === "widget"
+      ? "Assistir aqui" : "Continuar no widget";
+    transferBtn.title = st.origem === "widget"
+      ? "Continuar aqui na Myra, de onde parou (sem tocar nos dois lados)"
+      : "Continuar no widget, de onde parou (sem tocar nos dois lados)";
+    transferBtn.addEventListener("click", () =>
+      musicTransferir(st.origem === "widget" ? "plataforma" : "widget", st));
+    host.append(transferBtn);
     // Volume REAL do sistema + mute, sincronizado nos dois sentidos.
     const mute = document.createElement("button");
     mute.type = "button"; mute.className = "soft-button music-icon-btn";
@@ -380,10 +509,58 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     });
     host.append(mute, slider);
   }
+  // Uma só reprodução ativa: transferir continuando da mesma
+  // posição, com fila e autoplay preservados, sem duplicar áudio.
+  async function musicTransferir(para, st) {
+    const status = $("music-status");
+    if (para === "widget") {
+      const player = $("music-player");
+      const frame = player?.querySelector("iframe");
+      const audio = player?.querySelector("audio");
+      musicPausaManual = true;
+      frame?.contentWindow?.postMessage(JSON.stringify(
+        {event: "command", func: "pauseVideo", args: []}), "*");
+      audio?.pause();
+      if (status) status.textContent =
+        "A continuar no widget, de onde parou…";
+      await reportMusic(musicCurrent || st, false, "youtube",
+        { transferencia_para: "widget" });
+      renderNowPlaying._assinatura = "";
+      musicSync();
+      return;
+    }
+    if (status) status.textContent = "A trazer para a Myra, de onde parou…";
+    await fetch(API + "/music/command", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({acao: "transferir", destino: "widget",
+        para: "plataforma", origem: "plataforma"})}).catch(() => {});
+  }
+  async function musicAssumirTransferencia(st) {
+    musicQueue = Array.isArray(st.fila) ? st.fila : [];
+    musicQueueIndex = typeof st.fila_indice === "number"
+      ? st.fila_indice : -1;
+    if (typeof st.autoplay === "boolean") {
+      musicAutoplay = st.autoplay;
+      localStorage.setItem("myra-music-autoplay",
+        musicAutoplay ? "1" : "0");
+    }
+    const item = { fonte: "youtube", titulo: st.titulo,
+      artista: st.artista, capa_url: st.capa_url, uri: st.uri,
+      video_id: st.video_id, id: st.video_id,
+      duracao_seg: st.duracao_seg };
+    const status = $("music-status");
+    if (status) status.textContent = "A continuar aqui, de onde parou.";
+    await musicPlay(item, musicQueueIndex, true, st.posicao_seg || 0);
+    renderNowPlaying._assinatura = "";
+    musicSync();
+  }
   async function musicCommand(acao, st) {
     // Dono é outra janela (widget): comando vai pelo backend e o dono
     // confirma reportando o novo estado. Só YouTube por hora.
-    if (st?.origem === "plataforma" || ["assistir","minimizar","encerrar"].includes(acao))
+    // Assistir clipe/minimizar/encerrar atuam onde o vídeo vive:
+    // se quem toca é o widget, o comando vai para ele (antes a
+    // plataforma expandia um player vazio e nada acontecia).
+    if (!st?.origem || st.origem === "plataforma")
       return applyMusicCommand(acao);
     await fetch(API + "/music/command", {method: "POST",
       headers: {"Content-Type": "application/json"},
@@ -412,10 +589,24 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       // Só muda tamanho/visibilidade do MESMO iframe: sem trocar src,
       // sem recriar o player — o clipe não reinicia e a música segue.
       if (acao === "assistir") {
+        // Só mostrar o vídeo do que está a tocar: mesmo iframe,
+        // mesmo src, mesma posição — nada de trocar/reiniciar faixa.
+        if (!frame?.src) {
+          const ms = $("music-status");
+          if (ms) ms.textContent =
+            "Clipe disponível quando uma faixa do YouTube estiver tocando aqui.";
+          return;
+        }
         document.querySelector('[data-view="music"]')?.click();
+        const expandido = player?.classList.contains("music-video-expandido");
         player?.classList.remove("music-minimizado");
-        player?.classList.add("music-video-expandido");
-        frame?.scrollIntoView({behavior: "smooth", block: "center"});
+        player?.classList.toggle("music-video-expandido", !expandido);
+        if (!expandido)
+          frame?.scrollIntoView({behavior: "smooth", block: "center"});
+        const ms = $("music-status");
+        if (ms) ms.textContent = expandido
+          ? "Clipe fechado — a música continua."
+          : "A assistir ao clipe do que está a tocar.";
       } else {
         player?.classList.remove("music-video-expandido");
         player?.classList.add("music-minimizado");
@@ -424,6 +615,10 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     }
     if (acao === "proxima" || acao === "anterior") {
       await musicSkip(acao);
+      return;
+    }
+    if (acao === "transferir") {
+      await musicTransferir("widget");
       return;
     }
     if (acao === "pause") musicPausaManual = true;
@@ -444,6 +639,9 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
   window.addEventListener("message", (ev) => {
     // YouTube avisa o fim (state 0): mantém player/faixa, só pausa.
     try { const d = typeof ev.data === "string" ? JSON.parse(ev.data) : ev.data;
+      if (d?.event === "infoDelivery"
+          && typeof d?.info?.currentTime === "number")
+        musicPosicaoSeg = d.info.currentTime;
       if (d?.event === "onStateChange" && d?.info === 0) {
         const chaveFim = musicCurrent?.video_id || musicCurrent?.id ||
           musicCurrent?.titulo || "";
@@ -469,7 +667,11 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     try {
       const d = await (await fetch(API + "/music/state?destino=plataforma" +
         "&desde=" + musicCmdSeq)).json();
-      renderNowPlaying(d.tocando_agora);
+      const stSync = d.tocando_agora || {};
+      if (stSync.transferencia_para === "plataforma"
+          && stSync.origem !== "plataforma" && stSync.titulo) {
+        await musicAssumirTransferencia(stSync);
+      } else renderNowPlaying(stSync);
       for (const cmd of d.comandos || []) {
         musicCmdSeq = Math.max(musicCmdSeq, cmd.seq);
         await applyMusicCommand(cmd.acao);
@@ -527,7 +729,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       dizer("Não consegui buscar a próxima: " + e.message);
     }
   }
-  async function musicPlay(item, queueIndex = -1, semHistorico = false) {
+  async function musicPlay(item, queueIndex = -1, semHistorico = false, startSeg = 0) {
     musicPausaManual = false; musicFimTratado = "";
     if (musicCurrent && musicCurrent !== item && !semHistorico)
       musicHistory.push(musicCurrent);
@@ -538,8 +740,10 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     player?.classList.remove("music-minimizado", "music-video-expandido");
     const fonte = item.fonte || musicSource;
     if (fonte === "youtube" && (item.id || item.url)) {
+      musicPosicaoSeg = Math.max(0, Math.floor(startSeg || 0));
       const r = await fetch(API + "/music/youtube/embed?url=" +
-        encodeURIComponent(item.url || item.id) + "&autoplay=true");
+        encodeURIComponent(item.url || item.video_id || item.id) +
+        "&autoplay=true&start=" + musicPosicaoSeg);
       const d = await r.json();
       const embed = d.embed_url || d.result?.embed_url;
       player.innerHTML = embed

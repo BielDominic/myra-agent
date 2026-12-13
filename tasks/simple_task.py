@@ -122,6 +122,24 @@ def _llm(prompt: str, system: str = "", timeout: int = 120, format_json: bool = 
     )
 
 
+def _llm_stream(prompt: str, system: str = "", timeout: int = 120,
+                on_parcial=None) -> str:
+    """Resposta em streaming: cada chunk vai para ``on_parcial``
+    (texto acumulado) assim que chega — o widget mostra a primeira
+    palavra sem esperar a resposta inteira. Sem callback, agrega."""
+    partes = []
+    for chunk in _model_provider.generate_stream(
+            prompt, system=system, timeout=timeout,
+            default_model=MODELO_PLANNER, ollama_url=OLLAMA_URL):
+        partes.append(chunk)
+        if on_parcial is not None:
+            try:
+                on_parcial("".join(partes))
+            except Exception:
+                pass  # UI nunca derruba a geração
+    return "".join(partes)
+
+
 def _extrair_json(texto: str):
     try:
         return json.loads(texto)
@@ -714,7 +732,7 @@ _FERRAMENTAS_SINTESE_DIRETA = {
 }
 
 
-def _sintetizar(objetivo: str, historico: list) -> str:
+def _sintetizar(objetivo: str, historico: list, on_parcial=None) -> str:
     # Latência: um único passo de leitura simples com resultado
     # curto já É a resposta; sintetizar era outra chamada completa
     # ao modelo para reescrever a hora/clima/lista.
@@ -739,10 +757,10 @@ def _sintetizar(objetivo: str, historico: list) -> str:
         f"Dados estruturados costumam estar em tabelas ou listas."
     )
     try:
-        return _llm(
+        return _llm_stream(
             prompt,
             "Voce responde de forma clara e objetiva em portugues. Nunca responda em outro idioma.",
-            format_json=False,
+            on_parcial=on_parcial,
         )
     except Exception as e:
         # Fallback deterministico: preserva os resultados obtidos mesmo se o LLM falhar.
@@ -810,6 +828,7 @@ def _executar_task_impl(
     passo_inicial: int = 1,
     persistir: bool = True,
     origem: str = "sistema",
+    on_parcial=None,
 ) -> dict:
     """Loop adaptativo completo: decide -> executa -> observa -> verifica ->
     recupera -> persiste.
@@ -834,10 +853,10 @@ def _executar_task_impl(
     if not historico and not esta_cancelada() and not esta_pausada() \
             and not intent_router.is_explicit_action(objetivo):
         try:
-            resposta = _llm(
+            resposta = _llm_stream(
                 str(objetivo),
                 _identity.system_prompt(_identity.detect_language(objetivo), "chat"),
-                format_json=False,
+                on_parcial=on_parcial,
             ).strip()
         except Exception as e:
             return _resposta(
@@ -1289,7 +1308,7 @@ def _executar_task_impl(
             motivo_encerramento=erro_encerramento,
         )
 
-    resultado_final = _sintetizar(objetivo, historico)
+    resultado_final = _sintetizar(objetivo, historico, on_parcial=on_parcial)
     _persistir(
         task_id,
         historico=historico,

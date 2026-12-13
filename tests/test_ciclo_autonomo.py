@@ -50,7 +50,7 @@ class CicloAutonomoTestCase(unittest.TestCase):
         self._patch_sleep = mock.patch("tasks.simple_task.time.sleep", lambda *_: None)
         self._patch_sleep.start()
         self._patch_sintese = mock.patch(
-            "tasks.simple_task._sintetizar", lambda objetivo, historico: "sintese final"
+            "tasks.simple_task._sintetizar", lambda objetivo, historico, on_parcial=None: "sintese final"
         )
         self._patch_sintese.start()
 

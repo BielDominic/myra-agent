@@ -176,7 +176,7 @@ def transcrever_audio_bytes(dados: bytes, extensao: str = ".wav") -> dict:
 
 
 
-# Padrão feminino (decisão do Gabriel, 2026-12-13): Dora pt-BR.
+# Padrão feminino (decisão do utilizador, 2026-12-13): Dora pt-BR.
 VOZES = {"pt-br": ("p", "pf_dora"), "pt": ("p", "pf_dora"),
          "en-us": ("a", "af_heart"), "en": ("a", "af_heart"),
          "en-gb": ("b", "bf_emma")}

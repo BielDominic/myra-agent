@@ -223,19 +223,17 @@ window.myraOnDone = function() {
     playSound('chime');
     fireConfetti();
     particles.burst();
-    setTimeout(() => {
-        if (!document.getElementById('island')?.classList.contains('settings')) {
-            _invoke('resize_window', { width: 440, height: 340 }).catch(() => {});
-        }
-    }, 350);
+    // Sem resize fixo 440x340: lutava com a altura medida da
+    // resposta (janela a oscilar e texto cortado). Quem manda no
+    // tamanho é a medição do conteúdo em main.js.
+    setTimeout(() => window.myraSyncWidgetSize?.(), 350);
 };
 window.myraOnError = function() {
     playSound('error');
-    setTimeout(() => {
-        if (!document.getElementById('island')?.classList.contains('settings')) {
-            _invoke('resize_window', { width: 440, height: 340 }).catch(() => {});
-        }
-    }, 350);
+    // Sem resize fixo 440x340: lutava com a altura medida da
+    // resposta (janela a oscilar e texto cortado). Quem manda no
+    // tamanho é a medição do conteúdo em main.js.
+    setTimeout(() => window.myraSyncWidgetSize?.(), 350);
 };
 
 // ---------- Abrir/fechar settings ----------

@@ -133,7 +133,7 @@ class LoopHarnessTests(unittest.TestCase):
         simple_task.FERRAMENTAS_DESCRICOES.clear()
         mock.patch("tasks.simple_task.time.sleep", lambda *_: None).start()
         mock.patch("tasks.simple_task._sintetizar",
-                   lambda o, h: "síntese").start()
+                   lambda o, h, on_parcial=None: "síntese").start()
         from tasks import cancel_state
         cancel_state.resetar()
         cancel_state.resetar_pausa()

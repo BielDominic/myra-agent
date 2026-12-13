@@ -59,6 +59,15 @@ def music_search(q: str = "", fonte: str = "auto", limit: int = 10):
     return _music.buscar(q, fonte, limit)
 
 
+@router.get("/music/youtube/browse")
+def music_youtube_browse(categoria: str = "tendencias", limit: int = 12,
+                         relacionado: str = ""):
+    """Navegar no YouTube sem pesquisar: tendências, categorias e
+    relacionados do que está a tocar (yt-dlp, custo zero)."""
+    from tasks import music as _music
+    return _music.navegar_youtube(categoria, limit, relacionado)
+
+
 @router.get("/music/preferences")
 def music_preferences():
     from tasks import music as _music
@@ -76,9 +85,9 @@ async def music_preferences_save(request: Request):
 
 
 @router.get("/music/youtube/embed")
-def music_youtube_embed(url: str, autoplay: bool = False):
+def music_youtube_embed(url: str, autoplay: bool = False, start: int = 0):
     from tasks import music as _music
-    return _music.youtube_embed(url, autoplay)
+    return _music.youtube_embed(url, autoplay, start)
 
 
 @router.post("/music/queue")
