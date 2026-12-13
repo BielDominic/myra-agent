@@ -135,8 +135,9 @@ def generate(
     Para OpenAI-compatible: MYRA_LLM_BASE_URL, MYRA_LLM_MODEL e, se
     necessário, MYRA_LLM_API_KEY. A chave nunca é persistida nem registrada.
     """
-    provider = os.environ.get("MYRA_LLM_PROVIDER", "ollama").strip().lower()
-    model = os.environ.get("MYRA_LLM_MODEL", "").strip() or default_model
+    selected = runtime_config()
+    provider = str(selected["provider"]).strip().lower()
+    model = str(selected["model"]).strip() or default_model
     timeout = max(1, int(timeout))
 
     if provider in ("ollama", "local"):
