@@ -89,7 +89,7 @@ def _save(items: list) -> None:
 def get(service: str) -> dict | None:
     for item in load():
         if isinstance(item, dict) and item.get("service") == service:
-            return item
+            return _decode_entry(item)
     return None
 
 
