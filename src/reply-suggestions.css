@@ -9,6 +9,7 @@
 .reply-suggestion:focus-visible{outline:2px solid currentColor;outline-offset:2px;opacity:1}
 .reply-suggestion:active{transform:translateY(1px)}
 .reply-free-comment{display:flex;gap:8px;align-items:stretch;max-width:100%}
+.reply-free-comment[hidden],.reply-free-hint[hidden],.reply-free-pill[hidden]{display:none}
 .reply-free-input{flex:1 1 auto;min-width:0;appearance:none;border:1px solid currentColor;
   border-radius:999px;background:transparent;color:inherit;padding:8px 14px;
   font:inherit;font-size:.9rem;line-height:1.25}

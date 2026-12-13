@@ -679,23 +679,20 @@ function renderExecucao(snapshot, destaque) {
             }
             saveTaskHistory(snapshot, "done");
             if (window.myraOnDone) window.myraOnDone();
-            if (document.body.dataset.compact === "on" && window.myraCompactBalloon) {
-                const resumo = String(task.resultado || "Concluído.").trim();
-                window.myraCompactBalloon({ kind: "sugestoes", destino: "done",
-                    texto: "Concluído: " + (resumo.length > 110
-                        ? resumo.slice(0, 107) + "…" : resumo) });
-            }
+            // Um só fluxo de resposta: nada de cartão "Concluído: …"
+            // sobreposto à pílula com Ver sugestões/Fechar. A resposta
+            // legível e as sugestões em pílulas vivem no cartão done.
+            if (window.myraCompactBalloonHide) window.myraCompactBalloonHide();
         }
         if (state === "error") {
             saveTaskHistory(snapshot, "error");
             if (window.myraOnError) window.myraOnError();
         }
-        // Compacto concluido/erro: fica na pilula com aviso/resumo;
-        // chips + campo livre so no completo (Ver sugestoes expande).
-        if (!mudouView && !aResponder) { /* mesma view: sem resize */ }
-        else if (document.body.dataset.compact === "on" && !aResponder
-            && (state === "done" || state === "error")) {
-            switchView("idle");
+        // Concluído/erro abre direto o cartão da resposta, mesmo em
+        // compacto: sem duplicar em balão sobreposto nem exigir
+        // "Ver sugestões/Fechar" para continuar a conversa.
+        if (!mudouView && !aResponder && state !== "done" && state !== "error") {
+            /* mesma view: sem resize */
         } else switchView(state);
     }
 }

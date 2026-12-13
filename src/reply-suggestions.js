@@ -62,8 +62,21 @@
         return [send(cap(a)), send(cap(b))];
     }
 
-    // Pergunta sim/não.
-    if (/\?\s*$/.test(t) && /(quer|posso|devo|deseja|gostaria|would you|should i|do you want|may i|can i|shall i)/.test(low))
+    // Pergunta aberta que pede algo específico ("gostaria de fazer
+    // algo específico hoje?", "como posso ajudar?"): Sim/Não não
+    // responde a nada — sugestões úteis ligadas ao que foi perguntado.
+    if (/\?/.test(t) && /(algo específico|algo especifico|fazer algo|como posso ajudar|em que posso ajudar|o que (você|voce) (quer|precisa|gostaria)|what would you like|how can i help|something specific)/.test(low))
+      return en
+        ? [edit("Yes, I want…", "Yes, I want "),
+           send("Just chat for now"),
+           send("Show me what you can do")]
+        : [edit("Sim, quero…", "Sim, quero "),
+           send("Só conversar por agora"),
+           send("Mostra o que sabes fazer")];
+
+    // Pergunta sim/não só quando é sobre uma ação concreta da Myra
+    // ("posso apagar…?", "quer que eu abra…?"), nunca genérica.
+    if (/\?\s*$/.test(t) && /(posso|devo|quer que eu|deseja que eu|gostaria que eu|should i|may i|can i|shall i|do you want me to|would you like me to)/.test(low))
       return en ? [send("Yes"), send("No")] : [send("Sim"), send("Não")];
 
     // Erro: próximos passos reais a partir do próprio erro.
@@ -124,8 +137,23 @@
     // nunca dois campos livres duplicados lado a lado.
     let freeInput = o.externalInput || null;
     if (!freeInput && o.freeField !== false) {
+      // Personalizado é só mais uma pílula; a barra só aparece ao clicar.
+      const pill = document.createElement("button");
+      pill.type = "button";
+      pill.className = "reply-suggestion reply-free-pill";
+      pill.textContent = en ? "Write my own…" : "Escrever o meu…";
+      pill.setAttribute("aria-label", labels.aria);
+      pill.setAttribute("aria-expanded", "false");
+      container._freePill = pill; // entra no fim, depois das sugestões
       const form = document.createElement("form");
       form.className = "reply-free-comment";
+      form.hidden = true;
+      pill.addEventListener("click", () => {
+        form.hidden = false;
+        pill.hidden = true;
+        pill.setAttribute("aria-expanded", "true");
+        freeInput.focus();
+      });
       freeInput = document.createElement("input");
       freeInput.type = "text"; freeInput.className = "reply-free-input";
       freeInput.autocomplete = "off";
@@ -145,6 +173,8 @@
       container.append(form);
       const hint = document.createElement("div");
       hint.className = "reply-free-hint"; hint.textContent = labels.hint;
+      hint.hidden = true;
+      pill.addEventListener("click", () => { hint.hidden = false; });
       container.append(hint);
     }
 
@@ -159,7 +189,10 @@
       b.addEventListener("click", () => {
         const draft = freeInput ? freeInput.value.trim() : "";
         if (item.action === "edit") {
-          // Preenche o campo livre (não envia incompleto).
+          // Preenche o campo livre (não envia incompleto); se a
+          // pílula personalizada ainda está fechada, abre-a primeiro.
+          const pillBtn = container.querySelector(".reply-free-pill");
+          if (pillBtn && !pillBtn.hidden) pillBtn.click();
           if (freeInput) {
             freeInput.value = draft && !draft.startsWith(item.value.trim())
               ? item.value + draft : (draft || item.value);
@@ -179,6 +212,7 @@
       });
       chips.append(b);
     }
+    if (container._freePill) chips.append(container._freePill);
     return items;
   }
   window.MyraReplySuggestions = { suggestionsFor, render, langOf, combineReply, freeCommentLabels };

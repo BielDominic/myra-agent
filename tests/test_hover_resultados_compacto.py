@@ -187,7 +187,7 @@ def test_aprovacao_sugestoes_compacto_completo():
     html=rd("src/index.html"); js=rd("src/main.js"); ex=rd("src/execution.js"); css=rd("src/widget-design.css")
     assert 'id="compact-balloon"' in html and 'compact-balloon-approve' in html
     assert "myraCompactBalloon" in js and "myraControlarTarefa" in js  # Aprovar/Recusar reais
-    assert "kind: \"aprovacao\"" in ex and "kind: \"sugestoes\"" in js
+    assert "kind: \"aprovacao\"" in ex and 'kind: "sugestoes"' not in js  # resposta sem balao duplicado
     assert "compact-balloon" in js and "bottom:calc(100% + 10px)" in css  # fora da pilula
     assert "mouseenter" not in js.split("setupCompactBalloon")[1].split("setupWidgetExtras")[0]  # sem hover
     assert "#running-pending" in css and ".reply-free-send" in css  # completo chips+campo
