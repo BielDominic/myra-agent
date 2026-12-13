@@ -52,11 +52,14 @@
       : "Cole a chave deste provider (a anterior não é reutilizada)";
     updateFields();
     status(provider === "ollama"
-      ? "Ollama local selecionado. Guarde para aplicar."
-      : "Provider trocado: endpoint/modelo repostos para os padrões e a "
-        + "chave anterior não será reutilizada. Cole a chave deste "
-        + "provider e guarde. Com provider remoto ativo, mensagens do "
-        + "chat e prompts do planner são enviados a esse serviço.");
+      ? "Ollama local selecionado (grátis, sem chave, nada sai do PC). "
+        + "É o padrão da Myra. Guarde para aplicar."
+      : "Provider remoto é opcional e pode ter custo cobrado por esse "
+        + "serviço à sua chave — a Myra nunca o ativa sozinha. Endpoint/"
+        + "modelo repostos para os padrões e a chave anterior não será "
+        + "reutilizada. Cole a chave deste provider e guarde. Com "
+        + "provider remoto ativo, mensagens do chat e prompts do "
+        + "planner são enviados a esse serviço.");
   }
   async function refresh() {
     try {

@@ -6,6 +6,10 @@
   "use strict";
   var KEY = "myra-lang";
   var DICT = {
+    "Custo zero: a voz é sempre local/open-source (Kokoro Apache-2.0, Piper ou voz do sistema). Nenhum serviço pago nem envio de áudio para a nuvem. A instalação baixa o modelo uma vez (~327 MB) e depois funciona offline.": "Zero cost: voice is always local/open-source (Kokoro Apache-2.0, Piper or system voice). No paid service and no audio sent to the cloud. Installation downloads the model once (~327 MB) and then works offline.",
+    "Instalar voz natural (grátis, local)": "Install natural voice (free, local)",
+    "Natural da voz (recomendado)": "Natural voice (recommended)",
+    "Ouvir amostra": "Hear sample",
     "A chave nunca é exibida novamente. No Windows, é protegida pelo sistema na conta deste utilizador.": "The key is never shown again. On Windows, it is stored with your account protection.",
     "Ao selecionar um provider remoto, mensagens e contexto textual da conversa e os prompts do planner (planeamento de tarefas) são enviados ao serviço escolhido, que pode cobrar pelo uso. Se o remoto falhar, o planner volta ao Ollama local. O teste usa a configuração guardada (guarde antes de testar) e também envia uma mensagem curta; com Ollama, testa a ligação local real. Imagens e visão permanecem locais nesta versão; voz mantém STT/TTS local.": "When you select a remote provider, chat messages, text context and planner prompts (task planning) are sent to the chosen service, which may charge for use. If the remote fails, the planner falls back to local Ollama. Testing uses the saved configuration (save before testing) and also sends a short message; with Ollama, it tests the real local connection. Images and vision stay local in this version; voice keeps local STT/TTS.",
     "Chave API": "API key",
@@ -1129,11 +1133,33 @@
     var btn = document.getElementById("btn-language");
     if (btn) btn.addEventListener("click", function () { window.MyraI18n.toggle(); });
     if (window.MutationObserver && document.body) {
+      // Traduz só os nós que mudaram. Antes qualquer mutação (o
+      // relógio a cada 1s, o aria-label que o motor do mascote
+      // escreve a cada frame) agendava translateNode(document.body)
+      // de 30 em 30ms: varrer o DOM inteiro ~33x/s era parte do
+      // widget a piscar/lagado. Nós protegidos (mascote) nem entram.
       var scheduled = false;
-      new MutationObserver(function () {
-        if (scheduled) return;
+      var pendentes = new Set();
+      new MutationObserver(function (records) {
+        for (var i = 0; i < records.length; i++) {
+          var alvo = records[i].target;
+          if (!isProtected(alvo)) pendentes.add(alvo);
+          if (records[i].addedNodes) {
+            records[i].addedNodes.forEach(function (n) {
+              if (!isProtected(n)) pendentes.add(n);
+            });
+          }
+        }
+        if (scheduled || !pendentes.size) return;
         scheduled = true;
-        setTimeout(function () { scheduled = false; if (document.body) translateNode(document.body); }, 30);
+        setTimeout(function () {
+          scheduled = false;
+          var nos = Array.from(pendentes);
+          pendentes.clear();
+          nos.forEach(function (n) {
+            if (n.isConnected !== false) translateNode(n);
+          });
+        }, 30);
       }).observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
     }
   });

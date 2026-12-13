@@ -142,7 +142,10 @@ const particles = {
         this.ctx = this.canvas.getContext('2d');
         this.resize();
         window.addEventListener('resize', () => this.resize());
-        this.loop();
+        // Sem loop perpétuo: o rAF só corre enquanto há partículas.
+        // Antes clearRect da janela inteira a 60fps para sempre,
+        // mesmo com a lista vazia, forçava recomposição contínua da
+        // janela transparente sobre o vidro da capa (flicker/lag).
     },
     resize() {
         if (!this.canvas) return;
@@ -150,7 +153,8 @@ const particles = {
         this.canvas.height = window.innerHeight;
     },
     burst() {
-        if (state.dnd) return;
+        if (state.dnd || !this.ctx) return;
+        const estavaParado = this.list.length === 0;
         const cx = window.innerWidth / 2;
         const cy = window.innerHeight / 2;
         for (let i = 0; i < 30; i++) {
@@ -164,6 +168,7 @@ const particles = {
                 color: '#e5e5e5',
             });
         }
+        if (estavaParado) requestAnimationFrame(() => this.loop());
     },
     loop() {
         if (!this.ctx) return;
@@ -181,7 +186,9 @@ const particles = {
             ctx.fill();
         }
         ctx.globalAlpha = 1;
-        requestAnimationFrame(() => this.loop());
+        // Última partícula morreu: limpa uma vez e para o loop.
+        if (this.list.length) requestAnimationFrame(() => this.loop());
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
     }
 };
 
@@ -207,15 +214,9 @@ async function pollGpu() {
     } catch (e) { /* silencio */ }
 }
 
-// ---------- Cursor tracking (olhos do Orb seguem o mouse global) ----------
-async function trackGlobalCursor() {
-    try {
-        const pos = await _invoke('get_cursor_relative_to_window');
-        if (!pos || !pos.ok) return;
-        document.querySelectorAll('.view.active myra-orb')
-            .forEach(orb => orb._trackGlobalCursor?.(pos.dx, pos.dy));
-    } catch (e) { /* silencio */ }
-}
+// Cursor global (olhos do Orb): fonte única em main.js
+// (pollGlobalCursor, 55ms). Havia um segundo polling idêntico aqui
+// a 60ms: ~35 IPC/s duplicados a alimentar o mesmo olhar.
 
 // ---------- Hooks ----------
 window.myraOnDone = function() {
@@ -431,6 +432,4 @@ window.addEventListener('DOMContentLoaded', () => {
     pollGpu();
     setInterval(pollGpu, 30000);
 
-    // Cursor tracking a cada 60ms (~16 fps)
-    setInterval(trackGlobalCursor, 60);
 });

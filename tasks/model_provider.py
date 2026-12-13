@@ -338,6 +338,9 @@ def _generate_ollama(prompt, system, timeout, format_json, model, ollama_url) ->
         # gerar uma landing page inteira num passo do planner pode
         # passar de 120s no total sem estar preso (evidencia 0.26.44).
         "stream": True,
+        # keep_alive: planner e chat partilham o modelo carregado;
+        # sem isto cada pausa >5min pagava cold start no 1o passo.
+        "keep_alive": os.environ.get("MYRA_KEEP_ALIVE", "").strip() or "30m",
         "options": {"temperature": 0.1, "num_ctx": 4096},
     }
     if format_json:

@@ -51,10 +51,18 @@ def search(query='',kind=None,limit=20):
         return rows[:limit]
     finally: conn.close()
 def context_for(objective,limit=5):
-    words=[w.strip('.,:;!?()[]{}"\'') for w in str(objective).lower().split() if len(w)>3]
-    found=[]
-    for word in words:
-        for item in search(word,limit=limit):
-            if item['id'] not in {x['id'] for x in found}: found.append(item)
-            if len(found)>=limit: return found
-    return found
+    # Uma só passagem pela tabela (antes: uma ligação+scan completo
+    # por palavra do pedido, em cada turno de chat/planner).
+    words=[_norm(w.strip('.,:;!?()[]{}"\'')) for w in str(objective).lower().split() if len(w)>3]
+    if not words: return []
+    conn=_connect()
+    try:
+        rows=[dict(row) for row in conn.execute('SELECT * FROM memories ORDER BY updated_at DESC')]
+    finally: conn.close()
+    scored=[]
+    for row in rows:
+        haystack=_norm(row['title']+' '+row['content']+' '+row['source'])
+        hits=sum(1 for w in words if w in haystack)
+        if hits: scored.append((-hits,row))
+    scored.sort(key=lambda item:item[0])
+    return [row for _hits,row in scored[:limit]]

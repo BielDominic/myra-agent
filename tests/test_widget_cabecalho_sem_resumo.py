@@ -141,8 +141,11 @@ class CoresCapaFundoMascoteTest(unittest.TestCase):
                       FUNDO)
 
     def test_erro_de_miniatura_nao_apaga_capa(self):
-        self.assertIn("if (!faixaAtual) document.body.style."
-                      "removeProperty('--music-cover');", MUSIC)
+        # Erro de miniatura com faixa não apaga a capa; sem faixa,
+        # limpa var e cache (capaAplicada) juntos.
+        self.assertIn("if (!faixaAtual) { capaAplicada = '';", MUSIC)
+        self.assertIn("document.body.style.removeProperty('--music-cover'); }",
+                      MUSIC)
         self.assertIn("window.addEventListener('myra-settings-closed', "
                       "() => pintarFaixa());", MUSIC)
 

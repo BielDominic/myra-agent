@@ -490,6 +490,7 @@ def runtime_service(service: str, action: str):
 # ----------------------------------------------------------------- voz
 @router.get("/voice/status")
 def voice_status():
+    _voice.preaquecer()  # modelo em cache antes da 1ª fala
     st = _voice.status()
     return {"status": "ok",
             "stt": {"package_installed": bool((st.get("stt") or {}).get("pronto")),
@@ -497,6 +498,12 @@ def voice_status():
             "tts": {"package_installed": bool((st.get("tts") or {}).get("pronto")),
                     "model_configured": bool((st.get("tts") or {}).get("pronto"))},
             "raw": st}
+
+
+@router.post("/voice/install")
+def voice_install():
+    """1 clique guiado: instala a voz natural local (grátis, Kokoro)."""
+    return {"status": "ok", **_voice.instalar_voz_natural()}
 
 
 @router.post("/voice/transcribe")
@@ -527,13 +534,15 @@ def voice_speak(payload: dict):
             text[:12000], language=str(payload.get("language") or "pt-br"),
             voice=payload.get("voice"), speed=payload.get("speed") or 0.98,
             estilo=payload.get("estilo") or "natural",
-            tom=payload.get("tom", -1.5))
+            tom=payload.get("tom", 0))
     except Exception:
         result = {}
     if isinstance(result, dict) and result.get("audio_base64"):
         import base64
         return Response(base64.b64decode(result["audio_base64"]),
-                        media_type=result.get("mime") or "audio/wav")
+                        media_type=result.get("mime") or "audio/wav",
+                        headers={"X-Myra-TTS-Motor":
+                                 str(result.get("motor") or "")})
     if isinstance(result, dict) and result.get("path"):
         path = Path(result["path"])
         if path.is_file():

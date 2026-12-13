@@ -112,10 +112,26 @@
   }
 
   function speak(texto) {
-    if (!("speechSynthesis" in window)) return;
-    var u = new SpeechSynthesisUtterance(texto.slice(0, 1200));
-    u.lang = "pt-BR";
-    window.speechSynthesis.speak(u);
+    // Tenta primeiro a voz natural local (grátis); voz do sistema
+    // (robotizada) só como reserva, com texto limpo e melhor voz pt-BR.
+    var limpo = String(texto || "").replace(/[#*_`>|]/g, " ")
+      .replace(/https?:\/\/\S+/g, "link").replace(/\s+/g, " ").trim();
+    fetch("http://127.0.0.1:8000/voice/speak", {method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({text: limpo.slice(0, 1200), language: "pt-br"})})
+      .then(function (r) { if (!r.ok) throw new Error("reserva"); return r.blob(); })
+      .then(function (blob) { new Audio(URL.createObjectURL(blob)).play(); })
+      .catch(function () {
+        if (!("speechSynthesis" in window)) return;
+        var u = new SpeechSynthesisUtterance(limpo.slice(0, 1200));
+        u.lang = "pt-BR"; u.rate = 0.98; u.pitch = 1.0;
+        var voices = window.speechSynthesis.getVoices()
+          .filter(function (v) { return /^pt[-_]BR/i.test(v.lang); });
+        u.voice = voices.find(function (v) {
+          return /natural|neural|francisca|antonio/i.test(v.name); })
+          || voices[0] || null;
+        window.speechSynthesis.speak(u);
+      });
   }
 
   var shownDay = "";

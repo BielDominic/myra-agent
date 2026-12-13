@@ -109,7 +109,10 @@ def test_mascote_olhos_sempre_e_capa_oficial():
     orb = rd("src/mascot-orb.js")
     assert "ensureContrast(personalizada" in orb  # olhos vs corpo
     assert "blobColor, 3" in orb
-    assert 'dataset.musicPlaying === "on"' in orb  # nao congela piscar
+    # Orb VISIVEL anima sempre (nao congela piscar); escondidos
+    # pausam — resume() em todos era o flicker (~7k mutacoes/s).
+    assert "_syncVisibility" in orb
+    assert 'closest(".view.active, .view-settings.active")' in orb
     js = rd("src/music.js")
     assert "i.ytimg.com/vi/' + vid + '/hqdefault.jpg" in js
     assert "mqdefault" in js and "no-referrer" in js

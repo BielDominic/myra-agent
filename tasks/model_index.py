@@ -395,6 +395,25 @@ def route(models, text="", has_image=False, mode="equilibrio",
         heavy = 1 if (memory_warning(m, ram_gb) or {}).get("nivel") == "nao_cabe" else 0
         return (heavy, -(task_pts * 3 + score), str(m.get("name") or ""))
     ranked.sort(key=key)
+    # Latência: conversa simples e curta não precisa do maior
+    # modelo. No modo equilibrio (o padrão) ela ia para o 8B só
+    # porque "conversa" pesava mais que "velocidade" — prefill e
+    # decode lentos para um "como vai?". Com roteamento automático
+    # ligado e modo != qualidade, o menor modelo adequado
+    # (>= ~1,2B; abaixo disso a qualidade cai demais) responde
+    # primeiro e os maiores ficam como fallback. Código,
+    # ferramentas, contexto longo e modo qualidade não mudam;
+    # utilizador que desligou o automático mantém a sua escolha.
+    if (auto and mode != "qualidade" and task == "conversa"
+            and len(str(text or "")) <= 280 and len(ranked) > 1):
+        adequate = [m for m in ranked
+                    if (_params_b(m) or 0) >= 1.2
+                    and not (memory_warning(m, ram_gb) or {}).get("nivel") == "nao_cabe"]
+        if adequate:
+            fastest = min(adequate, key=lambda m: (_params_b(m) or 99,
+                                                   str(m.get("name") or "")))
+            ranked.remove(fastest)
+            ranked.insert(0, fastest)
     names = [m["name"] for m in ranked]
     if not auto and selected in names:  # utilizador mandou: selecionado primeiro
         names.remove(selected); names.insert(0, selected)

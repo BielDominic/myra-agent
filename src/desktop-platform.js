@@ -236,6 +236,11 @@
 
   /* ---------------- Música ---------------------------------------- */
   let musicSource = "youtube"; // só YouTube por hora
+  // Fila da plataforma: resultados da busca + histórico da sessão.
+  // Sem isto, proxima/anterior (daqui ou pedidos pelo widget) eram
+  // ignorados em applyMusicCommand — botão morto.
+  let musicQueue = [], musicQueueIndex = -1, musicHistory = [],
+      musicCurrent = null;
   async function musicInit() {
     try {
       const r = await fetch(API + "/music/preferences");
@@ -268,7 +273,8 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         return;
       }
       host.replaceChildren();
-      items.forEach(item => {
+      musicQueue = items;
+      items.forEach((item, idx) => {
         const row = document.createElement("div");
         row.className = "music-row";
         const dur = item.duracao_seg
@@ -282,7 +288,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         const play = document.createElement("button");
         play.type = "button"; play.className = "primary-button";
         play.innerHTML = MUSIC_ICONS.play + " Tocar";
-        play.addEventListener("click", () => musicPlay(item));
+        play.addEventListener("click", () => musicPlay(item, idx));
         row.append(play);
         host.append(row);
       });
@@ -299,6 +305,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         titulo: item?.titulo || item?.title || "",
         artista: item?.artista || item?.artist || "",
         capa_url: item?.capa_url || "", uri: item?.uri || "",
+        duracao_seg: item?.duracao_seg || null,
         video_id: item?.video_id || item?.id || "",
         preview_url: item?.preview_url || "", origem: "plataforma"})});
     } catch (_) {}
@@ -373,6 +380,8 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       if (audio) { audio.pause(); audio.removeAttribute("src"); }
       if (player) { player.replaceChildren();
         player.classList.remove("music-minimizado","music-video-expandido"); }
+      musicCurrent = null; musicQueue = []; musicQueueIndex = -1;
+      musicHistory = [];
       await reportMusic({titulo:"",artista:""}, false, "");
       musicStateSeq = -1; musicSync();
       const ms = $("music-status");
@@ -391,6 +400,10 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
         player?.classList.remove("music-video-expandido");
         player?.classList.add("music-minimizado");
       }
+      return;
+    }
+    if (acao === "proxima" || acao === "anterior") {
+      await musicSkip(acao);
       return;
     }
     if (audio) { if (acao === "pause") audio.pause();
@@ -430,7 +443,62 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       }
     } catch (_) { /* reconecta no próximo polling */ }
   }
-  async function musicPlay(item) {
+  // Pular/voltar na plataforma (também atende comandos do widget):
+  // fila da busca, histórico da sessão e, sem fila, relacionadas
+  // reais do artista/título. Feedback visível em #music-status.
+  async function musicSkip(acao) {
+    const status = $("music-status");
+    const dizer = (m) => { if (status) status.textContent = m; };
+    if (!musicCurrent) {
+      const st = (await (await fetch(API + "/music/state")).json()
+        .catch(() => ({}))).tocando_agora || {};
+      if (st.titulo) musicCurrent = st;
+    }
+    if (!musicCurrent) { dizer("Sem faixa a tocar para saltar."); return; }
+    if (acao === "anterior") {
+      if (musicQueueIndex > 0 && musicQueue[musicQueueIndex - 1]) {
+        dizer("Anterior: " + (musicQueue[musicQueueIndex - 1].titulo || "faixa"));
+        await musicPlay(musicQueue[musicQueueIndex - 1], musicQueueIndex - 1);
+        return;
+      }
+      const anterior = musicHistory.pop();
+      if (anterior) {
+        dizer("Anterior: " + (anterior.titulo || "faixa"));
+        await musicPlay(anterior, -1, true);
+        return;
+      }
+      dizer("Sem faixa anterior nesta sessão.");
+      return;
+    }
+    if (musicQueue[musicQueueIndex + 1]) {
+      dizer("Próxima: " + (musicQueue[musicQueueIndex + 1].titulo || "faixa"));
+      await musicPlay(musicQueue[musicQueueIndex + 1], musicQueueIndex + 1);
+      return;
+    }
+    dizer("A buscar a próxima faixa…");
+    try {
+      const termo = musicCurrent.artista || musicCurrent.titulo || "";
+      const d = await (await fetch(API + "/music/search?q=" +
+        encodeURIComponent(termo) + "&fonte=youtube&limit=10")).json();
+      const itens = (d.resultados || []).filter(i =>
+        (i.video_id || i.id || i.titulo) !==
+        (musicCurrent.video_id || musicCurrent.id || musicCurrent.titulo));
+      if (!itens.length) {
+        dizer(d.result || "Não encontrei uma próxima faixa relacionada.");
+        return;
+      }
+      musicQueue = [musicCurrent, ...itens];
+      dizer("Próxima: " + (itens[0].titulo || "faixa"));
+      await musicPlay(itens[0], 1);
+    } catch (e) {
+      dizer("Não consegui buscar a próxima: " + e.message);
+    }
+  }
+  async function musicPlay(item, queueIndex = -1, semHistorico = false) {
+    if (musicCurrent && musicCurrent !== item && !semHistorico)
+      musicHistory.push(musicCurrent);
+    musicCurrent = item;
+    if (queueIndex >= 0) musicQueueIndex = queueIndex;
     const player = $("music-player");
     // Nova faixa nunca nasce minimizada/escondida.
     player?.classList.remove("music-minimizado", "music-video-expandido");

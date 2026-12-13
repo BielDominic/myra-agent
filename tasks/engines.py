@@ -26,6 +26,20 @@ import urllib.request
 from tasks import local_models as _models
 
 
+def keep_alive(config=None):
+    """Quanto tempo o Ollama mantém o modelo carregado.
+
+    Sem isto vale o padrão do Ollama (5 min): voltar à Myra depois
+    de uma pausa pagava o cold start inteiro (recarregar vários GB)
+    antes do primeiro token. 30m por omissão, configurável por
+    pedido (config) ou MYRA_KEEP_ALIVE; "0" desliga.
+    """
+    config = config or {}
+    if "keep_alive" in config:
+        return config["keep_alive"]
+    return os.environ.get("MYRA_KEEP_ALIVE", "").strip() or "30m"
+
+
 def _loopback_base(value, default):
     raw = str(value or "").strip().rstrip("/") or default
     if "://" not in raw:
@@ -149,9 +163,11 @@ def chat(engine, model, messages, timeout=180, config=None, poster=None) -> dict
         return model_provider.generate_chat(
             messages, model, timeout=timeout, config=config, poster=poster)
     if engine == "ollama":
-        body = {"model": model, "messages": messages, "stream": False}
+        body = {"model": model, "messages": messages, "stream": False,
+                "keep_alive": keep_alive(config)}
         options = {k: config[k] for k in
-                   ("temperature", "num_predict", "top_p") if k in config}
+                   ("temperature", "num_predict", "num_ctx", "top_p")
+                   if k in config}
         if options:
             body["options"] = options
         data = _post(_models.ollama_base() + "/api/chat", body, timeout, poster)
@@ -167,6 +183,8 @@ def chat(engine, model, messages, timeout=180, config=None, poster=None) -> dict
                              "(MYRA_OPENAI_COMPAT_HOST)")
         msgs=[({"role":m.get("role"),"content":[{"type":"text","text":m.get("content") or ""}]+[{"type":"image_url","image_url":{"url":"data:image/png;base64,"+i}} for i in (m.get("images") or [])]} if m.get("images") else m) for m in messages]
         body = {"model": model, "messages": msgs}
+        if "max_tokens" not in config and "num_predict" in config:
+            config = {**config, "max_tokens": config["num_predict"]}
         for key in ("temperature", "max_tokens", "top_p"):
             if key in config:
                 body[key] = config[key]
@@ -208,7 +226,8 @@ def chat_stream(engine, model, messages, timeout=180, config=None, opener=None):
         return
     from tasks import model_provider as _mp
     if engine == "ollama":
-        body = {"model": model, "messages": messages, "stream": True}
+        body = {"model": model, "messages": messages, "stream": True,
+                "keep_alive": keep_alive(config)}
         options = {k: config[k] for k in
                    ("temperature", "num_predict", "num_ctx", "top_p")
                    if k in config}
@@ -230,6 +249,8 @@ def chat_stream(engine, model, messages, timeout=180, config=None, opener=None):
                      for i in (m.get("images") or [])]}
                  if m.get("images") else m) for m in messages]
         body = {"model": model, "messages": msgs, "stream": True}
+        if "max_tokens" not in config and "num_predict" in config:
+            config = {**config, "max_tokens": config["num_predict"]}
         for key in ("temperature", "max_tokens", "top_p"):
             if key in config:
                 body[key] = config[key]

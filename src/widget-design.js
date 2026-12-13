@@ -15,7 +15,7 @@
  let showClock=true;
  let play=localStorage.getItem('myra-play-mascot')!=='off';
  let activity=null, timer=null;
- const tick=()=>{const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');document.querySelectorAll('[data-widget-clock]').forEach(el=>{if(timer&&el===clock)return;el.textContent=t;});};
+ const tick=()=>{const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');document.querySelectorAll('[data-widget-clock]').forEach(el=>{if(timer&&el===clock)return;if(el.textContent!==t)el.textContent=t;});};
  tick(); setInterval(tick,1000);
  const labels={idle:'Pronta',listening:'Ouvindo',thinking:'Pensando',working:'A trabalhar',waiting:'Precisa de você',paused:'Pausada',success:'Concluído',error:'Erro',sleeping:'Dormindo'};
  const syncState=()=>{const s=mascot.querySelector('myra-orb')?.dataset.state||'idle';if(!timer&&!activity){const novo=labels[s]||'Pronta';if(state.textContent!==novo){state.textContent=novo;window.myraSyncWidgetSize?.();}}document.body.dataset.mascotState=s;};

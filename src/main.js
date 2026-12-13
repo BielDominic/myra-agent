@@ -44,6 +44,7 @@ const WIDGET_WINDOW_SIZES = {
     music: [540, 640],
 };
 let __ultimoResizePedido = "";
+let __ultimoResizeAplicado = { chave: "", inner: "", t: 0 };
 // Altura do expandido medida do conteudo REAL (cabecalho+pergunta+
 // busca+player unico+estado, ou +abas/resultados/clipe quando aberto)
 // com margem segura. Fim da altura fixa que cortava a ultima fileira
@@ -112,7 +113,8 @@ function alturaIdle() {
     const teto = document.body.dataset.musicOpen === "on" ? 640 : 760;
     total = Math.min(teto, total);
     const island = document.getElementById("island");
-    if (island) island.style.setProperty("--idle-h", total + "px");
+    if (island && island.style.getPropertyValue("--idle-h") !== total + "px")
+        island.style.setProperty("--idle-h", total + "px");
     return total;
 }
 // Largura do compacto medida nos elementos VISIVEIS reais do
@@ -143,8 +145,10 @@ function larguraCompacto() {
     const gaps = 7 * Math.max(0, partes.length - 1);
     const total = Math.max(320, Math.min(540,
         24 + gaps + partes.reduce((a, w) => a + w, 0) + 6));
-    document.documentElement.style.setProperty(
-        "--compact-w", total + "px");
+    if (document.documentElement.style.getPropertyValue("--compact-w")
+            !== total + "px")
+        document.documentElement.style.setProperty(
+            "--compact-w", total + "px");
     return total;
 }
 window.myraLarguraCompacto = larguraCompacto;
@@ -159,10 +163,25 @@ async function pedirResizeJanela(size, tentativa = 0) {
     if (alvo && size.startsWith("compact") && !size.startsWith("compact-playing"))
         alvo = [larguraCompacto(), alvo[1]];
     if (!alvo) return;
-    if (window.innerWidth === alvo[0] && window.innerHeight === alvo[1]) return;
+    // Histerese de 1px: medições com ceil oscilavam 1px entre
+    // frames (DPI fracionário) e cada oscilação era um set_size
+    // nativo = janela a tremer. Dentro de 1px, tamanho estável.
+    if (Math.abs(window.innerWidth - alvo[0]) <= 1
+            && Math.abs(window.innerHeight - alvo[1]) <= 1) return;
     const chaveResize = size + ":" + alvo.join("x");
     if (__ultimoResizePedido === chaveResize) return;
+    // Se a janela nativa nunca ficar exatamente no alvo (DPI,
+    // clamp ao monitor), não repetir o mesmo set_size em loop:
+    // mesmo pedido + mesmo innerWidth em 3s = no-op. Sem isto,
+    // ResizeObserver/MutationObserver re-disparavam cadeias de
+    // autocorreção para sempre (janela a tremer).
+    const innerAgora = window.innerWidth + "x" + window.innerHeight;
+    if (__ultimoResizeAplicado.chave === chaveResize
+            && __ultimoResizeAplicado.inner === innerAgora
+            && Date.now() - __ultimoResizeAplicado.t < 3000) return;
     __ultimoResizePedido = chaveResize;
+    __ultimoResizeAplicado = { chave: chaveResize, inner: innerAgora,
+        t: Date.now() };
     try {
         if (size.startsWith("compact") && !size.startsWith("compact-playing"))
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
@@ -176,7 +195,8 @@ async function pedirResizeJanela(size, tentativa = 0) {
             // Autocorreção: se a janela não ficou do tamanho da ilha
             // (corrida/falha nativa), pede de novo em vez de deixar a
             // pílula vazia/cortada numa janela divergente.
-            if ((window.innerWidth !== alvo[0] || window.innerHeight !== alvo[1])
+            if ((Math.abs(window.innerWidth - alvo[0]) > 1
+                    || Math.abs(window.innerHeight - alvo[1]) > 1)
                 && tamanhoJanelaAtual() === size && tentativa < 4) {
                 pedirResizeJanela(size, tentativa + 1);
             }
@@ -244,7 +264,19 @@ function tamanhoJanelaAtual() {
     if (document.body.dataset.musicOpen === "on") return "music";
     return document.body.dataset.history === "on" ? "idle-history" : "idle";
 }
-function sincronizarJanelaComIlha() { pedirResizeJanela(tamanhoJanelaAtual()); }
+// Coalesce pedidos: MutationObserver + ResizeObserver + eventos
+// disparam em rajada no mesmo frame; medir/pedir uma vez por frame
+// chega e evita layout forçado repetido (alturaIdle/larguraCompacto
+// lêem rects de todos os filhos).
+let __syncAgendado = false;
+function sincronizarJanelaComIlha() {
+    if (__syncAgendado) return;
+    __syncAgendado = true;
+    requestAnimationFrame(() => {
+        __syncAgendado = false;
+        pedirResizeJanela(tamanhoJanelaAtual());
+    });
+}
 async function setWindowSize(state) {
     const compact = document.body.dataset.compact === "on";
     let size;
@@ -1848,18 +1880,41 @@ function remiraBargeMonitor() {
     }
     return remira._barge || null;
 }
-async function remiraSpeak(text) {
-    // Voz humana local (Kokoro) por frase; speechSynthesis só como reserva.
+async function remiraVoicePrefs() {
+    // Preferências guardadas na plataforma (voz/velocidade/estilo/tom);
+    // o widget ignorava-as e forçava tom grave = voz abafada/robotizada.
+    if (remira._voicePrefs && Date.now() - remira._voicePrefsAt < 30000)
+        return remira._voicePrefs;
+    let prefs = {};
+    try {
+        const r = await myraAuthFetch("http://127.0.0.1:8000/runtime/config");
+        if (r.ok) prefs = (await r.json()).voice || {};
+    } catch (_) {}
+    remira._voicePrefs = prefs; remira._voicePrefsAt = Date.now();
+    return prefs;
+}
+async function remiraFetchSpeech(text, controller) {
+    const prefs = await remiraVoicePrefs();
+    const response = await myraAuthFetch("http://127.0.0.1:8000/voice/speak", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({text, language:"pt-br",
+            voice:prefs.pt_voice || "pm_santa",
+            speed:prefs.tts_speed || 0.98,
+            estilo:prefs.tts_style || "natural",
+            tom:prefs.tts_tone ?? 0}),
+        signal:controller.signal});
+    if (!response.ok) throw new Error("Kokoro indisponível");
+    return URL.createObjectURL(await response.blob());
+}
+async function remiraSpeak(text, prefetched) {
+    // Voz natural local (Kokoro, grátis) por frase; speechSynthesis
+    // (voz do sistema, robotizada) só como reserva honesta.
     remira.speaking = true; remiraSetState("speaking", text);
     const controller = new AbortController(); remira._speakAbort = controller;
     await remiraBargeMonitor()?.arm(text);
     try {
-        const response = await myraAuthFetch("http://127.0.0.1:8000/voice/speak", {
-            method:"POST", headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({text, language:"pt-br", voice:"pm_santa", speed:0.98, estilo:"natural", tom:-1.5}),
-            signal:controller.signal});
-        if (!response.ok) throw new Error("Kokoro indisponível");
-        const url = URL.createObjectURL(await response.blob());
+        const url = prefetched ? await prefetched
+                               : await remiraFetchSpeech(text, controller);
         await new Promise((resolve) => {
             const audio = new Audio(url); remira._audio = audio;
             audio.onended = audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
@@ -1870,7 +1925,7 @@ async function remiraSpeak(text) {
         if (!controller.signal.aborted && "speechSynthesis" in window) {
             await new Promise((resolve) => {
                 const u = new SpeechSynthesisUtterance(text);
-                u.lang = "pt-BR"; u.rate = 0.96; u.pitch = 0.82;
+                u.lang = "pt-BR"; u.rate = 0.98; u.pitch = 1.0; // pitch forçado soava robotizado
                 const voices = window.speechSynthesis.getVoices().filter(v => /^pt[-_]BR/i.test(v.lang));
                 u.voice = voices.find(v => /natural|neural|francisca|antonio|antônio/i.test(v.name)) || voices[0] || null;
                 u.onend = u.onerror = resolve;
@@ -1931,10 +1986,18 @@ async function remiraTurn(text) {
         const enqueueSentences = (flush) => {
             const parts = pendingSpeech.split(/(?<=[.!?…])\s+/);
             pendingSpeech = flush ? "" : parts.pop();
-            for (const sentence of parts) if (sentence.trim()) speakQueue.push(sentence.trim());
-            if (flush && pendingSpeech.trim()) speakQueue.push(pendingSpeech.trim());
+            for (const sentence of parts) if (sentence.trim()) speakQueue.push({text: sentence.trim(), promise: null});
+            if (flush && pendingSpeech.trim()) speakQueue.push({text: pendingSpeech.trim(), promise: null});
             speakingPromise = speakingPromise.then(async () => {
-                while (speakQueue.length && remira.active && (remira._turnGen || 0) === turnGen) await remiraSpeak(speakQueue.shift());
+                while (speakQueue.length && remira.active && (remira._turnGen || 0) === turnGen) {
+                    const atual = speakQueue.shift();
+                    const seguinte = speakQueue[0];
+                    // Prefetch: sintetiza a próxima enquanto esta toca.
+                    if (seguinte && !seguinte.promise)
+                        seguinte.promise = remiraFetchSpeech(
+                            seguinte.text, new AbortController()).catch(() => null);
+                    await remiraSpeak(atual.text, atual.promise);
+                }
                 return true;
             });
         };

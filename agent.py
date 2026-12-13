@@ -93,6 +93,50 @@ for _stream in (sys.stdout, sys.stderr):
 telegram_bot = criar_bot_do_ambiente()
 
 
+def _warmup_modelo_local():
+    """Pre-carrega o modelo de conversa no Ollama (fundo, local).
+
+    O primeiro pedido depois de abrir a Myra pagava o cold start
+    inteiro (carregar GBs) antes do primeiro token. Isto corre em
+    thread, so com Ollama ja a responder e modelo instalado, sem
+    rede externa e sem custo; MYRA_WARMUP=0 desliga. Falha em
+    silencio: aquecer nunca pode partir o arranque.
+    """
+    if os.environ.get("MYRA_WARMUP", "").strip() in ("0", "false", "nao"):
+        return
+    try:
+        from tasks import local_models as _lm
+        from tasks import model_index as _mi
+        from tasks import user_data as _ud
+        detected = _lm.detect(start_service=False)
+        if not detected.get("ollama_running"):
+            return
+        models = [m for m in detected["models"]
+                  if m.get("fonte") == "ollama" and m.get("disponivel")
+                  and m.get("chat", True)]
+        if not models:
+            return
+        _mi.enrich(models, {})
+        settings = _ud.load_settings() or {}
+        routed = _mi.route(models, "ola", mode=settings.get("model_mode") or "equilibrio",
+                           selected=settings.get("chat_model") or "",
+                           auto=settings.get("model_routing_auto", True))
+        model = routed.get("escolhido")
+        if not model:
+            return
+        body = json.dumps({"model": model, "prompt": "oi", "stream": False,
+                           "keep_alive": os.environ.get("MYRA_KEEP_ALIVE", "").strip() or "30m",
+                           "options": {"num_predict": 1, "num_ctx": 4096}}).encode("utf-8")
+        req = urllib.request.Request(
+            _lm.ollama_base() + "/api/generate", data=body,
+            headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=180) as resp:
+            resp.read()
+        print(f"[WARMUP] modelo {model} carregado e quente (keep_alive)")
+    except Exception as exc:
+        print(f"[WARMUP] nao foi possivel pre-carregar: {type(exc).__name__}")
+
+
 @asynccontextmanager
 async def _lifespan(_app):
     # Bot do próprio usuário: com token local, escuta (pareamento/allowlist
@@ -101,6 +145,8 @@ async def _lifespan(_app):
         resultado = telegram_bot.start()
         print("[TELEGRAM] bot habilitado por configuracao de ambiente" if resultado.get("status") == "ok"
               else "[TELEGRAM] configuracao encontrada, mas o bot nao iniciou")
+    threading.Thread(target=_warmup_modelo_local, daemon=True,
+                     name="myra-warmup").start()
     try:
         yield
     finally:
@@ -3873,27 +3919,43 @@ async def openai_chat_completions(request: Request):
         # como evento "error" honesto para a UI limpar estados e
         # oferecer tentar novamente. UTF-8 explicito ponta a ponta.
         from fastapi.responses import StreamingResponse as _SR
-        import queue as _queue
-        q = _queue.Queue()
+        q = asyncio.Queue()
 
         async def _emit(chunk):
-            q.put(("chunk", chunk))
+            q.put_nowait(("chunk", chunk))
 
         async def _run():
             try:
                 await _myra_route_message(data, messages, user_msg, model,
                                           emit=_emit)
-                q.put(("done", None))
+                q.put_nowait(("done", None))
             except Exception as exc:
-                q.put(("error", exc))
+                q.put_nowait(("error", exc))
 
         task = asyncio.ensure_future(_run())
 
         async def _sse():
             cid = f"chatcmpl-myra-{int(time.time())}"
+            inicio = time.monotonic()
+            # Feedback imediato: a UI sabe em <50ms que o pedido foi
+            # recebido e esta a ser processado (antes: silencio ate
+            # ao primeiro token, que com modelo local frio demorava).
+            yield ("data: " + json.dumps(
+                {"myra": {"stage": "pensando", "elapsed_s": 0}},
+                ensure_ascii=False) + "\n\n").encode("utf-8")
             try:
                 while True:
-                    kind, value = await asyncio.to_thread(q.get)
+                    try:
+                        kind, value = await asyncio.wait_for(q.get(), timeout=2)
+                    except asyncio.TimeoutError:
+                        # Progresso real enquanto nao ha tokens (ex.:
+                        # tarefa/ferramenta a correr): segundos
+                        # decorridos, nunca animacao inventada.
+                        yield ("data: " + json.dumps(
+                            {"myra": {"stage": "a_trabalhar",
+                                      "elapsed_s": round(time.monotonic() - inicio)}},
+                            ensure_ascii=False) + "\n\n").encode("utf-8")
+                        continue
                     if kind == "chunk":
                         payload = {"id": cid, "object": "chat.completion.chunk",
                                    "created": int(time.time()), "model": model,
@@ -4196,7 +4258,12 @@ def _myra_memory_read():
 
 
 def _myra_memory_turn(key, role, content):
-    if not key or role not in {"user", "assistant"} or not str(content or "").strip():
+    # role pode ser lista de (role, content): grava o turno inteiro
+    # numa so leitura+escrita do ficheiro (antes: 2x por resposta).
+    pares = role if isinstance(role, list) else [(role, content)]
+    pares = [(r, c) for r, c in pares
+             if r in {"user", "assistant"} and str(c or "").strip()]
+    if not key or not pares:
         return
     with _MYRA_CHAT_MEMORY_LOCK:
         memory = _myra_memory_read()
@@ -4207,7 +4274,8 @@ def _myra_memory_turn(key, role, content):
             summary, turns = "", entry
         if not isinstance(turns, list):
             turns = []
-        turns.append({"role": role, "content": str(content)[:3900], "ts": int(time.time())})
+        for r, c in pares:
+            turns.append({"role": r, "content": str(c)[:3900], "ts": int(time.time())})
         summary, turns = _conv_ctx.compact(turns, summary)
         memory[key] = {"summary": summary, "turns": turns}
         try:
@@ -4415,11 +4483,18 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
             _memories = []
         prompt_messages = ([{"role": "system", "content": system}]
                            + _conv_ctx.context_messages(persisted_summary, _memories, _lang)
-                           + history[-24:])
-        # num_predict generoso: uma landing page completa nao cabe em
-        # 700 tokens; com streaming o utilizador ve progresso e pode
-        # interromper, em vez de esperar as cegas ate ao timeout.
-        _opts = {"temperature": 0.2, "num_ctx": 8192, "num_predict": 4096}
+                           + _conv_ctx.prompt_history(history))
+        # Latencia: num_ctx/num_predict adaptativos. Conversa normal
+        # nao precisa de janela de 8192 (KV cache maior = prefill e
+        # arranque mais lentos) nem de teto de 4096 tokens; so
+        # codigo/pedidos longos sobem. Landing page continua a caber.
+        _pedido_longo = len(user_msg) > 600 or bool(_re.search(
+            r"\b(landing|pagina|site|website|codigo|code|programa|script|"
+            r"aplicativo|app|funcao|function|html|css|python|javascript)\b",
+            user_msg.lower()))
+        _opts = ({"temperature": 0.2, "num_ctx": 8192, "num_predict": 4096}
+                 if _pedido_longo else
+                 {"temperature": 0.2, "num_ctx": 4096, "num_predict": 700})
         if emit is not None:
             parts = []
             async for chunk in _myra_stream_chunks(
@@ -4439,12 +4514,11 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
 
     if key:
         # Persiste somente o turno atual, sem duplicar o histórico que o cliente enviou.
-        _myra_memory_turn(key, "user", user_msg)
-        _myra_memory_turn(key, "assistant", answer)
+        _myra_memory_turn(key, [("user", user_msg), ("assistant", answer)], None)
     return answer
 
 
-async def _myra_stream_chunks(messages, lang, options):
+async def _myra_stream_chunks(messages, lang, options, preferred=""):
     """Ponte thread->asyncio para o gerador sincrono de streaming."""
     import queue as _queue
     q = _queue.Queue()
@@ -4452,7 +4526,7 @@ async def _myra_stream_chunks(messages, lang, options):
     def produce():
         try:
             for chunk in _myra_chat_stream_with_fallback(
-                    messages, lang, options):
+                    messages, lang, options, preferred=preferred):
                 q.put(("chunk", chunk))
             q.put(("done", None))
         except Exception as exc:  # propaga para a UI limpar estados
@@ -4475,6 +4549,8 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
     interface própria, voz ou widget. Sem animação inventada."""
     # Conversa direta (ex.: "Oi") não é tarefa: sem plano/passos,
     # widget não abre janela de execução — só responde compacto.
+    from tasks import latency as _latency
+    _timer = _latency.TurnTimer("turno_" + str(origem or "chat"))
     task = _hub.registrar(str(user_msg or "Mensagem")[:500], origem=origem,
                           conversa=not _myra_explicit_action(user_msg))
     task_id = task["task_id"]
@@ -4482,6 +4558,8 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
     emitted = []
 
     async def _emit(chunk):
+        if not emitted:
+            _timer.mark("primeiro_token_ms")
         emitted.append(chunk)
         if emit is not None:
             await emit(chunk)
@@ -4498,6 +4576,7 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
         _hub.atualizar(task_id, fase=_execution.FALHOU, tipo="falhou",
                        erro=str(exc)[:500])
         raise
+    _timer.report(chars_resposta=len(str(answer or "")))
     atual = _hub.obter(task_id) or {}
     if atual.get("fase") in _execution.FASES_ATIVAS:
         texto = str(answer or "")
@@ -5191,9 +5270,8 @@ async def remira_turn(payload: dict):
     if tool_reply:
         return {"status": "ok", "reply": tool_reply, "model": "myra-tools"}
     messages = [{"role": "system", "content": _identity.system_prompt(_identity.detect_language(text), "remira")}]
-    for item in history[-12:]:
-        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
-            messages.append({"role": item["role"], "content": str(item["content"])[:2000]})
+    messages.extend(_conv_ctx.prompt_history(
+        history, budget_chars=3000, max_turns=8, per_message=800))
     _entry = _myra_memory_read().get("local-user:principal", {})
     _summary = _entry.get("summary", "") if isinstance(_entry, dict) else ""
     memories = _structured_memory.context_for(text, limit=3)
@@ -5203,7 +5281,9 @@ async def remira_turn(payload: dict):
     model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
     reply, _used_r, _notices_r = await asyncio.to_thread(
         _myra_chat_with_fallback, messages, "conversa",
-        _identity.detect_language(text), None, None, model)
+        _identity.detect_language(text),
+        {"temperature": 0.3, "num_ctx": 4096, "num_predict": 300},
+        None, model)
     if reply and _notices_r:
         reply = _notices_r[0] + " " + reply
     if not reply:
@@ -5212,20 +5292,15 @@ async def remira_turn(payload: dict):
             "result": "Não consegui falar com nenhum modelo local agora. Verifique se o Ollama está rodando e se há um modelo instalado.",
         }, status_code=503)
     model = _used_r or model
-    if reply:
-        _myra_memory_turn("local-user:principal", "user", text)
-        _myra_memory_turn("local-user:principal", "assistant", reply)
-    if not reply:
-        return JSONResponse({"status": "erro", "result": "O modelo não retornou resposta."}, status_code=503)
+    _myra_memory_turn("local-user:principal",
+                      [("user", text), ("assistant", reply)], None)
     return {"status": "ok", "reply": reply, "model": model}
-
-
 
 
 @app.post("/remira/stream")
 @app.post("/hey-myra/stream")
 async def remira_stream(payload: dict):
-    """Remira em streaming: SSE com tokens do Ollama para fala por frases."""
+    """Remira em streaming: SSE com tokens do modelo para fala por frases."""
     from fastapi.responses import StreamingResponse
     text = str(payload.get("text") or "").strip()
     if not text:
@@ -5243,15 +5318,13 @@ async def remira_stream(payload: dict):
         return StreamingResponse(_gen_ack(), media_type="text/event-stream")
     tool_reply = await _remira_tool_reply(text, history)
     if tool_reply:
-        from fastapi.responses import StreamingResponse as _SR
         def _gen_tool():
             yield "data: " + json.dumps({"token": tool_reply}, ensure_ascii=False) + "\n\n"
             yield "data: [DONE]\n\n"
-        return _SR(_gen_tool(), media_type="text/event-stream")
+        return StreamingResponse(_gen_tool(), media_type="text/event-stream")
     messages = [{"role": "system", "content": _identity.system_prompt(_identity.detect_language(text), "remira")}]
-    for item in history[-12:]:
-        if isinstance(item, dict) and item.get("role") in {"user", "assistant"} and item.get("content"):
-            messages.append({"role": item["role"], "content": str(item["content"])[:2000]})
+    messages.extend(_conv_ctx.prompt_history(
+        history, budget_chars=3000, max_turns=8, per_message=800))
     _entry = _myra_memory_read().get("local-user:principal", {})
     _summary = _entry.get("summary", "") if isinstance(_entry, dict) else ""
     memories = _structured_memory.context_for(text, limit=3)
@@ -5259,29 +5332,23 @@ async def remira_stream(payload: dict):
         _summary, memories, _identity.detect_language(text)))
     messages.append({"role": "user", "content": text[:4000]})
     model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
-    ollama_url = os.environ.get("MYRA_OLLAMA_URL", os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")).rstrip("/")
-    body = json.dumps({"model": model, "messages": messages, "stream": True}).encode("utf-8")
+    _lang_r = _identity.detect_language(text)
+    _opts_r = {"temperature": 0.3, "num_ctx": 4096, "num_predict": 300}
 
-    def generate():
-        request = urllib.request.Request(ollama_url + "/api/chat", data=body,
-            headers={"Content-Type": "application/json"}, method="POST")
+    async def generate():
+        # Mesmo streaming/cadeia do chat: keep_alive, fallback entre
+        # modelos e primeiro token assim que o modelo o produz; a
+        # UI fala por frases (tasks.latency.sentences_from_chunks
+        # e o ponto de integracao do lado do backend).
         try:
-            with urllib.request.urlopen(request, timeout=120) as response:
-                for line in response:
-                    if not line.strip():
-                        continue
-                    chunk = json.loads(line.decode("utf-8"))
-                    token = str((chunk.get("message") or {}).get("content") or "")
-                    if token:
-                        yield "data: " + json.dumps({"token": token}, ensure_ascii=False) + "\n\n"
-                    if chunk.get("done"):
-                        break
+            async for chunk in _myra_stream_chunks(messages, _lang_r, _opts_r, preferred=model):
+                if chunk:
+                    yield "data: " + json.dumps({"token": chunk}, ensure_ascii=False) + "\n\n"
         except Exception as exc:
             yield "data: " + json.dumps({"error": "Ollama indisponível: " + type(exc).__name__}, ensure_ascii=False) + "\n\n"
         yield "data: [DONE]\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")
-
 
 if __name__ == "__main__":
     import uvicorn
