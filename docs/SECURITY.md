@@ -14,3 +14,18 @@ O token local da API é gerado automaticamente fora do repositório. Clientes lo
 - Escopos opcionais: `MYRA_READ_TOKEN`, `MYRA_WRITE_TOKEN`, `MYRA_EXECUTE_TOKEN` e `MYRA_PC_TOKEN`. Cada um também pode ler estado; nenhum substitui o token principal. Bridge e `/remote/v1/*` mantêm autenticação própria.
 - Bind não-loopback (`MYRA_BIND_HOST=0.0.0.0`) só com `MYRA_AUTH_MODE=enforce` e token configurado; com auth desligada/warn é recusado. A interface própria usa loopback.
 - Visão (`iniciar_visao.ps1`) escuta em `127.0.0.1:8081`.
+
+## Providers externos de modelos
+
+- O Ollama continua como padrão local do planner.
+- Providers OpenAI-compatible são opt-in por variáveis `MYRA_LLM_*`; a
+  chave `MYRA_LLM_API_KEY` é lida do ambiente e nunca deve ser commitada.
+- Não coloque chaves em scripts versionados, issues, logs ou documentação.
+  Prefira o gestor de variáveis de ambiente do Windows para configuração
+  persistente e limite o acesso à conta local.
+- A configuração de endpoint permite HTTP para serviços locais e HTTPS para
+  serviços remotos. Não configure endpoints remotos HTTP sem compreender o
+  risco de exposição da chave e do conteúdo enviado.
+- O adaptador não implementa retry de ações/ferramentas; apenas retorna texto
+  do modelo ao planner. As regras existentes de escopo e aprovação continuam
+  sendo aplicadas pelo executor.
