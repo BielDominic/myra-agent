@@ -25,6 +25,7 @@ from tasks.version import VERSION
 ALLOWED_SETTINGS = {
     "language", "chat_model", "model_mode", "model_routing_auto", "remira_model", "user_name", "user_age", "city",
     "permissions", "connectors_opt_in", "local_only", "widget_autostart", "light_mode", "auto_update", "obsidian_vault",
+    "llm_provider", "llm_base_url", "llm_model",
 }
 _SECRET = re.compile(r"token|password|senha|secret|api[_-]?key|credential", re.I)
 
