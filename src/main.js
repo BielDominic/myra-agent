@@ -387,23 +387,14 @@ function updateMascotState(state, fase) {
           waiting: "Precisa de você", paused: "Pausada",
           success: "Concluído", error: "Erro", sleeping: "Dormindo",
           listening: "Ouvindo" }[orbState] || "Pronta";
-    // Musica visivel tambem executando: o miniplayer (mesmo no, sem
-    // reiniciar a faixa) mora na view running durante a tarefa e
-    // volta p/ idle depois. Compacto idem (pilula cresce, ver CSS).
-    const mini = document.getElementById("music-miniplayer");
-    if (mini) {
-        const destino = state === "running"
-            ? document.querySelector(".view-running")
-            : document.querySelector(".view-idle");
-        if (destino && mini.parentElement !== destino) {
-            // Opcao 5 ilha dinamica: player fundido logo abaixo do
-            // cabecalho (nunca no fim, apos o rodape — era o vazio).
-            if (state === "running") destino.querySelector(".header")
-                ?.after(mini);
-            else destino.insertBefore(mini,
-                document.getElementById("music-show-player"));
-        }
-    }
+    // Player PERSISTENTE: nunca mover #music-miniplayer no DOM.
+    // Mover um <iframe> (append/after/insertBefore) recarrega-o —
+    // era a causa de "qualquer mensagem/interação reseta a
+    // música": enviar mensagem mudava idle->running e o player
+    // saltava de view, reiniciando a faixa; a resposta fazia o
+    // caminho inverso e reiniciava outra vez. O nó fica sempre
+    // na view-idle; durante running/done/error o CSS mostra só
+    // a barra do player como sobreposição, sem tocar no nó.
 }
 
 function setupMascotClick() {
