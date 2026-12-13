@@ -14,6 +14,8 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from tasks import identity as _identity
+from tasks import model_provider as _model_provider
+from tasks import credentials_vault as _credentials_vault
 from tasks import new_features as _features
 from tasks import structured_memory as _structured_memory
 from tasks import updater as _updater
@@ -56,6 +58,75 @@ def welcome(lang: str = "pt-BR"):
 @router.post("/settings")
 def settings_save(payload: dict = None):
     return {"status": "ok", "settings": _user_data.save_settings(payload or {})}
+
+
+@router.get("/model-provider")
+def model_provider_get():
+    settings = _user_data.load_settings()
+    runtime = _model_provider.runtime_config()
+    return {"status": "ok",
+            "provider": settings.get("llm_provider") or "ollama",
+            "base_url": settings.get("llm_base_url") or "",
+            "model": settings.get("llm_model") or "",
+            "has_api_key": bool(runtime.get("api_key"))}
+
+
+@router.post("/model-provider")
+def model_provider_save(payload: dict = None):
+    payload = payload or {}
+    provider = str(payload.get("provider") or "ollama").strip().lower()
+    if provider not in ("ollama", "deepseek", "openai", "openai-compatible"):
+        return JSONResponse({"status": "erro", "detail": "Provider não suportado."}, status_code=422)
+    base_url = str(payload.get("base_url") or "").strip()
+    model = str(payload.get("model") or "").strip()
+    if provider == "deepseek":
+        base_url = base_url or "https://api.deepseek.com/v1"
+        model = model or "deepseek-chat"
+    if provider in ("deepseek", "openai", "openai-compatible"):
+        if not base_url or not model:
+            return JSONResponse({"status": "erro",
+                                 "detail": "Informe o endpoint e o nome do modelo."},
+                                status_code=422)
+        try:
+            _model_provider._clean_base_url(base_url)
+        except ValueError as exc:
+            return JSONResponse({"status": "erro", "detail": str(exc)}, status_code=422)
+    if len(model) > 160 or len(base_url) > 500:
+        return JSONResponse({"status": "erro", "detail": "Configuração demasiado longa."}, status_code=422)
+    key = str(payload.get("api_key") or "")
+    if len(key) > 4096:
+        return JSONResponse({"status": "erro", "detail": "A chave excede o limite permitido."}, status_code=422)
+    if key.strip():
+        _credentials_vault.put("myra_llm_provider", key.strip(),
+                               label="MYRA model provider")
+    elif payload.get("clear_api_key"):
+        _credentials_vault.remove("myra_llm_provider")
+    saved = _user_data.save_settings({
+        "llm_provider": provider,
+        "llm_base_url": base_url,
+        "llm_model": model,
+    })
+    return {"status": "ok", "provider": saved.get("llm_provider"),
+            "base_url": saved.get("llm_base_url"), "model": saved.get("llm_model"),
+            "has_api_key": bool(_model_provider.runtime_config().get("api_key"))}
+
+
+@router.post("/model-provider/test")
+def model_provider_test():
+    config = _model_provider.runtime_config()
+    if config["provider"] == "ollama":
+        return {"status": "ok", "message": "Ollama continua selecionado como provider local."}
+    model = str(config.get("model") or "").strip()
+    if not model or not config.get("base_url"):
+        return JSONResponse({"status": "erro", "detail": "Salve o endpoint e o modelo antes do teste."}, status_code=422)
+    try:
+        result = _model_provider.generate_chat(
+            [{"role": "user", "content": "Responda apenas MYRA_OK."}],
+            model, timeout=30)
+        return {"status": "ok", "message": "Conexão validada.", "model": model,
+                "preview": result.get("text", "")[:120]}
+    except Exception as exc:
+        return JSONResponse({"status": "erro", "detail": str(exc)[:500]}, status_code=502)
 
 
 @router.get("/welcome/popup")

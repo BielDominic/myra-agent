@@ -131,6 +131,10 @@ def detect_engines(start_service=False, getter=None) -> dict:
 def chat(engine, model, messages, timeout=120, config=None, poster=None) -> dict:
     """Uma conversa real com o motor local. Devolve texto + usage se houver."""
     config = config or {}
+    if engine == "remote-openai-compatible":
+        from tasks import model_provider
+        return model_provider.generate_chat(
+            messages, model, timeout=timeout, config=config, poster=poster)
     if engine == "ollama":
         body = {"model": model, "messages": messages, "stream": False}
         options = {k: config[k] for k in
