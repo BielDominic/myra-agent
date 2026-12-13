@@ -98,12 +98,16 @@ def put(service: str, secret: str, username: str = "",
     with _LOCK:
         items = [c for c in load()
                  if not (isinstance(c, dict) and c.get("service") == service)]
+        stored_secret, protection = _encode_secret(secret)
         entry = {"service": service, "label": label or service,
-                 "username": username or "", "secret": secret,
+                 "username": username or "", "secret": stored_secret,
                  "updated_at": int(time.time())}
+        if protection:
+            entry["secret_protection"] = protection
         items.append(entry)
         _save(items)
-        return {k: v for k, v in entry.items() if k != "secret"}
+        return {k: v for k, v in entry.items()
+                if k not in ("secret", "secret_protection")}
 
 
 def remove(service: str) -> bool:
