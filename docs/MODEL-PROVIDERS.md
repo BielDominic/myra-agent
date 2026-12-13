@@ -65,8 +65,9 @@ visuais.
   a MYRA tenta os modelos locais disponíveis sem repetir ações ou ferramentas.
 - Pedidos que contenham imagens permanecem nos modelos locais de visão. A MYRA
   não envia imagens para o provider remoto nesta fase.
-- Voz (STT/TTS) e visão continuam locais. Ainda não existe ecrã de configuração
-  de providers na interface MYRA; a configuração é por ambiente do processo.
+- Voz (STT/TTS) e visão continuam locais. A configuração de providers fica
+  em Configurações → Modelos; o teste de conexão envia uma mensagem curta ao
+  endpoint selecionado e pode gerar cobrança no serviço externo.
 
 ## Testes
 
