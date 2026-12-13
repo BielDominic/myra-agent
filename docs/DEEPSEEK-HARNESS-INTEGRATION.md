@@ -62,20 +62,32 @@ Referências internas: `docs/ARCHITECTURE.md`, `docs/MYRA-COMPLETE-TRAIL.md`,
 
 ## Plano de implementação seguro
 
+### Fase A — inventário do runtime de modelos (parcial)
+
+A inspeção inicial confirmou que o planner usa `tasks.simple_task._llm` com
+Ollama direto, enquanto o changelog documenta fallback para outras rotas.
+A auditoria completa de chat, voz, visão e configurações ainda é necessária.
+
+### Fase B — adaptador compatível e opt-in (primeira entrega)
+
+Implementado nesta branch: `tasks/model_provider.py` adiciona um adaptador
+stdlib para Ollama e APIs OpenAI-compatible; `tasks.simple_task._llm` passa
+pelo adaptador, preservando Ollama como padrão. A configuração usa variáveis
+`MYRA_LLM_*`, sem UI nova nem segredos no repositório. Há testes unitários
+para seleção de provider, DeepSeek URL, payload JSON, validação de URL e
+respostas vazias. Endpoints HTTP remotos são recusados; HTTP só é permitido
+para loopback. Consulte `docs/MODEL-PROVIDERS.md`.
+
+Limite desta entrega: apenas o planner/autonomia que usa `simple_task._llm`
+é roteado pelo novo adaptador. Chat geral, voz, visão e outros clientes não
+foram migrados. Os testes ainda precisam ser executados no CI/Windows.
+
 ### Fase A — inventário do runtime de modelos (bloqueador)
 
 Mapear o caminho real de configuração, cliente Ollama, fallback, chat,
 planner, voz, visão e testes. Identificar os pontos de extensão existentes,
 variáveis de ambiente, persistência de credenciais e migrações. Não alterar
 o comportamento nesta fase.
-
-### Fase B — adaptador compatível e opt-in
-
-Se a auditoria confirmar uma lacuna, adicionar um provider adapter pequeno
-para endpoints OpenAI Chat Completions compatíveis (por exemplo, servidor
-local Ollama ou gateway próprio), sem adicionar chaves ao repositório.
-Configuração opt-in, segredos fora do Git, validação de URL/loopback e
-timeouts explícitos. Ollama continua como padrão local.
 
 ### Fase C — perfis e roteamento
 
