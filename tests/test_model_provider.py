@@ -120,5 +120,48 @@ class ModelProviderTests(unittest.TestCase):
                     )
 
 
+    def test_chat_generation_preserves_conversation_roles_and_auth(self):
+        captured = {}
+
+        def poster(url, payload, timeout):
+            captured.update(url=url, payload=payload, timeout=timeout)
+            return {"choices": [{"message": {"content": "resposta do chat"}}],
+                    "usage": {"prompt_tokens": 12, "completion_tokens": 4}}
+
+        with patch.dict(os.environ, {
+            "MYRA_LLM_PROVIDER": "deepseek",
+            "MYRA_LLM_BASE_URL": "https://api.deepseek.com/v1",
+            "MYRA_LLM_API_KEY": "test-secret",
+        }, clear=True):
+            with patch.object(model_provider, "urlopen") as mocked:
+                result = model_provider.generate_chat(
+                    [{"role": "system", "content": "Você é MYRA."},
+                     {"role": "user", "content": "Olá"},
+                     {"role": "assistant", "content": "Oi"},
+                     {"role": "user", "content": "Continue"}],
+                    "deepseek-chat", config={"temperature": 0.2},
+                    poster=poster,
+                )
+                mocked.assert_not_called()
+
+        self.assertEqual(result["text"], "resposta do chat")
+        self.assertEqual(result["usage"]["prompt_tokens"], 12)
+        self.assertEqual(captured["url"],
+                         "https://api.deepseek.com/v1/chat/completions")
+        self.assertEqual([m["role"] for m in captured["payload"]["messages"]],
+                         ["system", "user", "assistant", "user"])
+        self.assertEqual(captured["payload"]["temperature"], 0.2)
+
+    def test_chat_generation_refuses_images(self):
+        with patch.dict(os.environ, {
+            "MYRA_LLM_PROVIDER": "deepseek",
+            "MYRA_LLM_BASE_URL": "https://api.deepseek.com/v1",
+        }, clear=True):
+            with self.assertRaisesRegex(ValueError, "não recebe imagens"):
+                model_provider.generate_chat(
+                    [{"role": "user", "content": "O que há na foto?",
+                      "images": ["ZmFrZQ=="]}], "deepseek-chat")
+
+
 if __name__ == "__main__":
     unittest.main()
