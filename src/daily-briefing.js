@@ -128,7 +128,7 @@
         var voices = window.speechSynthesis.getVoices()
           .filter(function (v) { return /^pt[-_]BR/i.test(v.lang); });
         u.voice = voices.find(function (v) {
-          return /natural|neural|francisca|antonio/i.test(v.name); })
+          return /natural|neural|francisca|maria|luciana|fernanda/i.test(v.name); })
           || voices[0] || null;
         window.speechSynthesis.speak(u);
       });

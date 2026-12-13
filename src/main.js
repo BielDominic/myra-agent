@@ -1898,7 +1898,7 @@ async function remiraFetchSpeech(text, controller) {
     const response = await myraAuthFetch("http://127.0.0.1:8000/voice/speak", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({text, language:"pt-br",
-            voice:prefs.pt_voice || "pm_santa",
+            voice:prefs.pt_voice || "pf_dora",
             speed:prefs.tts_speed || 0.98,
             estilo:prefs.tts_style || "natural",
             tom:prefs.tts_tone ?? 0}),
@@ -1927,7 +1927,7 @@ async function remiraSpeak(text, prefetched) {
                 const u = new SpeechSynthesisUtterance(text);
                 u.lang = "pt-BR"; u.rate = 0.98; u.pitch = 1.0; // pitch forçado soava robotizado
                 const voices = window.speechSynthesis.getVoices().filter(v => /^pt[-_]BR/i.test(v.lang));
-                u.voice = voices.find(v => /natural|neural|francisca|antonio|antônio/i.test(v.name)) || voices[0] || null;
+                u.voice = voices.find(v => /natural|neural|francisca|maria|luciana|fernanda/i.test(v.name)) || voices[0] || null;
                 u.onend = u.onerror = resolve;
                 controller.signal.addEventListener("abort", () => resolve());
                 window.speechSynthesis.speak(u);

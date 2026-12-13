@@ -7,7 +7,12 @@ upsell na UI.
 
 ## Motores (por preferência)
 
-1. **Kokoro-82M** (Apache-2.0, pt-BR/en) — voz natural. Instala-se em
+1. **Kokoro-82M** (Apache-2.0, pt-BR/en) — voz natural.
+   **Padrão feminino: Dora (`pf_dora`) em pt-BR** (decisão do
+   Gabriel, 2026-12-13); en-US Heart, en-GB Emma. Vozes masculinas
+   (Alex/Santa) continuam selecionáveis em Configurações › Voz.
+   Sem Kokoro instalado, a UI avisa e oferece a instalação grátis
+   em 1 clique — nunca cai em silêncio para a voz robotizada. Instala-se em
    1 clique em Configurações › Voz › «Instalar voz natural (grátis,
    local)» (`POST /voice/install`, pip no Python do backend). O modelo
    (~327 MB) baixa uma vez na primeira síntese; depois é offline.

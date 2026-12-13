@@ -43,9 +43,13 @@ def test_tom_grave_alonga_sem_explodir():
     assert len(grave) > len(base) > len(agudo)
     assert all(abs(v) <= 0.21 for v in grave)
 
-def test_voz_padrao_masculina_grave():
-    assert voice_local.VOZES["pt-br"][1] == "pm_santa"
-    assert voice_local.VOZES["en-us"][1] == "am_michael"
+def test_voz_padrao_feminina():
+    # Decisão do Gabriel: voz padrão da Myra é feminina (Dora pt-BR).
+    assert voice_local.VOZES["pt-br"][1] == "pf_dora"
+    assert voice_local.VOZES["pt"][1] == "pf_dora"
+    assert voice_local.VOZES["en-us"][1] == "af_heart"
+    assert voice_local.VOZES["en-gb"][1] == "bf_emma"
+    assert voice_local.status()["tts"]["voz_padrao"] == "pf_dora"
 
 def test_amostras_todos_estilos():
     amostras = voice_local.amostras_prosodia()

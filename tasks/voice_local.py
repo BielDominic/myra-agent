@@ -77,6 +77,8 @@ def status() -> dict:
             "motor": "kokoro" if kokoro else "piper" if piper_pronto else None,
             "modelo": "Kokoro-82M" if kokoro else Path(modelo_piper).name if modelo_piper else None,
             "licenca": "Apache-2.0" if kokoro else None,
+            "voz_padrao": "pf_dora",
+            "voz_padrao_nome": "Dora (feminina pt-BR, Kokoro)",
             "vozes": {"pt-br": ["pf_dora", "pm_alex", "pm_santa"],
                       "en-us": ["af_heart", "af_sarah", "am_michael"],
                       "en-gb": ["bf_emma", "bm_george"]},
@@ -87,7 +89,7 @@ def status() -> dict:
         # Estado honesto para a UI: nunca fingir voz natural na reserva.
         "motor_ativo": ("kokoro" if kokoro else
                         "piper" if piper_pronto else "web-speech"),
-        "qualidade_pt": ("Voz natural local (Kokoro-82M, grátis/offline)"
+        "qualidade_pt": ("Voz feminina natural local (Dora, Kokoro-82M, grátis/offline)"
                          if kokoro else
                          "Voz local leve (Piper, grátis/offline)"
                          if piper_pronto else
@@ -174,9 +176,10 @@ def transcrever_audio_bytes(dados: bytes, extensao: str = ".wav") -> dict:
 
 
 
-VOZES = {"pt-br": ("p", "pm_santa"), "pt": ("p", "pm_santa"),
-         "en-us": ("a", "am_michael"), "en": ("a", "am_michael"),
-         "en-gb": ("b", "bm_george")}
+# Padrão feminino (decisão do Gabriel, 2026-12-13): Dora pt-BR.
+VOZES = {"pt-br": ("p", "pf_dora"), "pt": ("p", "pf_dora"),
+         "en-us": ("a", "af_heart"), "en": ("a", "af_heart"),
+         "en-gb": ("b", "bf_emma")}
 _pipelines = {}
 
 # --- Prosódia: pausas, ritmo e ênfase variáveis por pontuação ---------

@@ -48,6 +48,7 @@
     "Quase natural": "Nearly natural",
     "Levemente aguda": "Slightly high",
     "Santa - masculina grave": "Santa - deep male",
+    "Dora - feminina (padrão)": "Dora - female (default)",
     "Mais grave engrossa a voz sem distorcer; ajuste fino em semitons.":
       "Deeper thickens the voice without distortion; fine-tune in semitones.",
     "Pausas e ritmo da conversa: natural, calma, animada ou direta.":
