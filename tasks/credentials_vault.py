@@ -8,8 +8,11 @@ updated_at}, o mesmo que /credentials já expunha.
 """
 from __future__ import annotations
 
+import base64
+import ctypes
 import json
 import os
+import sys
 import threading
 import time
 from pathlib import Path
