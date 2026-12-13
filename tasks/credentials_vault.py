@@ -32,12 +32,23 @@ def _dpapi_transform(secret: str, protect: bool) -> str:
     out_blob = DATA_BLOB()
     crypt32 = ctypes.windll.crypt32
     kernel32 = ctypes.windll.kernel32
+    blob_ptr = ctypes.POINTER(DATA_BLOB)
+    crypt32.CryptProtectData.argtypes = [
+        blob_ptr, ctypes.c_wchar_p, blob_ptr, ctypes.c_void_p,
+        ctypes.c_void_p, ctypes.c_uint32, blob_ptr]
+    crypt32.CryptProtectData.restype = ctypes.c_int
+    crypt32.CryptUnprotectData.argtypes = [
+        blob_ptr, ctypes.POINTER(ctypes.c_wchar_p), blob_ptr,
+        ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint32, blob_ptr]
+    crypt32.CryptUnprotectData.restype = ctypes.c_int
+    kernel32.LocalFree.argtypes = [ctypes.c_void_p]
+    kernel32.LocalFree.restype = ctypes.c_void_p
     if protect:
         ok = crypt32.CryptProtectData(ctypes.byref(in_blob), None, None, None, None,
-                                      0, ctypes.byref(out_blob))
+                                      0x1, ctypes.byref(out_blob))
     else:
         ok = crypt32.CryptUnprotectData(ctypes.byref(in_blob), None, None, None, None,
-                                        0, ctypes.byref(out_blob))
+                                        0x1, ctypes.byref(out_blob))
     if not ok:
         raise OSError("Windows DPAPI não conseguiu proteger/desproteger a credencial")
     try:
