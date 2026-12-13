@@ -190,3 +190,25 @@ console.log(JSON.stringify(sequencia));
         self.assertEqual(len(seq), 12, seq)
         self.assertEqual(len(set(seq)), 12, seq)  # zero repetições
         self.assertEqual(seq[:3], ["a", "b", "c"])
+
+
+class TestRunningSemSobreposicaoEClipeClicavel(unittest.TestCase):
+    def test_um_so_estado_e_player_reservado(self):
+        main = read("src/main.js")
+        self.assertIn("bar.hidden = semPassos", main)
+        self.assertIn("timeline.hidden = true", main)
+        css = read("src/style.css")
+        self.assertIn("padding-bottom:72px!important", css)
+        self.assertIn(
+            'body[data-running-mode="pill"][data-music-track="on"] '
+            '.island.running .view-idle', css)
+        self.assertIn('body[data-activity="pensando"] .tool-row', css)
+
+    def test_clique_chega_ao_iframe_do_clipe(self):
+        css = read("src/style.css")
+        self.assertIn(".island::before,.island::after"
+                      "{pointer-events:none!important}", css)
+        bloco = css.split('body[data-music-clip="on"] '
+                          '.music-clip-wrap iframe{')[1].split("}")[0]
+        self.assertIn("pointer-events:auto!important", bloco)
+        self.assertIn("opacity:1!important", bloco)

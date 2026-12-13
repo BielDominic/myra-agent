@@ -676,7 +676,8 @@ function renderExecucao(snapshot, destaque) {
             : task.ferramenta || task.passo_atual || "—";
         tool.style.color = act ? act.cor : "";
         if (tool.parentElement) tool.parentElement.hidden =
-            !act && !(task.ferramenta || task.passo_atual);
+            (!act && !(task.ferramenta || task.passo_atual))
+            || actKind === "pensando" || actKind === "trabalhando";
     }
     const tempo = document.getElementById("meta-tempo");
     if (tempo && task.iniciado_em) {
@@ -1105,6 +1106,14 @@ function renderTaskProgress(status) {
         total > 0 ? ("Etapa " + Math.min(current || 1, total) + " de " + total) :
         faseTexto || "Planejando";
     percent.textContent = value === null ? "" : value + "%";
+    // Sem passos reais não há barra nem caption: "Planejando" já
+    // está na linha de estado; barra indeterminada + caption +
+    // timeline vazia eram três estados duplicados sem sentido.
+    const semPassos = !total && value === null
+        && !(Array.isArray(status.historico) && status.historico.length);
+    if (bar) bar.hidden = semPassos;
+    const caption = document.querySelector(".task-progress-caption");
+    if (caption) caption.hidden = semPassos;
     const history = Array.isArray(status.historico) ? status.historico : [];
     const recent = history.slice(-4);
     const signature = JSON.stringify(recent);
@@ -1112,12 +1121,11 @@ function renderTaskProgress(status) {
     _lastTimelineSignature = signature;
     timeline.replaceChildren();
     if (!recent.length) {
-        const item = document.createElement("div");
-        item.className = "timeline-empty";
-        item.textContent = "As etapas executadas aparecerão aqui.";
-        timeline.appendChild(item);
+        // Sem etapas reais, sem placeholder a fingir timeline.
+        timeline.hidden = true;
         return;
     }
+    timeline.hidden = false;
     recent.forEach(step => {
         const row = document.createElement("div");
         row.className = "timeline-item" + (step.ok === false ? " failed" : " complete");

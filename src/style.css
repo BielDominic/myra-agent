@@ -1812,3 +1812,65 @@ body[data-music-track="on"] .island.error #music-miniplayer .music-extra{
 /* Explorar YouTube no widget: chips sem layout shift */
 .music-open-youtube{width:100%;border:1px solid var(--border-accent-soft);background:transparent;color:var(--text-main);border-radius:999px;padding:7px 12px;cursor:pointer;font:inherit;font-size:12px}
 .music-open-youtube:hover{border-color:currentColor}
+
+/* Running com música sem sobreposição (foto do utilizador): o
+   player vira barra compacta reservada em baixo, o cartão de
+   pensamento fica acima sem controlos cortados atrás dele. */
+body[data-music-track="on"] .island.running .view-running,
+body[data-music-track="on"] .island.done .view-done,
+body[data-music-track="on"] .island.error .view-error{
+  padding-bottom:72px!important;box-sizing:border-box}
+body[data-music-track="on"] .island.running #music-miniplayer,
+body[data-music-track="on"] .island.done #music-miniplayer,
+body[data-music-track="on"] .island.error #music-miniplayer{
+  background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);
+  border-radius:16px;padding:6px 10px;backdrop-filter:blur(10px)}
+body[data-music-track="on"] .island.running .music-compact-bar,
+body[data-music-track="on"] .island.done .music-compact-bar,
+body[data-music-track="on"] .island.error .music-compact-bar{
+  display:flex!important;align-items:center;gap:6px;flex-wrap:nowrap!important}
+body[data-music-track="on"] .island.running .music-cover,
+body[data-music-track="on"] .island.running .music-track-label,
+body[data-music-track="on"] .island.running .music-time,
+body[data-music-track="on"] .island.done .music-cover,
+body[data-music-track="on"] .island.done .music-track-label,
+body[data-music-track="on"] .island.done .music-time,
+body[data-music-track="on"] .island.error .music-cover,
+body[data-music-track="on"] .island.error .music-track-label,
+body[data-music-track="on"] .island.error .music-time{display:none!important}
+body[data-music-track="on"] .island.running .music-progress,
+body[data-music-track="on"] .island.done .music-progress,
+body[data-music-track="on"] .island.error .music-progress{
+  position:relative!important;flex:1 1 auto;width:auto;height:4px}
+/* Pílula compacta a pensar: só o cabeçalho, nada cortado por baixo
+   (player continua a tocar, sem barra sobreposta na pílula). */
+body[data-running-mode="pill"] .island.running{overflow:hidden!important}
+body[data-running-mode="pill"][data-music-track="on"] .island.running .view-idle{
+  display:none!important}
+/* Clipe clicável: sugestões do YouTube dentro do iframe têm de
+   receber o clique — nenhuma camada por cima a bloquear, e a regra
+   do compacto (iframe 1px/pointer-events:none) não se aplica com
+   o clipe aberto. */
+.island::before,.island::after{pointer-events:none!important}
+body[data-music-clip="on"] .music-clip-wrap iframe{
+  position:relative!important;width:100%!important;height:auto!important;
+  opacity:1!important;pointer-events:auto!important;display:block!important}
+body[data-music-clip="on"] .music-clip-wrap{pointer-events:auto}
+.island .view:not(.active){pointer-events:none!important}
+/* Reforço running/pílula: barra do player numa linha só, dentro da
+   reserva; estado genérico aparece uma única vez. */
+body[data-music-track="on"] .island.running #music-miniplayer,
+body[data-music-track="on"] .island.done #music-miniplayer,
+body[data-music-track="on"] .island.error #music-miniplayer{
+  height:56px;box-sizing:border-box;overflow:hidden}
+body[data-music-track="on"] .island.running .music-compact-bar,
+body[data-music-track="on"] .island.done .music-compact-bar,
+body[data-music-track="on"] .island.error .music-compact-bar{
+  display:flex!important;grid-template:none!important;height:100%;
+  align-items:center!important}
+body[data-activity="pensando"] .tool-row,
+body[data-activity="trabalhando"] .tool-row,
+body[data-activity="pensando"] .widget-activity-chip,
+body[data-activity="trabalhando"] .widget-activity-chip{display:none!important}
+.task-progress[hidden],.task-progress-caption[hidden],
+.task-timeline[hidden]{display:none!important}
