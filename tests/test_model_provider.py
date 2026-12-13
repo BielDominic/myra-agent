@@ -162,6 +162,30 @@ class ModelProviderTests(unittest.TestCase):
                     [{"role": "user", "content": "O que há na foto?",
                       "images": ["ZmFrZQ=="]}], "deepseek-chat")
 
+    def test_runtime_config_reads_saved_preferences_and_vault_key(self):
+        from tasks import user_data, credentials_vault
+        with patch.dict(os.environ, {}, clear=True):
+            with patch.object(user_data, "load_settings", return_value={
+                "llm_provider": "deepseek",
+                "llm_base_url": "https://api.deepseek.com/v1",
+                "llm_model": "deepseek-chat",
+            }), patch.object(credentials_vault, "get",
+                             return_value={"secret": "vault-secret"}):
+                config = model_provider.runtime_config()
+        self.assertEqual(config["provider"], "deepseek")
+        self.assertEqual(config["base_url"], "https://api.deepseek.com/v1")
+        self.assertEqual(config["model"], "deepseek-chat")
+        self.assertEqual(config["api_key"], "vault-secret")
+
+    def test_environment_overrides_saved_provider_settings(self):
+        from tasks import user_data, credentials_vault
+        with patch.dict(os.environ, {"MYRA_LLM_PROVIDER": "ollama"}, clear=True):
+            with patch.object(user_data, "load_settings", return_value={
+                "llm_provider": "deepseek", "llm_model": "deepseek-chat"
+            }), patch.object(credentials_vault, "get", return_value={}):
+                config = model_provider.runtime_config()
+        self.assertEqual(config["provider"], "ollama")
+
 
 if __name__ == "__main__":
     unittest.main()
