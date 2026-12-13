@@ -14,6 +14,8 @@ from fastapi import APIRouter
 from fastapi.responses import JSONResponse
 
 from tasks import identity as _identity
+from tasks import model_provider as _model_provider
+from tasks import credentials_vault as _credentials_vault
 from tasks import new_features as _features
 from tasks import structured_memory as _structured_memory
 from tasks import updater as _updater
