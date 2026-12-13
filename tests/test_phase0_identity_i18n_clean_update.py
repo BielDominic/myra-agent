@@ -193,10 +193,14 @@ class TestUpdater(unittest.TestCase):
             def fetch(url):
                 if "releases" in url:
                     raise RuntimeError("404")
-                return {"commit": {"sha": "abc123", "commit": {"message": "novidades"}}}
+                return {"commit": {"sha": "f" * 40, "commit": {"message": "novidades"}}}
             info = updater.check(fetch_json=fetch, root=Path(tmp))
             self.assertEqual(info["latest"]["kind"], "branch")
-            self.assertIn("sem .git", info["message"])  # honesto, sem fingir
+            # Sem .git aplica o zip do SHA fixo; sem manifest guardado
+            # oferece verificacao/reparacao honesta, nao "mais recente".
+            self.assertTrue(info["update_available"], info)
+            self.assertTrue(info["repair"], info)
+            self.assertTrue(info["latest"]["zipball_url"].endswith("/" + "f" * 40))
 
     def test_branch_apply_and_rollback_on_failure(self):
         from tasks import updater
@@ -233,6 +237,9 @@ class TestUpdater(unittest.TestCase):
             buf = io.BytesIO()
             with zipfile.ZipFile(buf, "w") as zf:
                 zf.writestr("myra-9.9.9/agent.py", "new\n")
+                zf.writestr("myra-9.9.9/tasks/version.py",
+                            'VERSION = "9.9.9"\n')
+                zf.writestr("myra-9.9.9/src/assets/myra-logo.png", b"logo-fixa")
                 zf.writestr("myra-9.9.9/.env", "nao-deve-sobrescrever\n")
             payload = buf.getvalue()
             import hashlib

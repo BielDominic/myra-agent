@@ -459,25 +459,35 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
      chat normal depois de terminar. Fora de programação: oculto e
      vazio, sem ocupar espaço; o resultado continua na resposta e
      no Code Studio. */
-  const CODE_LIVE_ACTIVE_PHASES = ["recebida", "planejando", "executando",
-    "aguardando_aprovacao", "aguardando_resposta", "pausada"];
+  /* Regra reforcada do utilizador (2026-12-13): codigo ao vivo SO
+     enquanto estiver codando de facto, com conteudo ao vivo. Nunca
+     antes de comecar, planeamento, so a pensar, aguardando, pausada,
+     depois de terminar ou apos erro/timeout; pedido de codigo ainda
+     nao iniciado tambem nao mostra; nunca barra vazia. Por isso:
+     fase "executando" + pelo menos um passo real de codigo, e o
+     backend tem de concordar (programando/visivel). */
   const CODE_LIVE_TOOLS = /code|write_file|read_file|edit|patch|create_dir|delete_file|move_file|search_in_files|run_tests|pytest|terminal|shell|git/i;
   function codeLiveProgramming(panel, steps) {
     if (!panel) return false;
+    if (window.__myraCodeLiveSuppressed) return false;
     if (panel.visivel === false || panel.programando === false) return false;
-    if (panel.programando === true && panel.visivel !== false) return true;
     const fase = String(panel.fase || panel.phase || "").toLowerCase();
-    if (!CODE_LIVE_ACTIVE_PHASES.includes(fase)) return false;
-    const hasCodeStep = (steps || []).some(s =>
-      CODE_LIVE_TOOLS.test(String(s.ferramenta || s.tool || s.titulo || "")));
-    if (hasCodeStep) return true;
-    // Planejar um projeto de software nao e programar: objetivo
-    // sozinho so conta ja em execucao com verbo de codificacao.
-    const objetivo = String(panel.objetivo || panel.objective || "");
-    return fase === "executando" &&
-      /\b(codifica|programa|implementa|escreve o c[oó]digo|cria o site|cria a app|corrige o bug)\b/i.test(objetivo);
+    if (fase !== "executando") return false;
+    const codeSteps = (steps || []).filter(s =>
+      CODE_LIVE_TOOLS.test(String(s.ferramenta || s.tool || "")));
+    return codeSteps.length > 0;
   }
   let codeTimer = null;
+  document.addEventListener("myra:chat-started", () => {
+    window.__myraCodeLiveSuppressed = false;
+  });
+  document.addEventListener("myra:chat-finished", (e) => {
+    // Terminou (ok, erro ou timeout): painel some ja, sem esperar
+    // pelo polling; apos erro fica suprimido ate ao proximo pedido.
+    if (e.detail && e.detail.error) window.__myraCodeLiveSuppressed = true;
+    const host = $("code-live-panel");
+    if (host) { host.hidden = true; host.innerHTML = ""; }
+  });
   async function codePanelRefresh() {
     const host = $("code-live-panel");
     if (!host) return;

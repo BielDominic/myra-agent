@@ -113,7 +113,7 @@ OCULTAS_EM_NAVEGACAO = frozenset({
 # planner: hoje toda observável está registrada.
 OBSERVAVEIS_NAO_REGISTADOS_DOCUMENTADOS = frozenset()
 
-TOTAL_OBSERVAVEIS = 27
+TOTAL_OBSERVAVEIS = 28  # +edit_file (harness)
 
 # Nomes das ferramentas renderizados no prompt: "- nome: descricao".
 _RE_LINHA_FERRAMENTA = re.compile(r"^- ([A-Za-z0-9_]+):", re.M)

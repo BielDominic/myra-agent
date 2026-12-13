@@ -40,6 +40,10 @@
 
   function latestLabel(data) {
     var latest = data.latest || {};
+    if (data.repair || latest.repair) {
+      return L("Reparação disponível — ficheiros divergem do código alvo",
+               "Repair available — files diverge from the target code");
+    }
     if (latest.version && latest.version !== data.current_version) {
       return L("Nova versão ", "New version ") + latest.version + L(" disponível", " available");
     }
@@ -59,6 +63,10 @@
     switch (data.state) {
       case "update_available": return latestLabel(data);
       case "applied": return L("Atualização aplicada — reinicie a Myra", "Update applied — restart Myra");
+      case "rebuilding":
+      case "restarting": return data.message || L(
+        "Código novo verificado — a recompilar a interface e a reabrir…",
+        "New code verified — rebuilding the interface and reopening…");
       case "error": return data.message || L("Não foi possível atualizar (revertido) — toque em Tentar de novo", "Update failed (rolled back) — tap Try again");
       case "unavailable": return data.message || L("Não consegui consultar o GitHub", "Could not reach GitHub");
       case "no_release": return L("Nenhuma versão publicada encontrada", "No published version found");
@@ -148,13 +156,30 @@
                           "Could not reach GitHub (" + err.message + ")") };
     }
   }
+  var rebuildPoll = null;
+  function pollRebuilding() {
+    if (rebuildPoll) return;
+    rebuildPoll = setInterval(async function () {
+      try { last = remember(await api("/update/status")); } catch (_) {}
+      render();
+      if (!last || (last.state !== "rebuilding" &&
+                    last.state !== "restarting")) {
+        clearInterval(rebuildPoll); rebuildPoll = null;
+      }
+    }, 3000);
+  }
   async function refresh() {
     try { last = remember(await api("/update/status")); }
     catch (_) { if (!last) last = await checkWithoutBackend(); }
     render();
+    if (last && (last.state === "rebuilding" ||
+                 last.state === "restarting")) pollRebuilding();
   }
   async function maybeAutoApply() {
     if (!last || !last.auto_update || busy) return;
+    if (last.state === "rebuilding" || last.state === "restarting") {
+      pollRebuilding(); return;
+    }
     if (last.state === "applied" || last.restart_required) {
       try { await window.__TAURI__.core.invoke("restart_app"); } catch (_) {}
       return;
@@ -204,6 +229,8 @@
     } finally {
       clearInterval(poll);
       busy = false; render();
+      if (last && (last.state === "rebuilding" ||
+                   last.state === "restarting")) pollRebuilding();
       if (automatic && last &&
           (last.state === "applied" || last.restart_required)) {
         try { await window.__TAURI__.core.invoke("restart_app"); }

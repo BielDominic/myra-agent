@@ -72,6 +72,26 @@ def move_file(origem: str, destino: str) -> dict:
     return _post("/move_file", {"origem": origem, "destino": destino})
 
 
+def edit_file(caminho: str, trecho_antigo: str, trecho_novo: str = "",
+              hash_esperado: str = "") -> dict:
+    """Substitui um trecho unico de um arquivo (sem reescrever tudo)."""
+    return _post("/edit_file", {"caminho": caminho,
+                                "trecho_antigo": trecho_antigo,
+                                "trecho_novo": trecho_novo,
+                                "hash_esperado": hash_esperado})
+
+
+def glob_files(padrao: str, limite: int = 100) -> dict:
+    """Lista arquivos do workspace por padrao glob (ex.: **/*.html)."""
+    return _post("/glob_files", {"padrao": padrao, "limite": limite})
+
+
+def todo_write(itens=None) -> dict:
+    """Mantem a lista de tarefas da tarefa atual (lista inteira)."""
+    from tasks import todo_list
+    return todo_list.todo_write(itens)
+
+
 def search_in_files(termo: str, extensao: str = ".txt") -> dict:
     """Busca texto em arquivos do workspace."""
     return _post("/search_in_files", {"termo": termo, "extensao": extensao})
@@ -360,6 +380,18 @@ def registrar_todas(registrar_ferramenta):
         "Cria uma pasta. Obrigatorio: caminho.")
     registrar_ferramenta("move_file", move_file,
         "Move ou renomeia um arquivo. Obrigatorio: origem, destino.")
+    registrar_ferramenta("edit_file", edit_file,
+        "Edita um trecho UNICO de um arquivo existente sem reescrever tudo. "
+        "Obrigatorio: caminho, trecho_antigo (exato, unico), trecho_novo. "
+        "Prefira isto a write_file para corrigir/ajustar arquivos ja criados.")
+    registrar_ferramenta("glob_files", glob_files,
+        "Localiza arquivos por padrao glob no workspace (ex.: **/*.html, "
+        "site/*.css). Obrigatorio: padrao. Opcional: limite.")
+    registrar_ferramenta("todo_write", todo_write,
+        "Mantem a lista de tarefas desta tarefa (reescreva a lista inteira). "
+        "Obrigatorio: itens=[{titulo, status}] com status "
+        "pendente|em_progresso|concluido, no maximo um em_progresso. "
+        "Use no inicio de tarefas com varios passos/arquivos e atualize a cada passo.")
     registrar_ferramenta("search_in_files", search_in_files,
         "Busca texto em arquivos. Obrigatorio: termo. Opcional: extensao (default .txt).")
 

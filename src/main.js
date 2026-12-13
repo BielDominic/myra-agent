@@ -37,7 +37,7 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [296, 64], "compact-no-clock": [196, 64], "compact-hover": [264, 106], "compact-timer-hover": [296, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 470], "compact-balloon": [356, 178],
+    idle: [540, 210], "idle-history": [540, 500], compact: [340, 64], "compact-timer": [420, 64], "compact-no-clock": [340, 64], "compact-hover": [340, 106], "compact-timer-hover": [420, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 470], "compact-balloon": [356, 178],
     pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
@@ -115,14 +115,13 @@ function alturaIdle() {
     if (island) island.style.setProperty("--idle-h", total + "px");
     return total;
 }
-// Largura do compacto medida nos elementos VISIVEIS reais (foto:
-// "00:03" sobrepunha "Concluido" — estimativa por canvas ignorava
-// ponto de atividade, padding, fonte real e controles do timer).
-// Relogio absoluto no centro exato: largura simetrica em torno dele
-// (zona maior manda) + respiro minimo de 14px de cada lado, para
-// mascote/horario-timer/estado/controles/engrenagem nunca se
-// tocarem em estado nenhum (idle, pensando, concluido, timer
-// correndo/pausado, chamada, sem relogio) nem em DPI algum.
+// Largura do compacto medida nos elementos VISIVEIS reais do
+// cabecalho completo (mascote + MYRA/estado + relogio/timer +
+// telefone + minimizar + engrenagem, + botoes do timer/mostrar
+// player quando visiveis): a pilula cresce com o estado real
+// ("Precisa de voce", timer) e nada fica cortado nem sobreposto,
+// em DPI algum. Antes media so mascote/relogio/estado/engrenagem
+// porque MYRA/telefone/minimizar estavam escondidos no compacto.
 function larguraCompacto() {
     const visivel = (el) => {
         if (!el || el.hidden) return 0;
@@ -131,27 +130,19 @@ function larguraCompacto() {
         return Math.ceil(Math.max(el.getBoundingClientRect().width,
             el.scrollWidth || 0));
     };
-    const timerOn = document.body.dataset.timer === "on";
-    const mostrarRelogio = document.body.dataset.showClock !== "off" || timerOn;
-    const relogioW = mostrarRelogio
-        ? Math.max(52, visivel(document.getElementById("widget-clock")) + 4) : 0;
-    const esquerda = 16 + Math.max(44,
-        visivel(document.getElementById("mascot"))); // padding + mascote
-    // zona direita: tudo o que estiver visivel (estado com ponto de
-    // atividade, botoes do timer, telefone da chamada) + engrenagem
-    const direitaEls = ["widget-state", "btn-remira", "music-show-player"]
-        .map(id => visivel(document.getElementById(id))).filter(w => w > 0);
-    const timerBtns = document.querySelector(".widget-timer-btns");
-    if (timerOn && visivel(timerBtns) > 0) direitaEls.push(visivel(timerBtns));
-    const engrenagem = Math.max(30,
-        visivel(document.getElementById("btn-open-settings")));
-    const direita = 12 + engrenagem
-        + direitaEls.reduce((a, w) => a + w + 8, 0); // padding + gaps
-    const respiro = 14;
-    const total = mostrarRelogio
-        ? Math.max(264, Math.min(440,
-            relogioW + 2 * (Math.max(esquerda, direita) + respiro)))
-        : Math.max(196, Math.min(440, esquerda + direita + respiro));
+    const partes = [
+        Math.max(40, visivel(document.getElementById("mascot"))),
+        Math.max(48, visivel(document.querySelector(".widget-brand"))),
+        Math.max(52, visivel(document.getElementById("widget-clock"))),
+        visivel(document.querySelector(".widget-timer-btns")),
+        visivel(document.getElementById("music-show-player")),
+        Math.max(32, visivel(document.getElementById("btn-remira"))),
+        Math.max(32, visivel(document.getElementById("btn-minimize"))),
+        Math.max(32, visivel(document.getElementById("btn-open-settings"))),
+    ].filter(w => w > 0);
+    const gaps = 7 * Math.max(0, partes.length - 1);
+    const total = Math.max(320, Math.min(540,
+        24 + gaps + partes.reduce((a, w) => a + w, 0) + 6));
     document.documentElement.style.setProperty(
         "--compact-w", total + "px");
     return total;
@@ -248,8 +239,7 @@ function tamanhoJanelaAtual() {
         if (document.body.dataset.timer === "on")
             return balao ? "compact-timer-hover" : "compact-timer";
         if (balao) return "compact-hover";
-        return document.body.dataset.showClock === "off"
-            ? "compact-no-clock" : "compact";
+        return "compact"; // relogio sempre no cabecalho completo
     }
     if (document.body.dataset.musicOpen === "on") return "music";
     return document.body.dataset.history === "on" ? "idle-history" : "idle";
@@ -412,7 +402,7 @@ async function closeWidget() {
 }
 
 async function resetWidget() {
-    // OK/Entendido só volta ao compacto (mascote+engrenagem); nunca
+    // OK/Entendido só volta ao compacto (cabecalho completo); nunca
     // fecha/oculta o widget — isso é só o toggle da plataforma.
     await closeWidget();
     document.body.dataset.compact = "on";
@@ -1111,7 +1101,7 @@ window.myraVoltarCompacto = () => {
     window.myraVoltarIdle();
 };
 window.addEventListener("DOMContentLoaded", () => {
-    // Abertura: sempre compacto com mascote (+engrenagem), nunca em
+    // Abertura: sempre compacto com cabecalho completo, nunca em
     // configuracoes nem expandido por estado antigo.
     document.body.dataset.compact = "on";
     localStorage.setItem("myra-compact", "on");
@@ -1124,7 +1114,7 @@ window.addEventListener("DOMContentLoaded", () => {
     setupLocalTaskTools();
     document.getElementById("btn-minimize")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        // Minimizado: só mascote + engrenagem (modo compacto persistido).
+        // Minimizado: cabecalho compacto completo (modo compacto persistido).
         if (window.myraSetCompact) window.myraSetCompact(true);
         else { document.body.dataset.compact = "on";
             localStorage.setItem("myra-compact", "on"); }
@@ -1133,7 +1123,6 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btn-quick")?.addEventListener("click", (e) => {
         e.stopPropagation();
         document.getElementById("btn-open-settings")?.click();
-        if (window.myraShowPanel) window.myraShowPanel("resumo", false);
     });
     setInterval(pollStatus, 5000);
 });
@@ -1162,7 +1151,10 @@ function setupAvatarSettings() {
     // - Salvar grava localStorage + backend POST /widget/preferences e
     //   aplica na hora; se o backend falhar, mantém o local e avisa;
     // - ao abrir/reiniciar relê o backend (GET) e sincroniza controles;
-    // - cancelar/fechar sem salvar reverte a prévia p/ o salvo.
+    // - Cancelar reverte a prévia p/ o salvo; voltar das
+    //   configurações GUARDA o rascunho (como tema/fundo, que
+    //   aplicam e persistem na hora): antes voltar revertia em
+    //   silêncio e as cores escolhidas "não eram aplicadas".
     // (Antes a prévia gravava direto no localStorage e Salvar só mudava
     // o texto de status; o backend nem conhecia o mascote.)
     const key = "myra-mascot-settings-v1";
@@ -1221,7 +1213,7 @@ function setupAvatarSettings() {
             soundsBtn.setAttribute("aria-pressed", String(draft.sounds));
         }
         status(isDirty()
-            ? "Prévia ao vivo — toque em Salvar mascote para manter."
+            ? "Prévia ao vivo — Salvar mascote ou voltar guarda; Cancelar descarta."
             : "");
     };
     const revert = (avisar) => {
@@ -1257,6 +1249,7 @@ function setupAvatarSettings() {
         status("Salvando mascote…");
         try {
             const data = await postBackend(saved);
+            try { localStorage.removeItem("myra-mascot-pending"); } catch (_) {}
             if (data?.mascot) {
                 saved = sanitize(data.mascot);
                 draft = { ...saved };
@@ -1267,6 +1260,9 @@ function setupAvatarSettings() {
             status("Mascote salvo.");
         } catch (error) {
             console.warn("[MASCOT SAVE]", error);
+            // Marca pendente: ao reabrir, o backend antigo nao pode
+            // apagar esta cor local mais nova (loadFromBackend sobe-a).
+            try { localStorage.setItem("myra-mascot-pending", "1"); } catch (_) {}
             status("Mascote salvo neste aparelho, mas o backend não " +
                 "respondeu — ao reabrir com o backend ligado, salve de novo.");
         } finally {
@@ -1284,6 +1280,17 @@ function setupAvatarSettings() {
             const data = await response.json();
             if (data?.mascot) {
                 if (isDirty()) return;
+                let pendente = false;
+                try { pendente = localStorage.getItem("myra-mascot-pending") === "1"; } catch (_) {}
+                if (pendente && hadLocal
+                    && JSON.stringify(sanitize(data.mascot)) !== JSON.stringify(saved)) {
+                    // Guardado local ainda nao confirmado pelo backend:
+                    // sobe o local em vez de adotar o antigo do backend.
+                    postBackend(saved).then(() => {
+                        try { localStorage.removeItem("myra-mascot-pending"); } catch (_) {}
+                    }).catch(() => {});
+                    return;
+                }
                 saved = sanitize(data.mascot);
                 draft = { ...saved };
                 persistLocal(saved);
@@ -1320,8 +1327,9 @@ function setupAvatarSettings() {
         draft = { ...defaults }; syncControls(); showPreview();
         status("Padrão preto/branco na prévia. Toque em Salvar mascote para manter.");
     });
-    // Fechar configurações (voltar/Esc/ocultar) sem salvar reverte a
-    // prévia; abrir relê o backend e sincroniza os controles.
+    // Voltar das configurações guarda o rascunho do mascote (cores/
+    // forma persistem, como tema/fundo); só Cancelar descarta.
+    // Abrir relê o backend e sincroniza os controles.
     const island = document.getElementById("island");
     if (island) {
         let wasSettings = island.classList.contains("settings");
@@ -1330,7 +1338,7 @@ function setupAvatarSettings() {
             if (isSettings === wasSettings) return;
             wasSettings = isSettings;
             if (isSettings) { void loadFromBackend(); }
-            else revert(false);
+            else if (isDirty()) { void save(); }
         }).observe(island, { attributes: true, attributeFilter: ["class"] });
     }
     window.myraMascotSettings = {
@@ -1418,7 +1426,6 @@ function setupOrbQuickActions() {
         rapidas.addEventListener("click", () => {
             fechar();
             document.getElementById("btn-open-settings")?.click();
-            if (window.myraShowPanel) window.myraShowPanel("resumo", false);
         });
         menu.append(rapidas);
         // No compacto a janela tem 56x56: menu nasceria fora dela.
@@ -2061,14 +2068,3 @@ window.addEventListener("DOMContentLoaded", () => {
     document.getElementById("btn-remira-settings")?.addEventListener("click", () => void toggleRemira());
 });
 
-// Resumo do dia: abre Configurações > Funções > Resumo (o botão saiu da
-// pílula idle, onde ficava cortado; a função continua a um toque da engrenagem).
-function showDailySummary() {
-    const island = document.getElementById("island");
-    if (island && !island.classList.contains("settings")) {
-        document.getElementById("btn-open-settings")?.click();
-    }
-    if (window.myraShowPanel) window.myraShowPanel("resumo", false);
-    document.getElementById("btn-panel-resumo")?.click();
-}
-window.showDailySummary = showDailySummary;

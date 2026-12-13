@@ -56,6 +56,9 @@
   function aplicar(salvar = true) {
     const fundo = fundoCss();
     island.style.background = fundo;
+    // Base p/ o vidro da capa (CSS): sem capa real a ilha mantem o
+    // fundo escolhido em vez de transparente/cinzento fixo.
+    island.style.setProperty('--widget-fundo-bg', fundo);
     island.style.backdropFilter = cfg.blur
       ? `blur(${cfg.blur}px) saturate(1.2)` : '';
     island.style.webkitBackdropFilter = island.style.backdropFilter;
@@ -119,5 +122,14 @@
     reader.readAsDataURL(file);
   });
   aplicar(false);
-  window.myraFundo = { aplicar, get: () => ({ ...cfg }) };
+  // Reaplica o guardado (relendo o localStorage, p/ o caso de a
+  // sincronizacao ter restaurado valores) ao voltar das
+  // configuracoes: as cores da capa/fundo nunca se perdem no voltar.
+  function reaplicar() {
+    try { cfg = { ...padrao, ...JSON.parse(localStorage.getItem('myra-fundo') || '{}') }; }
+    catch (_) {}
+    aplicar(false);
+  }
+  window.addEventListener('myra-settings-closed', reaplicar);
+  window.myraFundo = { aplicar, reaplicar, get: () => ({ ...cfg }) };
 })();

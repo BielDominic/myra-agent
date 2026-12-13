@@ -130,3 +130,34 @@ como pronto. Não declarar teste local/hardware como concluído a partir de CI.
   https://github.com/deepseek-ai/deepseek-harness/blob/main/SAFETY.md
 - License: https://github.com/deepseek-ai/deepseek-harness/blob/main/LICENSE
 
+
+## Ronda 2026-12-13 — ferramentas de código (conceitos reimplementados)
+
+Matriz completa (inventário, evidência, backlog): relatório da ronda
+`MATRIZ-DEEPSEEK-HARNESS.md` entregue ao Gabriel. Nesta ronda, sem
+copiar código do harness (MIT; conceitos reimplementados no estilo da
+Myra, atribuição nos cabeçalhos dos módulos novos):
+
+- `tasks/file_tools.py` — `edit_file` (trecho único, escrita atómica,
+  guarda de versão por hash: conceito `tool-fs` + `fs-observation-policy`)
+  e `glob_files` (conceito `tool-fs-search`), confinados ao workspace;
+  rotas `POST /edit_file` e `POST /glob_files`, registo no planner e
+  escopos por papel (`codigo`; `glob_files` também pesquisa/revisão).
+- `tasks/todo_list.py` — `todo_write` (conceito `tool-todo`): lista
+  inteira, um `em_progresso`, lembrete de lista parada no loop e
+  reconstrução a partir do histórico ao retomar.
+- Poda do histórico no prompt do planner (conceito
+  `compaction-tool-result-pruner`/`spill`): args longos (o HTML inteiro
+  de um `write_file`) deixam de ser repetidos em cada decisão e há
+  orçamento total com poda dos resultados antigos.
+- Lembrete anti-repetição (conceito `guard/repeat-tool-reminder`): a
+  primeira chamada idêntica repetida não executa nem aborta — o modelo
+  é avisado para mudar de abordagem; repetir depois disso aborta.
+- Roteamento: "faça uma landing page…" / "crie um site…" / "monta um
+  jogo…" são ação explícita e entram no loop de ferramentas (antes
+  caíam no chat de uma só chamada e geravam tudo numa resposta —
+  timeout de 120s). O prompt do planner manda decompor com
+  `todo_write`, um `write_file` por ficheiro, `edit_file` para
+  correções e verificação com `glob_files`/`read_file`.
+- Testes: `tests/test_harness_tools.py` (12), incluindo landing page
+  ponta a ponta com planner falso.

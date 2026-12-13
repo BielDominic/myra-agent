@@ -25,7 +25,6 @@ ROUTES = set(re.findall(r'@(?:app|router)\.(?:get|post|put|delete|patch)\("([^"]
 
 # função -> (painel, rotas que a interface precisa chamar)
 MATRIX = {
-    "resumo": ("/daily_summary",),
     "rotinas": ("/routines", "/routines/{routine_id}/complete",
                 "/routines/{routine_id}/enabled", "/routines/{routine_id}/delete"),
     "aprovacoes": ("/approvals", "/approvals/{approval_id}/decide"),
@@ -141,11 +140,14 @@ class TestPanelMatrix(unittest.TestCase):
         self.assertIn('id="btn-save-local-routine"', HTML)
         self.assertIn('id="btn-save-routine"', HTML)
 
-    def test_remira_and_daily_summary_still_reachable(self):
+    def test_remira_reachable_and_daily_summary_out_of_widget(self):
+        # Decisao do Gabriel (pos-0.26.44): sem resumo diario no
+        # widget (sem painel/botao/disparo); continua na plataforma.
         self.assertIn('id="btn-remira"', HTML)
         self.assertIn('id="btn-remira-settings"', HTML)
         self.assertIn("/remira/stream", MAIN_JS)
-        self.assertIn('data-panel="resumo"', HTML)
+        self.assertNotIn('data-panel="resumo"', HTML)
+        self.assertNotIn('src="daily-briefing.js"', HTML)
 
     def test_orb_eye_overlay_untouched_by_panels(self):
         self.assertNotIn("mascot", PANELS_JS)

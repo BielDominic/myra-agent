@@ -1,10 +1,10 @@
-# Welcome to Myra 0.26.44
+# Welcome to Myra 0.26.45
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Generated automatically from the capability registry (tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->
 
-I'm Myra (version 0.26.44), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
+I'm Myra (version 0.26.45), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
 
 ## What Myra can do
 
@@ -73,27 +73,26 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 ## What's new (changelog excerpt)
 
-## 0.26.44 — auditoria Windows: widget, plataforma, GitHub, GPS e integrações
+## 0.26.45 — pós-release: widget/plataforma funcionais, updater 100%, DeepSeek harness e logo fixa
 
-- Widget: boas-vindas/resumo sem sobreposição nem repetição, botões
-  sempre visíveis, expandido segue o conteúdo, mascote expressivo,
-  alvos de clique ≥32px, compacto sem cortes, Preferências legíveis.
-- Plataforma: sidebar mobile só ícones, Agenda sem rodapé sobreposto,
-  Code Studio com estado inicial, perfil do onboarding carregado,
-  estados vazios úteis, EN/PT consistente, offline honesto com
-  backoff, erro de idade visível no onboarding.
-- Código ao vivo só aparece quando a Myra está a programar de facto;
-  planear um projeto de software não dispara a barra.
-- GitHub real: ligar conta com token pessoal guiado, ver utilizador e
-  repositórios, testar/desconectar; projeto Git local separado.
-  Gmail/Telegram guiados passo a passo; integrações mais fáceis.
-- GPS: aba centrada no mapa OpenStreetMap, pesquisa com sugestões e
-  auto-complete de endereços (Photon/OSM), rota desenhada, passo a
-  passo, localização do aparelho, favoritos/recentes e estados
-  honestos (sem trânsito ao vivo fingido). A Myra interage no mapa
-  por pedido no chat/widget/voz: mostrar lugar, traçar/mudar rota,
-  alternativas, zoom/centrar, favoritos, o que há perto, clima/obras,
-  limpar e estado — a aba atualiza ao vivo.
-- Testes: caminho do README funciona em venv limpo, isolamento de
-  autenticação entre testes, ciclo autónomo recusa finalização sem
-  evidência, volume do sistema sem crash.
+- Widget: sem resumo diário; cabeçalho sempre completo (mascote com
+  cores da capa, MYRA/estado, relógio, telefone, minimizar,
+  engrenagem), incluindo voltar das configurações; cores/fundo/
+  mascote aplicados e persistidos; sem setas nativas.
+- Plataforma: resumo só a pedido; degradê contínuo em toda a vista;
+  sem setas nativas; Biblioteca preto/branco; encoding pt-BR
+  ("Não"); estados limpos após erro/timeout com tentar novamente;
+  código ao vivo só codando de facto com conteúdo.
+- Chat/tarefas: streaming real com timeout de inatividade (pedido de
+  landing page já não morre aos 120s); ferramentas do harness
+  DeepSeek reimplementadas: edit_file, glob_files, todo_write, poda
+  do histórico e lembrete anti-repetição.
+- Providers (PR #54): escopo execute, chave amarrada a provider+host,
+  sem redirects que vazem a chave, planner com fallback local e
+  divulgação de envio à nuvem, teste honesto.
+- Updater: traz literalmente 100% do código alvo (manifest/hash, SHA
+  fixo, apaga obsoletos, reparação na mesma versão, cache invalidada,
+  verificação pós-atualização, rollback real), preservando só
+  dados/config/segredos.
+- Logo fixa do Gabriel sem bordas brancas em todo o lado; gerador de
+  logotipo removido do repositório.

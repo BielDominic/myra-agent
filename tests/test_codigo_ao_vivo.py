@@ -14,7 +14,9 @@ class CodigoAoVivoTest(unittest.TestCase):
     def test_visibility_gated_on_programming_not_old_steps(self):
         self.assertIn("codeLiveProgramming(panel, steps)", JS)
         self.assertIn("panel.visivel === false", JS)
-        self.assertIn("CODE_LIVE_ACTIVE_PHASES", JS)
+        # regra 0.26.45: so a executar, com passos reais de codigo
+        self.assertIn('fase !== "executando"', JS)
+        self.assertIn("codeSteps.length > 0", JS)
         # regra antiga que prendia o painel no chat foi removida
         self.assertNotIn("if (!steps.length && !panel.preview)", JS)
 
@@ -31,8 +33,8 @@ class ScreenshotGabrielTest(unittest.TestCase):
     """Screenshot real: planear software nao dispara codigo ao vivo."""
 
     def test_planning_software_is_not_programming(self):
-        self.assertIn("Planejar um projeto de software nao e programar", JS)
-        self.assertIn('fase === "executando"', JS)
+        self.assertIn("pedido de codigo ainda", JS)
+        self.assertIn('fase !== "executando"', JS)
 
     def test_lang_button_shows_current_language(self):
         self.assertIn('btn.textContent = lang === "en" ? "EN" : "PT"', JS)

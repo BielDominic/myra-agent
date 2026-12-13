@@ -308,3 +308,5 @@ POST /lab/doctor/fix
 GET /lab/engines
 GET /lab/spec
 GET /lab/status
+POST /edit_file
+POST /glob_files

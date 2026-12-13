@@ -90,7 +90,6 @@ body[data-theme="light"] .composer,body[data-theme="light"] .metal-prompt-bar{bo
 .eyebrow,.page-tag{letter-spacing:.28em!important;text-transform:uppercase}
 
 /* Logo invertida no claro: M preto, fundo branco, geometria oficial */
-body[data-theme="light"] img[src$="assets/myra-logo.png"]{content:url("assets/myra-logo-light.png")}
 body[data-theme="light"] .brand-mark{background:#fff!important}
 body[data-theme="light"] .welcome-logo-official{box-shadow:0 0 0 1px rgba(9,9,11,.10),0 14px 34px rgba(60,40,110,.16)!important}
 
@@ -144,8 +143,8 @@ body[data-theme="light"] .app-shell{
 .sidebar .nav{display:flex;flex-direction:column;gap:2px}
 .sidebar .nav-item{min-height:34px!important;border-radius:9px!important;font-size:13px!important;padding:0 12px!important;gap:10px}
 .sidebar .nav-item .nav-icon svg{width:16px;height:16px}
-.sidebar .nav-item[data-view="plugins"] .nav-icon{color:#4ade80;opacity:1}
-body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .nav-icon{color:#16a34a}
+.sidebar .nav-item[data-view="plugins"] .nav-icon{color:inherit;opacity:1}
+body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .nav-icon{color:inherit}
 .sidebar .history-heading{margin-top:auto;padding:14px 6px 6px!important}
 .sidebar .history-tools{opacity:0}.sidebar:hover .history-tools{opacity:.7}
 .sidebar .history-search{padding:6px 10px!important;font-size:12px}
@@ -208,8 +207,8 @@ body[data-theme="light"] .welcome-logo-wrap .welcome-logo-official{box-shadow:0 
 #view-chat:has(#welcome:not([hidden])) .chat-scroll{flex:0 1 auto;overflow:visible}
 #view-chat:has(#welcome:not([hidden])) .welcome{margin:0 auto 18px!important}
 #view-chat .suggestion b{color:var(--gl-dim)!important;font-weight:500!important}
-.sidebar .nav-item[data-view="plugins"] .nav-icon,.sidebar .nav-item[data-view="plugins"] .nav-icon svg{color:#4ade80!important;stroke:#4ade80}
-body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .nav-icon svg{stroke:#16a34a}
+.sidebar .nav-item[data-view="plugins"] .nav-icon,.sidebar .nav-item[data-view="plugins"] .nav-icon svg{color:inherit!important;stroke:currentColor}
+body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .nav-icon svg{stroke:currentColor}
 .sidebar.sidebar-collapsed .new-chat{font-size:0!important;overflow:hidden}
 .sidebar.sidebar-collapsed .new-chat span{font-size:18px!important}
 /* Tools integradas: anexar + microfone + telefone + enviar visíveis;
@@ -270,8 +269,8 @@ body[data-theme="light"] #view-chat .chat-scroll{background-color:#f7f7f8!import
 #view-chat:has(#welcome:not([hidden])){background-image:radial-gradient(ellipse 100% 70% at 50% 100%,rgba(124,58,237,.30) 0%,rgba(76,45,128,.14) 38%,transparent 78%)!important;background-size:100% 100%!important}
 body[data-theme="light"] #view-chat:has(#welcome:not([hidden])){background-image:radial-gradient(ellipse 100% 70% at 50% 100%,rgba(167,139,250,.22) 0%,rgba(196,181,253,.10) 38%,transparent 78%)!important}
 .sidebar .nav-icon svg{width:17px;height:17px}
-.sidebar .nav-item[data-view="plugins"] .puzzle-fill{fill:#4ade80;stroke:#22c55e;stroke-width:1.2}
-body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .puzzle-fill{fill:#22c55e;stroke:#16a34a}
+.sidebar .nav-item[data-view="plugins"] .puzzle-fill{fill:currentColor;stroke:currentColor;stroke-width:1.2}
+body[data-theme="light"] .sidebar .nav-item[data-view="plugins"] .puzzle-fill{fill:currentColor;stroke:currentColor}
 .sidebar .nav-item[data-view="autonomy"] .nav-icon svg path{fill:currentColor}
 #view-chat.view-chat.active:has(#welcome:not([hidden]))>.composer-wrap{position:static!important;transform:none!important;margin:0 auto!important;bottom:auto!important}
 #view-chat:has(#welcome:not([hidden])){padding-top:5vh}

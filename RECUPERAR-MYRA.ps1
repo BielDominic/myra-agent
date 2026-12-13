@@ -32,7 +32,9 @@ git fetch origin main
 if ($LASTEXITCODE -ne 0) { Write-Host "ERRO: sem internet/GitHub. Tente de novo; nada foi perdido." -ForegroundColor Red; exit 1 }
 git checkout main
 if ($LASTEXITCODE -ne 0) { git checkout -b main origin/main }
-git reset --hard origin/main
+$alvoSha = (git rev-parse origin/main).Trim()
+Write-Host "  Commit alvo fixo: $alvoSha"
+git reset --hard $alvoSha
 if ($LASTEXITCODE -ne 0) { Write-Host "ERRO ao aplicar a main oficial." -ForegroundColor Red; exit 1 }
 $versao = (Select-String -Path "tasks\version.py" -Pattern 'VERSION\s*=\s*"([^"]+)"').Matches[0].Groups[1].Value
 Write-Host "  Codigo oficial aplicado. Versao no disco: $versao" -ForegroundColor Green

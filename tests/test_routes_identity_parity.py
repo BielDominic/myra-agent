@@ -50,8 +50,11 @@ def test_provider_save_stores_key_in_vault_not_response():
                                     "llm_model": "deepseek-chat"}):
         result = routes_identity.model_provider_save({
             "provider": "deepseek", "api_key": "test-key"})
-    save_key.assert_called_once_with("myra_llm_provider", "test-key",
-                                     label="MYRA model provider")
+    # A chave fica amarrada a provider+host no campo username do cofre.
+    save_key.assert_called_once_with(
+        "myra_llm_provider", "test-key",
+        username="deepseek|https://api.deepseek.com:443",
+        label="MYRA model provider")
     assert result["status"] == "ok"
     assert result["has_api_key"] is True
     assert "api_key" not in result

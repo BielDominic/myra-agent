@@ -88,13 +88,12 @@ Write-Host "  Dependencias OK ($python)." -ForegroundColor Green
 $widgetExe = "$root\src-tauri\target\debug\myra-widget.exe"
 if (-not $SemWidget) {
     Passo "Conferindo se o widget precisa recompilar (interface embutida no .exe)"
-    # Icones oficiais SEMPRE regenerados antes de decidir/compilar:
-    # sem isto o .exe/atalhos voltavam ao icone antigo/Python.
-    & $python "$root\scripts\gerar_icones.py"
+    # Logo fixa versionada (assets/brand/): nada e gerado aqui; os
+    # icones em src-tauri\icons entram na deteccao de rebuild abaixo.
     $precisaRebuild = $ForcarRebuild -or (-not (Test-Path $widgetExe))
     if (-not $precisaRebuild) {
         $exeData = (Get-Item $widgetExe).LastWriteTime
-        $maisNovo = Get-ChildItem "$root\src", "$root\src-tauri\src", "$root\src-tauri\tauri.conf.json", "$root\src-tauri\icons", "$root\scripts\gerar_icones.py" -Recurse -File -ErrorAction SilentlyContinue |
+        $maisNovo = Get-ChildItem "$root\src", "$root\src-tauri\src", "$root\src-tauri\tauri.conf.json", "$root\src-tauri\icons" -Recurse -File -ErrorAction SilentlyContinue |
             Where-Object { $_.LastWriteTime -gt $exeData } | Select-Object -First 1
         if ($maisNovo) {
             Write-Host "  Interface mudou depois do .exe ($($maisNovo.Name)). Recompilando..."
@@ -126,6 +125,25 @@ if (-not $SemWidget) {
         Write-Host "  Widget recompilado com a interface atual (hash $hashFrontend)." -ForegroundColor Green
     }
 }
+
+# ---------- 3b. Invalidar cache de interface/bytecode ----------
+# Sem isto o WebView pode servir a UI velha mesmo com codigo/exe novos.
+Passo "Invalidando cache da interface (WebView) e bytecode"
+foreach ($base in @((Join-Path $env:LOCALAPPDATA "com.myra.widget"),
+                    (Join-Path $env:LOCALAPPDATA "MYRA"))) {
+    foreach ($webview in @((Join-Path $base "EBWebView"), $base)) {
+        $default = Join-Path $webview "Default"
+        foreach ($nome in @("Cache", "Code Cache", "GPUCache", "ShaderCache")) {
+            $alvo = Join-Path $default $nome
+            if (Test-Path $alvo) { Remove-Item $alvo -Recurse -Force -ErrorAction SilentlyContinue }
+        }
+        $sw = Join-Path $default "Service Worker\CacheStorage"
+        if (Test-Path $sw) { Remove-Item $sw -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+Get-ChildItem $root -Recurse -Directory -Filter "__pycache__" -ErrorAction SilentlyContinue |
+    Where-Object { $_.FullName -notmatch "\\(venv|\.venv|\.git)\\" } |
+    ForEach-Object { Remove-Item $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
 
 # ---------- 4. Parar antigos e subir backend + widget ----------
 Passo "Parando Myra antiga e subindo a nova"

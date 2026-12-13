@@ -88,7 +88,11 @@
       return;
     }
     capaCompacta.removeAttribute('src'); capaCompacta.hidden = true;
-    document.body.style.removeProperty('--music-cover');
+    // Nao apagar --music-cover: a capa da faixa continua a ser o
+    // vidro da pilula/expandido mesmo se a miniatura falhar a
+    // carregar (apagar fazia as cores da capa sumirem ate a
+    // proxima faixa, ex.: depois de configuracoes -> voltar).
+    if (!faixaAtual) document.body.style.removeProperty('--music-cover');
   });
   const pintarTextoMarquee = (el, texto) => {
     if (!el || el.dataset.marqueeTexto === (texto || '')) return;
@@ -728,6 +732,10 @@
   window.myraMusicCommand=musicCommand;
   window.myraMusicParse=parseMusicCommand;
 
+  // Voltar das configuracoes repinta faixa/capa (vidro da capa
+  // reaplicado sem esperar pelo proximo polling/faixa).
+  window.addEventListener('myra-settings-closed', () => pintarFaixa());
   window.MyraMusic = { buscar, tocarYouTube, controleSpotify, pedirMusica,
-                       musicCommand, definirPredominante, definirCompactoModo };
+                       musicCommand, definirPredominante, definirCompactoModo,
+                       repintar: pintarFaixa };
 })();

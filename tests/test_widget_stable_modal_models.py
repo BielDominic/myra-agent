@@ -28,10 +28,14 @@ class StableTest(unittest.TestCase):
         data=local_models.detect(start_service=False)
         self.assertIn("fontes",data); self.assertIn("message",data)
         self.assertEqual(local_models.test_model("")["status"],"erro")
-    def test_icone_oficial_script(self):
-        s=read("scripts/gerar_icones.py")
-        self.assertIn("icon.ico",s); self.assertIn("Square310x310Logo",s)
-        self.assertIn("gerar_icones.py",read("scripts/atualizar_e_abrir.ps1"))
+    def test_icone_oficial_fixo_sem_gerador(self):
+        self.assertFalse((ROOT/"scripts/gerar_icones.py").exists())
+        self.assertFalse((ROOT/"scripts/gerar_identidade.py").exists())
+        for alvo in ("src-tauri/icons/icon.ico","src-tauri/icons/icon.icns",
+                     "src-tauri/icons/Square310x310Logo.png",
+                     "src/assets/myra-logo.png","src/assets/favicon.png"):
+            self.assertTrue((ROOT/alvo).exists(),alvo)
+        self.assertNotIn("gerar_icones",read("scripts/atualizar_e_abrir.ps1"))
     def test_rodape_versao_sem_local_build(self):
         self.assertNotIn("LOCAL BUILD",read("src/desktop.html"))
         self.assertIn("data-myra-update-footer",read("src/desktop.html"))

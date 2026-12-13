@@ -139,7 +139,8 @@ def test_logo_nao_volta_python():
     assert "if !myra_backend.exists()" in lib  # so copia se faltar
     ps1 = rd("scripts/reparar-atalhos-windows.ps1")
     assert "MyraShortcutAppId" in ps1 and "ie4uinit" in ps1
-    assert "gerar_icones.py" in rd("tasks/updater.py")
+    assert "gerar_icones" not in rd("tasks/updater.py")  # logo fixa, sem gerador
+    assert "myra-logo.png" in rd("tasks/updater.py")
     assert "RT_GROUP_ICON" in rd("scripts/embed_icon.py")
 
 

@@ -22,9 +22,13 @@ from tasks.user_data import data_dir
 _LOCK = threading.RLock()
 
 
+def _is_windows() -> bool:
+    return sys.platform == "win32"
+
+
 def _dpapi_transform(secret: str, protect: bool) -> str:
     """Protege segredos com DPAPI no Windows (escopo do usuário atual)."""
-    if sys.platform != "win32":
+    if not _is_windows():
         return secret
     class DATA_BLOB(ctypes.Structure):
         _fields_ = [("cbData", ctypes.c_uint32),
@@ -62,7 +66,7 @@ def _dpapi_transform(secret: str, protect: bool) -> str:
 
 
 def _encode_secret(secret: str) -> tuple[str, str | None]:
-    if sys.platform == "win32":
+    if _is_windows():
         return _dpapi_transform(secret, True), "dpapi"
     return secret, None
 

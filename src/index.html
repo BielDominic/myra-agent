@@ -38,26 +38,24 @@
         <div class="view view-idle active" data-tauri-drag-region>
             <div class="idle-row">
             <div class="mascot idle" id="mascot" title="Arraste um arquivo, imagem ou texto para cá"><myra-orb data-state="idle" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb><button id="mascot-notice" type="button" hidden aria-label="Ver aviso"></button></div>
-            <span class="label" data-tauri-drag-region>MYRA</span>
+            <span class="widget-brand"><span class="label" data-tauri-drag-region>MYRA</span></span>
             <span class="status-dot"></span>
             <div id="mascot-balloon" class="mascot-balloon" role="status" hidden><span id="mascot-balloon-text">Myra pronta</span></div>
             <button id="btn-remira" type="button" data-state="off" aria-pressed="false" title="Hey Myra — chamada de voz com a Myra" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
             <button id="btn-quick" title="Funções rápidas" aria-label="Abrir funções rápidas">&#10022;</button>
             <button id="btn-extras" type="button" title="Extras do widget: letra, captura, timer, foco, não perturbe, download, borda e vida diária" aria-label="Abrir extras do widget"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></button>
-            <button id="btn-minimize" title="Minimizar (só mascote e engrenagem)" aria-label="Minimizar widget">&#8722;</button>
+            <button id="btn-minimize" title="Minimizar (cabeçalho compacto completo)" aria-label="Minimizar widget">&#8722;</button>
             <button id="btn-open-settings" title="Configurações e funções" aria-label="Abrir configurações e funções">&#9881;&#65038;</button>
             </div>
             <section id="widget-hoje" class="widget-hoje" aria-label="Hoje">
                 <strong>Hoje</strong>
-                <p>Agenda, e-mails e resumo do dia num toque.</p>
+                <p>Agenda e e-mails num toque.</p>
                 <div class="widget-hoje-actions">
                     <button type="button" data-hoje="Mostra a minha agenda de hoje">Agenda</button>
                     <button type="button" data-hoje="Resume os meus e-mails novos">E-mails</button>
-                    <button type="button" data-hoje="Dá-me o resumo do dia">Resumo do dia</button>
                 </div>
             </section>
             <div class="widget-quick-chips" aria-label="Ações rápidas">
-                <button type="button" data-hoje="Dá-me o resumo do dia">Ver resumo</button>
                 <button type="button" id="chip-buscar-musica">Buscar música</button>
                 <button type="button" id="chip-comentar">Comentar…</button>
             </div>
@@ -308,8 +306,7 @@
                 <section class="set-section" id="funcoes" data-scope="widget">
                     <div class="set-title">Pedidos, aprovações e histórico</div>
                     <nav class="panel-nav" role="tablist" aria-label="Funções da Myra">
-                        <button type="button" class="panel-tab" role="tab" data-panel="resumo" aria-selected="true" aria-controls="panel-resumo">Resumo</button>
-                        <button type="button" class="panel-tab" role="tab" data-panel="rotinas" aria-selected="false" aria-controls="panel-rotinas">Rotinas</button>
+                        <button type="button" class="panel-tab" role="tab" data-panel="rotinas" aria-selected="true" aria-controls="panel-rotinas">Rotinas</button>
                         <button type="button" class="panel-tab" role="tab" data-panel="aprovacoes" aria-selected="false" aria-controls="panel-aprovacoes">Aprovações</button>
                         <button type="button" class="panel-tab" role="tab" data-panel="desfazer" aria-selected="false" aria-controls="panel-desfazer">Desfazer</button>
                         <button type="button" class="panel-tab" role="tab" data-panel="documentos" aria-selected="false" aria-controls="panel-documentos">Documentos</button>
@@ -326,14 +323,6 @@
                         <button type="button" class="panel-tab" role="tab" data-panel="objetivos" aria-selected="false" aria-controls="panel-objetivos">Objetivos</button>
                     </nav>
                     <div class="set-panel panel-host">
-
-                        <div class="fn-panel" role="tabpanel" id="panel-resumo" aria-label="resumo">
-                            <p class="panel-help">Notificações, rotinas vencidas, aprovações e tarefas retomáveis, direto do backend.</p>
-                            <button type="button" class="set-btn panel-primary" id="btn-panel-resumo">Atualizar resumo do dia</button>
-                            <div class="panel-status" id="status-resumo" role="status" aria-live="polite"></div>
-                            <div class="panel-result" id="result-resumo" hidden></div>
-                        </div>
-
 
                         <div class="fn-panel" role="tabpanel" id="panel-objetivos" aria-label="objetivos" hidden>
                             <p class="panel-help">Objetivos de longo prazo com checkpoints e evidência, aprendizado só com o seu consentimento e diagnóstico de suporte sem segredos.</p>
@@ -400,11 +389,11 @@
                             <div class="panel-result" id="result-objetivos" hidden></div>
                         </div>
 
-                        <div class="fn-panel" role="tabpanel" id="panel-rotinas" aria-label="rotinas" hidden>
+                        <div class="fn-panel" role="tabpanel" id="panel-rotinas" aria-label="rotinas">
                             <p class="panel-help">Rotinas agendadas ficam no backend e vencem no horário escolhido. Atalhos locais antigos continuam abaixo, sem perda.</p>
                             <div class="routine-editor">
                                 <label class="set-name" for="routine-name">Nova rotina agendada</label>
-                                <input id="routine-name" class="routine-input" maxlength="48" placeholder="Nome curto (ex.: Resumo diário)">
+                                <input id="routine-name" class="routine-input" maxlength="48" placeholder="Nome curto (ex.: Revisar e-mails)">
                                 <textarea id="routine-objective" class="routine-input routine-textarea" maxlength="1200" rows="2" placeholder="O que a MYRA deve fazer quando executar esta rotina"></textarea>
                                 <div class="panel-row">
                                     <label class="panel-field">Repetição
@@ -673,7 +662,7 @@
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="status-dot running-dot"></span>
                 <span class="pill-timer" id="pill-timer"></span>
-                <span class="widget-clock running-clock" id="running-clock" aria-label="Horário"></span>
+                <span class="widget-clock running-clock" id="running-clock" data-widget-clock aria-label="Horário"></span>
                 <button type="button" class="running-head-btn" data-running-head="btn-remira" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
                 <button type="button" class="running-head-btn" data-running-head="btn-minimize" aria-label="Minimizar widget">&#8722;</button>
                 <button type="button" class="running-head-btn running-gear" data-running-head="btn-open-settings" aria-label="Abrir configurações">&#9881;&#65038;</button>
@@ -789,6 +778,6 @@
     <script src="local-lock.js"></script>
     <script src="update-footer.js"></script>
     <script src="widget-extras.js"></script>
-    <script src="widget-fundo.js"></script><script src="widget-design.js"></script><script src="extras-vida.js"></script><script src="daily-briefing.js"></script>
+    <script src="widget-fundo.js"></script><script src="widget-design.js"></script><script src="extras-vida.js"></script><!-- sem daily-briefing.js: resumo diario fora do widget (decisao do utilizador); continua na plataforma/chat a pedido -->
 </body>
 </html>

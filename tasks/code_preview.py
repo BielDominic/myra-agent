@@ -48,9 +48,14 @@ def encontrar_preview(raiz) -> Path | None:
     return max(candidatos, key=lambda p: p.stat().st_mtime)
 
 
-# "Codigo ao vivo" SO aparece quando ela esta a programar (pedido do
-# utilizador): fase ativa E evidencia de codigo. Passos/preview antigos
-# persistem apos terminar e nao podem manter o painel visivel.
+# "Codigo ao vivo" SO aparece enquanto ela esta a programar de facto
+# (regra reforcada do utilizador, 2026-12-13): fase "executando" E passos
+# reais de codigo ja registados (conteudo ao vivo). Nunca antes de
+# comecar, em planeamento, so a pensar, pausada, aguardando, depois de
+# terminar ou apos erro/timeout -- e nunca uma barra vazia: um pedido
+# de codigo ainda nao iniciado (so o objetivo) nao mostra painel.
+# Passos/preview antigos persistem apos terminar e nao podem manter o
+# painel visivel.
 FASES_ATIVAS = frozenset({
     "recebida", "planejando", "executando",
     "aguardando_aprovacao", "aguardando_resposta", "pausada",
@@ -81,15 +86,13 @@ def _sem_acentos(texto) -> str:
 
 
 def _evidencia_codigo(task: dict) -> bool:
-    """Ferramenta/papel de codigo nos passos, ou objetivo de programacao.
+    """Passo real de codigo ja registado no historico da tarefa.
 
-    Preview existente NAO e evidencia: pode ser de uma tarefa antiga.
+    O objetivo sozinho NAO e evidencia (pedido de codigo ainda nao
+    iniciado / planeamento nao e programar), tal como preview
+    existente nao e: pode ser de uma tarefa antiga. Sem passos de
+    codigo nao ha conteudo ao vivo para mostrar -- nunca barra vazia.
     """
-    if str(task.get("ferramenta") or "") in _FERRAMENTAS_CODIGO:
-        return True
-    for chave in ("papel", "role", "agente"):
-        if _sem_acentos(task.get(chave)) in ("codigo", "code"):
-            return True
     for item in task.get("historico") or []:
         if not isinstance(item, dict):
             continue
@@ -98,15 +101,19 @@ def _evidencia_codigo(task: dict) -> bool:
         for chave in ("papel", "role", "agente"):
             if _sem_acentos(item.get(chave)) in ("codigo", "code"):
                 return True
-    return bool(_OBJETIVO_CODIGO.search(_sem_acentos(task.get("objetivo"))))
+    return False
 
 
 def programando(task: dict) -> bool:
-    """True so com tarefa ativa de codigo; terminal/ocioso = False."""
+    """True so a executar codigo de facto, com passos ao vivo.
+
+    Recebida/planejando/aguardando/pausada e fases terminais
+    (concluida/falhou/cancelada) sao sempre False.
+    """
     if not task:
         return False
     fase = str(task.get("fase") or "").strip().lower()
-    if fase in FASES_TERMINAIS or fase not in FASES_ATIVAS:
+    if fase != "executando":
         return False
     return _evidencia_codigo(task)
 

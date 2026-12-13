@@ -19,7 +19,7 @@ const state = {
 // ---------- Tamanhos ----------
 const SZ = {
     idle:     { w: 540, h: 210 },
-    compact:  { w: 264, h: 64 }, 'compact-no-clock': { w: 196, h: 64 }, 'compact-hover': { w: 264, h: 106 }, 'idle-history': { w: 540, h: 500 },
+    compact:  { w: 340, h: 64 }, 'compact-no-clock': { w: 340, h: 64 }, 'compact-hover': { w: 340, h: 106 }, 'idle-history': { w: 540, h: 500 },
     'compact-playing': { w: 356, h: 58 }, 'compact-playing-more': { w: 356, h: 98 },
     settings: { w: 540, h: 700 },
     card:     { w: 340, h: 340 },
@@ -286,6 +286,13 @@ function closeSettings() {
     if (v) v.classList.add('active');
     if (typeof setWindowSize === 'function') setWindowSize(prev);
     else applyWindowSize(prev === 'idle' ? 'idle' : 'card');
+    // Voltar das configuracoes reaplica tema/fundo/capa guardados e
+    // descarrega a sincronizacao pendente: nada de cores perdidas
+    // nem cabecalho incompleto depois do voltar.
+    applyTheme();
+    if (window.myraFundo?.reaplicar) window.myraFundo.reaplicar();
+    if (window.myraWidgetSettingsSync?.flush) window.myraWidgetSettingsSync.flush();
+    window.dispatchEvent(new Event('myra-settings-closed'));
 }
 
 // ---------- Binds ----------

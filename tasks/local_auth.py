@@ -40,6 +40,9 @@ _EXECUTE_POSTS = frozenset({
     "/plugins/create", "/plugins/validate", "/images/generate",
     "/images/edit", "/voice/transcribe", "/voice/speak",
     "/integrations/apis/test",
+    # Provider de modelos: guardar/testar pode enviar a chave guardada
+    # a um host externo; token só-write não pode exfiltrá-la via "testar".
+    "/model-provider", "/model-provider/test",
     # Laboratório: executar código/presets, corrigir instalação,
     # importar/ativar skills e correr benchmarks são execução.
     "/lab/presets/run", "/lab/doctor/fix", "/lab/benchmarks/run", "/models/benchmark-all",

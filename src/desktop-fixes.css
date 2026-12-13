@@ -199,3 +199,79 @@ body[data-theme="light"] .connect-status.error { color: #b91c1c; }
 .github-repo-list a { font-weight: 650; overflow-wrap: anywhere; }
 .github-repo-list small { opacity: .8; }
 #view-integrations .integration-card .credential-field { display: grid; gap: 4px; }
+
+/* --- Plataforma 0.26.45: degradê contínuo 100% da vista --- */
+/* Antes: degradê só dentro de .chat-scroll/#view-chat (welcome),
+   composer/rodapé fora dele, transição visível a meio e preto
+   sólido em baixo (screenshot 0.26.44). Agora o fundo vive no
+   shell inteiro (altura/largura total) e todas as zonas por cima
+   são transparentes: topo, conversa, composer e rodapé partilham
+   o mesmo degradê sem corte, claro e escuro, desktop e mobile. */
+html, body { height: 100%; }
+body .app-shell {
+  background:
+    radial-gradient(ellipse 90% 65% at 50% 112%, rgba(124,92,246,.26), transparent 62%),
+    linear-gradient(180deg, #0b0b0d 0%, #0a0a0c 52%, #120e1e 100%) !important;
+  background-size: 100% 100% !important;
+}
+body[data-theme="light"] .app-shell {
+  background:
+    radial-gradient(ellipse 90% 65% at 50% 112%, rgba(124,92,246,.20), transparent 62%),
+    linear-gradient(180deg, #fbfbfc 0%, #f6f5fa 48%, #e9e2f8 100%) !important;
+  background-size: 100% 100% !important;
+}
+body .main-panel, body #view-chat, body #view-chat .chat-scroll,
+body #view-chat:has(#welcome:not([hidden])),
+body[data-theme="light"] #view-chat:has(#welcome:not([hidden])),
+body .topbar, body .view, body .page-view,
+body #view-chat .composer-wrap {
+  background-color: transparent !important;
+  background-image: none !important;
+}
+.main-panel > .statusbar,
+body[data-theme="light"] .main-panel > .statusbar {
+  background: transparent !important;
+}
+
+/* --- Sem setas/barras de scroll nativas em nenhuma superfície --- */
+.app-shell *, .app-shell *::before, .app-shell *::after {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.app-shell *::-webkit-scrollbar {
+  display: none !important; width: 0 !important; height: 0 !important;
+}
+#message-input, textarea, .chat-scroll, .page-view, .sidebar .nav,
+.settings-nav, .github-repo-list, #code-live-panel {
+  scrollbar-width: none !important;
+}
+#message-input::-webkit-scrollbar, textarea::-webkit-scrollbar {
+  display: none !important; width: 0 !important; height: 0 !important;
+}
+
+/* Resumo diário a pedido: contido no painel, sem corte nem setas. */
+.daily-briefing-result {
+  white-space: pre-wrap; overflow-y: auto; overscroll-behavior: contain;
+  max-height: min(46dvh, 420px); max-width: 100%; box-sizing: border-box;
+  margin: 12px 0 0; padding: 14px 16px; border-radius: 14px;
+  border: 1px solid rgba(127,127,140,.35); font: 14px/1.55 system-ui, sans-serif;
+}
+.daily-briefing-result[hidden] { display: none !important; }
+
+/* Erro honesto com recuperação no chat. */
+.chat-retry-button {
+  display: inline-flex; align-items: center; min-height: 36px;
+  margin-top: 10px; padding: 6px 16px; border-radius: 999px;
+  border: 1px solid rgba(127,127,140,.5); background: transparent;
+  color: inherit; font-weight: 700; cursor: pointer;
+}
+.chat-retry-button:hover { border-color: currentColor; }
+.chat-retry-button:disabled { opacity: .5; cursor: default; }
+/* Vencer as regras antigas de fundo proprio do chat-scroll
+   (body:not([data-theme="light"]) ... em desktop.css), que cortavam
+   o degrade na fronteira conversa/composer. */
+body:not([data-theme="light"]) #view-chat .chat-scroll,
+body[data-theme="light"] #view-chat .chat-scroll,
+body #view-chat.view-chat.active > .chat-scroll {
+  background: transparent !important;
+}

@@ -10,7 +10,7 @@ import json
 from tasks.cancel_state import (definir_tarefa_corrente, esta_cancelada,
                                esta_pausada, resetar, resetar_pausa,
                                restaurar_tarefa_corrente)
-from tasks import autonomy, steering, task_store
+from tasks import autonomy, steering, task_store, todo_list
 from tasks import structured_memory
 from tasks import intent_router
 from tasks import identity as _identity
@@ -31,8 +31,17 @@ MAX_PASSOS_PADRAO = 15
 # motivo explicito da recuperacao (com o ultimo erro) seja sempre o que
 # encerra a task, em vez de um contador generico.
 MAX_ERROS_CONSECUTIVOS = autonomy.LIMITE_RECUPERACOES + 1
+# 1a repetição idêntica: lembrete ao modelo (não executa, não aborta);
+# repetir depois do lembrete aborta. Conceito: guard/repeat-tool-reminder
+# do DeepSeek Harness (MIT), reimplementado — antes abortava logo.
 MAX_REPETICOES_MESMA_ACAO = 1
 TAMANHO_MAX_RESULTADO_HISTORICO = 5000
+# Poda do histórico no prompt (conceito compaction-tool-result-pruner/
+# spill do harness): args longos (ex.: o HTML inteiro de um write_file)
+# NÃO são repetidos em cada decisão — era o que inchava o prompt até ao
+# timeout em tarefas de código. Fica prévia + tamanho + hash.
+TAMANHO_MAX_ARG_HISTORICO = 600
+TAMANHO_MAX_HISTORICO_PROMPT = 16000
 TAMANHO_MAX_CONTEXTO_SINTESE = 12000
 MAX_FINALIZACOES_RECUSADAS = 2      # vezes que recusamos "finalizar" sem evidencia
 MAX_RECUPERACOES = autonomy.LIMITE_RECUPERACOES
@@ -217,14 +226,32 @@ def _adicionar_observacao_ao_historico_str(historico: list) -> str:
         base += "\n\nOBSERVACOES / VERIFICACOES:\n" + "\n".join(extras)
     return base
 
+def _resumir_arg(valor, _profundidade=0):
+    """Pré-visualização limitada de um arg para o prompt do planner."""
+    if isinstance(valor, str) and len(valor) > TAMANHO_MAX_ARG_HISTORICO:
+        import hashlib
+        resumo = hashlib.sha256(valor.encode("utf-8")).hexdigest()[:8]
+        return (valor[:300] + f"...[truncado: {len(valor)} caracteres, "
+                f"sha256:{resumo}; o conteudo completo ja foi executado, "
+                "nao o repita]")
+    if isinstance(valor, dict) and _profundidade < 3:
+        return {k: _resumir_arg(v, _profundidade + 1)
+                for k, v in list(valor.items())[:20]}
+    if isinstance(valor, (list, tuple)) and _profundidade < 3:
+        return [_resumir_arg(v, _profundidade + 1) for v in list(valor)[:20]]
+    return valor
+
+
 def _formatar_historico(historico: list) -> str:
     if not historico:
         return "(nenhum passo executado ainda)"
-    linhas = []
+    blocos = []
     for h in historico:
+        linhas = []
         linhas.append(f"--- PASSO {h['passo']} ---")
         linhas.append(f"Ferramenta: {h['ferramenta']}")
-        linhas.append(f"Args: {json.dumps(h['args'], ensure_ascii=False)}")
+        linhas.append("Args: " + json.dumps(
+            _resumir_arg(h.get("args") or {}), ensure_ascii=False))
         if h["ok"]:
             res = h["resultado"]
             if isinstance(res, dict):
@@ -244,7 +271,19 @@ def _formatar_historico(historico: list) -> str:
         else:
             linhas.append(f"ERRO: {h['erro']}")
         linhas.append("")
-    return "\n".join(linhas)
+        blocos.append(linhas)
+    # Orçamento total: poda resultados antigos primeiro (os 3 passos mais
+    # recentes ficam integrais) para o prompt não crescer sem limite.
+    total = sum(len(linha) + 1 for bloco in blocos for linha in bloco)
+    for bloco in blocos[:-3]:
+        if total <= TAMANHO_MAX_HISTORICO_PROMPT:
+            break
+        for i, linha in enumerate(bloco):
+            if linha.startswith("Resultado: ") and len(linha) > 320:
+                podada = linha[:320] + "...(resultado antigo podado)"
+                total -= len(linha) - len(podada)
+                bloco[i] = podada
+    return "\n".join(linha for bloco in blocos for linha in bloco)
 
 
 def _decidir_proximo_passo(
@@ -270,6 +309,9 @@ def _decidir_proximo_passo(
         "arquivo", "pasta", "diretorio", "ler arquivo", "apagar arquivo",
         "deletar arquivo", "mover arquivo", "renomear arquivo", "listar arquivos",
         "criar diretorio", "apagar pasta",
+        "landing", "criar site", "criar pagina", "criar app",
+        "site para", "pagina para", "fazer um site", "faca um site",
+        "faca uma pagina", "fazer uma pagina",
     )
     eh_arquivo = any(t in objetivo_lower for t in termos_arquivo)
     ferramentas_ocultas_arquivo = {
@@ -356,6 +398,17 @@ Se o objetivo menciona CLIMA, TEMPO, TEMPERATURA, CHUVA, FRIO ou CALOR:
 Se o objetivo menciona CRIAR, ESCREVER ou SALVAR arquivo:
   -> use write_file(caminho, conteudo).
   Exemplos: "escreve um arquivo texto.txt com ola".
+
+Se o objetivo e CRIAR SITE/PAGINA/LANDING/APP ou varios arquivos de codigo:
+  -> PRIMEIRO todo_write com os passos (ex.: estrutura, conteudo, estilo,
+     verificar), um em_progresso; atualize a lista a cada arquivo feito.
+  -> Um write_file por arquivo (index.html, style.css, script.js separados
+     quando fizer sentido), conteudo completo e funcional em cada um.
+  -> Para CORRIGIR/AJUSTAR arquivo ja criado use edit_file(caminho,
+     trecho_antigo, trecho_novo) com trecho exato e unico — NAO reescreva
+     o arquivo inteiro com write_file.
+  -> Para localizar arquivos use glob_files(padrao) (ex.: "**/*.html");
+     para conferir o resultado use read_file/glob_files antes de finalizar.
 
 Se o objetivo menciona LER ou MOSTRAR arquivo:
   -> use read_file(caminho) ou list_dir.
@@ -496,7 +549,7 @@ FERRAMENTAS_OBSERVAVEIS = {
     "email_send", "email_reply", "email_delete_by_search",
     "email_mark_read", "email_mark_unread", "email_move",
     # Arquivos
-    "write_file", "delete_file", "move_file", "create_dir",
+    "write_file", "edit_file", "delete_file", "move_file", "create_dir",
     # Codigo
     "code_run", "run_python",
 }
@@ -532,6 +585,7 @@ def _observar(objetivo: str, ferramenta: str, args: dict, resultado, erro) -> di
 _FERRAMENTAS_NAO_REPETIVEIS = {
     "email_send", "email_reply", "email_delete", "email_delete_by_search",
     "email_mark_read", "email_mark_unread", "email_move", "write_file",
+    "edit_file",
     "delete_file", "move_file", "create_dir", "save_note", "memory_remember",
     "pc_click", "pc_double_click", "pc_right_click", "pc_type_text",
     "pc_press_key", "pc_hotkey", "pc_move_mouse", "pc_scroll",
@@ -543,7 +597,8 @@ _FERRAMENTAS_NAO_REPETIVEIS = {
     "youtube_save", "telegram_start", "telegram_stop",
 }
 _FERRAMENTAS_REPETIVEIS = {
-    "get_current_time", "get_weather", "email_list", "email_read",
+    "get_current_time", "get_weather", "glob_files",
+    "email_list", "email_read",
     "email_search", "list_dir", "read_file", "read_notes", "search_in_files",
     "pc_screenshot", "pc_get_windows", "pc_get_active_window", "pc_get_chats",
     "browser_get_tabs", "browser_read_active_tab", "browser_read_page",
@@ -578,6 +633,10 @@ _SINONIMOS_ARGS = {
     "texto": ("text", "conteudo", "content"),
     "text": ("texto", "conteudo", "content"),
     "caminho": ("path", "arquivo", "file", "nome"),
+    "trecho_antigo": ("old_text", "antigo", "buscar", "trecho"),
+    "trecho_novo": ("new_text", "novo", "substituir_por"),
+    "padrao": ("pattern", "glob", "mascara"),
+    "itens": ("items", "tarefas", "lista", "todos"),
     "descricao": ("description", "elemento", "alvo", "text", "texto"),
     "url": ("link", "endereco", "site"),
     "cidade": ("city", "local"),
@@ -778,6 +837,8 @@ def _executar_task_impl(
     historico = list(historico or [])
     erros_consecutivos = 0
     acoes_repetidas = {}
+    repeticoes_avisadas = set()
+    todo_list.restaurar_de_historico(historico, chave=task_id)
     acoes_bloqueadas: list = []
     recuperacoes_usadas = 0
     finalizacoes_recusadas = 0
@@ -1036,6 +1097,29 @@ def _executar_task_impl(
                 continue
 
             if acoes_repetidas[chave] > MAX_REPETICOES_MESMA_ACAO:
+                if chave not in repeticoes_avisadas:
+                    # Lembrete antes de abortar: não executa a repetição,
+                    # diz ao modelo para mudar de abordagem ou finalizar.
+                    repeticoes_avisadas.add(chave)
+                    lembrete = (
+                        f"Você repetiu a mesma chamada ({ferramenta} com os "
+                        "mesmos argumentos) e ela NÃO foi executada de novo. "
+                        "Mude de abordagem: use outra ferramenta/argumentos "
+                        "(ex.: edit_file em vez de reescrever, glob_files/"
+                        "read_file para verificar) ou finalize se o objetivo "
+                        "já foi atingido. Repetir outra vez encerra a tarefa.")
+                    historico.append({
+                        "passo": passo_num, "ferramenta": ferramenta,
+                        "args": args, "motivo": motivo, "ok": False,
+                        "resultado": None,
+                        "erro": "repeticao detectada: chamada identica nao "
+                                "executada (lembrete anti-repeticao)",
+                        "timestamp": time.time(),
+                    })
+                    diretriz_recuperacao = lembrete
+                    _evento(task_id, "repeticao_avisada", chave, passo=passo_num)
+                    _persistir(task_id, historico=historico, passo_atual=passo_num)
+                    continue
                 print(f"[TASK] Acao repetida {acoes_repetidas[chave]}x. Abortando.")
                 erro_encerramento = (
                     f"acao repetida {acoes_repetidas[chave]}x sem progresso: {chave}"
@@ -1139,6 +1223,17 @@ def _executar_task_impl(
                     print("[TASK] muitos erros consecutivos. Abortando.")
                     erro_encerramento = f"{erros_consecutivos} erros consecutivos sem recuperacao"
                     break
+
+            # Lista de tarefas parada: lembrar de reconciliar (todo_write
+            # em si não conta como passo sem atualizar).
+            if ferramenta != "todo_write":
+                todo_list.registrar_passo(chave=task_id)
+                _lembrete_todo = todo_list.lembrete_se_parado(chave=task_id)
+                if _lembrete_todo:
+                    diretriz_recuperacao = (
+                        (diretriz_recuperacao + "\n" + _lembrete_todo).strip())
+                    _evento(task_id, "todo_parado", _lembrete_todo[:200],
+                            passo=passo_num)
 
             continue
 

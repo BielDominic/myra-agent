@@ -113,13 +113,13 @@
       let start=-1,openTag="",end=-1,closeTag="";
       for(const tag of openTags){const pos=display.indexOf(tag);if(pos>=0&&(start<0||pos<start)){start=pos;openTag=tag}}
       if(start>=0){for(const tag of closeTags){const pos=display.indexOf(tag,start+openTag.length);if(pos>=0&&(end<0||pos<end)){end=pos;closeTag=tag}}}
-      if(start>=0&&end>start){try{questionnaire=JSON.parse(display.slice(start+openTag.length,end).trim());display=(display.slice(0,start)+display.slice(end+closeTag.length)).trim()}catch(e){console.warn("Questionnaire JSON inv?lido",e)}}
+      if(start>=0&&end>start){try{questionnaire=JSON.parse(display.slice(start+openTag.length,end).trim());display=(display.slice(0,start)+display.slice(end+closeTag.length)).trim()}catch(e){console.warn("Questionnaire JSON inválido",e)}}
     }
     body.append(label);
     if(role==="user"){if(Array.isArray(content)){const t=content.find(x=>x&&x.type==="text")?.text||"";text.textContent=t;body.append(text);content.filter(x=>x&&x.type==="image_url"&&x.image_url?.url).forEach(x=>{const img=document.createElement("img");img.className="chat-image-attachment";img.alt="Imagem anexada";img.src=x.image_url.url;img.loading="lazy";body.append(img)})}else{text.textContent=display;body.append(text)}}else{renderAssistantContent(body,display);const actions=document.createElement("div");actions.className="message-actions";const copy=document.createElement("button");copy.type="button";copy.className="message-copy-button";copy.textContent="Copiar resposta";copy.setAttribute("aria-label","Copiar resposta da MYRA");copy.addEventListener("click",async()=>{const value=String(content||"");try{if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(value);else{const field=document.createElement("textarea");field.value=value;field.style.position="fixed";field.style.opacity="0";document.body.append(field);field.select();if(!document.execCommand("copy"))throw new Error("Clipboard indisponível");field.remove()}copy.textContent="Copiado";copy.classList.add("copied")}catch(error){copy.textContent="Falha ao copiar";console.warn("[CHAT COPY]",error)}setTimeout(()=>{copy.textContent="Copiar resposta";copy.classList.remove("copied")},1600)});actions.append(copy);body.append(actions)}
     const time=document.createElement("div");time.className="message-time";
     if(Number.isFinite(timestamp)){const d=new Date(timestamp);time.dateTime=d.toISOString();time.textContent=new Intl.DateTimeFormat("en-IE",{hour:"2-digit",minute:"2-digit",hour12:false}).format(d);time.title=d.toLocaleDateString("en-IE",{day:"2-digit",month:"short",year:"numeric"})}
-    else{time.textContent="Hor?rio n?o registrado";time.classList.add("message-time-unavailable")}
+    else{time.textContent="Horário não registrado";time.classList.add("message-time-unavailable")}
     if(role!=="user"&&window.MyraReplySuggestions){document.querySelectorAll("#messages .reply-suggestions").forEach(n=>n.remove());const sug=document.createElement("div");sug.className="reply-suggestions";body.append(sug);window.MyraReplySuggestions.render(sug,display,{lang:document.documentElement.lang,onSend:v=>sendMessage(v),onEdit:v=>{const input=$("message-input");input.value=v;resizeInput();input.focus()}})}
     body.append(time);row.append(body);$("messages").appendChild(row);
     if(questionnaire)renderQuestionnaire(body,questionnaire);
@@ -199,7 +199,7 @@
   }
   function renderQuestionnaire(parent,data){
     const card=document.createElement("form");card.className="myra-questionnaire";
-    const heading=document.createElement("strong");heading.textContent=data.title||"S? preciso confirmar alguns detalhes";card.append(heading);
+    const heading=document.createElement("strong");heading.textContent=data.title||"Só preciso confirmar alguns detalhes";card.append(heading);
     (Array.isArray(data.questions)?data.questions:[]).slice(0,5).forEach((q,index)=>{
       const wrap=document.createElement("label");wrap.className="question-field";
       const caption=document.createElement("span");caption.textContent=q.label||q.question||q.placeholder||("Pergunta "+(index+1));wrap.append(caption);
@@ -507,7 +507,13 @@
   function isExplicitActionRequest(text){
     const value=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
     // Ordens imperativas claras devem acionar o executor mesmo no modo Auto.
-    return /^(?:(?:por favor|please),?\s+)?(?:(?:voce\s+)?(?:pode|poderia)\s+)?(?:abra|abre|abrir|acesse|acessa|visite|visitar|inicie|iniciar|execute|executar|pesquise|pesquisar|procure|procurar|busque|buscar|consulte|consultar|verifique|verificar|confira|conferir|leia|ler|clique|clicar|digite|digitar|baixe|baixar|envie|enviar|instale|instalar|crie|criar|salve|salvar|edite|editar|organize|organizar|exclua|excluir|apague|apagar|capture|capturar|tire|tirar|open|launch|go to|search|find|check|read|click|type|download|send|install|create|save|edit|delete)\s+(?:(?:o|a|os|as|no|na|the)\s+)?[a-z0-9]/i.test(value);
+    if (/^(?:(?:por favor|please),?\s+)?(?:(?:voce\s+)?(?:pode|poderia)\s+)?(?:abra|abre|abrir|acesse|acessa|visite|visitar|inicie|iniciar|execute|executar|pesquise|pesquisar|procure|procurar|busque|buscar|consulte|consultar|verifique|verificar|confira|conferir|leia|ler|clique|clicar|digite|digitar|baixe|baixar|envie|enviar|instale|instalar|crie|criar|salve|salvar|edite|editar|organize|organizar|exclua|excluir|apague|apagar|capture|capturar|tire|tirar|open|launch|go to|search|find|check|read|click|type|download|send|install|create|save|edit|delete)\s+(?:(?:o|a|os|as|no|na|the)\s+)?[a-z0-9]/i.test(value)) return true;
+    // Criar artefacto de software e tarefa real (executor escreve
+    // ficheiros): "faca um landing page para venda de celular" caia
+    // no chat sem streaming e morria no timeout (0.26.44). Perguntas
+    // ("como fazer um site?") continuam conversa.
+    if (/^(?:como|o que|qual|why|how|what)\b/.test(value)) return false;
+    return /\b(faca|fazer|faz|crie|criar|cria|monte|montar|monta|construa|construir|desenvolva|desenvolver|programe|programar|gere|gerar|build|make|create)\b[^.?!]*\b(landing page|pagina web|site|website|aplicativo|app|programa|script|software)\b/i.test(value);
   }
   function isExplicitImageEditRequest(text){
     const value=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
@@ -517,6 +523,54 @@
     const value=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
     return /^(?:(?:por favor|please),?\s+)?(?:(?:crie|criar|gere|gerar|produza|produzir|desenhe|desenhar|faca|fazer|create|generate|draw|make)\s+)(?:(?:a|o|as|os|um|uma|the|an)\s+)?(?:imagem|foto|ilustracao|image|picture|illustration)\b/.test(value)
       || /^(?:imagem|foto|ilustracao)\s+(?:de|do|da|sobre)\s+/.test(value);
+  }
+  /* Chat em streaming (SSE): tokens reais durante a espera, com
+     progresso visivel. Timeouts coerentes: backend corta so por
+     inatividade do modelo (180s sem token, com fallback); aqui
+     aborta apos 240s SEM nenhum chunk (da tempo ao fallback) e
+     nunca por duracao total -- gerar uma landing page inteira com
+     modelo local pode passar de 3 minutos a produzir tokens. */
+  const CHAT_STREAM_IDLE_MS=240000;
+  async function streamChatCompletion(payload,{signal,onChunk,onProgress}={}){
+    const controller=new AbortController();
+    const onAbort=()=>controller.abort(signal?.reason);
+    if(signal){if(signal.aborted)controller.abort(signal.reason);else signal.addEventListener("abort",onAbort,{once:true})}
+    let idleTimer=null;
+    const armIdle=()=>{clearTimeout(idleTimer);idleTimer=setTimeout(()=>controller.abort(new DOMException("Tempo limite excedido","TimeoutError")),CHAT_STREAM_IDLE_MS)};
+    armIdle();
+    const started=Date.now();
+    const progressTimer=onProgress?setInterval(()=>onProgress(Math.round((Date.now()-started)/1000)),1000):null;
+    try{
+      const res=await fetch(API+"/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json; charset=utf-8"},body:JSON.stringify({...payload,stream:true}),signal:controller.signal});
+      if(!res.ok){const raw=await res.text();let detail=raw.slice(0,200);try{const parsed=JSON.parse(raw);detail=parsed.detail||parsed.error?.message||detail}catch(_){}throw new Error(detail+" (HTTP "+res.status+")")}
+      if(!res.body||!res.body.getReader){const data=await res.json();return String(data?.choices?.[0]?.message?.content||"").trim()}
+      const reader=res.body.getReader(),decoder=new TextDecoder("utf-8");
+      let buffer="",answer="";
+      for(;;){
+        const {done,value}=await reader.read();
+        if(done)break;
+        armIdle();
+        buffer+=decoder.decode(value,{stream:true});
+        let idx;
+        while((idx=buffer.indexOf("\n\n"))>=0){
+          const block=buffer.slice(0,idx);buffer=buffer.slice(idx+2);
+          for(const line of block.split("\n")){
+            if(!line.startsWith("data:"))continue;
+            const data=line.slice(5).trim();
+            if(!data||data==="[DONE]")continue;
+            let parsed;try{parsed=JSON.parse(data)}catch(_){continue}
+            if(parsed.error)throw new Error(parsed.error.message||"Não consegui concluir a resposta.");
+            const chunk=parsed.choices?.[0]?.delta?.content||"";
+            if(chunk){answer+=chunk;if(onChunk)onChunk(answer,chunk)}
+          }
+        }
+      }
+      return answer.trim();
+    }finally{
+      clearTimeout(idleTimer);
+      if(progressTimer)clearInterval(progressTimer);
+      if(signal)signal.removeEventListener("abort",onAbort);
+    }
   }
   async function processParallelChat(item){
     // Conversa durante a tarefa: faixa paralela, não entra na fila da
@@ -529,9 +583,7 @@
     save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
     setComposerStatus("Respondendo em paralelo — a tarefa continua trabalhando.");
     try{
-      const res=await fetch(API+"/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"myra-agent",stream:false,metadata:{chat_id:c.id,user_id:"local-user",agent_id:"auto",tools_auto:true,parallel_chat:true,plugins_off:item.toolsOff||c.toolsOff||[]},messages:c.messages.map(m=>({role:m.role,content:m.content}))}),signal:AbortSignal.timeout(180000)});
-      if(!res.ok)throw new Error("Backend HTTP "+res.status);
-      const data=await res.json();const answer=String(data?.choices?.[0]?.message?.content||"").trim();
+      const answer=await streamChatCompletion({model:"myra-agent",metadata:{chat_id:c.id,user_id:"local-user",agent_id:"auto",tools_auto:true,parallel_chat:true,plugins_off:item.toolsOff||c.toolsOff||[]},messages:c.messages.map(m=>({role:m.role,content:m.content}))});
       if(!answer)throw new Error("A MYRA retornou uma resposta vazia.");
       const at=Date.now();c.messages.push({role:"assistant",content:answer,createdAt:at});c.updatedAt=at;
       if(activeId===c.id)appendMessage("assistant",answer,true,at);
@@ -569,7 +621,7 @@
     if(!busy&&!queueNeedsResume)processQueue();
   }
 
-  function readImageFile(file){return new Promise((resolve,reject)=>{if(!file.type.startsWith("image/")&&!/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)){reject(new Error("Formato de imagem inválido."));return}const reader=new FileReader();reader.onerror=()=>reject(new Error("Falha ao ler imagem."));reader.onload=()=>{const img=new Image();img.onload=()=>{const max=1800,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL("image/jpeg",0.84))};img.onerror=()=>reject(new Error("Imagem inv?lida."));img.src=reader.result};reader.readAsDataURL(file)})}
+  function readImageFile(file){return new Promise((resolve,reject)=>{if(!file.type.startsWith("image/")&&!/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)){reject(new Error("Formato de imagem inválido."));return}const reader=new FileReader();reader.onerror=()=>reject(new Error("Falha ao ler imagem."));reader.onload=()=>{const img=new Image();img.onload=()=>{const max=1800,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL("image/jpeg",0.84))};img.onerror=()=>reject(new Error("Imagem inválida."));img.src=reader.result};reader.readAsDataURL(file)})}
   function setComposerStatus(message){const status=$("composer-status");if(!status)return;status.textContent=message||"";status.hidden=!message}
   async function attachImages(files){for(const file of files){try{pendingImages.push(await readImageFile(file))}catch(e){setComposerStatus(e.message)}}renderPendingImages()}
   async function attachDocuments(files){
@@ -629,8 +681,8 @@
     if(activeId===c.id){$("welcome").hidden=true;appendMessage("user",prompt,true,sentAt)}
     save(STORAGE_KEY,conversations.slice(0,60));
     input.value="";resizeInput();
-    if(!online){setComposerStatus("Seu pedido foi enviado e ficou no hist?rico, mas a API local est? offline. Verifique o servi?o e tente gerar novamente.");return}
-    imageGenerationBusy=true;button.disabled=true;$("send-button").disabled=true;button.textContent="Gerando...";const progress=appendImageGenerationProgress();progress.update("Verificando o ComfyUI local e preparando a fila de gera??o.");setComposerStatus("Pedido enviado. Preparando o gerador local...");
+    if(!online){setComposerStatus("Seu pedido foi enviado e ficou no histórico, mas a API local está offline. Verifique o serviço e tente gerar novamente.");return}
+    imageGenerationBusy=true;button.disabled=true;$("send-button").disabled=true;button.textContent="Gerando...";const progress=appendImageGenerationProgress();progress.update("Verificando o ComfyUI local e preparando a fila de geração.");setComposerStatus("Pedido enviado. Preparando o gerador local...");
     try{
       const health=await fetch(API+"/images/status",{cache:"no-store",signal:AbortSignal.timeout(10000)});
       const status=await health.json().catch(()=>({}));
@@ -791,7 +843,7 @@
     return bargeMonitor;
   }
   async function speakText(value){
-    const text=String(value||"").replace(/```[\s\S]*?```/g,"bloco de c?digo").replace(/[#*_`>]/g,"").trim();if(!text)return;
+    const text=String(value||"").replace(/```[\s\S]*?```/g,"bloco de código").replace(/[#*_`>]/g,"").trim();if(!text)return;
     const prefs=voicePrefs();const configured=prefs.tts_language||"auto";const language=configured!=="auto"?configured:detectSpeechLanguage(text);
     const voice=language==="pt-br"?(prefs.pt_voice||"pm_santa"):language==="en-gb"?(prefs.en_gb_voice||"bf_emma"):(prefs.en_voice||"af_sarah");
     const bargeArmed=liveVoiceMode||wakeActive||voiceLoopActive;
@@ -949,6 +1001,8 @@
     const sentAt=Date.now();c.messages.push({role:"user",content:content,createdAt:sentAt});c.updatedAt=sentAt;
     if(c.title==="Nova conversa")c.title=displayContent.slice(0,38)+(displayContent.length>38?".":"");
     if(activeId===c.id){$("welcome").hidden=true;appendMessage("user",content,true,sentAt)}setBusy(true);
+    window.__myraProgressSuppressed=false;
+    document.dispatchEvent(new CustomEvent("myra:chat-started"));
     save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
     try{
       await setChatActivity(true,{objetivo:displayContent.slice(0,500),task_mode:Boolean(taskMode)});let answer;
@@ -967,29 +1021,69 @@
         const res=await fetch(API+"/task_start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({objetivo:objective.slice(0,4000),max_passos:20})});
         const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.detail||data.result||"Backend HTTP "+res.status);
         const final=await waitForTaskCompletion();
-        answer=final.state==="done"?(final.resultado||"Tarefa conclu?da."):final.state==="error"?(final.erro||"A tarefa falhou."):final.state==="timeout"?final.resultado:final.state==="idle"?"A tarefa foi encerrada.":("Estado da tarefa: "+final.state);
+        answer=final.state==="done"?(final.resultado||"Tarefa concluída."):final.state==="idle"?"A tarefa foi encerrada.":("Estado da tarefa: "+final.state);
+        // Erro/timeout da tarefa: caminho de falha honesto (estados
+        // limpos + "Tentar novamente"), nao sucesso fingido.
+        if(final.state==="error")throw new Error(final.erro||"A tarefa falhou.");
+        if(final.state==="timeout")throw new Error(final.resultado||"A tarefa demorou demasiado sem concluir.");
         // Tarefas continuam no chat; o histórico fica em Automação > Histórico/Execuções e no widget expandido, sem redirecionamento forçado.
         }
       }else{
-        activeChatController=new AbortController();const timeoutId=setTimeout(()=>activeChatController?.abort(new DOMException("Tempo limite excedido","TimeoutError")),180000);let res;try{res=await fetch(API+"/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"myra-agent",stream:false,metadata:{chat_id:c.id,user_id:"local-user",agent_id:"auto",tools_auto:true,plugins_off:queued.toolsOff||c.toolsOff||[]},messages:c.messages.map(m=>({role:m.role,content:m.content}))}),signal:activeChatController.signal})}finally{clearTimeout(timeoutId);}
-        if(!res.ok)throw new Error("Backend HTTP "+res.status+": "+(await res.text()).slice(0,160));
-        const data=await res.json();answer=data?.choices?.[0]?.message?.content;
+        activeChatController=new AbortController();
+        // Bolha ao vivo: tokens aparecem a medida que o modelo gera;
+        // antes do primeiro token, progresso com segundos decorridos
+        // no composer (nunca espera cega ate ao timeout).
+        let liveRow=null;
+        const showLive=(text)=>{
+          if(activeId!==c.id)return;
+          if(!liveRow){appendMessage("assistant",text||"…",true,Date.now());liveRow=$("messages").lastElementChild}
+          const body=liveRow.querySelector(".message-content");
+          if(body){const label=body.querySelector(".message-label");body.textContent="";if(label)body.append(label);const div=document.createElement("div");div.textContent=text;body.append(div)}
+          $("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
+        };
+        try{
+          answer=await streamChatCompletion(
+            {model:"myra-agent",metadata:{chat_id:c.id,user_id:"local-user",agent_id:"auto",tools_auto:true,plugins_off:queued.toolsOff||c.toolsOff||[]},messages:c.messages.map(m=>({role:m.role,content:m.content}))},
+            {signal:activeChatController.signal,
+             onChunk:(full)=>showLive(full),
+             onProgress:(secs)=>{const el=$("composer-task-progress");if(el&&busy){el.hidden=false;el.textContent="◌ Gerando resposta… "+secs+"s (modelo local; pode interromper)"}}});
+        }finally{
+          if(liveRow)liveRow.remove();
+        }
         if(typeof answer!=="string"||!answer.trim())throw new Error("A MYRA retornou uma resposta vazia.");
         answer=answer.trim();
       }
       window.__myraLastAnswer=answer;const answeredAt=Date.now();c.messages.push({role:"assistant",content:answer,createdAt:answeredAt});c.updatedAt=answeredAt;if(activeId===c.id)appendMessage("assistant",answer,true,answeredAt);save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();if(voicePrefs().auto_speak||voicePrefs().continuous||speakNextResponse||liveVoiceMode){speakNextResponse=false;speakText(answer);}
     }catch(e){
-      const failure=(stopRequested||e?.name==="AbortError")?"Tarefa interrompida por voc?.":("N?o consegui concluir. "+(e?.name==="TimeoutError"?"O modelo demorou mais de 120 segundos. Verifique o modelo local e tente novamente.":(e?.message||"Verifique o backend local.")));
-      const failedAt=Date.now();c.messages.push({role:"assistant",content:failure,createdAt:failedAt});c.updatedAt=failedAt;if(activeId===c.id)appendMessage("assistant",failure,true,failedAt);save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
+      const failure=(stopRequested||e?.name==="AbortError")?"Tarefa interrompida por você.":("Não consegui concluir. "+(e?.name==="TimeoutError"?"O modelo local ficou sem responder. Verifique se o Ollama está aberto e tente novamente.":(e?.message||"Verifique o backend local.")));
+      const failedAt=Date.now();c.messages.push({role:"assistant",content:failure,createdAt:failedAt});c.updatedAt=failedAt;
+      if(activeId===c.id){appendMessage("assistant",failure,true,failedAt);
+        if(!stopRequested){const row=$("messages").lastElementChild,body=row?.querySelector(".message-content");
+          if(body){const retry=document.createElement("button");retry.type="button";retry.className="chat-retry-button";retry.textContent="Tentar novamente";
+            retry.addEventListener("click",()=>{retry.disabled=true;retry.textContent="A tentar novamente…";
+              messageQueue.push({content:queued.content,displayContent:queued.displayContent,taskMode:queued.taskMode,conversationId:c.id,toolsOff:queued.toolsOff||[],createdAt:Date.now()});
+              renderQueue();if(!busy&&!queueNeedsResume)processQueue()});
+            body.append(retry)}}}
+      save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
       window.__myraChatFailure=failure;console.error("[MYRA CHAT]",e);
     }finally{
+      const hadFailure=Boolean(window.__myraChatFailure);
       await refreshToolApproval();
-      await setChatActivity(false,window.__myraChatFailure?{erro:window.__myraChatFailure}:{resultado:(window.__myraLastAnswer||"").slice(0,2000)||"Resposta na plataforma."});window.__myraLastAnswer="";window.__myraChatFailure="";activeChatController=null;activeTaskMode=false;stopRequested=false;setBusy(false);refreshTaskStatus();
+      await setChatActivity(false,hadFailure?{erro:window.__myraChatFailure}:{resultado:(window.__myraLastAnswer||"").slice(0,2000)||"Resposta na plataforma."});window.__myraLastAnswer="";window.__myraChatFailure="";activeChatController=null;activeTaskMode=false;stopRequested=false;setBusy(false);
+      // Estados limpos ja (erro/timeout/sucesso): "Trabalhando...",
+      // typing e codigo ao vivo nao ficam presos a espera do polling.
+      // Apos erro, o progresso fica suprimido ate ao proximo pedido,
+      // mesmo que o backend ainda reporte a tarefa antiga.
+      if(hadFailure)window.__myraProgressSuppressed=true;
+      const prog=$("composer-task-progress");if(prog){prog.hidden=true;prog.textContent=""}
+      const typing=$("typing");if(typing){typing.hidden=true;typing.style.display="none"}
+      document.dispatchEvent(new CustomEvent("myra:chat-finished",{detail:{error:hadFailure}}));
+      refreshTaskStatus();
       if(messageQueue.length)processQueue();else $("message-input").focus();
     }
   }
   function resizeInput(){const el=$("message-input");el.style.height="auto";el.style.height=Math.min(el.scrollHeight,130)+"px";const send=$("send-button");if(send)send.disabled=busy?stopRequested:!el.value.trim()}
-  async function stopCurrentTask(){if(!busy||stopRequested)return;stopRequested=true;const button=$("send-button");if(button){button.disabled=true;button.title="Solicitando interrup??o...";button.setAttribute("aria-label","Solicitando interrup??o");}setComposerStatus("Solicitando interrup??o da tarefa atual...");try{if(activeTaskMode){const response=await fetch(API+"/task_cancel",{method:"POST",signal:AbortSignal.timeout(8000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||data.result||"O backend n?o confirmou o cancelamento.");setComposerStatus(data.result||"Interrup??o solicitada. A MYRA est? encerrando a tarefa com seguran?a.");}else{activeChatController?.abort();setComposerStatus("Interrompendo a resposta atual...");}}catch(error){stopRequested=false;if(button){button.disabled=false;button.title="Interromper tarefa atual";}setComposerStatus("N?o foi poss?vel interromper: "+error.message)}}
+  async function stopCurrentTask(){if(!busy||stopRequested)return;stopRequested=true;const button=$("send-button");if(button){button.disabled=true;button.title="Solicitando interrupção...";button.setAttribute("aria-label","Solicitando interrupção");}setComposerStatus("Solicitando interrupção da tarefa atual...");try{if(activeTaskMode){const response=await fetch(API+"/task_cancel",{method:"POST",signal:AbortSignal.timeout(8000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||data.result||"O backend não confirmou o cancelamento.");setComposerStatus(data.result||"Interrupção solicitada. A MYRA está encerrando a tarefa com segurança.");}else{activeChatController?.abort();setComposerStatus("Interrompendo a resposta atual...");}}catch(error){stopRequested=false;if(button){button.disabled=false;button.title="Interromper tarefa atual";}setComposerStatus("Não foi possível interromper: "+error.message)}}
   async function checkBackend(){
     const card=$("service-card"),light=$("service-light"),title=$("service-title"),sub=$("service-subtitle"),btn=$("service-reconnect");
     let widgetState=null;
@@ -1185,6 +1279,7 @@
   }
   function updateComposerTaskProgress(s,active,paused){
     const el=$("composer-task-progress");if(!el)return;
+    if(window.__myraProgressSuppressed&&!busy){el.hidden=true;el.textContent="";return}
     if(active||paused){el.hidden=false;el.textContent=(paused?"⏸ ":"◌ ")+String(s.passo_atual||(paused?"Tarefa pausada":"Trabalhando…")).slice(0,60)+(s.passo_num?" · etapa "+s.passo_num+(s.passo_total?"/"+s.passo_total:""):"")}
     else if(busy){el.hidden=false;el.textContent="◌ Pensando…"}
     else el.hidden=true;
@@ -1248,7 +1343,7 @@
     }catch(e){state.textContent="OFFLINE";$("github-repo-meta").textContent=e.message;$("github-changes").textContent="N\u00e3o foi poss\u00edvel consultar o backend."}
   }
   async function githubSync(action){
-    const labels={fetch:"Buscar atualizacoes do remoto?",pull:"Atualizar o c?digo local? O pull s? ser? permitido com a arvore limpa.",push:"Enviar os commits locais ao repositorio GitHub?"};
+    const labels={fetch:"Buscar atualizações do remoto?",pull:"Atualizar o código local? O pull só será permitido com a árvore limpa.",push:"Enviar os commits locais ao repositório GitHub?"};
     if(!await myraConfirm(labels[action]))return;
     try{
       const r=await fetch(API+"/github/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action})});

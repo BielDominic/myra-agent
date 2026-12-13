@@ -28,6 +28,9 @@ def _init_repo(root):
     root.mkdir(parents=True)
     subprocess.run(["git", "init", "-q", str(root)], check=True)
     (root / "agent.py").write_text("x=1\n")
+    # Logo fixa versionada faz parte do repo/pacote (sem gerador)
+    (root / "src" / "assets").mkdir(parents=True)
+    (root / "src" / "assets" / "myra-logo.png").write_bytes(b"logo-fixa")
     subprocess.run(["git", "-C", str(root), "add", "."], check=True)
     subprocess.run(["git", "-C", str(root), "-c", "user.email=a@b.c",
                     "-c", "user.name=t", "commit", "-qm", "init"],
@@ -89,7 +92,13 @@ class UpdaterHardeningTests(unittest.TestCase):
                             str(bare), "main"], check=True)
             # sujeira local rastreada (icone gerado/Cargo.lock simulado)
             (root / "agent.py").write_text("icone gerado local\n")
-            result = updater.apply(True, fetch_json=_fetch_branch,
+            remote_sha = subprocess.run(
+                ["git", "-C", str(seed), "rev-parse", "HEAD"],
+                capture_output=True, text=True, check=True).stdout.strip()
+            def fetch_real(url):
+                return {"commit": {"sha": remote_sha,
+                                   "commit": {"message": "novo"}}}
+            result = updater.apply(True, fetch_json=fetch_real,
                                    root=root)
             self.assertEqual(result["state"], "applied", result)
             self.assertTrue(result["restart_required"])
@@ -126,8 +135,10 @@ class UpdaterHardeningTests(unittest.TestCase):
 
             def download(url, dest):
                 with zipfile.ZipFile(dest, "w") as zf:
-                    zf.writestr("myra/agent.py", "x=9\n")
-                    zf.writestr("myra/tasks/version.py",
+                    # Pasta raiz do codeload por SHA fixo: repo-<sha>.
+                    zf.writestr("myra-" + "f" * 40 + "/agent.py", "x=9\n")
+                    zf.writestr("myra-" + "f" * 40 + "/src/assets/myra-logo.png", b"logo-fixa")
+                    zf.writestr("myra-" + "f" * 40 + "/tasks/version.py",
                                 'VERSION = "0.26.35"\n')
                 return "0" * 64
 

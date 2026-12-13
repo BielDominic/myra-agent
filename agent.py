@@ -38,6 +38,7 @@ from tasks import conversation_context as _conv_ctx
 from tasks import user_data as _user_data
 from tasks import updater as _updater
 from tasks import file_reader as _file_reader
+from tasks import file_tools as _file_tools
 from tasks import daily_briefing as _daily_briefing
 from tasks import agenda as _agenda
 from tasks import gps as _gps
@@ -353,6 +354,18 @@ class ReadFile(BaseModel):
 class WriteFile(BaseModel):
     caminho: str
     conteudo: str
+
+
+class EditFile(BaseModel):
+    caminho: str
+    trecho_antigo: str
+    trecho_novo: str = ""
+    hash_esperado: str = ""
+
+
+class GlobFiles(BaseModel):
+    padrao: str
+    limite: int = 100
 
 
 class WebSearch(BaseModel):
@@ -2107,6 +2120,22 @@ def write_file(data: WriteFile):
         return {"status": "erro", "result": f"Erro: {type(e).__name__}: {e}"}
 
 
+@app.post("/edit_file")
+def edit_file(data: EditFile):
+    """Edição cirúrgica (trecho único) sem reescrever o ficheiro inteiro."""
+    os.makedirs(WORKSPACE_DIR, exist_ok=True)
+    return _file_tools.edit_file(WORKSPACE_DIR, data.caminho,
+                                 data.trecho_antigo, data.trecho_novo,
+                                 data.hash_esperado)
+
+
+@app.post("/glob_files")
+def glob_files(data: GlobFiles):
+    """Localiza ficheiros por padrão glob confinado ao workspace."""
+    os.makedirs(WORKSPACE_DIR, exist_ok=True)
+    return _file_tools.glob_files(WORKSPACE_DIR, data.padrao, data.limite)
+
+
 @app.post("/web_search")
 def web_search(data: WebSearch):
     print(f"[WEB_SEARCH] query={data.query!r}")
@@ -3837,6 +3866,67 @@ async def openai_chat_completions(request: Request):
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0}
         })
 
+    if data.get("stream"):
+        # SSE OpenAI-compatible com tokens reais: a plataforma mostra
+        # progresso durante a espera em vez de um pedido cego que
+        # morria aos 120s (backend) / 180s (frontend). Erro a meio vai
+        # como evento "error" honesto para a UI limpar estados e
+        # oferecer tentar novamente. UTF-8 explicito ponta a ponta.
+        from fastapi.responses import StreamingResponse as _SR
+        import queue as _queue
+        q = _queue.Queue()
+
+        async def _emit(chunk):
+            q.put(("chunk", chunk))
+
+        async def _run():
+            try:
+                await _myra_route_message(data, messages, user_msg, model,
+                                          emit=_emit)
+                q.put(("done", None))
+            except Exception as exc:
+                q.put(("error", exc))
+
+        task = asyncio.ensure_future(_run())
+
+        async def _sse():
+            cid = f"chatcmpl-myra-{int(time.time())}"
+            try:
+                while True:
+                    kind, value = await asyncio.to_thread(q.get)
+                    if kind == "chunk":
+                        payload = {"id": cid, "object": "chat.completion.chunk",
+                                   "created": int(time.time()), "model": model,
+                                   "choices": [{"index": 0, "delta": {
+                                       "role": "assistant", "content": value},
+                                       "finish_reason": None}]}
+                        yield ("data: " + json.dumps(payload, ensure_ascii=False)
+                               + "\n\n").encode("utf-8")
+                    elif kind == "error":
+                        payload = {"error": {
+                            "message": ("Não consegui concluir a resposta: "
+                                        + str(value)[:300]),
+                            "type": type(value).__name__}}
+                        yield ("data: " + json.dumps(payload, ensure_ascii=False)
+                               + "\n\n").encode("utf-8")
+                        break
+                    else:
+                        payload = {"id": cid, "object": "chat.completion.chunk",
+                                   "created": int(time.time()), "model": model,
+                                   "choices": [{"index": 0, "delta": {},
+                                                "finish_reason": "stop"}]}
+                        yield ("data: " + json.dumps(payload, ensure_ascii=False)
+                               + "\n\n").encode("utf-8")
+                        break
+            finally:
+                if not task.done():
+                    task.cancel()
+            yield b"data: [DONE]\n\n"
+
+        return _SR(_sse(), media_type="text/event-stream; charset=utf-8",
+                   headers={"Cache-Control": "no-cache",
+                            "X-Accel-Buffering": "no"})
+
     resposta_texto = await _myra_route_message(data, messages, user_msg, model)
 
     return JSONResponse({
@@ -3898,16 +3988,9 @@ def _myra_resolve_models():
         return _MYRA_CHAT_MODEL, None
 
 
-def _myra_chat_with_fallback(messages, task="conversa", lang="pt",
-                             options=None, images=None, preferred=""):
-    """Conversa real com roteamento por tarefa + fallback com aviso.
-
-    Escolhe o modelo pelo índice (código/visão/conversa), modo
-    qualidade/equilíbrio/velocidade e RAM; se não responder, tenta o
-    próximo compatível, regista no histórico e avisa o utilizador.
-    Só gera texto — nenhuma ação é repetida noutro modelo.
-    """
-    from tasks import engines as _engines
+def _myra_model_chain(messages, options=None, images=None, preferred=""):
+    """(cadeia, by_name, msgs, routed) -- escolha de modelo partilhada
+    pelo chat sincrono e pelo streaming (mesma rota/fallback)."""
     from tasks import local_models as _lm
     from tasks import model_index as _mi
     from tasks import user_data as _ud
@@ -3931,29 +4014,99 @@ def _myra_chat_with_fallback(messages, task="conversa", lang="pt",
     if images and msgs:
         msgs[-1] = {**msgs[-1], "images": list(images)}
 
-    # Provider remoto é estritamente opt-in por variável de ambiente. Ele entra
-    # antes da cadeia local para que Ollama/LM Studio sejam fallback automático.
-    # Pedidos com imagem permanecem locais; nenhuma imagem é enviada à nuvem.
+    # Provider remoto é estritamente opt-in (Configurações → Modelos ou
+    # ambiente). Ele entra antes da cadeia local para que Ollama/LM Studio
+    # sejam fallback automático. Pedidos com imagem permanecem locais;
+    # nenhuma imagem é enviada à nuvem. Um modelo local pedido
+    # explicitamente (preferred) ou o modo só-local nunca são
+    # sobrepostos pelo remoto.
     from tasks import model_provider as _provider
     provider_settings = _provider.runtime_config()
     remote_provider = str(provider_settings["provider"]).strip().lower()
-    remote_enabled = remote_provider in ("openai", "openai-compatible", "deepseek") and not images
+    remote_enabled = remote_provider in ("openai", "openai-compatible", "deepseek") \
+        and not images and not preferred \
+        and not settings.get("local_only")
     remote_model = str(provider_settings["model"]).strip()
     if remote_enabled and remote_model:
         by_name[remote_model] = {"name": remote_model, "fonte": "remote-openai-compatible"}
         chain = [remote_model] + [name for name in chain if name != remote_model]
+    return chain, by_name, msgs, routed
+
+
+def _myra_engine_for(by_name, model):
+    fonte = (by_name.get(model) or {}).get("fonte") or "ollama"
+    return {"ollama": "ollama", "lmstudio": "lmstudio",
+            "gguf": "llamacpp",
+            "remote-openai-compatible": "remote-openai-compatible"}.get(fonte, "ollama")
+
+
+# Timeout de INATIVIDADE do modelo (sem nenhum token), nao total.
+# Frontend espera mais do que isto sem chunk para dar tempo ao
+# fallback entre modelos; geracao longa com tokens a fluir conclui.
+_MYRA_MODEL_IDLE_TIMEOUT = 180
+
+
+def _myra_chat_with_fallback(messages, task="conversa", lang="pt",
+                             options=None, images=None, preferred=""):
+    """Conversa real com roteamento por tarefa + fallback com aviso.
+
+    Escolhe o modelo pelo índice (código/visão/conversa), modo
+    qualidade/equilíbrio/velocidade e RAM; se não responder, tenta o
+    próximo compatível, regista no histórico e avisa o utilizador.
+    Só gera texto — nenhuma ação é repetida noutro modelo.
+    """
+    from tasks import engines as _engines
+    from tasks import model_index as _mi
+    chain, by_name, msgs, routed = _myra_model_chain(
+        messages, options, images, preferred)
 
     def call(model):
-        fonte = (by_name.get(model) or {}).get("fonte") or "ollama"
-        engine = {"ollama": "ollama", "lmstudio": "lmstudio",
-                  "gguf": "llamacpp",
-                  "remote-openai-compatible": "remote-openai-compatible"}.get(fonte, "ollama")
-        return _engines.chat(engine, model, msgs, timeout=120,
+        return _engines.chat(_myra_engine_for(by_name, model), model, msgs,
+                             timeout=_MYRA_MODEL_IDLE_TIMEOUT,
                              config=options or {})["text"]
 
     return _mi.call_with_fallback(call, chain, lang, task=routed["tarefa"],
                                   mode=routed["modo"])
 
+
+def _myra_chat_stream_with_fallback(messages, lang="pt", options=None,
+                                    images=None, preferred=""):
+    """Streaming de tokens com a mesma cadeia/fallback do chat.
+
+    Fallback so ANTES do primeiro token (depois de comecar a mostrar
+    texto, trocar de modelo duplicaria a resposta). Se um modelo
+    falhar a meio, o erro propaga para a UI limpar estados e oferecer
+    "tentar novamente" -- nunca fica preso em "Trabalhando...".
+    """
+    from tasks import engines as _engines
+    chain, by_name, msgs, routed = _myra_model_chain(
+        messages, options, images, preferred)
+    errors = []
+    for position, model in enumerate(chain):
+        produced = False
+        try:
+            for chunk in _engines.chat_stream(
+                    _myra_engine_for(by_name, model), model, msgs,
+                    timeout=_MYRA_MODEL_IDLE_TIMEOUT, config=options or {}):
+                if not chunk:
+                    continue
+                if not produced and position:
+                    yield (f"O modelo {chain[0]} não respondeu; usei {model} "
+                           "automaticamente.\n\n" if lang != "en" else
+                           f"Model {chain[0]} did not respond; I automatically "
+                           f"used {model}.\n\n")
+                produced = True
+                yield chunk
+        except Exception as exc:
+            if produced:
+                raise
+            errors.append(f"{model}: {type(exc).__name__}")
+            continue
+        if produced:
+            return
+        errors.append(f"{model}: vazio")
+    if errors:
+        print("[MYRA CHAT STREAM] nenhum modelo respondeu:", "; ".join(errors))
 
 def _myra_message_text(content):
     if isinstance(content, str):
@@ -4099,7 +4252,7 @@ def _myra_ollama_call(request):
         return json.loads(response.read().decode("utf-8"))
 
 
-async def _myra_route_message_inner(data, messages, user_msg, model, origem="chat"):
+async def _myra_route_message_inner(data, messages, user_msg, model, origem="chat", emit=None):
     key = _myra_chat_key(data, messages)
     incoming = []
     for item in messages[-24:]:
@@ -4263,11 +4416,23 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
         prompt_messages = ([{"role": "system", "content": system}]
                            + _conv_ctx.context_messages(persisted_summary, _memories, _lang)
                            + history[-24:])
-        answer, _used, _notices = await asyncio.to_thread(
-            _myra_chat_with_fallback, prompt_messages, "conversa", _lang,
-            {"temperature": 0.2, "num_ctx": 4096, "num_predict": 700})
-        if answer and _notices:
-            answer = _notices[0] + "\n\n" + answer
+        # num_predict generoso: uma landing page completa nao cabe em
+        # 700 tokens; com streaming o utilizador ve progresso e pode
+        # interromper, em vez de esperar as cegas ate ao timeout.
+        _opts = {"temperature": 0.2, "num_ctx": 8192, "num_predict": 4096}
+        if emit is not None:
+            parts = []
+            async for chunk in _myra_stream_chunks(
+                    prompt_messages, _lang, _opts):
+                parts.append(chunk)
+                await emit(chunk)
+            answer = "".join(parts).strip()
+        else:
+            answer, _used, _notices = await asyncio.to_thread(
+                _myra_chat_with_fallback, prompt_messages, "conversa", _lang,
+                _opts)
+            if answer and _notices:
+                answer = _notices[0] + "\n\n" + answer
         if not answer:
             answer = ("Nenhum modelo local respondeu. Verifique se o Ollama "
                       "está aberto com um modelo baixado e tente de novo.")
@@ -4279,7 +4444,32 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
     return answer
 
 
-async def _myra_route_message(data, messages, user_msg, model, origem="chat"):
+async def _myra_stream_chunks(messages, lang, options):
+    """Ponte thread->asyncio para o gerador sincrono de streaming."""
+    import queue as _queue
+    q = _queue.Queue()
+
+    def produce():
+        try:
+            for chunk in _myra_chat_stream_with_fallback(
+                    messages, lang, options):
+                q.put(("chunk", chunk))
+            q.put(("done", None))
+        except Exception as exc:  # propaga para a UI limpar estados
+            q.put(("error", exc))
+
+    threading.Thread(target=produce, daemon=True,
+                     name="myra-chat-stream").start()
+    while True:
+        kind, value = await asyncio.to_thread(q.get)
+        if kind == "done":
+            return
+        if kind == "error":
+            raise value
+        yield value
+
+
+async def _myra_route_message(data, messages, user_msg, model, origem="chat", emit=None):
     """Toda mensagem real entra no hub: widget reage pensando ->
     concluída/falhou pela mesma fonte única (SSE), venha da plataforma,
     interface própria, voz ou widget. Sem animação inventada."""
@@ -4289,9 +4479,21 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat"):
                           conversa=not _myra_explicit_action(user_msg))
     task_id = task["task_id"]
     _hub.atualizar(task_id, fase=_execution.PLANEJANDO, tipo="planejando")
+    emitted = []
+
+    async def _emit(chunk):
+        emitted.append(chunk)
+        if emit is not None:
+            await emit(chunk)
+
     try:
         answer = await _myra_route_message_inner(
-            data, messages, user_msg, model, origem=origem)
+            data, messages, user_msg, model, origem=origem,
+            emit=_emit if emit is not None else None)
+        if emit is not None and not emitted and answer:
+            # Ramos deterministicos (identidade, hora, tarefa): a
+            # resposta inteira vai como um chunk final.
+            await emit(answer)
     except Exception as exc:
         _hub.atualizar(task_id, fase=_execution.FALHOU, tipo="falhou",
                        erro=str(exc)[:500])

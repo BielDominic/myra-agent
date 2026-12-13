@@ -68,7 +68,13 @@ def model_provider_get():
             "provider": settings.get("llm_provider") or "ollama",
             "base_url": settings.get("llm_base_url") or "",
             "model": settings.get("llm_model") or "",
-            "has_api_key": bool(runtime.get("api_key"))}
+            # has_api_key só é verdade para chave amarrada a este
+            # provider+host (ou vinda do ambiente); chave de outro
+            # host nunca conta como utilizável aqui.
+            "has_api_key": bool(runtime.get("api_key")),
+            "api_key_bound": bool(runtime.get("key_bound")),
+            "local_only": bool(runtime.get("local_only")),
+            "source": runtime.get("source") or "settings"}
 
 
 @router.post("/model-provider")
@@ -79,10 +85,11 @@ def model_provider_save(payload: dict = None):
         return JSONResponse({"status": "erro", "detail": "Provider não suportado."}, status_code=422)
     base_url = str(payload.get("base_url") or "").strip()
     model = str(payload.get("model") or "").strip()
-    if provider == "deepseek":
-        base_url = base_url or "https://api.deepseek.com/v1"
-        model = model or "deepseek-chat"
-    if provider in ("deepseek", "openai", "openai-compatible"):
+    defaults = _model_provider.PROVIDER_DEFAULTS.get(provider, {})
+    base_url = base_url or defaults.get("base_url", "")
+    model = model or defaults.get("model", "")
+    remote = provider in _model_provider.REMOTE_PROVIDERS
+    if remote:
         if not base_url or not model:
             return JSONResponse({"status": "erro",
                                  "detail": "Informe o endpoint e o nome do modelo."},
@@ -96,11 +103,49 @@ def model_provider_save(payload: dict = None):
     key = str(payload.get("api_key") or "")
     if len(key) > 4096:
         return JSONResponse({"status": "erro", "detail": "A chave excede o limite permitido."}, status_code=422)
+    if key.strip() and not remote:
+        return JSONResponse({"status": "erro",
+                             "detail": "Selecione um provider remoto para guardar uma chave API."},
+                            status_code=422)
     if key.strip():
-        _credentials_vault.put("myra_llm_provider", key.strip(),
-                               label="MYRA model provider")
+        # A chave fica amarrada a provider+host: nunca é enviada a
+        # outro endpoint por troca silenciosa de configuração.
+        _credentials_vault.put(
+            "myra_llm_provider", key.strip(),
+            username=_model_provider.key_binding(provider, base_url),
+            label="MYRA model provider")
     elif payload.get("clear_api_key"):
         _credentials_vault.remove("myra_llm_provider")
+    elif remote:
+        existing = _credentials_vault.get("myra_llm_provider") or {}
+        if existing.get("secret"):
+            binding = _model_provider.key_binding(provider, base_url)
+            bound_to = str(existing.get("username") or "")
+            if bound_to and bound_to != binding:
+                return JSONResponse(
+                    {"status": "erro",
+                     "detail": "A chave guardada pertence a outro provider/host "
+                               "e não será reutilizada aqui. Cole uma chave nova "
+                               "para este endpoint ou remova a chave guardada."},
+                    status_code=422)
+            if not bound_to:
+                # Chave legada (antes do binding): só migra se o
+                # provider/host guardados forem exatamente os mesmos.
+                previous = _user_data.load_settings() or {}
+                prev_provider = str(previous.get("llm_provider") or "").strip().lower()
+                prev_base = str(previous.get("llm_base_url") or "").strip() or \
+                    _model_provider.PROVIDER_DEFAULTS.get(prev_provider, {}).get("base_url", "")
+                if prev_provider != provider or not prev_base or \
+                        _model_provider.key_binding(prev_provider, prev_base) != binding:
+                    return JSONResponse(
+                        {"status": "erro",
+                         "detail": "A chave guardada não está associada a este "
+                                   "provider/host. Cole a chave novamente para "
+                                   "confirmar a que endpoint ela pertence."},
+                        status_code=422)
+                _credentials_vault.put(
+                    "myra_llm_provider", str(existing["secret"]),
+                    username=binding, label="MYRA model provider")
     saved = _user_data.save_settings({
         "llm_provider": provider,
         "llm_base_url": base_url,
@@ -113,9 +158,24 @@ def model_provider_save(payload: dict = None):
 
 @router.post("/model-provider/test")
 def model_provider_test():
+    """Testa a configuração GUARDADA (não o formulário por guardar)."""
     config = _model_provider.runtime_config()
     if config["provider"] == "ollama":
-        return {"status": "ok", "message": "Ollama continua selecionado como provider local."}
+        try:
+            result = _model_provider.test_ollama(timeout=5)
+        except Exception as exc:
+            return JSONResponse(
+                {"status": "erro",
+                 "detail": f"Ollama local não respondeu: {exc}"[:500]},
+                status_code=502)
+        count = len(result.get("models") or [])
+        note = (" Modo só-local ativo: provider remoto ignorado."
+                if config.get("local_only")
+                and config.get("configured_provider") != "ollama" else "")
+        return {"status": "ok",
+                "message": f"Ollama local respondeu em {result['base_url']} "
+                           f"({count} modelo(s) instalado(s))." + note,
+                "models": (result.get("models") or [])[:20]}
     model = str(config.get("model") or "").strip()
     if not model or not config.get("base_url"):
         return JSONResponse({"status": "erro", "detail": "Salve o endpoint e o modelo antes do teste."}, status_code=422)
@@ -123,7 +183,7 @@ def model_provider_test():
         result = _model_provider.generate_chat(
             [{"role": "user", "content": "Responda apenas MYRA_OK."}],
             model, timeout=30)
-        return {"status": "ok", "message": "Conexão validada.", "model": model,
+        return {"status": "ok", "message": "Conexão validada (configuração guardada).", "model": model,
                 "preview": result.get("text", "")[:120]}
     except Exception as exc:
         return JSONResponse({"status": "erro", "detail": str(exc)[:500]}, status_code=502)

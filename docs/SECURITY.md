@@ -24,12 +24,19 @@ O token local da API é gerado automaticamente fora do repositório. Clientes lo
 - No Windows, novas credenciais do cofre são protegidas com DPAPI no escopo
   do usuário atual. Credenciais antigas sem o marcador DPAPI continuam legíveis
   para compatibilidade; ao substituí-las, passam a ser protegidas.
-- Variáveis `MYRA_LLM_*` podem substituir a configuração visual e têm
-  precedência. Nunca coloque chaves em scripts versionados, issues, logs ou
-  documentação.
-- A configuração de endpoint permite HTTP para serviços locais e HTTPS para
-  serviços remotos. Não configure endpoints remotos HTTP sem compreender o
-  risco de exposição da chave e do conteúdo enviado.
+- Variáveis `MYRA_LLM_*` são tudo-ou-nada: só contam com
+  `MYRA_LLM_PROVIDER` definido e, nesse caso, nenhum campo vem das
+  preferências/cofre. Nunca coloque chaves em scripts versionados,
+  issues, logs ou documentação.
+- A chave guardada fica associada a provider+host; mudar de endpoint
+  sem nova chave é recusado e a chave antiga nunca é enviada a outro
+  host. Guardar/testar o provider exige o escopo `execute` (um token
+  só-`write` não consegue exfiltrar a chave via teste).
+- HTTP só em loopback; HTTPS para IPs privados/reservados/link-local é
+  recusado. Redirects do provider nunca são seguidos, para não vazar o
+  header `Authorization`. Respostas têm limite de tamanho.
+- Com provider remoto ativo, mensagens do chat e prompts do planner
+  vão para o serviço escolhido; o modo só-local força o Ollama.
 - O adaptador não implementa retry de ações/ferramentas; apenas retorna texto
   do modelo ao planner. As regras existentes de escopo e aprovação continuam
   sendo aplicadas pelo executor.

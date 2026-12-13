@@ -16,9 +16,9 @@ def test_balao_fora_da_pilula_janela_cresce():
     assert "bottom:calc(100% + 8px)" in css
     assert "margin-top:42px" in css
     js = rd("src/main.js")
-    assert '"compact-hover": [264, 106]' in js
+    assert '"compact-hover": [340, 106]' in js
     assert 'return "compact-hover"' in js
-    assert '"compact-hover" => (264.0, 106.0)' in rd("src-tauri/src/lib.rs")
+    assert '"compact-hover" => (340.0, 106.0)' in rd("src-tauri/src/lib.rs")
 
 def test_resultados_youtube_altura_real_e_resize():
     js = rd("src/main.js")
@@ -85,7 +85,7 @@ def test_timer_estado_sem_overlap_medida_real():
     js = rd("src/main.js")
     # largura medida nos elementos visiveis, nao estimativa canvas
     assert "getBoundingClientRect().width" in js
-    assert "widget-timer-btns" in js and "respiro = 14" in js
+    assert "widget-timer-btns" in js and "widget-brand" in js  # cabecalho completo medido
     assert "measureText" not in js
     wd = rd("src/widget-design.js")
     assert "mudou" in wd  # texto do timer muda de tamanho -> resize

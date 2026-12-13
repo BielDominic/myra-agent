@@ -604,3 +604,66 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #
   .widget-hoje-actions{flex-wrap:wrap}
   .widget-hoje-actions button{flex:1 1 30%}
 }
+
+/* ===== Cabecalho completo sempre (decisao do utilizador, pos-0.26.44) =====
+   Modelo aprovado em todos os estados do idle: mascote expressivo,
+   MYRA+estado empilhados, relogio a atualizar, telefone, minimizar e
+   engrenagem visiveis e clicaveis (>=32px), incluindo compacto e
+   depois de configuracoes/preferencias -> voltar. Antes o compacto
+   escondia MYRA/telefone/minimizar por CSS (foto 17:35: so mascote,
+   relogio, Pronta e engrenagem). Miniplayer compacto com faixa
+   visivel mantem o desenho aprovado da pilula de musica (mascote,
+   capa, titulo, controlos, engrenagem); sem player visivel o
+   cabecalho completo volta. */
+/* Sem setas/barras de scroll nativas no widget (WebView2 mostrava
+   setas no cartao cortado): rola com roda/toque, sem barra visivel. */
+*{scrollbar-width:none!important;-ms-overflow-style:none!important}
+*::-webkit-scrollbar{width:0!important;height:0!important;display:none!important}
+.widget-brand{display:flex;flex-direction:column;justify-content:center;gap:1px;flex:none;min-width:0;line-height:1.15}
+:root{--compact-w:340px}
+.widget-brand .label{white-space:nowrap;order:1!important}
+.widget-brand .widget-state{order:2!important}
+.widget-brand .widget-state{position:static!important;display:block!important;margin:0!important;padding:0!important;max-width:none!important;overflow:visible!important;text-overflow:clip!important}
+/* Expandido: marca empilhada, relogio a direita da marca, controlos 32px */
+body:not([data-compact="on"]) .idle-row .widget-brand{order:1}
+body:not([data-compact="on"]) .idle-row .widget-brand .label{font-size:14px!important;font-weight:800;letter-spacing:.16em!important;align-self:auto;margin-top:0}
+body:not([data-compact="on"]) .idle-row .widget-brand .widget-state{font-size:10.5px;font-weight:500;opacity:.75}
+body:not([data-compact="on"]) .idle-row .widget-clock{padding-left:0!important}
+/* Compacto sem player visivel: cabecalho completo na pilula, largura
+   medida nos elementos reais (main.js larguraCompacto/--compact-w) */
+body[data-compact="on"]:not([data-music-player-visible="on"]) .view-idle{padding:0 12px!important;gap:7px!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .mascot{order:1}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-brand{order:2;display:flex!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-brand .label{display:block!important;font-size:13px;font-weight:800;letter-spacing:.14em;opacity:.95}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-brand .widget-state{display:block!important;font-size:10.5px;font-weight:500;opacity:.78}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-clock{order:3;position:static!important;transform:none!important;margin-left:auto!important;text-align:left;font-size:16px}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-timer-btns{order:4;margin-left:0!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) #music-show-player{order:5;margin-left:0!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-remira{order:6;display:flex!important;align-items:center;justify-content:center;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:none;margin-left:0!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-minimize{order:7;display:flex!important;align-items:center;justify-content:center;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:none;opacity:1}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-open-settings{order:8!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .status-dot,
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-quick,
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-extras{display:none!important}
+/* Chamada/timer no compacto nao escondem estado nem telefone */
+body[data-compact="on"][data-call="on"]:not([data-music-player-visible="on"]) .idle-row .widget-brand .widget-state,
+body[data-compact="on"][data-timer="on"]:not([data-music-player-visible="on"]) .idle-row .widget-brand .widget-state{display:block!important}
+/* Miniplayer compacto com faixa visivel: desenho aprovado intocado;
+   marca/relogio/telefone/minimizar saem p/ a pilula de musica caber */
+body[data-compact="on"][data-music-player-visible="on"] .idle-row .widget-brand,
+body[data-compact="on"][data-music-player-visible="on"] .idle-row #btn-remira,
+body[data-compact="on"][data-music-player-visible="on"] .idle-row #btn-minimize{display:none!important}
+/* Executando compacto (fora da pilula de tarefa): relogio e botoes
+   do cabecalho visiveis; pilula de tarefa mantem toggle/cancelar */
+body[data-compact="on"]:not([data-running-mode="pill"]) .view-running .running-clock{display:block!important}
+body[data-compact="on"]:not([data-running-mode="pill"]) .view-running .running-head-btn{display:flex!important;width:32px;height:32px;min-width:32px;align-items:center;justify-content:center}
+/* Cores da capa/fundo: o fundo escolhido e a base da ilha mesmo com
+   vidro da capa por cima; sem capa real nunca cai em transparente
+   nem num cinzento fixo que apaga o fundo guardado ao voltar das
+   configuracoes (widget-fundo.js publica --widget-fundo-bg). */
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle{background:var(--widget-fundo-bg,transparent)!important}
+body:not([data-compact="on"])[data-music-track="on"] .island.idle,
+body:not([data-compact="on"])[data-music-track="on"] .island.running{background:var(--widget-fundo-bg,#141318)!important}
+body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"] .island.idle,
+body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"] .island.running{background:var(--widget-fundo-bg,#e9e7e4)!important}
+body[data-compact="on"][data-music-track="on"] .island.running{background:var(--widget-fundo-bg,transparent)!important}
