@@ -58,11 +58,13 @@ acesso à conta local.
   produzem erro explícito; não são apresentados como sucesso.
 - O adaptador só gera texto. Não faz retry de ferramentas, não executa
   ações e não altera as regras de aprovação.
-- Esta primeira entrega cobre o planner/autonomia que usa
-  `tasks.simple_task._llm`. Chat geral, voz, visão e outras rotas podem
-  continuar a usar os seus próprios clientes/modelos até uma fase posterior.
-- A configuração é por ambiente do processo. Ainda não existe ecrã de
-  configuração de providers na interface MYRA.
+- O provider também pode ser usado no chat principal quando selecionado
+  explicitamente. O modelo remoto entra antes da cadeia local; se falhar,
+  a MYRA tenta os modelos locais disponíveis sem repetir ações ou ferramentas.
+- Pedidos que contenham imagens permanecem nos modelos locais de visão. A MYRA
+  não envia imagens para o provider remoto nesta fase.
+- Voz (STT/TTS) e visão continuam locais. Ainda não existe ecrã de configuração
+  de providers na interface MYRA; a configuração é por ambiente do processo.
 
 ## Testes
 
