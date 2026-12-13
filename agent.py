@@ -3931,10 +3931,21 @@ def _myra_chat_with_fallback(messages, task="conversa", lang="pt",
     if images and msgs:
         msgs[-1] = {**msgs[-1], "images": list(images)}
 
+    # Provider remoto é estritamente opt-in por variável de ambiente. Ele entra
+    # antes da cadeia local para que Ollama/LM Studio sejam fallback automático.
+    # Pedidos com imagem permanecem locais; nenhuma imagem é enviada à nuvem.
+    remote_provider = os.environ.get("MYRA_LLM_PROVIDER", "ollama").strip().lower()
+    remote_enabled = remote_provider in ("openai", "openai-compatible", "deepseek") and not images
+    remote_model = os.environ.get("MYRA_LLM_MODEL", "").strip()
+    if remote_enabled and remote_model:
+        by_name[remote_model] = {"name": remote_model, "fonte": "remote-openai-compatible"}
+        chain = [remote_model] + [name for name in chain if name != remote_model]
+
     def call(model):
         fonte = (by_name.get(model) or {}).get("fonte") or "ollama"
         engine = {"ollama": "ollama", "lmstudio": "lmstudio",
-                  "gguf": "llamacpp"}.get(fonte, "ollama")
+                  "gguf": "llamacpp",
+                  "remote-openai-compatible": "remote-openai-compatible"}.get(fonte, "ollama")
         return _engines.chat(engine, model, msgs, timeout=120,
                              config=options or {})["text"]
 
