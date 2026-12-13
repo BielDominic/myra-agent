@@ -1755,10 +1755,17 @@ body[data-music-clip="on"]:not([data-compact="on"]) .music-results,
 body[data-music-clip="on"]:not([data-compact="on"]) .music-advanced,
 body[data-music-clip="on"]:not([data-compact="on"]) .music-cover,
 body[data-music-clip="on"]:not([data-compact="on"]) .music-track-label,
-body[data-music-clip="on"]:not([data-compact="on"]) [data-music="buscar-compacto"]{display:none!important}
+body[data-music-clip="on"]:not([data-compact="on"]) [data-music="buscar-compacto"],
+body[data-music-clip="on"]:not([data-compact="on"]) .music-open-youtube{display:none!important}
 body[data-music-clip="on"]:not([data-compact="on"]) .music-extra{order:-1}
 body[data-music-clip="on"]:not([data-compact="on"]) .music-clip-wrap iframe{width:100%;aspect-ratio:16/9;height:auto;max-height:none}
 body[data-music-clip="on"]:not([data-compact="on"]) .music-compact-bar{justify-content:center}
+/* Clipe compacto: nada estica — controlos logo abaixo do vídeo,
+   sem vão vazio; altura da ilha segue o conteúdo medido. */
+body[data-music-clip="on"]:not([data-compact="on"]) .music-miniplayer{flex:none!important}
+body[data-music-clip="on"]:not([data-compact="on"]) .music-extra{flex:none!important;overflow:visible}
+body[data-music-clip="on"]:not([data-compact="on"]) .music-clip-wrap{flex:none}
+body[data-music-clip="on"]:not([data-compact="on"]) .view-idle{height:auto!important}
 body[data-compact="on"] .view-idle #btn-extras{display:none!important}
 
 body:not([data-compact="on"]) [data-music="buscar-compacto"]{display:none!important}
