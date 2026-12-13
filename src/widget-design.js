@@ -197,4 +197,26 @@
  document.querySelectorAll('[data-running-head]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.runningHead)?.click()));
  document.getElementById('chip-comentar')?.addEventListener('click',()=>
    document.getElementById('quick-ask-input')?.focus());
+// Foco residual: clicar num controlo (play, olho, engrenagem...)
+// nao deixa o foco preso nele — senao Espaco/Enter reativam o
+// player/botao sem o utilizador querer. So clique de ponteiro
+// (detail>0) desfoca; navegacao por teclado (Tab+Espaco) continua
+// a funcionar, e escrever/enviar no composer nao e afetado.
+let __focoPorClique = null;
+document.addEventListener("click", (e) => {
+    const botao = e.target.closest?.("button");
+    if (!botao || e.detail === 0) return;
+    __focoPorClique = botao;
+    setTimeout(() => {
+        if (document.activeElement === botao) botao.blur();
+    }, 0);
+}, true);
+document.addEventListener("keydown", (e) => {
+    if (e.key !== " " && e.key !== "Enter") return;
+    const botao = e.target.closest?.("button");
+    if (botao && botao === __focoPorClique) {
+        e.preventDefault();
+        botao.blur();
+    }
+}, true);
 })();

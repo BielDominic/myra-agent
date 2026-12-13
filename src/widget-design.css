@@ -802,3 +802,22 @@ body[data-compact="on"][data-music-player-visible="on"] .idle-row #btn-open-sett
    sobreposicao) mas o no/iframe ficam vivos 1x1 — nunca
    display:none no expandido, a faixa nao para nem reinicia. */
 body[data-music-player-hidden="on"] .music-miniplayer{position:absolute!important;width:1px!important;height:1px!important;min-height:0!important;overflow:hidden!important;opacity:0!important;pointer-events:none!important;padding:0!important;margin:0!important;border:0!important}
+
+/* Player escondido (olho): o horario/timer fica no meio do widget,
+   compacto e expandido. Com o player visivel, layout aprovado
+   intocado (regras so com data-music-player-hidden="on"). */
+body[data-music-player-hidden="on"] .idle-row{position:relative}
+body[data-music-player-hidden="on"] .view-running .header{position:relative}
+body[data-compact="on"][data-music-player-hidden="on"] .idle-row .widget-clock,
+body:not([data-compact="on"])[data-music-player-hidden="on"] .idle-row .widget-clock,
+body[data-music-player-hidden="on"] .view-running .running-clock{position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;padding-left:0!important;text-align:center;z-index:2;pointer-events:none}
+/* Compacto: sem o relogio no fluxo, o grupo da direita encosta a
+   direita como antes (telefone/minimizar/olho/engrenagem). */
+body[data-compact="on"][data-music-player-hidden="on"] .idle-row #btn-remira{margin-left:auto!important}
+/* Timer ativo: relogio+controlos centrados como grupo — relogio
+   desloca meia largura dos botoes p/ esquerda, botoes logo a
+   direita dele, sem sobrepor marca nem controlos do cabecalho. */
+body[data-compact="on"][data-music-player-hidden="on"][data-timer="on"] .idle-row .widget-clock{transform:translate(calc(-50% - 30px),-50%)!important}
+body[data-compact="on"][data-music-player-hidden="on"][data-timer="on"] .idle-row .widget-timer-btns{position:absolute!important;left:calc(50% + 8px);top:50%;transform:translateY(-50%);margin:0!important;z-index:2}
+body:not([data-compact="on"])[data-music-player-hidden="on"][data-timer="on"] .idle-row .widget-clock{transform:translate(calc(-50% - 44px),-50%)!important}
+body:not([data-compact="on"])[data-music-player-hidden="on"][data-timer="on"] .idle-row .widget-timer-btns{position:absolute!important;left:calc(50% + 8px);top:50%;transform:translateY(-50%);margin:0!important;z-index:2}
