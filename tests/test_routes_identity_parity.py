@@ -2,6 +2,7 @@
 """Paridade da extração identidade/update para tasks/routes_identity.py."""
 import agent
 from tasks import routes_identity
+from unittest.mock import patch
 
 ROUTES=[("GET","/identity"),("GET","/welcome"),("POST","/settings"),
 ("GET","/welcome/popup"),("POST","/welcome/popup/seen"),("GET","/terms"),
