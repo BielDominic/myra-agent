@@ -41,11 +41,13 @@ O nome de modelo acima é apenas um exemplo: confirme o ID ativo na conta
 DeepSeek antes de utilizar. Para voltar ao Ollama, remova
 `MYRA_LLM_PROVIDER` do ambiente ou defina-o como `ollama`.
 
-A chave é lida do ambiente a cada chamada, não é escrita em ficheiros da
-MYRA, não é enviada para logs e não deve ser adicionada ao Git. Não use
-`setx` com a chave em comandos guardados no histórico. Para configuração
-persistente, use o gestor de variáveis de ambiente do Windows e restrinja o
-acesso à conta local.
+A configuração também pode ser feita em **Configurações → Modelos** na
+MYRA Desktop. O endpoint e o nome do modelo são guardados nas preferências
+locais; a chave é guardada no cofre de credenciais. No Windows, novas chaves
+são protegidas com DPAPI no escopo do usuário atual. O campo da chave nunca
+a revela novamente; deixá-lo vazio mantém a chave existente. Variáveis
+`MYRA_LLM_*` definidas no ambiente têm precedência sobre as preferências
+visuais.
 
 ## Compatibilidade e limites
 
