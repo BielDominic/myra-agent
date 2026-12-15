@@ -384,8 +384,9 @@ def _interface_divergence(root: Path, stored: dict) -> dict:
     interface, gerados = [], []
     if (root / "assets" / "brand" / "manifest.json").is_file():
         # Logo fixa versionada: tem de existir no disco; nunca e gerada.
-        if not (root / "src" / "assets" / "myra-logo.png").is_file():
-            gerados.append("src/assets/myra-logo.png ausente")
+        if not (root / "src" / "assets" / "myra-logo.png").is_file() \
+                and not (root / "src" / "brand-logo.js").is_file():
+            gerados.append("logo oficial ausente")
     if (root / "src-tauri" / "Cargo.toml").is_file():
         exe = _exe_path(root)
         if not exe.is_file():
