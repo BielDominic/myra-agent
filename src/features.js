@@ -26,6 +26,9 @@ const SZ = {
 };
 
 async function applyWindowSize(mode) {
+    // Resumo diario aberto e dono da janela (main.js): nenhum resize
+    // daqui encolhe por cima do cartao.
+    if (window.myraBriefingAberto && window.myraBriefingAberto()) return;
     const compact = document.body.dataset.compact === 'on';
     let s;
     if (mode === 'idle')          s = compact ? (document.body.dataset.musicPlayerVisible === 'on' ? SZ['compact-playing'] : document.body.dataset.showClock === 'off' ? SZ['compact-no-clock'] : SZ.compact) : (document.body.dataset.history === 'on' ? SZ['idle-history'] : SZ.idle);
@@ -40,6 +43,15 @@ async function applyWindowSize(mode) {
     // set_widget_size fixo cortava "Pensando" e sumia a engrenagem.
     if (mode === 'idle' && window.myraSyncWidgetSize) {
         window.myraSyncWidgetSize(); return;
+    }
+    // Cartao (running/done/error): NUNCA o fixo antigo 340x340 —
+    // o completo opcao 5 e 540 e o passo executando cortava a
+    // meio. main.js mede o conteudo e espera a janela confirmar.
+    if (mode === 'card' && typeof setWindowSize === 'function') {
+        const island = document.getElementById('island');
+        const st = island?.classList.contains('done') ? 'done'
+            : island?.classList.contains('error') ? 'error' : 'running';
+        void setWindowSize(st); return;
     }
     // Sem atraso: pedido atrasado com modo antigo encolhia a janela
     // por cima do modo novo e cortava o conteúdo da pílula.

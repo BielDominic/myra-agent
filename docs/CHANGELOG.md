@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.26.47 — resumo ligado à Agenda + Google Calendar, plugins com deteção e engrenagem, sem corte
+
+- Integra o bloco do PR #52 sobre a 0.26.46 (sem downgrade): o
+  calendário do resumo diário é a Agenda interna (eventos,
+  lembretes, reuniões) e há botão Conectar Google Calendar
+  (OAuth da própria conta, só leitura, sincroniza sem duplicar;
+  requer o app Google do projeto registado uma vez).
+- Resumo diário 1x/dia ou manual, permissões com autosave e
+  leitura de confirmação: ficam até o usuário desativar.
+- Plugins: deteção automática do que já está na máquina
+  (Docker/Obsidian/Ollama), estado real, Testar no cartão e
+  engrenagem de configuração por plugin (chave/conta/pasta,
+  permissões, remover), segredo nunca exibido.
+- Widget expandido sem corte ao carregar/executar/responder;
+  nome da música no compacto rola calmo sem cortar.
+
 ## 0.26.46 — selo/brilho que expiram, clipe compacto, fundo da capa, autoplay sem repetir
 
 - Widget: selo "Concluído"/"Erro" na pílula compacta expira sozinho

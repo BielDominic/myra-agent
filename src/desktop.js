@@ -265,6 +265,96 @@
       if(button){button.disabled=false;button.textContent="Remover"}
     }
   }
+  async function testarPlugin(p,button,feedback){
+    // Teste real com feedback NO cartao: progresso, resultado e erro
+    // visiveis onde a pessoa tocou (antes ia p/ um status longe).
+    const dizer=(msg,erro)=>{if(feedback){feedback.hidden=false;feedback.textContent=msg;feedback.classList.toggle("erro",!!erro)}const st=$("plugin-source-status");if(st)st.textContent=(p.name||p.title)+": "+msg};
+    if(button){button.disabled=true;button.textContent="Testando…"}
+    dizer("A testar de verdade…");
+    try{
+      const r=await fetch(API+"/plugins/"+encodeURIComponent(p.id)+"/test",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}",signal:AbortSignal.timeout(30000)});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok)throw new Error(d.result||d.detail||"Teste recusado pelo backend.");
+      dizer((d.result||"Teste concluído.")+(d.duracao_ms!=null?" ("+Math.max(1,Math.round(d.duracao_ms/100)/10)+"s)":""),!(d.health&&d.health.ok));
+      return d;
+    }catch(e){
+      dizer("Teste falhou: "+(e.name==="TimeoutError"?"demorou demais — verifique se o serviço está ligado e teste de novo.":e.message),true);
+      return null;
+    }finally{if(button){button.disabled=false;button.textContent="Testar"}}
+  }
+  async function abrirConfigPlugin(p){
+    const panel=$("plugin-config-panel");if(!panel)return;
+    panel.hidden=false;
+    panel.innerHTML="<p class='muted-note'>A carregar configuração de "+(p.name||p.title)+"…</p>";
+    panel.scrollIntoView({behavior:"smooth",block:"nearest"});
+    let cfg;
+    try{
+      const r=await fetch(API+"/plugins/"+encodeURIComponent(p.id)+"/config",{cache:"no-store",signal:AbortSignal.timeout(10000)});
+      const d=await r.json().catch(()=>({}));
+      if(!r.ok||!d.config)throw new Error(d.result||d.detail||"resposta inesperada");
+      cfg=d.config;
+    }catch(e){panel.innerHTML="";const m=document.createElement("p");m.className="muted-note";m.textContent="Não consegui carregar a configuração: "+e.message;panel.append(m);return}
+    panel.replaceChildren();
+    const head=document.createElement("div");head.className="surface-head";
+    const titulo=document.createElement("span");titulo.textContent="⚙ "+cfg.titulo+" — configuração";
+    const fechar=document.createElement("button");fechar.type="button";fechar.className="soft-button";fechar.textContent="Fechar";
+    fechar.addEventListener("click",()=>{panel.hidden=true});
+    head.append(titulo,fechar);panel.append(head);
+    const nota=document.createElement("p");nota.className="muted-note";nota.textContent=cfg.nota;panel.append(nota);
+    const estado=document.createElement("p");estado.className="plugin-feedback";estado.setAttribute("role","status");
+    estado.textContent="Estado: "+({pronto:"pronto ✓",configurado:"já detectado/configurado nesta máquina",instalado:"instalado",precisa_voce:"precisa de você",erro:"erro",nao_instalado:"não instalado"}[p.estado]||p.estado||"—")+
+      ((p.deteccao&&p.deteccao.dependencias||[]).map(d=>" · "+(d.detalhe||d.tipo)).join(""));
+    panel.append(estado);
+    const form=document.createElement("div");form.className="plugin-config-form";
+    (cfg.campos||[]).forEach(campo=>{
+      const label=document.createElement("label");label.className="plugin-config-field";
+      const span=document.createElement("span");span.textContent=campo.rotulo+(campo.configurado?" ✓":"");
+      const input=document.createElement("input");
+      input.type=campo.tipo==="segredo"?"password":"text";
+      input.autocomplete="off";input.value=campo.valor||"";
+      input.placeholder=campo.placeholder||(campo.tipo==="pasta"?"Ex.: C:\\Users\\Você\\Documents\\Vault":"");
+      input.dataset.pluginCampo=campo.id;
+      label.append(span,input);form.append(label);
+    });
+    const permTitulo=document.createElement("strong");permTitulo.textContent="Permissões";form.append(permTitulo);
+    (cfg.permissoes||[]).forEach(perm=>{
+      const label=document.createElement("label");label.className="plugin-config-perm";
+      const input=document.createElement("input");input.type="checkbox";input.checked=!!perm.ativo;
+      input.dataset.pluginPerm=perm.id;
+      const span=document.createElement("span");span.textContent=perm.id;
+      label.append(input,span);form.append(label);
+    });
+    if(!(cfg.permissoes||[]).length){const m=document.createElement("p");m.className="muted-note";m.textContent="Sem permissões especiais.";form.append(m)}
+    const feedback=document.createElement("p");feedback.className="plugin-feedback";feedback.hidden=true;feedback.setAttribute("role","status");
+    const actions=document.createElement("div");actions.className="plugin-card-actions";
+    const guardar=document.createElement("button");guardar.type="button";guardar.className="primary-button";guardar.textContent="Guardar configuração";
+    guardar.addEventListener("click",async()=>{
+      guardar.disabled=true;guardar.textContent="A guardar…";
+      const campos={},permissoes={};
+      form.querySelectorAll("[data-plugin-campo]").forEach(i=>{campos[i.dataset.pluginCampo]=i.value});
+      form.querySelectorAll("[data-plugin-perm]").forEach(i=>{permissoes[i.dataset.pluginPerm]=i.checked});
+      try{
+        const r=await fetch(API+"/plugins/"+encodeURIComponent(p.id)+"/config",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({campos,permissoes}),signal:AbortSignal.timeout(15000)});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok)throw new Error(d.result||d.detail||"backend recusou");
+        feedback.hidden=false;feedback.classList.remove("erro");
+        feedback.textContent="Guardado ✓ Fica salvo até você mudar ou remover o plugin com dados. A testar…";
+        await testarPlugin(p,null,feedback);
+        const host=$("plugin-installed-list");if(host)host.dataset.loaded="false";
+        await renderPlugins();
+      }catch(e){feedback.hidden=false;feedback.classList.add("erro");feedback.textContent="Erro ao guardar: "+e.message}
+      guardar.disabled=false;guardar.textContent="Guardar configuração";
+    });
+    const testar=document.createElement("button");testar.type="button";testar.className="soft-button";testar.textContent="Testar";
+    testar.addEventListener("click",()=>testarPlugin(p,testar,feedback));
+    actions.append(guardar,testar);
+    if(p.installed||p.estado==="pronto"||p.estado==="configurado"){
+      const remove=document.createElement("button");remove.type="button";remove.className="soft-button";remove.textContent="Remover";
+      remove.addEventListener("click",async()=>{await removePlugin(p,remove);panel.hidden=true});
+      actions.append(remove);
+    }
+    panel.append(form,feedback,actions);
+  }
   async function renderPlugins(){
     const host=$("plugin-grid");if(!host)return;host.replaceChildren();
     const query=($("plugin-search").value||"").trim().toLowerCase(),category=$("plugin-category").value;
@@ -281,14 +371,23 @@
         const name=document.createElement("h3");name.textContent=p.name||p.id;const desc=document.createElement("p");desc.textContent=p.description||"Sem descrição.";
         const actions=document.createElement("div");actions.className="plugin-card-actions";
         const source=document.createElement("small");source.textContent=p.source||"Componente interno da MYRA";actions.append(source);
+        const feedback=document.createElement("p");feedback.className="plugin-feedback";feedback.hidden=true;feedback.setAttribute("role","status");
         if(p.installable){
-          const install=document.createElement("button");install.type="button";install.className=p.installed?"soft-button":"primary-button";install.textContent=p.estado==="pronto"?"Já instalado ✓":p.installed?"Corrigir / ativar":"Instalar";install.disabled=p.estado==="pronto";install.addEventListener("click",()=>installCatalogPlugin(p,install));actions.append(install);
-          if(p.installed){const testar=document.createElement("button");testar.type="button";testar.className="soft-button";testar.textContent="Testar";testar.addEventListener("click",async()=>{testar.disabled=true;testar.textContent="Testando…";try{const r=await fetch(API+"/plugins/"+encodeURIComponent(p.id)+"/health");const d=await r.json().catch(()=>{});$("plugin-source-status").textContent=(p.name)+": "+(d.health?.ok?"funcionando ✓ "+(d.health.detalhe||""):"não pronto — "+(d.health?.motivo?.pt||d.health?.motivo||"verifique a conexão"))}catch(e){$("plugin-source-status").textContent="Teste falhou: "+e.message}testar.disabled=false;testar.textContent="Testar"});actions.append(testar);
-          const remove=document.createElement("button");remove.type="button";remove.className="soft-button";remove.textContent="Remover";remove.addEventListener("click",()=>removePlugin(p,remove));actions.append(remove)}
+          const install=document.createElement("button");install.type="button";
+          install.className=(p.installed||p.estado==="configurado")?"soft-button":"primary-button";
+          install.textContent={pronto:"Já instalado ✓",configurado:"Ativar (já detectado)",precisa_voce:"Configurar",erro:"Corrigir"}[p.estado]||(p.installed?"Corrigir / ativar":"Instalar");
+          install.disabled=p.estado==="pronto";
+          install.addEventListener("click",()=>{if(p.estado==="precisa_voce")abrirConfigPlugin(p);else installCatalogPlugin(p,install)});
+          actions.append(install);
+          const testar=document.createElement("button");testar.type="button";testar.className="soft-button";testar.textContent="Testar";
+          testar.addEventListener("click",()=>testarPlugin(p,testar,feedback));actions.append(testar);
+          const gear=document.createElement("button");gear.type="button";gear.className="soft-button plugin-gear";gear.textContent="⚙";gear.title="Configuração de "+p.name;gear.setAttribute("aria-label","Configuração de "+p.name);
+          gear.addEventListener("click",()=>abrirConfigPlugin(p));actions.append(gear);
+          if(p.installed){const remove=document.createElement("button");remove.type="button";remove.className="soft-button";remove.textContent="Remover";remove.addEventListener("click",()=>removePlugin(p,remove));actions.append(remove)}
         }else if(p.status==="native"){
           const native=document.createElement("small");native.className="plugin-state native";native.textContent="Disponível no chat";actions.append(native);
         }
-        card.append(top,name,desc,actions);host.append(card);
+        card.append(top,name,desc,feedback,actions);host.append(card);
       });
     }catch(error){host.replaceChildren();const message=document.createElement("p");message.className="muted-note";message.textContent="Não foi possível carregar a biblioteca: "+error.message;host.append(message)}
     const installedHost=$("plugin-installed-list");if(installedHost&&installedHost.dataset.loaded!=="true")refreshInstalledPlugins();

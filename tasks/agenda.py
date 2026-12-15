@@ -74,6 +74,8 @@ def create(payload: dict) -> dict:
             "estado": "pendente",
             "link": _valid_link(payload.get("link")),
             "local": str(payload.get("local") or "").strip()[:200],
+            "origem": str(payload.get("origem") or "local")[:40],
+            "external_id": str(payload.get("external_id") or "")[:200],
             "criado_em": datetime.datetime.now().isoformat(timespec="seconds"),
             "editado_em": "", "edicoes": []}
     itens = _load(); itens.append(item); _save(itens); return item
@@ -140,6 +142,92 @@ def history(antes_de: str = "", depois_de: str = "") -> dict:
             "editados_recentes": sorted(
                 (i for i in itens if i.get("editado_em")),
                 key=lambda i: i["editado_em"], reverse=True)[:10]}
+
+def items_do_dia(data: str | None = None) -> list:
+    """Itens pendentes de um dia (fonte única do resumo diário)."""
+    dia = data or datetime.date.today().isoformat()
+    return sorted((i for i in _load()
+                   if i["data"] == dia and i["estado"] == "pendente"),
+                  key=lambda i: (i["hora"] or "99:99", i["titulo"].lower()))
+
+def upsert_external(novos: list, origem: str, janela: tuple) -> dict:
+    """Sincroniza itens externos (Google/.ics) sem duplicar.
+
+    Mesmo (origem, external_id) atualiza; evento igual já criado à
+    mão (título+data+hora) não ganha cópia; itens da origem dentro da
+    janela que sumiram na fonte são removidos (cancelados lá)."""
+    itens = _load()
+    por_ext = {(i.get("origem"), i.get("external_id")): i
+               for i in itens if i.get("external_id")}
+    manuais = {(i["titulo"].strip().lower(), i["data"], i["hora"])
+               for i in itens if i.get("origem", "local") == "local"}
+    criados = atualizados = duplicados = 0
+    vistos = set()
+    for novo in novos or []:
+        ext = str(novo.get("external_id") or "")
+        if not ext:
+            continue
+        vistos.add(ext)
+        atual = por_ext.get((origem, ext))
+        if atual is not None:
+            for campo in ("titulo", "tipo", "data", "hora", "local",
+                          "notas", "link"):
+                if campo in novo:
+                    atual[campo] = novo[campo]
+            atualizados += 1
+            continue
+        chave = (str(novo.get("titulo") or "").strip().lower(),
+                 novo.get("data"), novo.get("hora") or "")
+        if chave in manuais:
+            duplicados += 1
+            continue
+        item = {"id": uuid.uuid4().hex[:12],
+                "titulo": str(novo.get("titulo") or "Evento")[:200],
+                "tipo": novo.get("tipo") if novo.get("tipo") in KINDS else "evento",
+                "responsavel": "usuario", "data": _valid_date(novo.get("data")),
+                "hora": novo.get("hora") or "",
+                "notas": str(novo.get("notas") or "")[:500],
+                "estado": "pendente", "link": _valid_link(novo.get("link")),
+                "local": str(novo.get("local") or "")[:200],
+                "origem": origem, "external_id": ext,
+                "criado_em": datetime.datetime.now().isoformat(timespec="seconds"),
+                "editado_em": "", "edicoes": []}
+        itens.append(item)
+        por_ext[(origem, ext)] = item
+        criados += 1
+    antes = len(itens)
+    itens = [i for i in itens if not (
+        i.get("origem") == origem and i.get("external_id")
+        and janela[0] <= i["data"] <= janela[1]
+        and i["external_id"] not in vistos)]
+    _save(itens)
+    return {"criados": criados, "atualizados": atualizados,
+            "duplicados_evitados": duplicados,
+            "removidos": antes - len(itens), "total_fonte": len(vistos)}
+
+def import_ics_text(texto: str) -> dict:
+    """Importa .ics para a Agenda (origem ics), sem duplicar."""
+    import hashlib as _h
+    novos, datas = [], []
+    for bloco in (texto or "").split("BEGIN:VEVENT")[1:]:
+        inicio = re.search(r"DTSTART[^:\n]*:(\d{8})(?:T(\d{2})(\d{2}))?", bloco)
+        titulo = re.search(r"SUMMARY[^:\n]*:(.+)", bloco)
+        if not inicio or not titulo:
+            continue
+        dia = datetime.datetime.strptime(inicio.group(1), "%Y%m%d").date()
+        uid = re.search(r"UID[^:\n]*:(.+)", bloco)
+        ext = (uid.group(1).strip() if uid else
+               _h.sha256((titulo.group(1) + inicio.group(0)).encode()).hexdigest()[:24])
+        datas.append(dia)
+        novos.append({"titulo": titulo.group(1).strip()[:200],
+                      "tipo": "agendamento", "data": dia.isoformat(),
+                      "hora": f"{inicio.group(2)}:{inicio.group(3)}" if inicio.group(2) else "",
+                      "external_id": ext + "@" + dia.isoformat()})
+    if not novos:
+        return {"criados": 0, "atualizados": 0, "duplicados_evitados": 0,
+                "removidos": 0, "total_fonte": 0}
+    return upsert_external(novos, origem="ics",
+                           janela=(min(datas).isoformat(), max(datas).isoformat()))
 
 # ------------------------------------------------------- reuniões / convites
 import secrets as _secrets

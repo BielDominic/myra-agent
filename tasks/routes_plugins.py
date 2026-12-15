@@ -16,6 +16,7 @@ from fastapi.responses import JSONResponse
 from tasks import connectors_free as _connectors
 from tasks import new_features as _features
 from tasks import plugin_installer as _plugin_installer
+from tasks import plugin_config as _plugin_config
 from tasks import plugin_library as _plugin_library
 
 router = APIRouter()
@@ -93,6 +94,53 @@ def plugins_health(name: str):
         return JSONResponse({"status": "erro", "result": "plugin não encontrado"},
                             status_code=404)
     return {"status": "ok", "health": _plugin_installer.healthcheck(entry)}
+
+
+@router.get("/plugins/{name}/config")
+def plugins_config_get(name: str):
+    entry = _plugin_entry(name)
+    if entry is None:
+        return JSONResponse({"status": "erro", "result": "plugin não encontrado"},
+                            status_code=404)
+    _plugin_config.aplicar_ambiente()
+    return {"status": "ok", "config": _plugin_config.obter(name, entry)}
+
+
+@router.post("/plugins/{name}/config")
+def plugins_config_save(name: str, payload: dict = None):
+    entry = _plugin_entry(name)
+    if entry is None:
+        return JSONResponse({"status": "erro", "result": "plugin não encontrado"},
+                            status_code=404)
+    try:
+        config = _plugin_config.guardar(name, entry, payload or {})
+    except ValueError as exc:
+        return _feature_error(exc)
+    return {"status": "ok", "config": config,
+            "result": "Configuração guardada neste computador."}
+
+
+@router.post("/plugins/{name}/test")
+def plugins_test(name: str, payload: dict = None):
+    """Teste real com resultado imediato p/ o cartão (progresso na UI)."""
+    import time as _time
+    entry = _plugin_entry(name)
+    if entry is None:
+        return JSONResponse({"status": "erro", "result": "plugin não encontrado"},
+                            status_code=404)
+    _plugin_config.aplicar_ambiente()
+    inicio = _time.time()
+    health = _plugin_installer.healthcheck(entry)
+    catalogo = next((i for i in _plugin_library.catalog()
+                     if i["name"] == name), {})
+    return {"status": "ok", "health": health,
+            "estado": catalogo.get("estado"),
+            "deteccao": catalogo.get("deteccao"),
+            "duracao_ms": int((_time.time() - inicio) * 1000),
+            "result": ("Funcionando ✓ " + (health.get("detalhe") or "")
+                       if health.get("ok") else
+                       "Não pronto — " + ((health.get("motivo") or {})
+                                           .get("pt") or "verifique a configuração"))}
 
 
 @router.post("/plugins/youtube-transcricao/transcrever")
