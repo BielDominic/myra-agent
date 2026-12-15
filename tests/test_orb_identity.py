@@ -14,7 +14,7 @@ ROOT = os.path.join(os.path.dirname(__file__), "..")
 def setUpModule():
     # Logo/favicon sao assets FIXOS versionados (sem gerador): num
     # checkout limpo eles ja vem no repo, nunca M generico.
-    logo = Path(ROOT) / "src" / "assets" / "myra-logo.png"
+    logo = Path(ROOT) / "src" / "brand-logo.js"
     assert logo.exists(), "logo fixa versionada ausente"
     assert not (Path(ROOT) / "scripts" / "gerar_icones.py").exists()
 
@@ -103,14 +103,14 @@ class TestIdentidadePB(unittest.TestCase):
                 os.path.join(ROOT, "src", "assets", "fonts", fonte)), fonte)
 
     def test_logo_e_favicons(self):
-        for caminho in (("src", "assets", "myra-logo.png"),
+        for caminho in (("src", "brand-logo.js"),
                         ("assets", "brand", "manifest.json"),
                         ("assets", "brand", "myra-logo-official.jpg.b64"),
                         ("src-tauri", "icons", "icon.ico"),
                         ("src-tauri", "icons", "icon.icns")):
             self.assertTrue(os.path.exists(os.path.join(ROOT, *caminho)),
                             caminho)
-        self.assertIn("assets/myra-logo.png", HTML)  # PNG da fonte oficial unica
+        self.assertIn("brand-logo.js", HTML)  # logo oficial embutida como texto
 
     def test_claro_escuro_coerentes(self):
         self.assertIn("--ui-accent: #f5f5f4", CSS)
