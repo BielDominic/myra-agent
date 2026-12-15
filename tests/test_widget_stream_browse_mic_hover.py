@@ -77,7 +77,7 @@ class TestRespostaStreamingWidget(unittest.TestCase):
         self.assertIn("requestAnimationFrame", main.split(
             "function agendarResposta")[1][:600])
         # só o bloco que mudou é re-renderizado
-        self.assertIn("__respostaEstado.blocos[i] === bloco", main)
+        self.assertIn("estado.blocos[i] === bloco", main)
         # altura intrínseca, sem medir o rect esmagado
         altura = main.split("function alturaResposta()")[1][:2600]
         self.assertIn("scrollHeight", altura)

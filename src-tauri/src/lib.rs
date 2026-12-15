@@ -237,10 +237,10 @@ fn set_widget_size(window: tauri::Window, size: String) -> Result<(), String> {
         // Compacto com cabecalho completo (mascote, MYRA+estado,
         // relogio, telefone, minimizar, engrenagem); a largura real
         // e medida no JS (larguraCompacto) via resize_window.
-        "compact" => (340.0, 64.0),
+        "compact" => (264.0, 64.0),
         "compact-timer" => (420.0, 64.0),
-        "compact-no-clock" => (340.0, 64.0),
-        "compact-hover" => (340.0, 106.0),
+        "compact-no-clock" => (264.0, 64.0),
+        "compact-hover" => (264.0, 106.0),
         "compact-timer-hover" => (420.0, 106.0),
         "compact-playing" => (356.0, 58.0),
         "compact-playing-more" => (356.0, 98.0),

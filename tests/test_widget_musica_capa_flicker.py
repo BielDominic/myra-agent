@@ -53,7 +53,7 @@ class CapaNoCompactoTest(unittest.TestCase):
             'body[data-compact="on"][data-music-track="on"] .island.idle::before'
         )[-1][:400]
         self.assertIn("background-image:var(--music-cover", bloco)
-        self.assertIn("blur(16px)", bloco)
+        self.assertIn("blur(12px)", bloco)
 
     def test_sem_faixa_volta_ao_tema_normal(self):
         # O vidro exige data-music-track; sem faixa não há ::before.
@@ -99,7 +99,7 @@ class FlickerTest(unittest.TestCase):
 
     def test_cursor_global_fonte_unica(self):
         self.assertNotIn("setInterval(trackGlobalCursor", FEATURES)
-        self.assertIn("setInterval(pollGlobalCursor, 55)", MAIN)
+        self.assertIn("setInterval(pollGlobalCursor, 120)", MAIN)
 
     def test_relogio_so_escreve_quando_muda(self):
         self.assertIn("if(el.textContent!==t)el.textContent=t", DESIGN)

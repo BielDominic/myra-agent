@@ -142,7 +142,7 @@ def test_ideia3_vidro_desfocado_progresso_contraste():
     css = rd("src/widget-design.css")
     assert "Ideia 3 escolhida" in css
     assert "background-image:var(--music-cover" in css
-    assert "blur(16px) saturate(1.28)" in css  # blur colorido fiel a ideia 3
+    assert "blur(12px) saturate(1.35)" in css  # blur colorido fiel a ideia 3
     assert 'body[data-theme="light"][data-compact="on"][data-music-track="on"]' in css
     assert ".music-progress i" in css
     js = rd("src/music.js")

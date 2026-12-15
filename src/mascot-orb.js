@@ -145,7 +145,7 @@ function myraDefinition(theme, settings = readMascotSettings()) {
   ];
   // Olhos largos/curtos, mas NUNCA fundidos: 52 de largura com gap
   // 60 fazia beaming (escala 1.32), surprised (1.55) e sleepy (1.25)
-  // sobrepor os dois olhos num borrao/traco unico (video Gabriel
+  // sobrepor os dois olhos num borrao/traco unico (video do utilizador
   // 2026-12-15). 44/76 mantem leitura no tamanho pequeno e deixa
   // folga mesmo na maior escala das expressoes aprovadas abaixo.
   definition.face.eyeWidth = 44;
@@ -293,7 +293,7 @@ class MyraOrb extends HTMLElement {
       this._play(MYRA_MASCOT_STATES[this._state] || "idle");
     };
     window.addEventListener("myra-mascot-settings", this._onSettings);
-    // Brincadeira (video Gabriel 2026-12-15: sem reacao e olhos
+    // Brincadeira (video do utilizador 2026-12-15: sem reacao e olhos
     // deformados): tocar aperta (squash saudavel via CSS), soltar
     // alegra, passar perto desperta curiosidade e arrastar inclina
     // de leve. So no idle/sucesso: trabalhando/ouvindo/dormindo a

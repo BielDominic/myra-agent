@@ -328,7 +328,7 @@ def healthcheck(entry: dict) -> dict:
                                    "Service returned empty/error on test.")}
         if nome == "youtube-transcricao":
             faltam = [m for m in ("youtube_transcript_api", "yt_dlp")
-                      if importlib.util.find_spec(m) is None]
+                      if not _importavel(m)]
             return {"ok": not faltam,
                     "detalhe": "bibliotecas prontas" if not faltam else "",
                     "motivo": _msg(
