@@ -140,7 +140,7 @@ def glob_files(workspace, padrao: str, limite: int = 100) -> dict:
         except (ValueError, OSError):
             continue  # symlink a escapar do workspace: nunca listar
         if resolvido.is_file():
-            encontrados.append(str(resolvido.relative_to(raiz)))
+            encontrados.append(resolvido.relative_to(raiz).as_posix())
     if not encontrados:
         return {"status": "ok",
                 "result": f"Nenhum ficheiro casa com {padrao!r}.",
