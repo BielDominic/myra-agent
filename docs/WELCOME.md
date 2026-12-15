@@ -1,10 +1,10 @@
-# Boas-vindas à Myra 0.26.46
+# Boas-vindas à Myra 0.26.47
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 
-Eu sou a Myra (versão 0.26.46), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
+Eu sou a Myra (versão 0.26.47), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
 
 ## O que a Myra sabe fazer
 
@@ -73,18 +73,18 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## Novidades (trecho do changelog)
 
-## 0.26.46 — selo/brilho que expiram, clipe compacto, fundo da capa, autoplay sem repetir
+## 0.26.47 — resumo ligado à Agenda + Google Calendar, plugins com deteção e engrenagem, sem corte
 
-- Widget: selo "Concluído"/"Erro" na pílula compacta expira sozinho
-  após 6s sem ação pendente (aprovação/resposta nunca expira); o
-  brilho/cor de estado atrás do mascote apaga junto, com fade suave.
-  Resposta e música intactas.
-- Assistir clipe: controlos logo abaixo do vídeo, sem vão vazio;
-  altura do widget segue o conteúdo.
-- Fundo do widget segue as cores da capa que está a tocar, no
-  compacto e no expandido, com transição suave; sem música volta
-  ao tema normal.
-- Reprodução automática sem repetições: o que já tocou na sessão
-  fica fora das próximas escolhas; no fim da sequência entram
-  relacionadas novas da faixa atual, sem voltar à lista inicial
-  da pesquisa nem loop entre sugestões (widget e plataforma).
+- Integra o bloco do PR #52 sobre a 0.26.46 (sem downgrade): o
+  calendário do resumo diário é a Agenda interna (eventos,
+  lembretes, reuniões) e há botão Conectar Google Calendar
+  (OAuth da própria conta, só leitura, sincroniza sem duplicar;
+  requer o app Google do projeto registado uma vez).
+- Resumo diário 1x/dia ou manual, permissões com autosave e
+  leitura de confirmação: ficam até o usuário desativar.
+- Plugins: deteção automática do que já está na máquina
+  (Docker/Obsidian/Ollama), estado real, Testar no cartão e
+  engrenagem de configuração por plugin (chave/conta/pasta,
+  permissões, remover), segredo nunca exibido.
+- Widget expandido sem corte ao carregar/executar/responder;
+  nome da música no compacto rola calmo sem cortar.

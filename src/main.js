@@ -38,8 +38,8 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [540, 210], "idle-history": [540, 500], compact: [340, 64], "compact-timer": [420, 64], "compact-no-clock": [340, 64], "compact-hover": [340, 106], "compact-timer-hover": [420, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "running-music": [540, 470], "compact-balloon": [356, 178],
-    pill: [252, 44], running: [340, 340], settings: [SETTINGS_W, SETTINGS_H],
+    idle: [540, 210], "idle-history": [540, 500], compact: [340, 64], "compact-timer": [420, 64], "compact-no-clock": [340, 64], "compact-hover": [340, 106], "compact-timer-hover": [420, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "compact-playing-balloon": [356, 100], "running-music": [540, 470], "compact-balloon": [356, 178],
+    pill: [252, 44], running: [540, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
     music: [540, 640],
@@ -179,10 +179,62 @@ function larguraCompacto() {
 window.myraLarguraCompacto = larguraCompacto;
 document.fonts?.ready.then(() => sincronizarJanelaComIlha());
 window.myraSyncWidgetSize = () => pedirResizeJanela(tamanhoJanelaAtual());
+// Cartao do resumo diario: janela cresce ANTES de o cartao aparecer
+// (nunca nasce cortado na pilula/expandido pequeno) e volta ao
+// tamanho da ilha ao fechar. Enquanto o cartao esta aberto ele e o
+// DONO do tamanho da janela: sincronizacoes de musica/atividade
+// (tocar pela plataforma, estado a mudar) nao podem encolher a
+// janela por cima dele — era a foto do compacto com o cartao
+// cortado e scrollbar, sem mascote nem player.
+let __briefingAltura = 0;
+window.myraBriefingAberto = () => __briefingAltura > 0;
+window.myraBriefingResize = async (abrir, altura) => {
+    if (abrir) {
+        __ultimoResizePedido = "";
+        const h = Math.max(260, Math.min(560, Math.round(altura) || 360));
+        __briefingAltura = h;
+        try {
+            await invoke('resize_window', { width: 440, height: h });
+            await aguardarTamanhoJanela([440, h]);
+        } catch (e) { console.error("[RESIZE]", e); }
+    } else {
+        __briefingAltura = 0;
+        __ultimoResizePedido = "";
+        sincronizarJanelaComIlha();
+    }
+};
+// O invoke resolve antes de a janela nativa aplicar o tamanho
+// (Windows assincrono): mostrar a vista nova nesse intervalo era
+// o passo "executando" cortado a meio. Esperar innerWidth/Height
+// confirmarem o alvo (tolerancia DPI) antes de switchView mostrar.
+async function aguardarTamanhoJanela(alvo, ms = 900) {
+    const fim = Date.now() + ms;
+    while (Date.now() < fim) {
+        if (Math.abs(window.innerWidth - alvo[0]) <= 2
+            && Math.abs(window.innerHeight - alvo[1]) <= 2) return true;
+        await new Promise(r => requestAnimationFrame(r));
+    }
+    return Math.abs(window.innerWidth - alvo[0]) <= 2
+        && Math.abs(window.innerHeight - alvo[1]) <= 2;
+}
 async function pedirResizeJanela(size, tentativa = 0) {
+    // Resumo diario aberto manda no tamanho: musica/atividade nao
+    // encolhem a janela por cima do cartao (foto compacto quebrado).
+    if (__briefingAltura > 0) {
+        if (Math.abs(window.innerWidth - 440) > 2
+            || Math.abs(window.innerHeight - __briefingAltura) > 2) {
+            try {
+                await invoke('resize_window',
+                    { width: 440, height: __briefingAltura });
+                await aguardarTamanhoJanela([440, __briefingAltura]);
+            } catch (e) { console.error("[RESIZE]", e); }
+        }
+        return;
+    }
     let alvo = (size === "done" || size === "error")
         ? [340, alturaResposta()]
-        : size === "running-music" ? [540, alturaRunning()]
+        : (size === "running" || size === "running-music")
+            ? [540, alturaRunning()]
         : (size === "idle" || size === "idle-history" || size === "music")
             ? [540, alturaIdle()] : WIDGET_WINDOW_SIZES[size];
     if (alvo && size.startsWith("compact") && !size.startsWith("compact-playing"))
@@ -194,7 +246,12 @@ async function pedirResizeJanela(size, tentativa = 0) {
     if (Math.abs(window.innerWidth - alvo[0]) <= 1
             && Math.abs(window.innerHeight - alvo[1]) <= 1) return;
     const chaveResize = size + ":" + alvo.join("x");
-    if (__ultimoResizePedido === chaveResize) return;
+    if (__ultimoResizePedido === chaveResize) {
+        // Pedido igual ja em curso: nao mostrar a vista nova antes
+        // de a janela confirmar o tamanho final.
+        await aguardarTamanhoJanela(alvo);
+        return;
+    }
     // Se a janela nativa nunca ficar exatamente no alvo (DPI,
     // clamp ao monitor), não repetir o mesmo set_size em loop:
     // mesmo pedido + mesmo innerWidth em 3s = no-op. Sem isto,
@@ -210,9 +267,10 @@ async function pedirResizeJanela(size, tentativa = 0) {
     try {
         if (size.startsWith("compact") && !size.startsWith("compact-playing"))
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
-        else if (size === "settings" || size === "music" || size === "running-music" || size === "done" || size === "error" || size === "idle-history" || size === "idle")
+        else if (size === "settings" || size === "music" || size === "running" || size === "running-music" || size === "done" || size === "error" || size === "idle-history" || size === "idle")
             await invoke('resize_window', { width: alvo[0], height: alvo[1] });
         else await invoke('set_widget_size', { size });
+        await aguardarTamanhoJanela(alvo);
     } catch (e) { console.error("[RESIZE]", e); }
     finally {
         setTimeout(() => {
@@ -229,61 +287,87 @@ async function pedirResizeJanela(size, tentativa = 0) {
     }
 }
 function alturaRunning() {
+    // Completo opcao 5 e 540 de largura COM ou SEM musica. O passo
+    // anterior (executando, sem musica) caia no tamanho fixo antigo
+    // 340x340: cabecalho/botoes e conteudo cortados a meio.
+    // Altura pelo conteudo: medir se a vista esta ativa; se ainda
+    // esta inativa (resize antes de mostrar), estimar pelo texto
+    // real (objetivo/pergunta/etapas), nunca rects=0.
     const view = document.querySelector(".view-running");
-    if (!view) return 470;
-    let total = 30;
-    for (const parte of view.children) {
-        const cs = getComputedStyle(parte);
-        if (cs.display === "none" || parte.hidden) continue;
-        total += Math.ceil(Math.max(parte.getBoundingClientRect().height,
-            parte.scrollHeight || 0)) + 11;
-    }
-    return Math.max(320, Math.min(640, total));
-}
-function alturaResposta() {
-    // Altura pelo conteúdo INTRÍNSECO: medir rects dentro de uma
-    // janela pequena era circular — o flex esmagava .result-text a
-    // ~26px (linha pontilhada cortada da foto reportada), a medição
-    // devolvia essa altura esmagada e a janela nunca crescia.
-    // scrollHeight dá a altura real do texto mesmo cortado.
-    const view = document.querySelector(".view-done.active, .view-error.active")
-        || document.querySelector(".view-done");
-    if (view) {
-        let total = 18; // padding seguro inferior
+    if (!view) return 340;
+    if (view.classList.contains("active")) {
+        let total = 30; // padding 14+16
+        let visiveis = 0;
         for (const parte of view.children) {
             const cs = getComputedStyle(parte);
             if (cs.display === "none" || parte.hidden) continue;
-            if (parte.classList.contains("result-content")) {
-                let conteudo = (parseFloat(cs.paddingTop) || 0)
-                    + (parseFloat(cs.paddingBottom) || 0);
-                const gap = parseFloat(cs.rowGap) || 0;
-                let visiveis = 0;
-                for (const filho of parte.children) {
-                    const fcs = getComputedStyle(filho);
-                    if (fcs.display === "none" || filho.hidden) continue;
-                    let h = Math.max(filho.getBoundingClientRect().height,
-                        filho.scrollHeight || 0);
-                    // Texto da resposta: teto com scroll interno.
-                    if (filho.classList.contains("result-text"))
-                        h = Math.min(240, Math.max(52, h));
-                    conteudo += Math.ceil(h);
-                    visiveis++;
-                }
-                if (visiveis > 1) conteudo += gap * (visiveis - 1);
-                total += Math.ceil(conteudo);
-            } else {
-                total += Math.ceil(Math.max(
-                    parte.getBoundingClientRect().height,
-                    parte.scrollHeight || 0));
-            }
+            const h = Math.max(parte.getBoundingClientRect().height,
+                parte.scrollHeight || 0);
+            if (!h) continue;
+            total += Math.ceil(h); visiveis++;
         }
-        if (total > 80) return Math.max(190, Math.min(520, total));
+        if (visiveis > 1) total += 11 * (visiveis - 1);
+        if (total > 120) return Math.max(264, Math.min(640, total + 14));
     }
-    const el = document.getElementById("result-text");
+    const linhas = (txt, porLinha) => Math.max(1,
+        Math.ceil(String(txt || "").trim().length / porLinha));
+    const objetivo = document.getElementById("task-objective");
+    let conteudo = 26 + 22 + 4 + 20 + 30; // cartao+estado+progresso+margens reais
+    if (objetivo && !objetivo.hidden && objetivo.textContent.trim())
+        conteudo += linhas(objetivo.textContent, 62) * 20 + 6;
+    const tool = document.getElementById("tool-name");
+    if (tool && tool.textContent.trim() && tool.textContent.trim() !== "\u2014")
+        conteudo += 24;
+    const timeline = document.getElementById("task-timeline");
+    const etapas = timeline ? timeline.children.length : 0;
+    conteudo += etapas ? etapas * 24 + 6 : 26;
+    const pendente = document.getElementById("running-pending");
+    if (pendente && !pendente.hidden) {
+        const pergunta = document.getElementById("running-question");
+        conteudo += 26 + linhas(pergunta?.textContent, 58) * 20 + 54;
+        const form = document.getElementById("running-answer-form");
+        if (form && !form.hidden) conteudo += 54;
+        const sug = document.getElementById("running-reply-suggestions");
+        if (sug && !sug.hidden) conteudo += 84;
+    }
+    const mini = document.getElementById("music-miniplayer");
+    const comMusica = document.body.dataset.musicTrack === "on"
+        && mini && mini.parentElement === view;
+    const total = 30 + 57 + 11 + conteudo + 11 + 52 + 12
+        + (comMusica ? 118 + 11 : 0);
+    return Math.max(264, Math.min(640, total));
+}
+function alturaResposta() {
+    // Altura pelo conteudo REAL: a vista de resposta ainda esta
+    // inativa (display:none) quando o resize e pedido, por isso
+    // medir rects dava 0 e caia numa estimativa curta com teto
+    // 440 — texto longo (resumo diario) ficava cortado com
+    // scrollbar nativa. Medir o texto linha a linha (largura util
+    // ~292px a 13px = ~38 caracteres) + cabecalho/acoes/rodape
+    // fixos; teto 640 e so acima disso rola DENTRO, com barra fina.
+    const erro = document.querySelector(".view-error.active")
+        || (lastState === "error" ? document.querySelector(".view-error") : null);
+    const el = document.getElementById(erro ? "error-text" : "result-text");
     const texto = (el?.textContent || "").trim();
-    const linhas = Math.max(1, Math.ceil(texto.length / 34)
-        + (texto.match(/\n/g) || []).length);
-    return Math.max(190, Math.min(520, 150 + linhas * 22));
+    let linhas = 0;
+    for (const paragrafo of texto.split("\n"))
+        linhas += Math.max(1, Math.ceil(paragrafo.length / 32));
+    const sugestoes = document.getElementById("widget-reply-suggestions");
+    const extraSugestoes = sugestoes && !sugestoes.hidden ? 76 : 0;
+    let total = 283 + linhas * 22 + extraSugestoes;
+    // Altura intrínseca quando a vista já está ativa: scrollHeight
+    // dá a altura real mesmo se o flex esmagou o texto; nunca
+    // encolher abaixo da estimativa pelo texto (anti-corte).
+    const view = document.querySelector(".view-done.active, .view-error.active");
+    if (view && el) {
+        const intrinseca = 190 + Math.min(360,
+            Math.max(el.scrollHeight || 0,
+                     el.getBoundingClientRect().height || 0));
+        total = Math.max(total, intrinseca);
+    }
+    return document.body.dataset.conversa === "on"
+        ? Math.max(170, Math.min(440, total))
+        : Math.max(190, Math.min(640, total));
 }
 function tamanhoJanelaAtual() {
     const island = document.getElementById("island");
@@ -302,7 +386,9 @@ function tamanhoJanelaAtual() {
             return "compact-balloon";
         if (document.body.dataset.musicPlayerVisible === "on")
             return document.body.dataset.musicMore === "on"
-                ? "compact-playing-more" : "compact-playing";
+                ? "compact-playing-more"
+                : document.body.dataset.balloon === "on"
+                    ? "compact-playing-balloon" : "compact-playing";
         const balao = document.body.dataset.balloon === "on";
         if (document.body.dataset.timer === "on")
             return balao ? "compact-timer-hover" : "compact-timer";
@@ -332,6 +418,8 @@ async function setWindowSize(state) {
     else if (state === "settings") size = "settings";
     else if (state === "running" && document.body.dataset.runningMode === "pill") size = "pill";
     else if (state === "done" || state === "error") size = state;
+    else if (state === "running") size =
+        document.body.dataset.musicTrack === "on" ? "running-music" : "running";
     else size = "running";
     await pedirResizeJanela(size);
 }
@@ -368,6 +456,14 @@ document.addEventListener("visibilitychange", () => {
             if (estadoEl) new MutationObserver(() =>
                 requestAnimationFrame(sincronizarJanelaComIlha))
                 .observe(estadoEl, { childList: true, characterData: true, subtree: true });
+            // Executando: objetivo/etapas/pergunta crescem durante
+            // a tarefa — janela acompanha, conteudo nunca corta.
+            const viewRunning = document.querySelector(".view-running");
+            if (viewRunning) new MutationObserver(() =>
+                requestAnimationFrame(sincronizarJanelaComIlha))
+                .observe(viewRunning, { childList: true, subtree: true,
+                    characterData: true, attributes: true,
+                    attributeFilter: ["hidden"] });
             const resultados = document.getElementById("music-results");
             if (resultados) {
                 ro.observe(resultados);
@@ -381,16 +477,22 @@ document.addEventListener("visibilitychange", () => {
     else window.addEventListener("DOMContentLoaded", ligar);
 })();
 
-function switchView(state) {
+let __switchSeq = 0;
+async function switchView(state) {
     const island = document.getElementById("island");
     if (!island) return;
+    const seq = ++__switchSeq;
 
     const settingsOpen = island.classList.contains("settings");
+    // Resize ANTES de mostrar a nova vista: trocar a classe primeiro
+    // animava a ilha (300ms) dentro da janela ainda no tamanho
+    // antigo e o conteudo nascia cortado/deslocado ao carregar
+    // (foto do atalho expandido). A vista antiga fica visivel ate
+    // a janela nativa confirmar o novo tamanho.
+    if (!settingsOpen) await setWindowSize(state);
+    if (seq !== __switchSeq) return; // estado mais novo ja mandou
     island.classList.remove("idle", "running", "done", "error");
     island.classList.add(state);
-
-    // Sempre redimensiona a janela nativa quando o estado muda, inclusive em updates SSE.
-    setWindowSize(state);
 
     // A tarefa pode mudar enquanto as configuracoes estao abertas.
     // Atualiza o estado de retorno sem fechar a tela de configuracoes.
@@ -893,7 +995,13 @@ function setupCompactBalloon() {
         const controles = info.task?.controles || [];
         btns.approve.hidden = !controles.includes("aprovar");
         btns.reject.hidden = !controles.includes("recusar");
-        btns.open.textContent = info.kind === "sugestoes" ? "Ver sugestões" : "Detalhes";
+        const en = (localStorage.getItem("myra-lang") || "pt-BR").startsWith("en");
+        btns.approve.textContent = en ? "Approve" : "Aprovar";
+        btns.reject.textContent = en ? "Reject" : "Recusar";
+        btns.close.textContent = en ? "Close" : "Fechar";
+        btns.open.textContent = info.kind === "sugestoes"
+            ? (en ? "See suggestions" : "Ver sugestões")
+            : (en ? "Details" : "Detalhes");
         btns.close.hidden = info.kind === "aprovacao";
         box.hidden = false;
         document.body.dataset.compactBalloon = "on";

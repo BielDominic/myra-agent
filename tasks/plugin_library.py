@@ -221,6 +221,11 @@ def uninstall(name, apagar_dados=False):
         conn.close()
     apagados = []
     if apagar_dados:
+        try:
+            from tasks import plugin_config
+            plugin_config.apagar(nome)
+        except Exception:
+            pass
         for alvo in (_plugins_dir() / nome,
                      _plugins_dir() / f"{nome}.rollback"):
             if alvo.is_dir():
