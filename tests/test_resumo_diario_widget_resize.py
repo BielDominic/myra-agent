@@ -21,7 +21,7 @@ class ResumoWidgetResizeTest(unittest.TestCase):
         self.assertIn("db-head", DB); self.assertIn("db-body", DB)
         self.assertIn("db-foot", DB); self.assertIn("db-mascot", DB)
         self.assertIn("overflow-x:hidden", DB)
-        self.assertIn("scrollbar-width:none", DB)
+        self.assertIn("scrollbar-width:thin", DB)
         self.assertNotIn("max-height:70vh;overflow:auto", DB)
     def test_loading_premium_e_resize_antes(self):
         self.assertIn("A preparar o seu resumo", DB)

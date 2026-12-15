@@ -795,7 +795,9 @@
     }
   }
   function sondarEventosAgente() {
-    if (sincronizando) return;
+    if (sincronizando || document.hidden) return;
+    var view=document.getElementById("view-gps");
+    if (view && !view.classList.contains("active")) return;
     sincronizando = true;
     apiGet("/gps/events?desde=" + ultimoSeq).then(function (r) {
       sincronizando = false;

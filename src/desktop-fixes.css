@@ -275,3 +275,11 @@ body[data-theme="light"] #view-chat .chat-scroll,
 body #view-chat.view-chat.active > .chat-scroll {
   background: transparent !important;
 }
+
+/* Logo oficial unica na sidebar (expandida/recolhida, claro/escuro):
+   nunca duplicar nem sumir; claro = M preto em fundo branco. */
+.sidebar .brand .brand-mark{display:grid!important;place-items:center;flex:0 0 32px;width:32px;height:32px;overflow:hidden}
+.sidebar .brand .brand-mark img{display:block!important;width:100%!important;height:100%!important;object-fit:cover!important}
+body[data-theme="light"] .sidebar .brand .brand-mark{background:#fff!important}
+body[data-theme="light"] .sidebar .brand .brand-mark img{filter:invert(1)}
+.sidebar.sidebar-collapsed .brand .brand-mark{margin-inline:auto}

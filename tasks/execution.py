@@ -419,13 +419,15 @@ class ExecutionHub:
     def historico(self, limite=30) -> list[dict]:
         """Histórico consistente: memória viva + persistido (sem duplicar)."""
         with self._lock:
+            # Automacao = tarefas/acoes reais. Conversa normal ("oi")
+            # fica no chat e nunca entra em atividade/historico.
             vivas = {t["task_id"]: self._public(t)
-                     for t in self._tasks.values()}
+                     for t in self._tasks.values() if not t.get("conversa")}
         if self._store is not None:
             try:
                 for registo in self._store.listar_tasks(limite=limite):
                     tid = registo["task_id"]
-                    if tid in vivas:
+                    if tid in vivas or registo.get("conversa"):
                         continue
                     estado = registo.get("estado")
                     fase = {"concluido": CONCLUIDA, "falhou": FALHOU,
@@ -444,6 +446,7 @@ class ExecutionHub:
                         "atualizado_em": registo.get("atualizado_em"),
                         "terminado_em": registo.get("terminado_em"),
                         "terminal": fase in FASES_TERMINAIS,
+                        "conversa": False,
                         "historico": [],
                     }
                     vivas[tid]["progresso"] = progresso(vivas[tid])

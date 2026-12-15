@@ -1,10 +1,10 @@
-# Welcome to Myra 0.26.47
+# Welcome to Myra 0.26.48
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Generated automatically from the capability registry (tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->
 
-I'm Myra (version 0.26.47), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
+I'm Myra (version 0.26.48), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
 
 ## What Myra can do
 
@@ -73,18 +73,26 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 ## What's new (changelog excerpt)
 
-## 0.26.47 — resumo ligado à Agenda + Google Calendar, plugins com deteção e engrenagem, sem corte
+## 0.26.48 — widget inteiro, voz/aparelhos, desempenho e correções da auditoria
 
-- Integra o bloco do PR #52 sobre a 0.26.46 (sem downgrade): o
-  calendário do resumo diário é a Agenda interna (eventos,
-  lembretes, reuniões) e há botão Conectar Google Calendar
-  (OAuth da própria conta, só leitura, sincroniza sem duplicar;
-  requer o app Google do projeto registado uma vez).
-- Resumo diário 1x/dia ou manual, permissões com autosave e
-  leitura de confirmação: ficam até o usuário desativar.
-- Plugins: deteção automática do que já está na máquina
-  (Docker/Obsidian/Ollama), estado real, Testar no cartão e
-  engrenagem de configuração por plugin (chave/conta/pasta,
-  permissões, remover), segredo nunca exibido.
-- Widget expandido sem corte ao carregar/executar/responder;
-  nome da música no compacto rola calmo sem cortar.
+- Boas-vindas únicas na plataforma, logo oficial embutida e cartão
+  centrado/responsivo; mascote reage à brincadeira sem deformar ou
+  duplicar os olhos e sem boca.
+- Resposta do widget uma vez só, sugestões/campo livre sem duplicar,
+  idioma inteiro PT/EN, X discreto para voltar ao compacto, logo
+  oficial na sidebar e conversa normal fora da Automação.
+- Estrutura aprovada do widget restaurada nos estados compacto e
+  completo opção 5, com e sem música; atualizador limpa versões e
+  caches antigos silenciosamente após validar, sem tocar em dados.
+- WhatsApp por voz com contatos guardados, desambiguação e
+  confirmação, abrindo o link oficial para o usuário enviar; ponte
+  de aparelhos com pareamento persistente, permissões, revogação,
+  fila por polling e agente no outro aparelho.
+- Resumo automático 1x/dia no horário configurado ou manual,
+  imagem ComfyUI real quando há checkpoint, inglês de Agenda/GPS/
+  Mídias, Testar de plugins com sondas reais e URL do Ollama
+  configurada valendo no chat.
+- Modelos respondem direto, sem moralizar temas legais/controversos;
+  recusa indevida cai para outro modelo local com aviso.
+- Desempenho: menos polling ocioso, scripts com defer, logo leve e
+  blur com teto, sem remover funções.

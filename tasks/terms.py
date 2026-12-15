@@ -349,6 +349,46 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.48": {
+        "pt": {
+            "novidades": [
+                "WhatsApp por voz: guarde contatos, fale com quem quer falar, confirme a mensagem e envie pela sua conta.",
+                "Ponte de aparelhos: pareie outro aparelho com código, escolha permissões e revogue quando quiser.",
+                "Resumo diário automático uma vez por dia no horário escolhido, ou manualmente quando pedir.",
+                "Gerar e editar imagem pelo ComfyUI quando ele estiver instalado com um modelo.",
+            ],
+            "corrigido": [
+                "Boas-vindas aparecem uma vez só, com a logo oficial e sem texto cortado.",
+                "O mascote reage à brincadeira sem deformar nem duplicar os olhos.",
+                "Resposta e sugestões do widget não duplicam nem misturam idiomas; há um X discreto para voltar ao compacto.",
+                "Conversa normal não entra mais na Automação; lá ficam só tarefas e ações reais.",
+                "A Myra ficou mais leve parada e o atualizador limpa versões antigas em silêncio.",
+            ],
+            "ajustes": [
+                "Estrutura aprovada do widget restaurada no compacto e no completo, com e sem música.",
+                "Respostas mais diretas, sem sermão, trocando de modelo local se um recusar tema permitido.",
+            ],
+        },
+        "en": {
+            "novidades": [
+                "WhatsApp by voice: save contacts, say who you want to message, confirm it and send from your account.",
+                "Device bridge: pair another device with a code, choose permissions and revoke whenever you want.",
+                "Automatic daily summary once a day at your chosen time, or manually whenever you ask.",
+                "Generate and edit images through ComfyUI when it is installed with a model.",
+            ],
+            "corrigido": [
+                "Welcome appears only once, with the official logo and no clipped text.",
+                "The mascot reacts to play without deforming or duplicating its eyes.",
+                "Widget replies and suggestions no longer duplicate or mix languages; a discreet X returns to compact mode.",
+                "Normal conversation no longer enters Automation; only real tasks and actions belong there.",
+                "Myra is lighter while idle and the updater silently cleans old versions.",
+            ],
+            "ajustes": [
+                "The approved widget structure is restored in compact and full modes, with and without music.",
+                "More direct replies without moralising, switching local models if one refuses an allowed topic.",
+            ],
+        },
+    },
     "0.26.47": {
         "pt": {
             "novidades": [

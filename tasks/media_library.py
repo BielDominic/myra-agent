@@ -101,3 +101,20 @@ def excluir(workspace, rel: str) -> dict:
     nome = caminho.name
     caminho.unlink()
     return {"excluido": f"{caminho.parent.name}/{nome}"}
+
+
+def save_generated(data: bytes, filename: str, tipo: str = "imagem") -> dict:
+    """Salva mídia gerada (ex.: ComfyUI) em workspace/midias."""
+    from tasks import user_data
+    pasta = pasta_midias(user_data.workspace_dir())
+    nome = Path(str(filename or "myra.png")).name
+    if Path(nome).suffix.lower() not in _TODAS:
+        nome += ".png"
+    destino = pasta / nome
+    n = 1
+    while destino.exists():
+        destino = pasta / (Path(nome).stem + "-" + str(n) + Path(nome).suffix)
+        n += 1
+    destino.write_bytes(data)
+    return {"nome": destino.name, "rel": "midias/" + destino.name,
+            "tipo": tipo, "bytes": len(data)}

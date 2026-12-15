@@ -17,10 +17,18 @@ from tasks import identity as _identity
 import re
 import time
 import unicodedata
+import os
 import urllib.request
 from tasks import model_provider as _model_provider
 
-OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
+def _ollama_url() -> str:
+    # Engrenagem do plugin grava MYRA_OLLAMA_URL; chat/planner leem
+    # na hora (nunca URL fixa ignorando a configuração do utilizador).
+    base = (os.environ.get("MYRA_OLLAMA_URL")
+            or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434")
+    if "://" not in base:
+        base = "http://" + base
+    return base.replace("0.0.0.0", "127.0.0.1").rstrip("/") + "/api/generate"
 MODELO_PLANNER = "qwen2.5:3b-instruct-q5_K_M"
 
 FERRAMENTAS_DISPONIVEIS = {}
@@ -118,7 +126,7 @@ def _llm(prompt: str, system: str = "", timeout: int = 120, format_json: bool = 
         timeout=timeout,
         format_json=format_json,
         default_model=MODELO_PLANNER,
-        ollama_url=OLLAMA_URL,
+        ollama_url=_ollama_url(),
     )
 
 
@@ -130,13 +138,74 @@ def _llm_stream(prompt: str, system: str = "", timeout: int = 120,
     partes = []
     for chunk in _model_provider.generate_stream(
             prompt, system=system, timeout=timeout,
-            default_model=MODELO_PLANNER, ollama_url=OLLAMA_URL):
+            default_model=MODELO_PLANNER, ollama_url=_ollama_url()):
         partes.append(chunk)
         if on_parcial is not None:
             try:
                 on_parcial("".join(partes))
             except Exception:
                 pass  # UI nunca derruba a geração
+    return "".join(partes)
+
+
+def _llm_conversa_com_fallback(prompt: str, system: str = "",
+                               timeout: int = 120, on_parcial=None) -> str:
+    """Conversa direta (widget/tarefa) com fallback entre modelos.
+
+    Erro/vazio ou recusa genérica a tema permitido tenta o próximo
+    modelo local e avisa no texto. Provider remoto opt-in continua
+    primeiro; os locais são o fallback. Só gera texto, sem ação.
+    """
+    from tasks import engines, local_models, model_index, user_data
+    settings = user_data.load_settings() or {}
+    try:
+        models = local_models.detect(start_service=False)["models"]
+        model_index.enrich(models, {})
+        routed = model_index.route(
+            models, prompt, mode=settings.get("model_mode") or "equilibrio",
+            selected=settings.get("chat_model") or "",
+            auto=settings.get("model_routing_auto", True))
+        chain = list(routed["cadeia"])
+        by_name = {m["name"]: m for m in models}
+    except Exception:
+        chain, by_name = [], {}
+        routed = {"tarefa": "conversa", "modo": "equilibrio"}
+    if not chain:
+        chain = [MODELO_PLANNER]
+    provider = str((_model_provider.runtime_config() or {}).get("provider")
+                   or "ollama").strip().lower()
+    remote_label = None
+    if provider not in ("ollama", "local") and not settings.get("local_only"):
+        remote_label = str((_model_provider.runtime_config() or {}).get("model")
+                           or "modelo configurado")
+        chain = [remote_label] + [name for name in chain if name != remote_label]
+    messages = ([{"role": "system", "content": system}] if system else []) + [
+        {"role": "user", "content": str(prompt)}]
+
+    def call_stream(model):
+        if remote_label and model == remote_label:
+            return _model_provider.generate_stream(
+                prompt, system=system, timeout=timeout,
+                default_model=MODELO_PLANNER, ollama_url=_ollama_url())
+        fonte = (by_name.get(model) or {}).get("fonte") or "ollama"
+        engine = {"ollama": "ollama", "lmstudio": "lmstudio",
+                  "gguf": "llamacpp"}.get(fonte, "ollama")
+        return engines.chat_stream(engine, model, messages, timeout=timeout,
+                                   config={"temperature": 0.2})
+
+    partes = []
+    for chunk in model_index.stream_with_fallback(
+            call_stream, chain,
+            lang=_identity.detect_language(prompt),
+            task=routed.get("tarefa") or "conversa",
+            mode=routed.get("modo") or "equilibrio",
+            request_text=str(prompt)):
+        partes.append(chunk)
+        if on_parcial is not None:
+            try:
+                on_parcial("".join(partes))
+            except Exception:
+                pass
     return "".join(partes)
 
 
@@ -853,7 +922,7 @@ def _executar_task_impl(
     if not historico and not esta_cancelada() and not esta_pausada() \
             and not intent_router.is_explicit_action(objetivo):
         try:
-            resposta = _llm_stream(
+            resposta = _llm_conversa_com_fallback(
                 str(objetivo),
                 _identity.system_prompt(_identity.detect_language(objetivo), "chat"),
                 on_parcial=on_parcial,

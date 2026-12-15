@@ -11,25 +11,9 @@
 </head>
 <body data-theme="dark" data-compact="off" data-popover="off">
 
-    <div id="welcome-popup" class="welcome-popup" role="dialog" aria-modal="true" aria-labelledby="welcome-popup-title" hidden>
-        <div class="welcome-card">
-            <img class="welcome-logo" src="assets/myra-logo.png" alt="MYRA">
-            <h2 id="welcome-popup-title">Boas-vindas à Myra</h2>
-            <p class="panel-help" id="welcome-popup-sub"></p>
-            <div class="welcome-novidades" id="welcome-novidades"></div>
-            <section class="welcome-terms">
-                <h3 id="welcome-terms-summary">Termos de Uso e Consentimento</h3>
-                <div id="welcome-terms-text" tabindex="0" role="region" aria-labelledby="welcome-terms-summary"></div>
-            </section>
-            <label class="panel-check"><input type="checkbox" id="welcome-accept-check">
-                <span id="welcome-accept-label">Li e aceito os termos desta versão.</span></label>
-            <div class="panel-row">
-                <button type="button" class="set-btn panel-primary" id="btn-welcome-accept" disabled>Aceitar e continuar</button>
-                <button type="button" class="set-btn" id="btn-welcome-close">Fechar</button>
-            </div>
-            <div class="panel-status" id="welcome-popup-status" role="status" aria-live="polite"></div>
-        </div>
-    </div>
+    <!-- Boas-vindas/termos: uma unica vez, na plataforma grande
+         (install-flow.js). O widget nunca mostra esse popup:
+         duplicava e sobrepunha o da plataforma (foto 0.26.47). -->
     <div id="orb-quick-menu" class="orb-quick-menu" role="menu" hidden></div>
     <!-- Isla principal -->
     <div id="island" class="island idle">
@@ -46,16 +30,19 @@
             <button id="btn-extras" type="button" title="Extras do widget: letra, captura, timer, foco, não perturbe, download, borda e vida diária" aria-label="Abrir extras do widget"><svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg></button>
             <button id="btn-minimize" title="Minimizar (cabeçalho compacto completo)" aria-label="Minimizar widget">&#8722;</button>
             <button id="btn-open-settings" title="Configurações e funções" aria-label="Abrir configurações e funções">&#9881;&#65038;</button>
+            <button id="btn-widget-close-full" type="button" title="Fechar modo completo" aria-label="Fechar modo completo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
             </div>
             <section id="widget-hoje" class="widget-hoje" aria-label="Hoje">
                 <strong>Hoje</strong>
-                <p>Agenda e e-mails num toque.</p>
+                <p>Agenda, e-mails e resumo do dia num toque.</p>
                 <div class="widget-hoje-actions">
                     <button type="button" data-hoje="Mostra a minha agenda de hoje">Agenda</button>
                     <button type="button" data-hoje="Resume os meus e-mails novos">E-mails</button>
+                    <button type="button" data-hoje="Mostra o meu resumo do dia">Resumo do dia</button>
                 </div>
             </section>
             <div class="widget-quick-chips" aria-label="Ações rápidas">
+                <button type="button" id="chip-ver-resumo" data-hoje="Mostra o meu resumo do dia">Ver resumo</button>
                 <button type="button" id="chip-buscar-musica">Buscar música</button>
                 <button type="button" id="chip-comentar">Comentar…</button>
             </div>
@@ -661,7 +648,7 @@
         <div class="view view-running">
             <div class="header" data-tauri-drag-region>
                 <div class="mascot running" id="mascot-running"><myra-orb data-state="working" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
-                <span class="label" data-tauri-drag-region>MYRA</span>
+                <span class="widget-brand running-brand"><span class="label" data-tauri-drag-region>MYRA</span><span class="widget-state running-state" id="running-state">Executando</span></span>
                 <span class="status-dot running-dot"></span>
                 <span class="pill-timer" id="pill-timer"></span>
                 <span class="widget-clock running-clock" id="running-clock" data-widget-clock aria-label="Horário"></span>
@@ -709,6 +696,7 @@
                 <div class="mascot done" id="mascot-done"><myra-orb data-state="success" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="result-state-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Concluído</span></span>
+                <button class="btn-close" type="button" onclick="resetWidget()" title="Fechar resposta" aria-label="Fechar resposta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
             </div>
             <div class="content result-content">
                 <div class="result-eyebrow">Resposta da Myra</div>
@@ -730,6 +718,7 @@
                 <div class="mascot error" id="mascot-error"><myra-orb data-state="error" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
                 <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="result-state-pill is-error"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v9m0 5.5v.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Erro</span></span>
+                <button class="btn-close" type="button" onclick="resetWidget()" title="Fechar resposta" aria-label="Fechar resposta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
             </div>
             <div class="content result-content">
                 <div class="result-eyebrow">Resposta da Myra</div>
@@ -764,22 +753,23 @@
     <div id="confetti-layer"></div>
 
     <script>window.MYRA_RICH_WIDGET = true;</script>
-    <script type="module" src="mascot-orb.js"></script>
-    <script src="myra-modal.js"></script><script src="tauri-widget.js"></script>
-    <script src="reply-suggestions.js"></script>
-    <script src="barge-in.js"></script>
-    <script src="main.js"></script>
-    <script src="widget-settings-sync.js"></script>
-    <script src="features.js"></script>
-    <script src="features-vida.js"></script>
-    <script src="i18n.js"></script>
-    <script src="execution.js"></script>
-    <script src="panels.js"></script>
-    <script src="music.js"></script>
-    <script src="first-run.js"></script>
-    <script src="local-lock.js"></script>
-    <script src="update-footer.js"></script>
-    <script src="widget-extras.js"></script>
-    <script src="widget-fundo.js"></script><script src="widget-design.js"></script><script src="extras-vida.js"></script><!-- sem daily-briefing.js: resumo diario fora do widget (decisao do utilizador); continua na plataforma/chat a pedido -->
+    <script defer type="module" src="mascot-orb.js"></script>
+    <script defer src="myra-modal.js"></script><script defer src="tauri-widget.js"></script>
+    <script defer src="reply-suggestions.js"></script>
+    <script defer src="barge-in.js"></script>
+    <script defer src="main.js"></script>
+    <script defer src="widget-settings-sync.js"></script>
+    <script defer src="features.js"></script>
+    <script defer src="features-vida.js"></script>
+    <script defer src="i18n.js"></script>
+    <script defer src="execution.js"></script>
+    <script defer src="panels.js"></script>
+    <script defer src="music.js"></script>
+    <script defer src="brand-logo.js"></script>
+    <script defer src="first-run.js"></script>
+    <script defer src="local-lock.js"></script>
+    <script defer src="update-footer.js"></script>
+    <script defer src="widget-extras.js"></script>
+    <script defer src="widget-fundo.js"></script><script defer src="widget-design.js"></script><script defer src="extras-vida.js"></script><!-- sem daily-briefing.js: resumo diario fora do widget (decisao do utilizador); continua na plataforma/chat a pedido -->
 </body>
 </html>

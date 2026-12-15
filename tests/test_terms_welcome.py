@@ -67,12 +67,17 @@ class TermsWelcomeTests(unittest.TestCase):
         self.assertIn("não garante proteção legal absoluta", pt)
         self.assertIn("revisão jurídica", pt)
 
-    def test_ui_popup_existe(self):
+    def test_ui_popup_unico_na_plataforma(self):
+        # Foto 0.26.47: widget e plataforma mostravam boas-vindas ao
+        # mesmo tempo, sobrepostas e cortadas. Uma unica superficie:
+        # a plataforma grande (install-flow). Widget nunca mostra.
         html = (ROOT / "src" / "index.html").read_text(encoding="utf-8")
         js = (ROOT / "src" / "first-run.js").read_text(encoding="utf-8")
-        self.assertIn("welcome-popup", html)
-        self.assertIn("/welcome/popup", js)
-        self.assertIn("consentimentos na plataforma grande", js)
+        self.assertNotIn("welcome-popup", html)
+        self.assertNotIn("loadWelcomePopup", js)
+        desktop = (ROOT / "src" / "desktop.html").read_text(encoding="utf-8")
+        self.assertIn("install-flow.js", desktop)
+        self.assertNotIn("desktop-welcome.js", desktop)
 
 
 if __name__ == "__main__":
@@ -118,7 +123,7 @@ class TermosMinimosWelcomeUsuarioTests(unittest.TestCase):
             rel = terms.release_notes(lang)
             tudo = " ".join(rel["novidades"] + rel["corrigido"] + rel["ajustes"]).lower()
             self.assertGreaterEqual(len(rel["novidades"]), 4)
-            self.assertIn("google calendar" if lang == "en" else "agenda da própria myra", tudo)
+            self.assertIn("whatsapp", tudo)
             for proibido in ("auth", "token", "callback", "tauri", "backend",
                              "asset", ".py", ".js", "scripts/", "consent.json",
                              "escopo", "oauth"):
@@ -150,11 +155,9 @@ class TermosTextoVisivelTests(unittest.TestCase):
         self.assertLess(desktop.index("welcome-terms-scroll"),
                         desktop.index("welcome-release-accept"))
         self.assertNotIn("<details", desktop)
+        # widget nao tem popup de termos (duplicava o da plataforma)
         html = (ROOT / "src" / "index.html").read_text(encoding="utf-8")
-        self.assertNotIn('<details class="welcome-terms">', html)
-        self.assertIn('<section class="welcome-terms">', html)
-        first = (ROOT / "src" / "first-run.js").read_text(encoding="utf-8")
-        self.assertIn("termos.ownership", first)
+        self.assertNotIn("welcome-terms", html)
         install = (ROOT / "src" / "install-flow.js").read_text(encoding="utf-8")
         self.assertIn("terms-scroll", install)
         self.assertLess(install.index("terms-scroll"),

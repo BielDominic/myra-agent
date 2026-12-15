@@ -143,12 +143,31 @@ function myraDefinition(theme, settings = readMascotSettings()) {
     { expression: "soft-gaze", holdMs: 3800, transitionMs: 720, easing: "gentle" },
     { expression: "neutral", holdMs: 5100, transitionMs: 720, easing: "gentle" },
   ];
-  // Olhos mais largos/curtos: os antigos (34x84) liam como icone
-  // de pausa "||" no tamanho pequeno do widget (foto do utilizador).
-  definition.face.eyeWidth = 52;
-  definition.face.eyeHeight = 62;
-  definition.face.eyeGap = 60;
+  // Olhos largos/curtos, mas NUNCA fundidos: 52 de largura com gap
+  // 60 fazia beaming (escala 1.32), surprised (1.55) e sleepy (1.25)
+  // sobrepor os dois olhos num borrao/traco unico (video Gabriel
+  // 2026-12-15). 44/76 mantem leitura no tamanho pequeno e deixa
+  // folga mesmo na maior escala das expressoes aprovadas abaixo.
+  definition.face.eyeWidth = 44;
+  definition.face.eyeHeight = 60;
+  definition.face.eyeGap = 76;
   definition.face.eyeY = -24;
+  // Expressoes aprovadas (sem boca), escalas saudaveis: alegria e
+  // surpresa abrem os olhos sem deformar; dormindo sao dois tracos
+  // separados, nunca uma linha so a ler como boca.
+  const olhos = (expr, sx, sy) => {
+    for (const lado of ["left", "right"]) {
+      definition.expressions[expr].pose.eyes[lado].scaleX = sx;
+      definition.expressions[expr].pose.eyes[lado].scaleY = sy;
+    }
+  };
+  olhos("beaming", 1.12, 1.18);
+  olhos("surprised", 1.22, 0.88);
+  olhos("sleepy", 0.95, 0.2);
+  olhos("sad", 1.0, 0.52);
+  // Squash/lift da brincadeira contidos (boing sem deformar).
+  definition.expressions.beaming.pose.blob.squash = 0.03;
+  definition.expressions.beaming.pose.blob.lift = -3;
   // Micro-movimentos contínuos por expressão (piscar vem do movimento).
   definition.expressions.focused.motion = { body: "none", eyes: "micro-saccades" };
   definition.expressions.curious.motion = { body: "slow-drift", eyes: "micro-saccades" };
@@ -274,20 +293,70 @@ class MyraOrb extends HTMLElement {
       this._play(MYRA_MASCOT_STATES[this._state] || "idle");
     };
     window.addEventListener("myra-mascot-settings", this._onSettings);
-    // Clique/toque: boing feliz + olhar para o clique, sem roubar o
-    // arrastar (main.js só arrasta após mover) nem os controles.
+    // Brincadeira (video Gabriel 2026-12-15: sem reacao e olhos
+    // deformados): tocar aperta (squash saudavel via CSS), soltar
+    // alegra, passar perto desperta curiosidade e arrastar inclina
+    // de leve. So no idle/sucesso: trabalhando/ouvindo/dormindo a
+    // expressao real manda e nada disto interrompe. Sem balao de
+    // hover, sem roubar arrastar (main.js arrasta apos mover),
+    // duplo clique nem controles.
+    const brincavel = () => !this.classList.contains("avatar-settings-preview")
+      && (this._state === "idle" || this._state === "success");
+    const reagir = (nome, expressao, ms = 900) => {
+      this.dataset.react = nome;
+      try { this._mascot?.setExpression(expressao); } catch (_) {}
+      clearTimeout(this._clickTimeout);
+      this._clickTimeout = setTimeout(() => {
+        delete this.dataset.react;
+        this._play(MYRA_MASCOT_STATES[this._state] || "idle");
+      }, ms);
+    };
+    this.addEventListener("pointerenter", () => {
+      if (!brincavel() || this.dataset.react) return;
+      reagir("perto", "curious", 1100);
+    });
+    this.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || this.classList.contains("avatar-settings-preview")) return;
+      this._pressAt = { x: event.clientX, y: event.clientY };
+      this.dataset.react = "apertado";
+    });
+    this.addEventListener("pointermove", (event) => {
+      if (!this._pressAt) return;
+      const dx = event.clientX - this._pressAt.x;
+      const dy = event.clientY - this._pressAt.y;
+      if (Math.hypot(dx, dy) > 6) {
+        // Arrastando: inclina na direcao, olhos acompanham sem girar.
+        this.dataset.react = "arrastando";
+        this.style.setProperty("--mascot-tilt",
+          `${Math.max(-8, Math.min(8, dx / 6))}deg`);
+        this._mascot?.setLookTarget({
+          x: Math.max(-0.55, Math.min(0.55, dx / 90)),
+          y: Math.max(-0.4, Math.min(0.4, dy / 90)),
+        });
+      }
+    });
+    const soltar = () => {
+      this._pressAt = null;
+      this.style.removeProperty("--mascot-tilt");
+      if (this.dataset.react === "apertado"
+          || this.dataset.react === "arrastando")
+        delete this.dataset.react;
+    };
+    this.addEventListener("pointerup", soltar);
+    this.addEventListener("pointercancel", soltar);
     this.addEventListener("click", (event) => {
-      if (this.classList.contains("avatar-settings-preview")) return;
+      if (!brincavel()) return;
+      // Clique que foi arrastar nao vira brincadeira.
+      if (Date.now() - (window.__myraOrbDraggedAt || 0) < 450) return;
       const rect = this.getBoundingClientRect();
       const x = rect.width ? ((event.clientX - rect.left) / rect.width) * 2 - 1 : 0;
       const y = rect.height ? ((event.clientY - rect.top) / rect.height) * 2 - 1 : 0;
-      this._mascot?.setLookTarget({ x, y });
-      try { this._mascot?.setExpression("beaming"); } catch (_) {}
+      this._mascot?.setLookTarget({
+        x: Math.max(-0.55, Math.min(0.55, x)),
+        y: Math.max(-0.4, Math.min(0.4, y)),
+      });
+      reagir("toque", "beaming", 950);
       if (this._settings?.sounds) window.playSound?.("pop");
-      clearTimeout(this._clickTimeout);
-      this._clickTimeout = setTimeout(() => {
-        this._play(MYRA_MASCOT_STATES[this._state] || "idle");
-      }, 950);
     });
     this.addEventListener("dblclick", (event) => {
       event.preventDefault();
@@ -362,7 +431,9 @@ class MyraOrb extends HTMLElement {
   _trackGlobalCursor(dx, dy) {
     // setLookTarget também ressuscita o rAF: escondido, ignora.
     if (!this._mascot || this._animando === false) return;
-    const norm = (v) => Math.max(-1, Math.min(1, v / 420));
+    // Teto 0.65: olhar extremo + yaw da expressao deformava o
+    // rosto (olhos a fugir/fundir). Segue o mouse, sem exagerar.
+    const norm = (v) => Math.max(-0.65, Math.min(0.65, v / 420));
     this._mascot.setLookTarget({ x: norm(dx), y: norm(dy) });
   }
 

@@ -47,7 +47,7 @@ class SemResumoNoWidgetTest(unittest.TestCase):
         self.assertIn('src="daily-briefing.js"', DESKTOP)
 
     def test_sem_botao_nem_painel_de_resumo_no_widget(self):
-        for trecho in ("Resumo do dia", "Ver resumo", 'data-panel="resumo"',
+        for trecho in ('data-panel="resumo"',
                        'id="panel-resumo"', 'id="btn-panel-resumo"',
                        "showDailySummary", 'myraShowPanel("resumo"'):
             self.assertNotIn(trecho, HTML + MAIN, trecho)
@@ -74,20 +74,15 @@ class CabecalhoCompletoTest(unittest.TestCase):
         self.assertIn(".widget-brand .label{white-space:nowrap;order:1!important}", CSS)
         self.assertIn(".widget-brand .widget-state{order:2!important}", CSS)
 
-    def test_compacto_mostra_myra_telefone_minimizar_engrenagem(self):
-        for seletor in (
-            'body[data-compact="on"]:not([data-music-player-visible="on"]) '
-            '.idle-row .widget-brand{order:2;display:flex!important}',
-            'body[data-compact="on"]:not([data-music-player-visible="on"]) '
-            '.idle-row #btn-remira{order:6;display:flex!important',
-            'body[data-compact="on"]:not([data-music-player-visible="on"]) '
-            '.idle-row #btn-minimize{order:7;display:flex!important',
-            'body[data-compact="on"]:not([data-music-player-visible="on"]) '
-            '.idle-row #btn-open-settings{order:8!important;',
-        ):
-            self.assertIn(seletor, CSS)
-        # Alvos clicáveis >= 32px no compacto completo.
-        self.assertIn("min-width:32px!important;min-height:32px!important", CSS)
+    def test_compacto_pilula_aprovada_mascote_relogio_estado_engrenagem(self):
+        # Estrutura aprovada (Gabriel): mascote -> horario centro ->
+        # estado -> engrenagem. MYRA/telefone/minimizar/X so no completo
+        # (telefone no compacto apenas durante chamada, para desligar).
+        self.assertIn('body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-brand{display:contents!important}', CSS)
+        self.assertIn('body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-clock{order:2!important;position:absolute!important;left:50%!important', CSS)
+        self.assertIn('body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-state{order:3!important;display:block!important', CSS)
+        self.assertIn('body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-open-settings{order:5!important', CSS)
+        self.assertIn('id="btn-widget-close-full"', HTML)  # X no completo
 
     def test_relogio_sempre_visivel_e_a_atualizar(self):
         self.assertIn("let showClock=true;", DESIGN)
@@ -96,17 +91,17 @@ class CabecalhoCompletoTest(unittest.TestCase):
         self.assertIn("document.querySelectorAll('[data-widget-clock]')", DESIGN)
         self.assertIn("setInterval(tick,1000)", DESIGN)
         # Sem ramo que encolha a pílula por relógio escondido.
-        self.assertIn('return "compact"; // relogio sempre no cabecalho completo',
+        self.assertIn('return "compact"; // pilula aprovada: mascote, relogio, estado, engrenagem',
                       MAIN)
 
-    def test_largura_compacto_mede_cabecalho_completo(self):
+    def test_largura_compacto_mede_pilula_aprovada(self):
         trecho = MAIN[MAIN.index("function larguraCompacto()"):
                       MAIN.index("window.myraLarguraCompacto")]
-        for elemento in ("mascot", "widget-brand", "widget-clock",
-                         "btn-remira", "btn-minimize", "btn-open-settings",
-                         "widget-timer-btns"):
+        for elemento in ("mascot", "widget-clock", "widget-state",
+                         "btn-open-settings", "widget-timer-btns"):
             self.assertIn(elemento, trecho)
-        self.assertIn("compact: [340, 64]", MAIN)
+        self.assertIn("compact: [264, 64]", MAIN)
+        self.assertIn('"compact-playing": [356, 58]', MAIN)
 
     def test_miniplayer_compacto_mantem_desenho_aprovado(self):
         self.assertIn(

@@ -297,8 +297,49 @@ def healthcheck(entry: dict) -> dict:
                     "motivo": _msg(estado.get("motivo") or "conta não ligada",
                                    "account not connected"),
                     "precisa_usuario": not estado.get("conectado")}
-        # Plugins de leitura/mídia/monitores: entrypoint importável e
-        # chamável é o teste (não depende de internet para dizer pronto).
+        # Teste real de verdade (não só importável): chama a função
+        # com um pedido pequeno e confere a resposta. Sem internet,
+        # diz isso — nunca "pronto" fingido.
+        from tasks import connectors_free as _cf
+        sondas = {
+            "rss-reader": lambda: _cf.rss_read(
+                "https://hnrss.org/frontpage", limit=1),
+            "wikipedia": lambda: _cf.wikipedia_summary("Lisboa"),
+            "openstreetmap": lambda: _cf.osm_geocode("Lisboa"),
+            "github-publico": lambda: _cf.github_public_repo(
+                "BielDominic", "myra-agent"),
+            "clima": lambda: _cf.clima("Lisboa"),
+            "cambio": lambda: _cf.cambio("EUR", "BRL", 1),
+        }
+        if nome in sondas:
+            try:
+                resultado = sondas[nome]()
+            except Exception as exc:
+                return {"ok": False, "motivo": _msg(
+                    "Não consegui testar agora (sem internet ou serviço "
+                    f"fora do ar): {type(exc).__name__}.",
+                    "Could not test now (offline or service down).")}
+            ok = bool(resultado) and not (
+                isinstance(resultado, dict)
+                and resultado.get("status") == "erro")
+            return {"ok": ok,
+                    "detalhe": "respondeu ao teste real" if ok else "",
+                    "motivo": _msg("O serviço respondeu vazio/erro no teste.",
+                                   "Service returned empty/error on test.")}
+        if nome == "youtube-transcricao":
+            faltam = [m for m in ("youtube_transcript_api", "yt_dlp")
+                      if importlib.util.find_spec(m) is None]
+            return {"ok": not faltam,
+                    "detalhe": "bibliotecas prontas" if not faltam else "",
+                    "motivo": _msg(
+                        "Falta instalar: " + ", ".join(faltam) +
+                        " — use Instalar no cartão.",
+                        "Missing libraries — use Install on the card.")}
+        if nome in ("monitor-precos", "monitor-voos"):
+            monitores = _cf.monitor_list()
+            return {"ok": True,
+                    "detalhe": f"{len(monitores)} monitor(es) guardado(s)"}
+        # Restantes: entrypoint importável e chamável.
         modulo, _, funcao = entry["entrypoint"].partition(":")
         fn = getattr(importlib.import_module(modulo), funcao, None)
         if not callable(fn):

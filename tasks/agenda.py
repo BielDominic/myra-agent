@@ -361,7 +361,10 @@ def parse_reminder_request(texto, agora=None):
                    r")(?:\s+de\s+(\d{4}))?\b", resto, re.I)
     if mm:
         ano = int(mm.group(3) or agora.year)
-        data = datetime.date(ano, _MESES[mm.group(2).lower()], int(mm.group(1)))
+        try:
+            data = datetime.date(ano, _MESES[mm.group(2).lower()], int(mm.group(1)))
+        except ValueError:
+            return None  # data invalida: nao cria nem quebra
         if not mm.group(3) and data < agora.date():
             data = datetime.date(ano + 1, data.month, data.day)
         resto = (resto[:mm.start()] + resto[mm.end():]).strip()
@@ -369,12 +372,15 @@ def parse_reminder_request(texto, agora=None):
         mm = re.search(r"\b(\d{4})-(\d{2})-(\d{2})\b|\b(?:dia\s+)?(\d{1,2})/(\d{1,2})(?:/(\d{2,4}))?\b",
                        resto)
         if mm:
-            if mm.group(1):
-                data = datetime.date(int(mm.group(1)), int(mm.group(2)), int(mm.group(3)))
-            else:
-                ano = int(mm.group(6) or agora.year)
-                if ano < 100: ano += 2000
-                data = datetime.date(ano, int(mm.group(5)), int(mm.group(4)))
+            try:
+                if mm.group(1):
+                    data = datetime.date(int(mm.group(1)), int(mm.group(2)), int(mm.group(3)))
+                else:
+                    ano = int(mm.group(6) or agora.year)
+                    if ano < 100: ano += 2000
+                    data = datetime.date(ano, int(mm.group(5)), int(mm.group(4)))
+            except ValueError:
+                return None  # data invalida: nao cria nem quebra
                 if not mm.group(6) and data < agora.date():
                     data = datetime.date(ano + 1, data.month, data.day)
             resto = (resto[:mm.start()] + resto[mm.end():]).strip()

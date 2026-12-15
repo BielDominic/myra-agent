@@ -600,7 +600,8 @@ def enviar_comando_reproducao(payload: dict) -> dict:
 def comandos_reproducao(destino: str, desde: int = 0) -> dict:
     with _estado_lock:
         pendentes = [dict(c) for c in _comandos
-                      if c["destino"] == destino and c["seq"] > int(desde or 0)]
+                      if c["destino"] == destino and c["seq"] > int(desde or 0)
+                      and time.time() - float(c.get("criado_em") or 0) < 120]
         return {"status": "ok", "comandos": pendentes,
                 "tocando_agora": dict(_estado_reproducao),
                 "now_playing": dict(_estado_reproducao)}

@@ -573,13 +573,103 @@ def images_status():
                            "configure o endereço em Servidores e Docker."}
 
 
+def _comfy_json(path, payload=None, timeout=10):
+    url = _comfy_url() + path
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = urllib.request.Request(url, data=data, headers={
+        "Content-Type": "application/json"}, method="POST" if data else "GET")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return json.loads(r.read().decode() or "{}")
+
+
+def _comfy_checkpoint():
+    info = _comfy_json("/object_info/CheckpointLoaderSimple", timeout=5)
+    opts = (info.get("CheckpointLoaderSimple", {}).get("input", {})
+            .get("required", {}).get("ckpt_name", [[]])[0])
+    return opts[0] if opts else ""
+
+
+def _comfy_run(prompt, width, height, steps, image_name=None, denoise=1.0):
+    """Workflow txt2img/img2img padrão do ComfyUI, fila real."""
+    ckpt = _comfy_checkpoint()
+    if not ckpt:
+        return _err("ComfyUI responde, mas não há modelo (checkpoint) "
+                    "instalado nele. Coloque um modelo em "
+                    "ComfyUI/models/checkpoints e tente de novo.", 503)
+    graph = {
+        "4": {"class_type": "CheckpointLoaderSimple",
+              "inputs": {"ckpt_name": ckpt}},
+        "6": {"class_type": "CLIPTextEncode",
+              "inputs": {"text": prompt, "clip": ["4", 1]}},
+        "7": {"class_type": "CLIPTextEncode",
+              "inputs": {"text": "blurry, low quality", "clip": ["4", 1]}},
+        "3": {"class_type": "KSampler",
+              "inputs": {"seed": int(time.time()) % 2**31, "steps": steps,
+                         "cfg": 7.0, "sampler_name": "euler",
+                         "scheduler": "normal", "denoise": denoise,
+                         "model": ["4", 0], "positive": ["6", 0],
+                         "negative": ["7", 0], "latent_image": ["5", 0]}},
+        "8": {"class_type": "VAEDecode",
+              "inputs": {"samples": ["3", 0], "vae": ["4", 2]}},
+        "9": {"class_type": "SaveImage",
+              "inputs": {"filename_prefix": "myra", "images": ["8", 0]}},
+    }
+    if image_name:
+        graph["10"] = {"class_type": "LoadImage",
+                       "inputs": {"image": image_name}}
+        graph["5"] = {"class_type": "VAEEncode",
+                      "inputs": {"pixels": ["10", 0], "vae": ["4", 2]}}
+    else:
+        graph["5"] = {"class_type": "EmptyLatentImage",
+                      "inputs": {"width": width, "height": height,
+                                 "batch_size": 1}}
+    queued = _comfy_json("/prompt", {"prompt": graph}, timeout=15)
+    pid = queued.get("prompt_id")
+    if not pid:
+        return _err("ComfyUI recusou o workflow: " +
+                    str(queued.get("error") or queued)[:200], 502)
+    deadline = time.time() + 600
+    while time.time() < deadline:
+        hist = _comfy_json("/history/" + pid, timeout=10)
+        entry = hist.get(pid) or {}
+        for node in (entry.get("outputs") or {}).values():
+            for img in node.get("images") or []:
+                q = urllib.parse.urlencode({
+                    "filename": img["filename"],
+                    "subfolder": img.get("subfolder", ""),
+                    "type": img.get("type", "output")})
+                with urllib.request.urlopen(
+                        _comfy_url() + "/view?" + q, timeout=30) as r:
+                    data = r.read()
+                from tasks import media_library
+                saved = media_library.save_generated(
+                    data, img["filename"], "imagem")
+                return {"status": "ok", "provider": "comfyui",
+                        "model": ckpt, "file": saved}
+        if (entry.get("status") or {}).get("status_str") == "error":
+            return _err("ComfyUI falhou ao gerar: " +
+                        str(entry["status"])[:200], 502)
+        time.sleep(2)
+    return _err("ComfyUI demorou demais (10 min) e a geração foi "
+                "abandonada; verifique a fila dele.", 504)
+
+
 @router.post("/images/generate")
 def images_generate(payload: dict):
     status = images_status()
     if not status["available"]:
         return _err(status["message"], 503)
-    return _err("ComfyUI responde, mas nenhum workflow de geração está "
-                "configurado nesta instalação.", 503)
+    prompt = str((payload or {}).get("prompt") or "").strip()
+    if not prompt:
+        return _err("descreva a imagem que você quer gerar")
+    try:
+        return _comfy_run(
+            prompt,
+            max(256, min(1536, int(payload.get("width") or 512))),
+            max(256, min(1536, int(payload.get("height") or 768))),
+            max(5, min(60, int(payload.get("steps") or 25))))
+    except Exception as exc:
+        return _err("ComfyUI falhou: " + str(exc)[:200], 502)
 
 
 @router.post("/images/edit")
@@ -587,8 +677,30 @@ def images_edit(payload: dict):
     status = images_status()
     if not status["available"]:
         return _err(status["message"], 503)
-    return _err("ComfyUI responde, mas nenhum workflow de edição está "
-                "configurado nesta instalação.", 503)
+    prompt = str((payload or {}).get("prompt") or "").strip()
+    data_url = str((payload or {}).get("image") or "")
+    if not prompt or "," not in data_url:
+        return _err("envie a imagem e descreva a edição")
+    import base64
+    import uuid
+    raw = base64.b64decode(data_url.split(",", 1)[1])
+    name = "myra-edit-" + uuid.uuid4().hex[:8] + ".png"
+    boundary = "----myra" + uuid.uuid4().hex
+    body = (("--" + boundary + "\r\nContent-Disposition: form-data; "
+             "name=\"image\"; filename=\"" + name + "\"\r\n"
+             "Content-Type: image/png\r\n\r\n").encode() + raw +
+            ("\r\n--" + boundary + "--\r\n").encode())
+    req = urllib.request.Request(
+        _comfy_url() + "/upload/image", data=body, method="POST",
+        headers={"Content-Type": "multipart/form-data; boundary=" + boundary})
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            uploaded = json.loads(r.read().decode() or "{}")
+        return _comfy_run(prompt, 512, 768, 25,
+                          image_name=uploaded.get("name") or name,
+                          denoise=0.65)
+    except Exception as exc:
+        return _err("ComfyUI falhou na edição: " + str(exc)[:200], 502)
 
 
 # ------------------------------------------------------------ integrações
