@@ -373,6 +373,33 @@ class TelegramBot:
             raise RuntimeError("Ollama retornou uma resposta vazia.")
         return answer.strip()
 
+    def _chat_with_fallback(self, prompt: str, *, system: str,
+                            user_text: str) -> str:
+        """Conversa Telegram com fallback local por erro/recusa indevida."""
+        from tasks import model_index as _mi
+        current = (getattr(self, "chat_model", None)
+                   or os.getenv("MYRA_TELEGRAM_CHAT_MODEL", DEFAULT_CHAT_MODEL))
+        chain = [current]
+        try:
+            for item in self._ollama_models():
+                name = str(item.get("name") or "")
+                if name and name not in chain and "embed" not in name.lower():
+                    chain.append(name)
+                if len(chain) >= 4:
+                    break
+        except Exception:
+            pass
+        lang = _identity.detect_language(user_text)
+        text, _used, notices = _mi.call_with_fallback(
+            lambda model: self._ollama_generate(
+                prompt, system=system, timeout=90,
+                num_predict=MAX_CHAT_TOKENS, model=model),
+            chain, lang, task="conversa", request_text=user_text)
+        if not text:
+            raise RuntimeError("nenhum modelo local respondeu")
+        return (notices[0] + "\n\n" + text) if notices else text
+
+
     def _classify_intent(self, user_text: str) -> str:
         """Classifica como ACAO apenas quando o modelo retorna explicitamente esse rótulo."""
         prompt = (
@@ -475,12 +502,10 @@ class TelegramBot:
                 + "\n".join(transcript)
                 + "\nMYRA:"
             )
-            answer = self._ollama_generate(
+            answer = self._chat_with_fallback(
                 prompt,
                 system=_identity.system_prompt(_identity.detect_language(clean_text), "telegram"),
-                timeout=90,
-                num_predict=MAX_CHAT_TOKENS,
-                model=self.chat_model,
+                user_text=clean_text,
             )
             updated = history + [
                 {"role": "user", "content": clean_text},

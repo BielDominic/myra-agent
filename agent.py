@@ -40,6 +40,11 @@ from tasks import updater as _updater
 from tasks import file_reader as _file_reader
 from tasks import file_tools as _file_tools
 from tasks import daily_briefing as _daily_briefing
+try:
+    from tasks import plugin_config as _plugin_config_boot
+    _plugin_config_boot.aplicar_ambiente()  # config guardada vale desde o arranque
+except Exception:
+    pass
 from tasks import agenda as _agenda
 from tasks import gps as _gps
 from tasks import music as _music_mod
@@ -177,7 +182,7 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
     allow_credentials=False,
-    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_methods=["GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type"],
 )
 
@@ -2603,7 +2608,12 @@ def pc_rename_chat(data: ChatRename):
 CODE_MODEL_PRIMARY = "R4C3R/qwen2.5-coder-3b-heretic:latest"
 CODE_MODEL_FALLBACK = "qwen2.5-coder:7b"
 CODE_WORKSPACE = os.path.join(WORKSPACE_DIR, "code")
-OLLAMA_URL = "http://127.0.0.1:11434/api/generate"
+def _ollama_generate_url() -> str:
+    base = (os.environ.get("MYRA_OLLAMA_URL")
+            or os.environ.get("OLLAMA_HOST") or "http://127.0.0.1:11434")
+    if "://" not in base:
+        base = "http://" + base
+    return base.replace("0.0.0.0", "127.0.0.1").rstrip("/") + "/api/generate"
 
 
 def _llm_generate(prompt: str, system: str = "") -> dict:
@@ -2619,7 +2629,7 @@ def _llm_generate(prompt: str, system: str = "") -> dict:
                 "options": {"temperature": 0.2, "num_ctx": 8192},
             }
             req = urllib.request.Request(
-                OLLAMA_URL,
+                _ollama_generate_url(),
                 data=json.dumps(payload).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
                 method="POST",
@@ -3676,8 +3686,9 @@ def task_simple(data: TaskSimple):
     """
     origem = _execution.normalizar_origem(data.origem)
     print(f"[TASK_SIMPLE] objetivo={data.objetivo!r} origem={origem}")
-    registo = _task_store.criar_task(data.objetivo, max_passos=data.max_passos,
-                                     task_id=data.task_id, origem=origem)
+    registo = _task_store.criar_task(
+        data.objetivo, max_passos=data.max_passos, task_id=data.task_id,
+        origem=origem, conversa=not _myra_explicit_action(data.objetivo))
     task_id = registo["task_id"]
     resetar(task_id)
     resetar_pausa(task_id)
@@ -4134,6 +4145,21 @@ def _myra_engine_for(by_name, model):
 _MYRA_MODEL_IDLE_TIMEOUT = 180
 
 
+def _myra_request_text(messages):
+    """Últimos pedidos do usuário p/ decidir fallback por recusa.
+
+    Inclui contexto curto para um "continua" não contornar a barreira
+    de pedido claro de dano/ilegalidade.
+    """
+    users = []
+    for message in messages or []:
+        if isinstance(message, dict) and message.get("role") == "user":
+            text = _myra_message_text(message.get("content"))
+            if text:
+                users.append(text)
+    return "\n".join(users[-3:])
+
+
 def _myra_chat_with_fallback(messages, task="conversa", lang="pt",
                              options=None, images=None, preferred=""):
     """Conversa real com roteamento por tarefa + fallback com aviso.
@@ -4153,48 +4179,35 @@ def _myra_chat_with_fallback(messages, task="conversa", lang="pt",
                              timeout=_MYRA_MODEL_IDLE_TIMEOUT,
                              config=options or {})["text"]
 
-    return _mi.call_with_fallback(call, chain, lang, task=routed["tarefa"],
-                                  mode=routed["modo"])
+    return _mi.call_with_fallback(
+        call, chain, lang, task=routed["tarefa"], mode=routed["modo"],
+        request_text=_myra_request_text(messages),
+        # Com imagem, o classificador de texto não vê o conteúdo visual:
+        # não faz "shopping" de modelo por recusa nesse caso.
+        allow_refusal_fallback=not images)
 
 
 def _myra_chat_stream_with_fallback(messages, lang="pt", options=None,
                                     images=None, preferred=""):
-    """Streaming de tokens com a mesma cadeia/fallback do chat.
+    """Streaming com fallback por erro/vazio e por recusa indevida.
 
-    Fallback so ANTES do primeiro token (depois de comecar a mostrar
-    texto, trocar de modelo duplicaria a resposta). Se um modelo
-    falhar a meio, o erro propaga para a UI limpar estados e oferecer
-    "tentar novamente" -- nunca fica preso em "Trabalhando...".
+    Com imagem, o classificador de texto não vê o conteúdo visual:
+    não faz "shopping" de modelo por recusa nesse caso.
     """
     from tasks import engines as _engines
+    from tasks import model_index as _mi
     chain, by_name, msgs, routed = _myra_model_chain(
         messages, options, images, preferred)
-    errors = []
-    for position, model in enumerate(chain):
-        produced = False
-        try:
-            for chunk in _engines.chat_stream(
-                    _myra_engine_for(by_name, model), model, msgs,
-                    timeout=_MYRA_MODEL_IDLE_TIMEOUT, config=options or {}):
-                if not chunk:
-                    continue
-                if not produced and position:
-                    yield (f"O modelo {chain[0]} não respondeu; usei {model} "
-                           "automaticamente.\n\n" if lang != "en" else
-                           f"Model {chain[0]} did not respond; I automatically "
-                           f"used {model}.\n\n")
-                produced = True
-                yield chunk
-        except Exception as exc:
-            if produced:
-                raise
-            errors.append(f"{model}: {type(exc).__name__}")
-            continue
-        if produced:
-            return
-        errors.append(f"{model}: vazio")
-    if errors:
-        print("[MYRA CHAT STREAM] nenhum modelo respondeu:", "; ".join(errors))
+
+    def call_stream(model):
+        return _engines.chat_stream(
+            _myra_engine_for(by_name, model), model, msgs,
+            timeout=_MYRA_MODEL_IDLE_TIMEOUT, config=options or {})
+
+    yield from _mi.stream_with_fallback(
+        call_stream, chain, lang, task=routed["tarefa"],
+        mode=routed["modo"], request_text=_myra_request_text(messages),
+        allow_refusal_fallback=not images)
 
 def _myra_message_text(content):
     if isinstance(content, str):
@@ -5256,6 +5269,8 @@ app.include_router(_routes_platform.router)
 # benchmarks, skills importáveis, presets, doctor, motores e spec.
 from tasks import routes_lab as _routes_lab
 app.include_router(_routes_lab.router)
+from tasks import routes_voice_devices as _routes_voice_devices
+app.include_router(_routes_voice_devices.router)
 
 
 @app.get("/remira/status")

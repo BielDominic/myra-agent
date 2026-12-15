@@ -234,6 +234,19 @@ body[data-compact="on"] .view-idle .status-dot { display: none; }
 }
 .view-idle .mascot { width: calc(30px * var(--mascot-scale, 1)) !important; height: calc(30px * var(--mascot-scale, 1)) !important; min-width: calc(30px * var(--mascot-scale, 1)) !important; min-height: calc(30px * var(--mascot-scale, 1)) !important; max-width: calc(30px * var(--mascot-scale, 1)) !important; max-height: calc(30px * var(--mascot-scale, 1)) !important; flex-basis: calc(30px * var(--mascot-scale, 1)) !important; }
 .mascot:hover{transform:scale(1.03)!important}
+/* Brincadeira: apertar achata de leve e soltar volta com mola;
+   arrastar inclina na direcao. Squash saudavel, nunca deformar
+   nem duplicar olhos. Compacto tambem reage (so o mascote, sem
+   balao de hover e sem mexer no layout da pilula). */
+.mascot myra-orb{transition:transform .16s ease;transform-origin:50% 88%}
+.mascot myra-orb[data-react="apertado"]{transform:scale(1.07,.9)}
+.mascot myra-orb[data-react="toque"]{transform:scale(.96,1.05)}
+.mascot myra-orb[data-react="perto"]{transform:scale(1.04)}
+.mascot myra-orb[data-react="arrastando"]{transform:rotate(var(--mascot-tilt,0deg)) scale(1.03,.97);transition:transform .08s ease}
+@media (prefers-reduced-motion: reduce){
+  .mascot myra-orb{transition:none}
+  .mascot myra-orb[data-react]{transform:none}
+}
 @keyframes pulse-running{0%,100%{transform:scale(1) rotate(0deg)}50%{transform:scale(1.04) rotate(3deg)}}
 .avatar-preview-row{display:flex;align-items:center;gap:12px;padding:8px 2px 12px;color:var(--text-dim);font-size:11px}
 .avatar-settings-preview{width:calc(68px * var(--mascot-scale,1))!important;height:calc(68px * var(--mascot-scale,1))!important;min-width:calc(68px * var(--mascot-scale,1))}

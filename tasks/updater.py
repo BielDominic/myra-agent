@@ -215,16 +215,18 @@ def _get_text(url, timeout=20):
 
 # --- Manifest / hash -----------------------------------------------------
 
+def _normalized_bytes(data: bytes) -> bytes:
+    # Git no Windows pode materializar CRLF; manifest/alvo vem LF.
+    # Texto equivalente nao e divergencia. Binario (NUL) fica byte a byte.
+    return data if b"\0" in data else data.replace(b"\r\n", b"\n")
+
+
 def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 256), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return hashlib.sha256(_normalized_bytes(Path(path).read_bytes())).hexdigest()
 
 
 def _git_blob_hash(path: Path) -> str:
-    data = path.read_bytes()
+    data = _normalized_bytes(path.read_bytes())
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
@@ -370,8 +372,7 @@ def _frontend_hash(root: Path) -> str:
     digest = hashlib.sha256()
     for nome in ("src/desktop.html", "src/index.html", "src/desktop.js",
                  "src/main.js", "src/style.css", "src/widget-design.css",
-                 "src/desktop-design.css", "src/update-footer.js",
-                 "src/assets/myra-logo.png"):
+                 "src/update-footer.js", "src/brand-logo.js"):
         f = Path(root) / nome
         digest.update(nome.encode())
         digest.update(f.read_bytes() if f.exists() else b"<missing>")
@@ -385,8 +386,9 @@ def _interface_divergence(root: Path, stored: dict) -> dict:
     interface, gerados = [], []
     if (root / "assets" / "brand" / "manifest.json").is_file():
         # Logo fixa versionada: tem de existir no disco; nunca e gerada.
-        if not (root / "src" / "assets" / "myra-logo.png").is_file():
-            gerados.append("src/assets/myra-logo.png ausente")
+        if not (root / "src" / "assets" / "myra-logo.png").is_file() \
+                and not (root / "src" / "brand-logo.js").is_file():
+            gerados.append("logo oficial ausente")
     if (root / "src-tauri" / "Cargo.toml").is_file():
         exe = _exe_path(root)
         if not exe.is_file():
@@ -1105,9 +1107,15 @@ def _regenerate_icons(root: Path, manifest: dict) -> dict:
             raise RuntimeError("logo fixa oficial nao veio no pacote")
         return {"icons": "fixed-logo-in-manifest"}
     if "assets/brand/manifest.json" in manifest:
+        # Logo oficial viaja embutida em texto (binario nao publica):
+        # brand-logo.js com data URI e a fonte verificada por hash.
+        embutida = root / "src" / "brand-logo.js"
+        if "src/brand-logo.js" in manifest and embutida.is_file() and \
+                "data:image" in embutida.read_text(encoding="utf-8", errors="ignore"):
+            return {"icons": "official-logo-embedded"}
         raise RuntimeError(
-            "alvo declara identidade oficial mas a logo fixa "
-            "src/assets/myra-logo.png nao veio no pacote")
+            "alvo declara identidade oficial mas a logo oficial "
+            "(embutida em src/brand-logo.js) nao veio no pacote")
     return {"icons": "skipped-no-brand"}
 
 
@@ -1240,8 +1248,10 @@ def _reconcile_pending(state: dict) -> dict:
                 "update_available": True, "restart_required": False,
                 "message": "Finalizador disse aplicado mas o binário "
                            "não confere; toque em Tentar de novo."})
+        limpeza = cleanup_after_update(
+            ROOT, keep_backup=Path(state["backup"]) if state.get("backup") else None)
         return _save_state({
-            **state, "state": "applied", "progress": 100,
+            **state, **limpeza, "state": "applied", "progress": 100,
             "update_available": False, "restart_required": True,
             "frontend_rebuild": "built-verified-finalizer",
             "exe": {"path": str(exe), "sha256": result.get("exe_sha256")},
@@ -1349,7 +1359,6 @@ def apply(confirm: bool, fetch_json=None, download=None,
                  "manifest_files": len(manifest), "backup": str(backup)}
         if preserved:
             extra["preserved_local_changes"] = preserved
-        _prune_backups(keep=3, exclude=backup)
         if rebuild.get("frontend_rebuild") == "rebuilding-finalizer":
             return _save_state({
                 **info, **extra, "state": "rebuilding", "progress": 90,
@@ -1358,6 +1367,8 @@ def apply(confirm: bool, fetch_json=None, download=None,
                            "A Myra vai fechar, recompilar a interface, "
                            "verificar o binário e reabrir sozinha; só "
                            "depois disso a atualização conta como aplicada."})
+        limpeza = cleanup_after_update(root, keep_backup=backup)
+        extra.update(limpeza)
         return _save_state({
             **info, **extra, "state": "applied", "progress": 100,
             "update_available": False, "restart_required": True,
@@ -1390,6 +1401,92 @@ def apply(confirm: bool, fetch_json=None, download=None,
             **info, "state": "error", "progress": None,
             "update_available": True, "restart_required": False,
             "message": f"Atualização falhou ({rollback_note}): {exc}"})
+
+
+def _path_size(path: Path) -> int:
+    try:
+        if path.is_file() or path.is_symlink():
+            return path.lstat().st_size
+        return sum(f.lstat().st_size for f in path.rglob("*")
+                   if f.is_file() or f.is_symlink())
+    except OSError:
+        return 0
+
+
+def _fmt_bytes(n: int) -> str:
+    for unidade, limite in (("GB", 1 << 30), ("MB", 1 << 20), ("KB", 1 << 10)):
+        if n >= limite:
+            return f"{n / limite:.1f} {unidade}".replace(".", ",")
+    return f"{n} B"
+
+
+def cleanup_after_update(root: Path, keep_backup: Path | None = None,
+                         data_base: Path | None = None) -> dict:
+    """Limpeza pos-validacao: versoes/backups antigos, staging, zip,
+    caches e builds antigos. Allowlist estrita; nunca dados, config,
+    chaves, workspace nem o rollback mais recente (keep_backup)."""
+    root = Path(root); base = Path(data_base or data_dir())
+    removed, freed = [], 0
+    def apagar(alvo: Path):
+        nonlocal freed
+        try:
+            alvo_resolvido = alvo.resolve()
+        except OSError:
+            return
+        # Guardas: nunca raiz, nunca segredo, nunca preservar dados.
+        if alvo_resolvido in (root.resolve(), base.resolve(), Path.home()):
+            return
+        if any(_SECRET_NAME.search(parte) for parte in alvo.parts):
+            return
+        if not (alvo.exists() or alvo.is_symlink()):
+            return
+        tamanho = _path_size(alvo)
+        try:
+            if alvo.is_dir() and not alvo.is_symlink():
+                shutil.rmtree(alvo)
+            else:
+                alvo.unlink()
+        except OSError:
+            return
+        freed += tamanho; removed.append(str(alvo))
+    # Backups antigos: fica so o rollback mais recente.
+    backups_dir = base / "update-backup"
+    if backups_dir.is_dir():
+        backups = sorted((p for p in backups_dir.iterdir() if p.is_dir()),
+                         key=lambda p: p.stat().st_mtime, reverse=True)
+        manter = Path(keep_backup).resolve() if keep_backup else (
+            backups[0].resolve() if backups else None)
+        for old in backups:
+            if manter is None or old.resolve() != manter:
+                apagar(old)
+    for nome in ("update-staging", "update-staging-check",
+                 "update-download.zip"):
+        apagar(base / nome)
+    for cache in _cache_dirs(root):
+        apagar(cache)
+    # Bytecode/caches de teste fora das pastas preservadas.
+    for dirpath, dirnames, _ in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in _PRESERVE_TOP]
+        for nome in ("__pycache__", ".pytest_cache"):
+            if nome in dirnames:
+                apagar(Path(dirpath) / nome); dirnames.remove(nome)
+    # Builds antigos: debug e incremental; o exe release atual fica.
+    for rel in ("src-tauri/target/debug/incremental", "src-tauri/target/release/incremental",
+                "src-tauri/target/release/.fingerprint"):
+        apagar(root / rel)
+    resultado = {"cleanup_freed_bytes": freed,
+            "cleanup_freed": _fmt_bytes(freed),
+            "cleanup_removed": removed,
+            "cleanup_kept_rollback": str(keep_backup or "")}
+    try:  # log interno de diagnostico; nunca mostrado ao utilizador
+        log = base / "update-cleanup.log"
+        log.parent.mkdir(parents=True, exist_ok=True)
+        with log.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps({"at": time.time(), **resultado},
+                                ensure_ascii=False) + "\n")
+    except OSError:
+        pass
+    return resultado
 
 
 def _prune_backups(keep: int = 3, exclude: Path | None = None) -> None:

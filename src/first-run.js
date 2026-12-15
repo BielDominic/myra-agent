@@ -153,82 +153,9 @@
     } catch (error) { setStatus("status-data", "error", L("Erro: ", "Error: ") + error.message); }
   }
 
-  var welcomeData = null;
-  async function loadWelcomePopup() {
-    try {
-      var data = await api("/welcome/popup?lang=" + encodeURIComponent(lang()));
-      if (!data.mostrar) return;
-      welcomeData = data;
-      $("welcome-popup-title").textContent = data.titulo;
-      $("welcome-popup-sub").textContent = data.primeira_vez
-        ? L("Primeira vez por aqui: veja o que a Myra sabe fazer e aceite os termos para continuar.",
-            "First time here: see what Myra can do and accept the terms to continue.")
-        : L("A Myra foi atualizada. Novidades desta versão e, se os termos mudaram, novo aceite.",
-            "Myra was updated. What's new in this version and, if the terms changed, new acceptance.");
-      var nov = $("welcome-novidades"); nov.textContent = "";
-      (data.novidades || []).forEach(function (nome) {
-        var item = document.createElement("div"); item.textContent = "• " + nome;
-        nov.appendChild(item);
-      });
-      $("welcome-terms-summary").textContent =
-        data.termos.titulo + " (v" + data.terms_version + ")";
-      var box = $("welcome-terms-text"); box.textContent = "";
-      var own = document.createElement("pre");
-      own.className = "welcome-terms-ownership";
-      own.textContent = data.termos.ownership || "";
-      box.appendChild(own);
-      (data.termos.secoes || []).forEach(function (secao) {
-        var h = document.createElement("h3"); h.textContent = secao.titulo;
-        var p = document.createElement("p"); p.textContent = secao.texto;
-        box.append(h, p);
-      });
-      var check = $("welcome-accept-check");
-      check.checked = !data.needs_acceptance;
-      check.disabled = !data.needs_acceptance;
-      $("welcome-accept-label").textContent = data.needs_acceptance
-        ? L("Li e aceito os termos desta versão.", "I have read and accept this version of the terms.")
-        : L("Termos desta versão já aceitos.", "This version of the terms is already accepted.");
-      $("btn-welcome-accept").disabled = data.needs_acceptance;
-      $("btn-welcome-accept").textContent = L("Aceitar e continuar", "Accept and continue");
-      $("btn-welcome-close").textContent = L("Fechar", "Close");
-      $("welcome-popup").hidden = false;
-      // Pop-up sobre o widget expandido (idle), NUNCA em
-      // configuracoes; ao fechar volta ao compacto com mascote.
-      if (window.myraSetCompact) window.myraSetCompact(false);
-      if (window.myraVoltarIdle) window.myraVoltarIdle();
-    } catch (_) { /* backend offline: não inventa consentimento */ }
-  }
-  function bindWelcomePopup() {
-    $("welcome-accept-check")?.addEventListener("change", function (e) {
-      $("btn-welcome-accept").disabled = !e.target.checked;
-    });
-    $("btn-welcome-accept")?.addEventListener("click", async function () {
-      try {
-        if (welcomeData && welcomeData.needs_acceptance) {
-          setStatus("welcome-popup-status", "error", L("Aceite os termos com os consentimentos na plataforma grande.", "Accept the terms with the consents in the main platform.")); return;
-        } else {
-          await post("/welcome/popup/seen", {});
-        }
-        $("welcome-popup").hidden = true;
-        if (window.myraVoltarCompacto) window.myraVoltarCompacto();
-      } catch (error) {
-        setStatus("welcome-popup-status", "error", error.message);
-      }
-    });
-    $("btn-welcome-close")?.addEventListener("click", async function () {
-      // Fechar não repete até a próxima atualização — exceto se os
-      // termos ainda precisam de aceite (aí volta na próxima abertura).
-      if (welcomeData && !welcomeData.needs_acceptance) {
-        try { await post("/welcome/popup/seen", {}); } catch (_) {}
-      }
-      $("welcome-popup").hidden = true;
-      if (window.myraVoltarCompacto) window.myraVoltarCompacto();
-    });
-  }
-
   document.addEventListener("DOMContentLoaded", function () {
-    bindWelcomePopup();
-    loadWelcomePopup();
+    // Sem popup de boas-vindas no widget: a plataforma grande
+    // (install-flow.js) e a unica superficie de boas-vindas/termos.
     if (!$("btn-onboarding-finish")) return;
     $("btn-onboarding-finish").addEventListener("click", function () { finishOnboarding(false); });
     $("btn-onboarding-skip").addEventListener("click", function () { finishOnboarding(true); });

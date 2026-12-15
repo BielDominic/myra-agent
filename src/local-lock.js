@@ -22,7 +22,7 @@
     overlay.setAttribute('aria-modal', 'true');
     overlay.style.cssText = 'position:fixed;inset:0;z-index:99999;' +
       'background:#0a0a0b;color:#f5f5f4;display:flex;align-items:center;' +
-      'justify-content:center;font-family:system-ui,sans-serif';
+      'justify-content:center;font-family:system-ui,sans-serif;overflow:auto;padding:14px;box-sizing:border-box';
     overlay.innerHTML =
       '<div style="width:min(360px,92vw);text-align:center">' +
       '<img src="assets/myra-logo.png" alt="MYRA" style="width:72px;height:72px">' +
@@ -44,6 +44,9 @@
           'color:inherit;cursor:pointer">Usar biometria</button>' : '') +
       '</div>';
     document.body.appendChild(overlay);
+    // Widget compacto: expandir p/ o desbloqueio caber (nunca preso).
+    if (document.body.dataset.compact === 'on' && window.myraSetCompact)
+      window.myraSetCompact(false);
     var input = overlay.querySelector('#myra-lock-secret');
     var erro = overlay.querySelector('#myra-lock-erro');
     function tentar() {
@@ -64,7 +67,7 @@
         if (d.status === 'erro') { erro.textContent = d.result; return; }
         overlay.remove(); overlay = null;
         document.dispatchEvent(new CustomEvent('myra-unlocked'));
-      });
+      }).catch(function () { erro.textContent = 'Backend não respondeu.'; });
     });
     input.focus();
   }

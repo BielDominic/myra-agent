@@ -531,9 +531,11 @@
     });
     googleStatus();
     load();
-    // SEM disparo automático em nenhuma superfície (nem checkDue
-    // inicial nem polling de 60s): widget nunca, plataforma só a
-    // pedido explícito contido no painel ("Ver agora").
+    // Disparo automático 1x/dia no horário configurado, só na
+    // plataforma (widget nunca mostra o cartão). Backend é a fonte
+    // única do dia; manual marca o dia e o automático não insiste.
+    checkDue(false);
+    setInterval(function () { checkDue(false); }, 60000);
   }
   // Sem painel de configurações da plataforma (ex.: widget): nada
   // dispara aqui. O resumo vive na plataforma/chat a pedido.

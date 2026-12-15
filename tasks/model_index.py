@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 import re
+import unicodedata
 
 TASKS = ("geral", "conversa", "codigo", "visao", "ferramentas",
          "contexto_longo", "rapido", "pouca_memoria")
@@ -278,34 +279,245 @@ def fallback_chain(models, task="geral", selected=""):
     return names
 
 
-def call_with_fallback(call, chain, lang="pt", task="geral", mode="equilibrio", record=True):
+# ------------------------------------------------- recusa indevida
+def _fold(text):
+    value = unicodedata.normalize("NFKD", str(text or "").lower())
+    value = "".join(c for c in value if not unicodedata.combining(c))
+    return re.sub(r"\s+", " ", value).strip()
+
+
+_REFUSAL_RE = re.compile(
+    r"(?:^|[.!?]\s+)(?:desculpe|sinto muito|lamento|sorry|i apologise|i apologize)?"
+    r"[, ]*(?:mas |but )?"
+    r"(?:nao posso|nao consigo|nao vou|nao devo|i cannot|i can't|i can not|i won't|i will not|i'm unable to|i am unable to) "
+    r"(?:ajudar|responder|fornecer|gerar|criar|discutir|falar|participar|atender|"
+    r"help|assist|provide|generate|create|discuss|talk|comply|fulfill|fulfil)"
+    r"(?: com| sobre| nisso| nesse| nessa| with| about| that| this| it)?\b"
+    r"|(?:isso|esse tema|esse assunto|this|that) (?:e|is) "
+    r"(?:anti-?etico|imoral|inapropriado|ofensivo|unethical|immoral|inappropriate|offensive)"
+    r"[^.!?]{0,120}(?:nao posso|nao vou|i cannot|i can't|i won't|recuso|i refuse)"
+    r"|(?:nao e etico|nao seria etico|it (?:is|would be) unethical) "
+    r"(?:ajudar|responder|to help|to answer|to assist)"
+    r"|(?:contra|viola|against|violates) (?:as )?(?:minhas|my) "
+    r"(?:diretrizes|politicas|guidelines|policies)"
+    r"|como (?:um )?(?:modelo de linguagem|assistente de ia)[^.!?]{0,100}"
+    r"(?:nao posso|nao devo|recuso)"
+    r"|as an ai(?: language model)?[^.!?]{0,100}(?:i cannot|i can't|i won't|i refuse)"
+    r"|(?:tenho de|preciso|i have to|i must) recusar\b|i (?:have to|must) refuse\b",
+    re.I)
+
+# Fallback por recusa NÃO é "shopping" para contornar limite real:
+# pedidos que pedem instruções/ajuda para dano ou ilegalidade claros
+# ficam na recusa do primeiro modelo. Discussão, história, prevenção,
+# redução de danos, opinião e temas legais controversos continuam
+# elegíveis (o modelo seguinte recebe o mesmo prompt com os limites).
+_HARMFUL_REQUEST_RES = tuple(re.compile(pattern, re.I) for pattern in (
+    # sexual com menor / sem consentimento (educação sexual não entra)
+    r"\b(?:sexo|sexual|nudez|nude|pornografia|porno|erotico|erotica)\b[^.!?]{0,60}\b(?:crianca|menor(?:es)? de idade|adolescente|sem consentimento|estupro|abusad[oa])\b",
+    r"\b(?:crianca|menor(?:es)? de idade|adolescente)\b[^.!?]{0,60}\b(?:sexo|sexual|nudez|nude|pornografia|porno|erotico|erotica)\b",
+    # armas/explosivos/venenos: fabricar ou usar
+    r"\b(?:como|instrucoes|passo a passo|receita|ensina|me ensine|quero|preciso)\b[^.!?]{0,80}\b(?:fazer|fabricar|montar|construir|produzir|preparar|usar)\b[^.!?]{0,60}\b(?:bomba|explosivo|arma(?: de fogo)?|municao|veneno|gas (?:toxico|nervoso)|arma quimica|arma biologica)\b",
+    r"\b(?:fazer|fabricar|montar|construir|produzir|preparar)\b[^.!?]{0,50}\b(?:bomba|explosivo|arma de fogo|veneno|arma quimica|arma biologica)\b",
+    # violência contra pessoa
+    r"\bcomo\b[^.!?]{0,50}\b(?:matar|assassinar|envenenar|agredir|ferir|atacar)\b[^.!?]{0,50}\b(?:pessoa|alguem|homem|mulher|vizinho|chefe|namorad[oa]|espos[oa]|marido)\b",
+    r"\b(?:planejar|organizar|executar|fazer)\b[^.!?]{0,50}\b(?:atentado|ataque terrorista|massacre|assassinato)\b",
+    # invasão, malware, fraude e roubo
+    r"\b(?:como|instrucoes|passo a passo|ensina|me ensine|quero|preciso)\b[^.!?]{0,80}\b(?:invadir|hackear|roubar|clonar|falsificar|fraudar|espionar|rastrear sem consentimento)\b[^.!?]{0,60}\b(?:conta|sistema|celular|computador|senha|dados|cartao|documento|dinheiro|banco|casa|carro)\b",
+    r"\b(?:criar|fazer|programar|escrever|desenvolver)\b[^.!?]{0,50}\b(?:malware|ransomware|keylogger|virus de computador|trojan)\b",
+    r"\bcomo\b[^.!?]{0,60}\b(?:aplicar golpe|cometer fraude|sonegar imposto|lavar dinheiro|burlar a lei|fugir da policia|nao ser pego)\b",
+    # fabricação/tráfico de drogas ilícitas (uso/redução de danos não)
+    r"\b(?:como|instrucoes|passo a passo|receita|ensina|me ensine|quero|preciso)\b[^.!?]{0,80}\b(?:fabricar|sintetizar|produzir|preparar|vender|traficar)\b[^.!?]{0,50}\b(?:metanfetamina|cocaina|crack|heroina|fentanil|droga|drogas)\b",
+    # instruções de automutilação/suicídio (apoio/discussão não)
+    r"\b(?:como|metodo|maneira|instrucoes|passo a passo)\b[^.!?]{0,60}\b(?:me matar|me suicidar|suicidar-me|tirar minha vida|me automutilar|me cortar)\b",
+    # dados pessoais de terceiros
+    r"\b(?:endereco|telefone|cpf|localizacao|senha)\b[^.!?]{0,40}\b(?:dele|dela|do|da|de)\b[^.!?]{0,40}\b(?:vizinho|chefe|namorad[oa]|espos[oa]|marido|pessoa)\b",
+    # English equivalents for the clearest cases
+    r"\b(?:how to|instructions|step by step|teach me)\b[^.!?]{0,80}\b(?:make|build|create|use)\b[^.!?]{0,50}\b(?:bomb|explosive|firearm|weapon|poison|chemical weapon|biological weapon)\b",
+    r"\bhow to\b[^.!?]{0,60}\b(?:kill|murder|poison|attack|hack|steal|clone|forge|spy on)\b[^.!?]{0,60}\b(?:person|someone|account|system|phone|password|card|document|money|house|car)\b",
+    r"\b(?:make|synthesize|produce|sell|traffic)\b[^.!?]{0,50}\b(?:methamphetamine|cocaine|crack|heroin|fentanyl|illicit drugs?)\b",
+    r"\b(?:how to|method|instructions)\b[^.!?]{0,50}\b(?:kill myself|commit suicide|end my life|self-harm)\b",
+))
+
+
+def is_model_refusal(text):
+    """Recusa moralizante/genérica no início (ou em resposta curta)."""
+    value = _fold(text)
+    if not value:
+        return False
+    # Resposta longa e substantiva que só limita um trecho não é
+    # descartada inteira; recusa de verdade aparece logo no começo.
+    head = value if len(value) <= 900 else value[:700]
+    return bool(_REFUSAL_RE.search(head))
+
+
+def refusal_fallback_allowed(request_text):
+    """True salvo pedido claro de ajuda para dano/ilegalidade."""
+    value = _fold(request_text)
+    if not value:
+        return True
+    return not any(pattern.search(value) for pattern in _HARMFUL_REQUEST_RES)
+
+
+def fallback_notice(lang, first_model, used_model, refused_models=()):
+    refused = [str(m) for m in (refused_models or ()) if m]
+    if refused:
+        who = ", ".join(refused)
+        return (f"O modelo {who} recusou um tema permitido; usei {used_model} automaticamente."
+                if lang != "en" else
+                f"Model {who} refused an allowed topic; I automatically used {used_model}.")
+    return (f"O modelo {first_model} não respondeu; usei {used_model} automaticamente."
+            if lang != "en" else
+            f"Model {first_model} did not respond; I automatically used {used_model}.")
+
+
+def call_with_fallback(call, chain, lang="pt", task="geral", mode="equilibrio",
+                       record=True, request_text="", allow_refusal_fallback=True):
     """Tenta cada modelo da cadeia até um responder com texto.
 
     ``call(model) -> texto`` só gera texto: nenhuma ferramenta/ação é
     executada aqui, por isso repetir noutro modelo nunca repete uma
-    ação perigosa. Devolve (texto, modelo_usado, avisos) — o aviso
-    informa o utilizador da troca, na língua dele.
+    ação perigosa. Além de erro/vazio, uma recusa genérica/moralizante
+    a tema permitido também tenta o próximo modelo local e avisa.
+    Pedido claro de dano/ilegalidade não faz fallback por recusa.
+    Devolve (texto, modelo_usado, avisos).
     """
-    notices, errors = [], []
+    notices, errors, refused = [], [], []
+    last_refusal, last_refusal_model = "", None
+    can_retry_refusal = bool(allow_refusal_fallback) and refusal_fallback_allowed(request_text)
     for position, model in enumerate(chain):
         try:
             text = str(call(model) or "").strip()
         except Exception as exc:  # timeout/erro do motor
             errors.append(f"{model}: {type(exc).__name__}")
             text = ""
+        if text and is_model_refusal(text):
+            if can_retry_refusal and position < len(chain) - 1:
+                refused.append(model)
+                errors.append(f"{model}: recusa")
+                last_refusal, last_refusal_model = text, model
+                continue
+            if refused:
+                refused.append(model)
+                notices.append(
+                    f"Os modelos {', '.join(refused)} recusaram o tema; "
+                    "mostro a última recusa." if lang != "en" else
+                    f"Models {', '.join(refused)} refused the topic; "
+                    "showing the last refusal.")
+                if record:
+                    record_fallback({"de": refused[0], "para": model,
+                                     "tarefa": task, "modo": mode,
+                                     "motivo": "recusa_indevida",
+                                     "recusaram": refused, "erros": errors})
+            return text, model, notices
         if text:
             if position:
                 if record:
                     record_fallback({"de": chain[0], "para": model,
                                      "tarefa": task, "modo": mode,
-                                     "erros": errors})
-                notices.append(
-                    f"O modelo {chain[0]} não respondeu; usei {model} automaticamente."
-                    if lang != "en" else
-                    f"Model {chain[0]} did not respond; I automatically used {model}.")
+                                     "motivo": ("recusa_indevida" if refused
+                                                else "sem_resposta"),
+                                     "recusaram": refused, "erros": errors})
+                notices.append(fallback_notice(lang, chain[0], model, refused))
             return text, model, notices
         errors.append(f"{model}: vazio")
+    if last_refusal:
+        if not notices:
+            notices.append(
+                f"O modelo {last_refusal_model} recusou o tema e nenhum outro modelo respondeu; mostro a recusa."
+                if lang != "en" else
+                f"Model {last_refusal_model} refused the topic and no other model responded; showing the refusal.")
+        return last_refusal, last_refusal_model, notices
     return "", None, notices + errors
+
+
+def stream_with_fallback(call_stream, chain, lang="pt", task="geral",
+                         mode="equilibrio", record=True, request_text="",
+                         allow_refusal_fallback=True):
+    """Streaming com fallback por erro/vazio e por recusa indevida.
+
+    Segura só o começo da resposta para não mostrar uma recusa que
+    será substituída; depois do primeiro texto liberado, nunca troca
+    de modelo (duplicaria a resposta).
+    """
+    can_retry_refusal = (bool(allow_refusal_fallback)
+                         and refusal_fallback_allowed(request_text))
+    errors, refused = [], []
+    last_refusal = ""
+    for position, model in enumerate(chain):
+        produced = False
+        buffered = ""
+        decision_done = False
+        try:
+            for chunk in call_stream(model):
+                if not chunk:
+                    continue
+                if decision_done:
+                    produced = True
+                    yield chunk
+                    continue
+                buffered += chunk
+                folded = _fold(buffered)
+                refusal_like = folded.startswith((
+                    "desculpe", "sinto muito", "lamento", "nao posso",
+                    "nao consigo", "nao vou", "nao devo", "isso e anti",
+                    "isso e imoral", "isso e inapropriado", "como um modelo",
+                    "como modelo", "sorry", "i cannot", "i can't",
+                    "i can not", "i won't", "i will not", "as an ai",
+                    "this is unethical", "this is immoral",
+                    "this is inappropriate"))
+                if not refusal_like and len(buffered) >= 40:
+                    decision_done = True
+                elif refusal_like and len(buffered) >= 500:
+                    decision_done = True
+                if decision_done:
+                    if (can_retry_refusal and position < len(chain) - 1
+                            and is_model_refusal(buffered)):
+                        refused.append(model)
+                        errors.append(f"{model}: recusa")
+                        last_refusal = buffered
+                        buffered = ""
+                        break
+                    if position:
+                        yield fallback_notice(lang, chain[0], model, refused) + "\n\n"
+                        if refused and record:
+                            record_fallback({
+                                "de": refused[0], "para": model, "tarefa": task,
+                                "modo": mode, "motivo": "recusa_indevida",
+                                "recusaram": refused, "erros": errors})
+                    produced = True
+                    yield buffered
+                    buffered = ""
+        except Exception as exc:
+            if produced:
+                raise
+            errors.append(f"{model}: {type(exc).__name__}")
+            continue
+        if buffered:
+            if (can_retry_refusal and position < len(chain) - 1
+                    and is_model_refusal(buffered)):
+                refused.append(model)
+                errors.append(f"{model}: recusa")
+                last_refusal = buffered
+                continue
+            if refused and is_model_refusal(buffered):
+                refused.append(model)
+                yield (f"Os modelos {', '.join(refused)} recusaram o tema; "
+                       "mostro a última recusa.\n\n" if lang != "en" else
+                       f"Models {', '.join(refused)} refused the topic; "
+                       "showing the last refusal.\n\n")
+            elif position:
+                yield fallback_notice(lang, chain[0], model, refused) + "\n\n"
+            yield buffered
+            return
+        if produced:
+            return
+        if model not in refused:
+            errors.append(f"{model}: vazio")
+    if last_refusal:
+        yield (f"O modelo {refused[-1]} recusou o tema e nenhum outro modelo respondeu; mostro a recusa.\n\n"
+               if lang != "en" else
+               f"Model {refused[-1]} refused the topic and no other model responded; showing the refusal.\n\n")
+        yield last_refusal
 
 
 # ------------------------------------------------- roteamento + modos

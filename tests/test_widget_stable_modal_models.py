@@ -33,7 +33,7 @@ class StableTest(unittest.TestCase):
         self.assertFalse((ROOT/"scripts/gerar_identidade.py").exists())
         for alvo in ("src-tauri/icons/icon.ico","src-tauri/icons/icon.icns",
                      "src-tauri/icons/Square310x310Logo.png",
-                     "src/assets/myra-logo.png","src/assets/favicon.png"):
+                     "src/brand-logo.js"):
             self.assertTrue((ROOT/alvo).exists(),alvo)
         self.assertNotIn("gerar_icones",read("scripts/atualizar_e_abrir.ps1"))
     def test_rodape_versao_sem_local_build(self):

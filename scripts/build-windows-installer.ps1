@@ -15,6 +15,7 @@ foreach ($item in @("agent.py","tasks","src","clients","docs","requirements",
                     "requirements.txt","setup.ps1","start.ps1","scripts")) {
   Copy-Item -Recurse -Force $item (Join-Path $Stage $item)
 }
+Get-ChildItem -Recurse -Directory -Filter __pycache__ $Stage | Remove-Item -Recurse -Force
 # Executavel GUI do MESMO MYRA Desktop (sem terminal, icone oficial).
 # Compile antes: cd src-tauri; cargo build --release
 $Exe = "src-tauri\target\release\myra-widget.exe"

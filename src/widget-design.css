@@ -247,10 +247,10 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .
    Sem capa, cai no vidro neutro do tema (nunca placeholder). */
 .music-progress{display:none}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle{width:min(356px,100%)!important;height:min(58px,100dvh)!important;position:relative;isolation:isolate;overflow:hidden!important;background:transparent!important;border:1px solid rgba(255,255,255,.28)!important;box-shadow:0 14px 38px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.35)!important;color:#fff!important}
-body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::before{content:"";position:absolute;inset:-18px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(18px) saturate(1.55) brightness(.72);transform:scale(1.08)}
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::before{content:"";position:absolute;inset:-18px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(12px) saturate(1.55) brightness(.72);transform:scale(1.08)}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,rgba(5,5,8,.70),rgba(5,5,8,.42) 55%,rgba(5,5,8,.64));backdrop-filter:blur(6px) saturate(1.25);-webkit-backdrop-filter:blur(6px) saturate(1.25)}
 body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle{color:#09090b!important;border-color:rgba(9,9,11,.24)!important;box-shadow:0 14px 38px rgba(9,9,11,.24),inset 0 1px 0 rgba(255,255,255,.75)!important}
-body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::before{filter:blur(18px) saturate(1.35) brightness(1.18)}
+body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::before{filter:blur(12px) saturate(1.35) brightness(1.18)}
 body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::after{background:linear-gradient(100deg,rgba(255,255,255,.74),rgba(255,255,255,.46) 55%,rgba(255,255,255,.68))}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"][data-music-more="on"] .island.idle{height:min(98px,100dvh)!important;border-radius:29px!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .view-idle{padding:0 8px 5px!important;gap:5px!important}
@@ -278,9 +278,9 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"][d
    fino inset 16px. */
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-open-settings{display:none!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle{border-radius:999px!important;border-color:rgba(255,255,255,.38)!important}
-body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::before{inset:-24px;filter:blur(16px) saturate(1.28) brightness(.80)}
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::before{inset:-24px;filter:blur(12px) saturate(1.28) brightness(.80)}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::after{background:linear-gradient(100deg,rgba(8,8,14,.50),rgba(8,8,14,.34) 52%,rgba(8,8,14,.48));backdrop-filter:blur(3px) saturate(1.5);-webkit-backdrop-filter:blur(3px) saturate(1.5)}
-body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::before{filter:blur(16px) saturate(1.9) brightness(1.22)}
+body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::before{filter:blur(12px) saturate(1.9) brightness(1.22)}
 body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::after{background:linear-gradient(100deg,rgba(255,255,255,.42),rgba(255,255,255,.16) 52%,rgba(255,255,255,.38))}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .view-idle{padding:0 10px 4px!important;gap:6px!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar{gap:6px!important}
@@ -311,10 +311,10 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .
    cartao de vidro, conversa/prompt sobre vidro translucido.
    Sem faixa/sem capa: tema premium normal (nunca placeholder). */
 body:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle{position:relative;isolation:isolate;overflow:hidden!important;background:transparent!important;border:1px solid rgba(255,255,255,.30)!important;border-radius:26px!important;box-shadow:0 22px 54px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.35)!important;color:#fff!important}
-body:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle::before{content:"";position:absolute;inset:-36px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(26px) saturate(1.35) brightness(.78);transform:scale(1.08)}
+body:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle::before{content:"";position:absolute;inset:-36px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(12px) saturate(1.35) brightness(.78);transform:scale(1.08)}
 body:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(165deg,rgba(8,8,14,.42),rgba(8,8,14,.58) 55%,rgba(8,8,14,.72));backdrop-filter:blur(4px) saturate(1.35);-webkit-backdrop-filter:blur(4px) saturate(1.35)}
 body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle{color:#09090b!important;border-color:rgba(9,9,11,.24)!important;box-shadow:0 22px 54px rgba(9,9,11,.26),inset 0 1px 0 rgba(255,255,255,.8)!important}
-body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle::before{filter:blur(26px) saturate(1.7) brightness(1.24)}
+body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle::before{filter:blur(12px) saturate(1.7) brightness(1.24)}
 body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"]:not([data-music-player-hidden="on"]) .island.idle::after{background:linear-gradient(165deg,rgba(255,255,255,.38),rgba(255,255,255,.52) 55%,rgba(255,255,255,.66))}
 /* ordem da ideia 1: cabecalho -> player -> conversa -> prompt */
 body:not([data-compact="on"])[data-music-track="on"] .view-idle.active{display:flex!important;flex-direction:column;padding:14px 16px 16px!important;gap:12px!important}
@@ -384,10 +384,10 @@ body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-pl
 /* completo executando com musica: vidro total da capa tambem aqui,
    miniplayer em cartao de vidro dentro da view running */
 body:not([data-compact="on"])[data-music-track="on"] .island.running{position:relative;isolation:isolate;overflow:hidden!important;background:transparent!important;border:1px solid rgba(255,255,255,.30)!important;border-radius:26px!important;color:#fff!important}
-body:not([data-compact="on"])[data-music-track="on"] .island.running::before{content:"";position:absolute;inset:-36px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(26px) saturate(1.35) brightness(.78);transform:scale(1.08)}
+body:not([data-compact="on"])[data-music-track="on"] .island.running::before{content:"";position:absolute;inset:-36px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(12px) saturate(1.35) brightness(.78);transform:scale(1.08)}
 body:not([data-compact="on"])[data-music-track="on"] .island.running::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(165deg,rgba(8,8,14,.42),rgba(8,8,14,.58) 55%,rgba(8,8,14,.72));backdrop-filter:blur(4px) saturate(1.35);-webkit-backdrop-filter:blur(4px) saturate(1.35)}
 body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"] .island.running{color:#09090b!important}
-body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"] .island.running::before{filter:blur(26px) saturate(1.7) brightness(1.24)}
+body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"] .island.running::before{filter:blur(12px) saturate(1.7) brightness(1.24)}
 body[data-theme="light"]:not([data-compact="on"])[data-music-track="on"] .island.running::after{background:linear-gradient(165deg,rgba(255,255,255,.38),rgba(255,255,255,.52) 55%,rgba(255,255,255,.66))}
 body[data-music-track="on"] .view-running .music-miniplayer{margin:10px 12px 12px;background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.24);border-radius:18px;padding:10px 12px;backdrop-filter:blur(10px) saturate(1.25)}
 body[data-music-track="on"] .view-running #music-search-form,body[data-music-track="on"] .view-running .music-extra{display:none!important}
@@ -407,7 +407,7 @@ body[data-music-track="on"] .view-running .music-state{color:inherit;opacity:.82
 /* compacto executando (pilula running) com musica: pilula cresce
    356x98, cabecalho de trabalho + barra de musica, nada some */
 body[data-compact="on"][data-music-track="on"] .island.running{width:min(356px,100%)!important;height:min(98px,100dvh)!important;border-radius:29px!important;position:relative;isolation:isolate;overflow:hidden!important;background:transparent!important;color:#fff!important}
-body[data-compact="on"][data-music-track="on"] .island.running::before{content:"";position:absolute;inset:-24px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(16px) saturate(1.28) brightness(.80)}
+body[data-compact="on"][data-music-track="on"] .island.running::before{content:"";position:absolute;inset:-24px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(12px) saturate(1.28) brightness(.80)}
 body[data-compact="on"][data-music-track="on"] .island.running::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,rgba(8,8,14,.50),rgba(8,8,14,.34) 52%,rgba(8,8,14,.48))}
 body[data-compact="on"][data-music-track="on"] .view-running .music-miniplayer{margin:0 10px 8px;padding:6px 10px;border-radius:999px}
 body[data-compact="on"][data-music-track="on"] .view-running .music-state{display:none!important}
@@ -491,7 +491,7 @@ body:not([data-compact="on"]) .view-running .footer .btn-pause{margin-left:auto}
    sem hover; janela cresce (compact-balloon 356x178). */
 .compact-balloon{display:none}
 body[data-compact="on"][data-compact-balloon="on"] .island{overflow:visible!important;margin-top:114px!important}
-body[data-compact="on"][data-compact-balloon="on"] .compact-balloon{display:block;position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:min(332px,calc(100vw - 16px));box-sizing:border-box;background:rgba(18,18,22,.94);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:12px 14px;box-shadow:0 18px 44px rgba(0,0,0,.5);backdrop-filter:blur(14px) saturate(1.3);z-index:20}
+body[data-compact="on"][data-compact-balloon="on"] .compact-balloon{display:block;position:absolute;left:50%;bottom:calc(100% + 10px);transform:translateX(-50%);width:min(332px,calc(100vw - 16px));box-sizing:border-box;background:rgba(18,18,22,.94);color:#fff;border:1px solid rgba(255,255,255,.28);border-radius:18px;padding:12px 14px;box-shadow:0 18px 44px rgba(0,0,0,.5);backdrop-filter:blur(12px) saturate(1.3);z-index:20}
 body[data-theme="light"][data-compact="on"][data-compact-balloon="on"] .compact-balloon{background:rgba(255,255,255,.94);color:#09090b;border-color:rgba(9,9,11,.2)}
 .compact-balloon p{margin:0 0 10px;font-size:12.5px;line-height:1.45;font-weight:600}
 .compact-balloon-actions{display:flex;gap:7px;flex-wrap:wrap}
@@ -726,10 +726,10 @@ body[data-compact="on"][data-music-track="on"] .island.running{background:var(--
    vidro desfocado da capa, mesma linguagem do expandido. Sem
    faixa, tema/fundo normal (seletor exige data-music-track). */
 body[data-compact="on"][data-music-track="on"] .island.idle{position:relative;isolation:isolate;overflow:hidden!important;background:var(--widget-fundo-bg,#070708)!important;border:1px solid rgba(255,255,255,.30)!important;box-shadow:0 14px 38px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,255,255,.35)!important;color:#fff!important}
-body[data-compact="on"][data-music-track="on"] .island.idle::before{content:"";position:absolute;inset:-24px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(16px) saturate(1.35) brightness(.82);transform:scale(1.08);opacity:1;transition:opacity .55s ease}
+body[data-compact="on"][data-music-track="on"] .island.idle::before{content:"";position:absolute;inset:-24px;z-index:-2;background-image:var(--music-cover,none);background-size:cover;background-position:center;filter:blur(12px) saturate(1.35) brightness(.82);transform:scale(1.08);opacity:1;transition:opacity .55s ease}
 body[data-compact="on"][data-music-track="on"] .island.idle::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,rgba(8,8,14,.52),rgba(8,8,14,.36) 52%,rgba(8,8,14,.50))}
 body[data-theme="light"][data-compact="on"][data-music-track="on"] .island.idle{color:#09090b!important;border-color:rgba(9,9,11,.24)!important}
-body[data-theme="light"][data-compact="on"][data-music-track="on"] .island.idle::before{filter:blur(16px) saturate(1.7) brightness(1.22)}
+body[data-theme="light"][data-compact="on"][data-music-track="on"] .island.idle::before{filter:blur(12px) saturate(1.7) brightness(1.22)}
 body[data-theme="light"][data-compact="on"][data-music-track="on"] .island.idle::after{background:linear-gradient(100deg,rgba(255,255,255,.44),rgba(255,255,255,.20) 52%,rgba(255,255,255,.40))}
 /* Pausa: cores atenuam suave, sem sumir; retomar volta. */
 body[data-music-track="on"][data-music-playing="off"] .island.idle::before,
@@ -808,7 +808,7 @@ body[data-music-track="on"] .island.done::before,
 body[data-music-track="on"] .island.error::before{
   content:"";position:absolute;inset:-36px;z-index:-2;
   background-image:var(--music-cover,none);background-size:cover;
-  background-position:center;filter:blur(26px) saturate(1.35) brightness(.78);
+  background-position:center;filter:blur(12px) saturate(1.35) brightness(.78);
   transform:scale(1.08);opacity:1;transition:opacity .55s ease}
 body[data-music-track="on"] .island.done::after,
 body[data-music-track="on"] .island.error::after{
@@ -820,3 +820,60 @@ body[data-music-track="on"] .island.error::after{
 /* Brilho de estado atrás do mascote apaga suave ao expirar. */
 #mascot,#mascot-running{transition:filter .55s ease}
 @media (prefers-reduced-motion:reduce){#mascot,#mascot-running{transition:none}}
+
+/* Resposta expandida fonte unica (video duplicado): largura do
+   completo, sem transicao/clone, X discreto volta ao compacto. */
+body:not([data-compact="on"]) .island.done,body:not([data-compact="on"]) .island.error{width:min(540px,100%)!important}
+.view-done .result-header .btn-close,.view-error .result-header .btn-close{margin-left:2px;flex:none;opacity:.72}
+.view-done .result-header .btn-close:hover,.view-error .result-header .btn-close:hover,
+.view-done .result-header .btn-close:focus-visible,.view-error .result-header .btn-close:focus-visible{opacity:1}
+
+/* ===== Estrutura aprovada restaurada (Gabriel: "faltando a nossa
+   estrutura") =====
+   Compacto: mascote -> horario no CENTRO -> estado -> engrenagem.
+   MYRA/telefone/minimizar/X/quick/extras sao do completo e nao
+   entram na pilula (telefone so em chamada, p/ desligar).
+   Completo opcao 5: mascote MYRA+estado horario telefone minimizar
+   engrenagem X -> Hoje/player -> chips -> prompt. */
+body[data-compact="on"]:not([data-music-player-visible="on"]) .view-idle{position:relative!important;padding:0 12px 0 16px!important;gap:6px!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row{display:contents!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .mascot{order:1!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-clock{order:2!important;position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;margin:0!important;padding:0!important;text-align:center;font-size:17px}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-brand{display:contents!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-brand .label,
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .status-dot,
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-minimize,
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-widget-close-full,
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-quick,
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-extras{display:none!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]):not([data-call="on"]) .idle-row #btn-remira{display:none!important}
+body[data-compact="on"][data-call="on"]:not([data-music-player-visible="on"]) .idle-row #btn-remira{order:3!important;display:flex!important;margin-left:auto!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-state{order:3!important;display:block!important;margin-left:auto!important;font-size:11px!important;font-weight:500;opacity:.85}
+body[data-compact="on"][data-call="on"]:not([data-music-player-visible="on"]) .idle-row .widget-state{display:none!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-timer-btns{order:4!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) #music-show-player{order:4!important;margin-left:6px!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-open-settings{order:5!important;width:30px!important;height:30px!important;min-width:30px!important;margin-left:2px!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .widget-hoje,
+body[data-compact="on"]:not([data-music-player-visible="on"]) .widget-quick-chips,
+body[data-compact="on"]:not([data-music-player-visible="on"]) .quick-ask{display:none!important}
+/* Completo: X discreto depois da engrenagem; volta ao compacto,
+   nunca oculta o widget (toggle da plataforma continua unico). */
+#btn-widget-close-full{display:none}
+body:not([data-compact="on"]) #btn-widget-close-full{order:9!important;display:flex!important;align-items:center;justify-content:center;width:30px!important;height:30px!important;min-width:30px!important;border-radius:50%;background:transparent;border:0;color:inherit;opacity:.72;cursor:pointer;padding:0}
+body:not([data-compact="on"]) #btn-widget-close-full svg{width:13px;height:13px}
+body:not([data-compact="on"]) #btn-widget-close-full:hover,body:not([data-compact="on"]) #btn-widget-close-full:focus-visible{opacity:1}
+body:not([data-compact="on"]) .idle-row #btn-remira{order:4!important}
+body:not([data-compact="on"]) .idle-row #btn-minimize{order:7!important}
+body:not([data-compact="on"]) .idle-row #btn-open-settings{order:8!important}
+/* Completo com ou sem musica: Hoje/player -> chips -> prompt.
+   Busca de musica continua so pelo botao/chip. */
+body:not([data-compact="on"]) .widget-quick-chips,body:not([data-compact="on"])[data-music-track="on"] .widget-quick-chips{display:flex!important;order:4!important;gap:7px;flex-wrap:wrap}
+body:not([data-compact="on"])[data-music-open="on"]:not([data-music-track="on"]) .widget-quick-chips{display:none!important}
+body:not([data-compact="on"]) .quick-ask{order:5!important}
+body:not([data-compact="on"])[data-music-track="on"] .music-miniplayer{order:2!important}
+body:not([data-compact="on"]):not([data-music-track="on"]) .widget-hoje{order:2!important}
+/* Executando: estado tambem no cabecalho (MYRA + estado), sem
+   pseudo-elemento duplicado. */
+body:not([data-compact="on"]) .view-running .running-brand{display:flex;flex-direction:column;justify-content:center;gap:1px;line-height:1.15}
+body:not([data-compact="on"]) .view-running .running-state{display:block!important;position:static!important;font-size:10.5px;font-weight:500;opacity:.75;max-width:150px}
+body:not([data-compact="on"]) .view-running .label::after{content:none!important}

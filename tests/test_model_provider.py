@@ -551,7 +551,7 @@ class PreferredModelTests(unittest.TestCase):
         from tasks import user_data
         captured = {}
 
-        def fake_call_with_fallback(call, chain, lang, task=None, mode=None):
+        def fake_call_with_fallback(call, chain, lang, task=None, mode=None, **kwargs):
             captured["chain"] = list(chain)
             return "ok"
 

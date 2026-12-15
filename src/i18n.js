@@ -6,6 +6,58 @@
   "use strict";
   var KEY = "myra-lang";
   var DICT = {
+    "a Myra faz / você faz": "Myra does / you do",
+    "Março": "March",
+    "você faz": "you do",
+    "Nada pendente para a Myra.": "Nothing pending for Myra.",
+    "Nada pendente para você.": "Nothing pending for you.",
+    "Sem itens aqui.": "No items here.",
+    "Novo item": "New item",
+    "Salvar edição": "Save changes",
+    "Apagar este item da Agenda?": "Delete this Calendar item?",
+    "Google Calendar ainda não ativado nesta instalação": "Google Calendar not activated in this installation yet",
+    "Backend offline — não consegui verificar o Google Calendar.": "Backend offline — could not check Google Calendar.",
+    "Não foi possível iniciar a conexão.": "Could not start the connection.",
+    "A sincronizar com o Google Calendar…": "Syncing with Google Calendar…",
+    "Clique para editar": "Click to edit",
+    "Pesquisar destino ou endereço…": "Search destination or address…",
+    "Minha localização": "My location",
+    "Escreva um destino antes de guardar como favorito.": "Type a destination before saving it as a favourite.",
+    "Localização não disponível neste aparelho — escreva a origem": "Location unavailable on this device — type the origin",
+    "ou defina a cidade nas configurações do resumo diário.": "or set the city in the daily summary settings.",
+    "A pedir a sua localização ao aparelho…": "Asking the device for your location…",
+    "Permissão de localização negada — a Myra não sabe onde está.": "Location permission denied — Myra does not know where you are.",
+    "Escreva a origem manualmente ou permita a localização nas": "Type the origin manually or allow location in the",
+    "definições do aparelho/navegador.": "device/browser settings.",
+    "Não consegui obter a localização agora — escreva a origem": "Could not get your location now — type the origin",
+    "Origem: sua localização. Pesquise o destino — as sugestões": "Origin: your location. Search the destination — suggestions",
+    "mostram a distância até si.": "show the distance to you.",
+    "Mapa centrado na sua localização.": "Map centred on your location.",
+    "A pesquisar endereços…": "Searching addresses…",
+    "Não consegui pesquisar:": "Could not search:",
+    "resposta inesperada do backend.": "unexpected backend response.",
+    "Sessão local expirada — reabra a Myra e tente outra vez.": "Local session expired — reopen Myra and try again.",
+    "Backend offline — abra a Myra para pesquisar endereços.": "Backend offline — open Myra to search addresses.",
+    "de carro": "by car",
+    "de bicicleta": "by bike",
+    "a pé": "walking",
+    "Indique o destino da rota — pesquise um endereço ou lugar": "Enter the route destination — search an address or place",
+    "Origem e destino são o mesmo lugar — indique um destino diferente.": "Origin and destination are the same place — enter a different destination.",
+    "Backend offline — abra a Myra (serviço local na porta 8000)": "Backend offline — open Myra (local service on port 8000)",
+    "para calcular a rota.": "to calculate the route.",
+    "Mapa centrado na sua localização, como pediu à Myra.": "Map centred on your location, as you asked Myra.",
+    "Não consegui baixar.": "Could not download.",
+    "WHATSAPP POR VOZ": "WHATSAPP BY VOICE",
+    "PONTE DE APARELHOS": "DEVICE BRIDGE",
+    "Guardar contato": "Save contact",
+    "Gerar código de pareamento": "Generate pairing code",
+    "Nome do aparelho": "Device name",
+    "Revogar": "Revoke",
+    "Agenda, e-mails e resumo do dia num toque.": "Calendar, emails and daily summary in one tap.",
+    "Hoje": "Today",
+    "Comentar…": "Comment…",
+    "Ver resumo": "View summary",
+    "Resumo do dia": "Daily summary",
     "O próprio YouTube, dentro da Myra: navegue, pesquise e toque sem sair daqui.": "YouTube itself, inside Myra: browse, search and play without leaving.",
     "Início": "Home",
     "Abrir no navegador": "Open in browser",
@@ -1057,7 +1109,7 @@
   var originals = new WeakMap();
   function isProtected(node) {
     var el = node.nodeType === 1 ? node : node.parentElement;
-    return !!(el && el.closest && el.closest(".mascot, myra-orb, #particles, script, style"));
+    return !!(el && el.closest && el.closest(".mascot, myra-orb, #particles, script, style, .view-done, .view-error, .reply-suggestions"));
   }
   function translateNode(node) {
     if (isProtected(node)) return;
@@ -1065,6 +1117,12 @@
       if (node.parentElement && node.parentElement.closest("textarea")) return;
       if (!originals.has(node)) originals.set(node, node.nodeValue);
       var original = originals.get(node);
+      // Texto dinamico novo (nem original nem traducao dele): vira o
+      // novo original, nunca revertido pelo observer.
+      if (node.nodeValue !== original &&
+          node.nodeValue !== translateText(original)) {
+        original = node.nodeValue; originals.set(node, original);
+      }
       var next = current() === "en" ? translateText(original) : original;
       if (node.nodeValue !== next) node.nodeValue = next;
       return;
@@ -1075,6 +1133,8 @@
       if (!value) return;
       var store = node.__myraI18nAttrs || (node.__myraI18nAttrs = {});
       if (!(attr in store)) store[attr] = value;
+      if (value !== store[attr] && value !== translateText(store[attr]))
+        store[attr] = value;  // atributo dinamico novo: nao reverter
       var next = current() === "en" ? translateText(store[attr]) : store[attr];
       if (value !== next) node.setAttribute(attr, next);
     });

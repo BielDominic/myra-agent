@@ -287,7 +287,7 @@ class MesmaVersaoReparacaoTests(unittest.TestCase):
                 def rebuild(r):
                     alvo = Path(r) / "src-tauri/target/debug/myra-widget"
                     alvo.parent.mkdir(parents=True, exist_ok=True)
-                    alvo.write_bytes(b"exe-novo")
+                    alvo.write_bytes(b"exe-novo"); alvo.with_suffix(".exe").write_bytes(b"exe-novo")
                     return {"frontend_rebuild": "built"}
 
                 result = updater.apply(

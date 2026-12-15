@@ -414,7 +414,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     }
     window.addEventListener("resize", youtubeSincronizar);
     document.addEventListener("scroll", youtubeSincronizar, true);
-    setInterval(youtubeSincronizar, 500);
+    setInterval(()=>{if(!document.hidden&&document.getElementById("view-music")?.classList.contains("active"))youtubeSincronizar()},500);
     youtubeSincronizar();
   }
   // Estado real do vídeo na webview -> estado partilhado. A tocar
@@ -573,7 +573,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       await reportMusic(musicCurrent || st, false, "youtube",
         { transferencia_para: "widget" });
       renderNowPlaying._assinatura = "";
-      musicSync();
+      if($("view-music")?.classList.contains("active"))musicSync();
       return;
     }
     if (status) status.textContent = "A trazer para a Myra, de onde parou…";
@@ -977,7 +977,7 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       if (document.hidden) return;
       if ($("view-autonomy")?.classList.contains("active")) maRefresh();
       if ($("view-chat")?.classList.contains("active")) codePanelRefresh();
-      musicSync();
+      if($("view-music")?.classList.contains("active"))musicSync();
     }, 4000);
     document.querySelector('[data-view="autonomy"]')
       ?.addEventListener("click", maRefresh);

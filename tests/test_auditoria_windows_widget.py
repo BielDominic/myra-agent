@@ -41,7 +41,7 @@ class WidgetAuditoriaTest(unittest.TestCase):
 
     def test_mascot_default_is_expressive_blob_not_circle(self):
         self.assertIn('shape: "soft"', ORB)
-        self.assertIn("definition.face.eyeWidth = 52", ORB)
+        self.assertIn("definition.face.eyeWidth = 44", ORB)
         self.assertIn(".orb-fallback-mascot{border-radius:46% 54%", CSS)
 
 

@@ -18,7 +18,7 @@
  const tick=()=>{const d=new Date();const t=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');document.querySelectorAll('[data-widget-clock]').forEach(el=>{if(timer&&el===clock)return;if(el.textContent!==t)el.textContent=t;});};
  tick(); setInterval(tick,1000);
  const labels={idle:'Pronta',listening:'Ouvindo',thinking:'Pensando',working:'A trabalhar',waiting:'Precisa de você',paused:'Pausada',success:'Concluído',error:'Erro',sleeping:'Dormindo'};
- const syncState=()=>{const s=mascot.querySelector('myra-orb')?.dataset.state||'idle';if(!timer&&!activity){const novo=labels[s]||'Pronta';if(state.textContent!==novo){state.textContent=novo;window.myraSyncWidgetSize?.();}}document.body.dataset.mascotState=s;};
+ const syncState=()=>{const s=mascot.querySelector('myra-orb')?.dataset.state||'idle';const novo=labels[s]||'Pronta';if(!timer&&!activity&&state.textContent!==novo){state.textContent=novo;window.myraSyncWidgetSize?.();}const rs=document.getElementById('running-state');if(rs&&rs.textContent!==novo)rs.textContent=novo;document.body.dataset.mascotState=s;};
  new MutationObserver(syncState).observe(mascot,{attributes:true,subtree:true,attributeFilter:['data-state','class']}); syncState();
  // Settings toggles inserted after compact row
  const compactBtn=document.getElementById('btn-compact');
@@ -195,6 +195,7 @@
    window.dispatchEvent(new CustomEvent('myra-music-open',{detail:{open:true}}));
    setTimeout(()=>document.getElementById('music-search-input')?.focus(),60);});
  document.querySelectorAll('[data-running-head]').forEach(b=>b.addEventListener('click',()=>document.getElementById(b.dataset.runningHead)?.click()));
+ document.getElementById('btn-widget-close-full')?.addEventListener('click',()=>{if(window.myraSetCompact)window.myraSetCompact(true);else{document.body.dataset.compact='on';localStorage.setItem('myra-compact','on');}window.myraSyncWidgetSize?.();});
  document.getElementById('chip-comentar')?.addEventListener('click',()=>
    document.getElementById('quick-ask-input')?.focus());
 })();

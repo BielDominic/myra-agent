@@ -108,6 +108,7 @@ def _connect() -> sqlite3.Connection:
                     # Migração aditiva (origem/fase/dados) para bancos antigos.
                     for tabela, coluna, tipo in (
                             ("tasks", "origem", "TEXT"), ("tasks", "fase", "TEXT"),
+                            ("tasks", "conversa", "INTEGER NOT NULL DEFAULT 0"),
                             ("task_eventos", "dados", "TEXT")):
                         cols = {r[1] for r in conn.execute(
                             f"PRAGMA table_info({tabela})")}
@@ -164,6 +165,7 @@ def _row_para_dict(row: sqlite3.Row, com_historico: bool = True) -> dict:
         "run_id": row["run_id"],
         "origem": row["origem"] if "origem" in row.keys() else None,
         "fase": row["fase"] if "fase" in row.keys() else None,
+        "conversa": bool(row["conversa"]) if "conversa" in row.keys() else False,
         "criado_em": row["criado_em"],
         "atualizado_em": row["atualizado_em"],
         "terminado_em": row["terminado_em"],
@@ -177,7 +179,7 @@ def _row_para_dict(row: sqlite3.Row, com_historico: bool = True) -> dict:
 # API principal
 # ------------------------------------------------------------
 
-def criar_task(objetivo: str, max_passos: int = 15, task_id: str | None = None, origem: str | None = None) -> dict:
+def criar_task(objetivo: str, max_passos: int = 15, task_id: str | None = None, origem: str | None = None, conversa: bool = False) -> dict:
     """Cria (ou recria) o registo de uma task e devolve o dict persistido."""
     if not objetivo or not str(objetivo).strip():
         raise ValueError("objetivo vazio")
@@ -189,19 +191,20 @@ def criar_task(objetivo: str, max_passos: int = 15, task_id: str | None = None, 
             conn.execute(
                 """
                 INSERT INTO tasks (task_id, objetivo, max_passos, passo_atual, estado,
-                                   historico, resultado_final, erro, run_id, origem,
+                                   historico, resultado_final, erro, run_id, origem, conversa,
                                    criado_em, atualizado_em, terminado_em)
-                VALUES (?, ?, ?, 0, ?, '[]', NULL, NULL, ?, ?, ?, ?, NULL)
+                VALUES (?, ?, ?, 0, ?, '[]', NULL, NULL, ?, ?, ?, ?, ?, NULL)
                 ON CONFLICT(task_id) DO UPDATE SET
                     objetivo = excluded.objetivo,
                     max_passos = excluded.max_passos,
                     estado = excluded.estado,
                     run_id = excluded.run_id,
                     origem = COALESCE(excluded.origem, tasks.origem),
+                    conversa = excluded.conversa,
                     atualizado_em = excluded.atualizado_em
                 """,
                 (tid, str(objetivo), int(max_passos), ESTADO_EM_EXECUCAO, RUN_ID,
-                 origem, agora, agora),
+                 origem, 1 if conversa else 0, agora, agora),
             )
             conn.commit()
         finally:

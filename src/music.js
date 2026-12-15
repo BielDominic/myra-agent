@@ -96,6 +96,7 @@
     return h ? h + ':' + String(m).padStart(2, '0') + ':' + ss : m + ':' + ss;
   };
   const pintarProgresso = () => {
+    if (!faixaAtual || document.hidden) return;
     const dur = Number(faixaAtual?.duracao_seg || 0) * 1000;
     const chave = [faixaAtual?.video_id, faixaAtual?.id, faixaAtual?.uri,
       faixaAtual?.titulo].filter(Boolean).join('|');
@@ -900,7 +901,7 @@
     if (r && r.suportado) { volumeSistema = r.volume; mudoSistema = Boolean(r.muted); pintarVolume(); }
   });
   sincronizarVolumeSistema();
-  setInterval(sincronizarVolumeSistema, 1500);
+  setInterval(() => { if (!document.hidden && (faixaAtual || document.body.dataset.musicMore === 'on')) sincronizarVolumeSistema(); }, 2500);
 
   if (select) select.value = predominante;
   marcarAbas();
@@ -1051,7 +1052,7 @@
     } catch (_) { /* próximo polling reconcilia */ }
   }
   sincronizarMusica();
-  setInterval(sincronizarMusica, 2000);
+  (function musicaPoll(){ setTimeout(async () => { if (!document.hidden) await sincronizarMusica(); musicaPoll(); }, faixaAtual ? 2000 : 6000); })();
   pintarVisibilidadeCompacto();
 
   // Pedir musica a Myra (texto no widget ou voz Hey Myra): pesquisa no

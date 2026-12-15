@@ -119,10 +119,17 @@
   }
   function render(container, text, opts) {
     const o = opts || {};
+    // Fonte unica/idempotente: snapshots repetidos (SSE+polling) com o
+    // mesmo texto+idioma nao reconstroem chips nem duplicam o campo.
+    const assinatura = [o.freeOnly ? "free" : "chips",
+      langOf(text, o.lang), String(text || "")].join("|");
+    if (container.dataset.sig === assinatura && container.children.length)
+      return container._items || [];
+    container.dataset.sig = assinatura;
     const items = o.freeOnly ? [] : suggestionsFor(text, o.lang);
     container.replaceChildren();
     container.hidden = !items.length && !o.freeOnly;
-    if (!items.length && !o.freeOnly) return items;
+    if (!items.length && !o.freeOnly) { container._items = items; return items; }
     const lang = langOf(text, o.lang); const en = lang === "en";
     const labels = freeCommentLabels(lang);
     container.setAttribute("role", "group");
@@ -213,6 +220,7 @@
       chips.append(b);
     }
     if (container._freePill) chips.append(container._freePill);
+    container._items = items;
     return items;
   }
   window.MyraReplySuggestions = { suggestionsFor, render, langOf, combineReply, freeCommentLabels };

@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.26.48 — widget inteiro, voz/aparelhos, desempenho e correções da auditoria
+
+- Boas-vindas únicas na plataforma, logo oficial embutida e cartão
+  centrado/responsivo; mascote reage à brincadeira sem deformar ou
+  duplicar os olhos e sem boca.
+- Resposta do widget uma vez só, sugestões/campo livre sem duplicar,
+  idioma inteiro PT/EN, X discreto para voltar ao compacto, logo
+  oficial na sidebar e conversa normal fora da Automação.
+- Estrutura aprovada do widget restaurada nos estados compacto e
+  completo opção 5, com e sem música; atualizador limpa versões e
+  caches antigos silenciosamente após validar, sem tocar em dados.
+- WhatsApp por voz com contatos guardados, desambiguação e
+  confirmação, abrindo o link oficial para o usuário enviar; ponte
+  de aparelhos com pareamento persistente, permissões, revogação,
+  fila por polling e agente no outro aparelho.
+- Resumo automático 1x/dia no horário configurado ou manual,
+  imagem ComfyUI real quando há checkpoint, inglês de Agenda/GPS/
+  Mídias, Testar de plugins com sondas reais e URL do Ollama
+  configurada valendo no chat.
+- Modelos respondem direto, sem moralizar temas legais/controversos;
+  recusa indevida cai para outro modelo local com aviso.
+- Desempenho: menos polling ocioso, scripts com defer, logo leve e
+  blur com teto, sem remover funções.
 ## 0.26.47 — resumo ligado à Agenda + Google Calendar, plugins com deteção e engrenagem, sem corte
 
 - Integra o bloco do PR #52 sobre a 0.26.46 (sem downgrade): o

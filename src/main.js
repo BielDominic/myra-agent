@@ -38,7 +38,7 @@ window.addEventListener("myra-music-open", () => requestAnimationFrame(sincroniz
 // CSS, ilha e janela tem sempre o mesmo tamanho. Pedidos repetidos
 // para o tamanho que a janela ja tem sao ignorados (sem flicker).
 const WIDGET_WINDOW_SIZES = {
-    idle: [540, 210], "idle-history": [540, 500], compact: [340, 64], "compact-timer": [420, 64], "compact-no-clock": [340, 64], "compact-hover": [340, 106], "compact-timer-hover": [420, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "compact-playing-balloon": [356, 100], "running-music": [540, 470], "compact-balloon": [356, 178],
+    idle: [540, 210], "idle-history": [540, 500], compact: [264, 64], "compact-timer": [340, 64], "compact-no-clock": [264, 64], "compact-hover": [264, 106], "compact-timer-hover": [340, 106], "compact-playing": [356, 58], "compact-playing-more": [356, 98], "compact-playing-balloon": [356, 100], "running-music": [540, 470], "compact-balloon": [356, 178],
     pill: [252, 44], running: [540, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
@@ -157,19 +157,23 @@ function larguraCompacto() {
         return Math.ceil(Math.max(el.offsetWidth || 0,
             el.scrollWidth || 0));
     };
+    // Estrutura aprovada do compacto: mascote -> horario no centro
+    // -> estado -> engrenagem. MYRA/telefone/minimizar/X sao do
+    // completo e nao entram na largura da pilula (timer, mostrar
+    // player e telefone em chamada sao excecoes temporarias).
     const partes = [
         Math.max(40, visivel(document.getElementById("mascot"))),
-        Math.max(48, visivel(document.querySelector(".widget-brand"))),
         Math.max(52, visivel(document.getElementById("widget-clock"))),
+        visivel(document.getElementById("widget-state")),
         visivel(document.querySelector(".widget-timer-btns")),
         visivel(document.getElementById("music-show-player")),
-        Math.max(32, visivel(document.getElementById("btn-remira"))),
-        Math.max(32, visivel(document.getElementById("btn-minimize"))),
-        Math.max(32, visivel(document.getElementById("btn-open-settings"))),
+        document.body.dataset.call === "on"
+            ? visivel(document.getElementById("btn-remira")) : 0,
+        Math.max(30, visivel(document.getElementById("btn-open-settings"))),
     ].filter(w => w > 0);
     const gaps = 7 * Math.max(0, partes.length - 1);
-    const total = Math.max(320, Math.min(540,
-        24 + gaps + partes.reduce((a, w) => a + w, 0) + 6));
+    const total = Math.max(264, Math.min(356,
+        24 + gaps + partes.reduce((a, w) => a + w, 0) + 18));
     if (document.documentElement.style.getPropertyValue("--compact-w")
             !== total + "px")
         document.documentElement.style.setProperty(
@@ -232,7 +236,7 @@ async function pedirResizeJanela(size, tentativa = 0) {
         return;
     }
     let alvo = (size === "done" || size === "error")
-        ? [340, alturaResposta()]
+        ? [540, alturaResposta()]
         : (size === "running" || size === "running-music")
             ? [540, alturaRunning()]
         : (size === "idle" || size === "idle-history" || size === "music")
@@ -351,10 +355,10 @@ function alturaResposta() {
     const texto = (el?.textContent || "").trim();
     let linhas = 0;
     for (const paragrafo of texto.split("\n"))
-        linhas += Math.max(1, Math.ceil(paragrafo.length / 32));
+        linhas += Math.max(1, Math.ceil(paragrafo.length / 58));
     const sugestoes = document.getElementById("widget-reply-suggestions");
-    const extraSugestoes = sugestoes && !sugestoes.hidden ? 76 : 0;
-    let total = 283 + linhas * 22 + extraSugestoes;
+    const extraSugestoes = sugestoes && !sugestoes.hidden ? Math.max(76, Math.min(190, sugestoes.scrollHeight || 76)) : 0;
+    let total = 238 + linhas * 22 + extraSugestoes;
     // Altura intrínseca quando a vista já está ativa: scrollHeight
     // dá a altura real mesmo se o flex esmagou o texto; nunca
     // encolher abaixo da estimativa pelo texto (anti-corte).
@@ -393,7 +397,7 @@ function tamanhoJanelaAtual() {
         if (document.body.dataset.timer === "on")
             return balao ? "compact-timer-hover" : "compact-timer";
         if (balao) return "compact-hover";
-        return "compact"; // relogio sempre no cabecalho completo
+        return "compact"; // pilula aprovada: mascote, relogio, estado, engrenagem
     }
     if (document.body.dataset.musicOpen === "on") return "music";
     return document.body.dataset.history === "on" ? "idle-history" : "idle";
@@ -614,7 +618,7 @@ async function pollStatus() {
 // crescer) é re-renderizado, uma vez por frame (rAF coalesce rajadas).
 let __respostaPendente = null;
 let __respostaFrame = 0;
-const __respostaEstado = { taskId: "", blocos: [] };
+const __respostaEstado = new WeakMap();
 
 function __escHtml(t) {
     return String(t).replace(/[&<>"']/g, (c) => ({
@@ -645,20 +649,25 @@ function __mdBloco(bloco) {
 }
 function renderRespostaTexto(el, texto, taskId) {
     if (!el) return;
-    if (__respostaEstado.taskId !== taskId) {
-        __respostaEstado.taskId = taskId;
-        __respostaEstado.blocos = [];
+    let estado = __respostaEstado.get(el);
+    if (!estado || estado.taskId !== taskId) {
+        estado = { taskId, blocos: [], assinatura: "" };
+        __respostaEstado.set(el, estado);
         el.replaceChildren();
     }
-    const blocos = String(texto || "").split(/\n{2,}/);
+    const assinatura = taskId + "|" + String(texto || "");
+    if (estado.assinatura === assinatura && el.children.length) return;
+    estado.assinatura = assinatura;
+    const blocos = String(texto || "").split(/\n{2,}/)
+        .filter((b, i, arr) => !i || b.trim() !== arr[i - 1].trim());
     // Remove blocos a mais (texto encolheu: erro/recomeço honesto).
     while (el.children.length > blocos.length) {
         el.lastElementChild.remove();
-        __respostaEstado.blocos.pop();
+        estado.blocos.pop();
     }
     blocos.forEach((bloco, i) => {
-        if (__respostaEstado.blocos[i] === bloco) return; // já renderizado
-        __respostaEstado.blocos[i] = bloco;
+        if (estado.blocos[i] === bloco) return; // já renderizado
+        estado.blocos[i] = bloco;
         let node = el.children[i];
         if (!node) {
             node = document.createElement("div");
@@ -823,8 +832,8 @@ function renderExecucao(snapshot, destaque) {
         const texto = fase === "concluida"
             ? (task.resultado || "(sem resultado)") : parcial;
         if (result && texto) agendarResposta(result, texto, task.task_id || "");
-        const pill = document.querySelector(".view-done .result-state-pill span");
-        if (pill) pill.textContent = fase === "concluida" ? "Concluído" : "A responder…";
+        __respostaFase = fase || "";
+        aplicarIdiomaResposta();
         const okBtn = document.querySelector(".view-done .btn-ok");
         if (okBtn) okBtn.hidden = fase !== "concluida";
         const acoes = document.querySelector(".view-done .quick-actions");
@@ -848,7 +857,7 @@ function renderExecucao(snapshot, destaque) {
             const sug = document.getElementById("widget-reply-suggestions");
             if (sug && window.MyraReplySuggestions) {
                 window.MyraReplySuggestions.render(sug, task.resultado || "", {
-                    lang: document.documentElement.lang,
+                    lang: idiomaResposta(),
                     onSend: (v) => { recordRequest(v); void runMyraObjective(v); },
                     onEdit: (v) => { switchView("idle"); const i = document.getElementById("quick-ask-input"); if (i) { i.value = v; i.focus(); } },
                 });
@@ -873,6 +882,65 @@ function renderExecucao(snapshot, destaque) {
         } else switchView(state);
     }
 }
+
+
+function idiomaResposta() {
+    return (window.MyraI18n?.current?.()
+        || localStorage.getItem("myra-lang") || "pt-BR").startsWith("en")
+        ? "en" : "pt-BR";
+}
+let __respostaFase = "";
+function aplicarIdiomaResposta() {
+    const en = idiomaResposta() === "en";
+    document.querySelectorAll(".view-done .result-eyebrow, .view-error .result-eyebrow")
+        .forEach(el => { el.textContent = en ? "Myra's reply" : "Resposta da Myra"; });
+    const pill = document.querySelector(".view-done .result-state-pill span");
+    if (pill) pill.textContent = __respostaFase === "concluida"
+        ? (en ? "Done" : "Concluído") : (en ? "Replying…" : "A responder…");
+    const pillErro = document.querySelector(".view-error .result-state-pill span");
+    if (pillErro) pillErro.textContent = en ? "Error" : "Erro";
+    const rotulos = [
+        [".view-done .quick-actions .qa:nth-child(1) span", en ? "Copy" : "Copiar"],
+        [".view-done .quick-actions .qa:nth-child(2) span", en ? "Repeat" : "Repetir"],
+        [".view-done .btn-ok", en ? "Got it" : "Entendido"],
+        [".view-error .btn-ok", en ? "Close" : "Fechar"],
+        ["#btn-copy-error span", en ? "Copy error" : "Copiar erro"],
+        ["#btn-retry-error span", en ? "Try again" : "Tentar novamente"],
+    ];
+    rotulos.forEach(([sel, txt]) => {
+        const el = document.querySelector(sel);
+        if (el) el.textContent = txt;
+    });
+    document.querySelectorAll(".view-done .btn-close, .view-error .btn-close")
+        .forEach(btn => {
+            const txt = en ? "Close reply" : "Fechar resposta";
+            btn.title = txt; btn.setAttribute("aria-label", txt);
+        });
+    const titulos = [
+        [".view-done .quick-actions .qa:nth-child(1)", en ? "Copy" : "Copiar"],
+        [".view-done .quick-actions .qa:nth-child(2)", en ? "Repeat" : "Repetir"],
+        ["#btn-copy-error", en ? "Copy error details" : "Copiar detalhes do erro"],
+        ["#btn-retry-error", en ? "Try again" : "Tentar novamente"],
+    ];
+    titulos.forEach(([sel, txt]) => {
+        const el = document.querySelector(sel);
+        if (el) el.title = txt;
+    });
+}
+document.addEventListener("myra-language", () => {
+    aplicarIdiomaResposta();
+    const sug = document.getElementById("widget-reply-suggestions");
+    const status = window.__ultimoStatus || {};
+    const task = (status.tarefas || []).find(t => t.task_id === status.task_id) || status;
+    if (sug && window.MyraReplySuggestions && task.fase === "concluida") {
+        window.MyraReplySuggestions.render(sug, task.resultado || "", {
+            lang: idiomaResposta(),
+            onSend: (v) => { recordRequest(v); void runMyraObjective(v); },
+            onEdit: (v) => { switchView("idle"); const i = document.getElementById("quick-ask-input"); if (i) { i.value = v; i.focus(); } },
+        });
+        sincronizarJanelaComIlha();
+    }
+});
 
 function renderRecentActions(snapshot) {
     const box = document.getElementById("exec-recent");
@@ -1277,6 +1345,7 @@ async function pauseResumeTask() {
 window.pauseResumeTask = pauseResumeTask;
 
 function saveTaskHistory(status, outcome) {
+    if (status.conversa) return; // conversa fica no chat, nao na Automacao
     const objective = String(status.objetivo || window.__ultimoObjetivo || "").trim();
     const result = String(outcome === "done" ? (status.resultado || "") : (status.erro || ""));
     const key = String(status.task_id || (objective + "|" + (status.iniciado_em || "")));
@@ -1302,7 +1371,7 @@ async function renderTaskHistory() {
     try {
         const response = await myraAuthFetch("http://127.0.0.1:8000/tasks/history?limite=20");
         const data = await response.json();
-        rows = (data.tarefas || []).map(t => ({
+        rows = (data.tarefas || []).filter(t => !t.conversa).map(t => ({
             objective: t.objetivo, outcome: t.fase, origem: t.origem,
             steps: t.passo_num || 0,
             finishedAt: (t.terminado_em || t.atualizado_em || 0) * 1000,
@@ -1474,7 +1543,7 @@ window.myraVoltarCompacto = () => {
     window.myraVoltarIdle();
 };
 window.addEventListener("DOMContentLoaded", () => {
-    // Abertura: sempre compacto com cabecalho completo, nunca em
+    // Abertura: sempre compacto na pilula aprovada, nunca em
     // configuracoes nem expandido por estado antigo.
     document.body.dataset.compact = "on";
     localStorage.setItem("myra-compact", "on");
@@ -1487,7 +1556,7 @@ window.addEventListener("DOMContentLoaded", () => {
     setupLocalTaskTools();
     document.getElementById("btn-minimize")?.addEventListener("click", (e) => {
         e.stopPropagation();
-        // Minimizado: cabecalho compacto completo (modo compacto persistido).
+        // Minimizado: volta a pilula compacta aprovada (persistido).
         if (window.myraSetCompact) window.myraSetCompact(true);
         else { document.body.dataset.compact = "on";
             localStorage.setItem("myra-compact", "on"); }
@@ -1514,7 +1583,7 @@ async function pollGlobalCursor() {
     } catch (error) { console.debug("[WIDGET CURSOR]", error); }
     finally { cursorPollBusy = false; }
 }
-setInterval(pollGlobalCursor, 55);
+setInterval(pollGlobalCursor, 120); // olhos suaves sem IPC 18x/s
 
 function setupAvatarSettings() {
     // Personalização do mascote com persistência real:
@@ -1839,9 +1908,9 @@ async function copyResult() {
         // Feedback visual: troca o texto do botao temporariamente
         const botoes = document.querySelectorAll('.qa');
         botoes.forEach(b => {
-            if (b.textContent.includes("Copiar")) {
+            if (/Copiar|Copy/.test(b.textContent)) {
                 const orig = b.textContent;
-                b.textContent = "✅ Copiado!";
+                b.textContent = idiomaResposta() === "en" ? "✅ Copied!" : "✅ Copiado!";
                 setTimeout(() => { b.textContent = orig; }, 1500);
             }
         });
@@ -1877,7 +1946,7 @@ async function copyError() {
         const btn = document.getElementById("btn-copy-error");
         if (btn) {
             const old = btn.textContent;
-            btn.textContent = "Copiado";
+            btn.textContent = idiomaResposta() === "en" ? "Copied" : "Copiado";
             setTimeout(() => { btn.textContent = old; }, 700);
         }
     } catch (err) {

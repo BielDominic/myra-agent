@@ -33,3 +33,19 @@ Documentos relacionados: [ARCHITECTURE.md](ARCHITECTURE.md) ·
 - 0.26.39: Laboratório local (traces consentidos, otimização avaliada, benchmarks, skills importáveis, presets, doctor, motores e spec modular).
 - 0.26.38: player único sem corte, extras auditados, termos consultáveis e atualização automática.
 - 0.26.37: termos primeiro com consentimentos/propriedade, perfil nome/idade, login local, player/clipe, histórico em Automação e separação widget/Desktop.
+
+## Próximo bloco local (sem publicar) — voz/WhatsApp + ponte de aparelhos
+
+- Vídeo Kobi: produto proprietário/pago, sem repositório oficial
+  público; `openKobi` sem LICENSE — não copiar código/marca.
+  Equivalente próprio: fluxo determinístico de WhatsApp por voz
+  (desambiguação, confirmação falada, link oficial wa.me pronto
+  para o usuário enviar) em `tasks/whatsapp_voice.py`. Envio
+  mãos-livres por cliente não oficial fica fora por risco de ban;
+  só como plugin opcional com consentimento de risco explícito.
+- Vídeo TwinDesk: ponte própria em `tasks/device_bridge.py`
+  (pareamento por código com validade, token só como hash,
+  permissões por aparelho, fila validada mouse/teclado/clipboard/
+  arquivos). Transporte/agente por sistema atrás da interface.
+- GPS com mapa da 0.26.44 preservado; trânsito ao vivo continua
+  dependente de fonte, sem fingir.
