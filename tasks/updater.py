@@ -215,16 +215,18 @@ def _get_text(url, timeout=20):
 
 # --- Manifest / hash -----------------------------------------------------
 
+def _normalized_bytes(data: bytes) -> bytes:
+    # Git no Windows pode materializar CRLF; manifest/alvo vem LF.
+    # Texto equivalente nao e divergencia. Binario (NUL) fica byte a byte.
+    return data if b"\0" in data else data.replace(b"\r\n", b"\n")
+
+
 def _sha256_file(path: Path) -> str:
-    digest = hashlib.sha256()
-    with open(path, "rb") as fh:
-        for chunk in iter(lambda: fh.read(1024 * 256), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    return hashlib.sha256(_normalized_bytes(Path(path).read_bytes())).hexdigest()
 
 
 def _git_blob_hash(path: Path) -> str:
-    data = path.read_bytes()
+    data = _normalized_bytes(path.read_bytes())
     return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
 
 
