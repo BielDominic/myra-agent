@@ -1,0 +1,5 @@
+# Leitura de documentos (opcional, gratuito e local).
+# O núcleo (DOCX/PPTX/XLSX/CSV/texto e PDF básico) já funciona só com a
+# biblioteca padrão; o pypdf melhora PDFs complexos (árvore de páginas,
+# fontes embutidas). Instalado por padrão pelo setup.sh (Mac/Linux).
+pypdf>=4.0

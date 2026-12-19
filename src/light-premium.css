@@ -1,0 +1,39 @@
+/* MYRA claro premium: branco, prata metalica e preto da logo. */
+body[data-theme="light"]{
+ color-scheme:light;
+ --bg:#f4f4f6;--side:#fbfbfc;--panel:#ffffff;--panel2:#f1f1f4;--surface:#ffffff;--surface2:#f1f1f4;--surface-2:#f1f1f4;
+ --text:#09090b;--muted:#3f3f46;--dim:#52525b;--line:rgba(9,9,11,.14);--line2:rgba(9,9,11,.26);--border:rgba(9,9,11,.18);
+ --purple:#09090b;--cyan:#27272a;--green:#166534;--myra-focus:#09090b;
+ --silver:linear-gradient(135deg,#ffffff 0%,#d4d4d8 52%,#a1a1aa 100%);
+ background:linear-gradient(160deg,#ffffff 0%,#f4f4f6 55%,#e9e9ed 100%);color:#09090b;
+}
+body[data-theme="light"] .app-shell,body[data-theme="light"] .main-panel{background:linear-gradient(160deg,#ffffff,#f1f1f4)}
+body[data-theme="light"] .sidebar,body[data-theme="light"] .topbar{background:rgba(255,255,255,.94);border-color:rgba(9,9,11,.14);box-shadow:0 1px 0 rgba(255,255,255,.8)}
+body[data-theme="light"] .surface,body[data-theme="light"] .integration-card,body[data-theme="light"] .project-card,body[data-theme="light"] .tool-tile,body[data-theme="light"] .model-row,body[data-theme="light"] .modal,body[data-theme="light"] .myra-modal{background:#ffffff!important;color:#09090b;border:1px solid rgba(9,9,11,.16);box-shadow:0 14px 36px rgba(9,9,11,.09),inset 0 1px 0 #fff}
+body[data-theme="light"] h1,body[data-theme="light"] h2,body[data-theme="light"] h3,body[data-theme="light"] strong,body[data-theme="light"] b{color:#09090b}
+body[data-theme="light"] p,body[data-theme="light"] small,body[data-theme="light"] .muted-note,body[data-theme="light"] .widget-note,body[data-theme="light"] .setting-row small,body[data-theme="light"] .page-heading p{color:#3f3f46}
+body[data-theme="light"] .nav-item,body[data-theme="light"] .conversation-row{color:#27272a}
+body[data-theme="light"] .nav-item:hover,body[data-theme="light"] .conversation-row:hover{background:#ececef;color:#09090b}
+body[data-theme="light"] .nav-item.active,body[data-theme="light"] .conversation-row.active{background:#09090b;color:#ffffff;box-shadow:inset 3px 0 #d4d4d8}
+body[data-theme="light"] .nav-item.active *,body[data-theme="light"] .conversation-row.active *{color:#ffffff}
+body[data-theme="light"] button,body[data-theme="light"] .soft-button{background:#ffffff;color:#09090b;border-color:rgba(9,9,11,.24)}
+body[data-theme="light"] button:hover:not(:disabled),body[data-theme="light"] .soft-button:hover:not(:disabled){background:#ececef;border-color:#09090b}
+body[data-theme="light"] .primary-button,body[data-theme="light"] .send-button,body[data-theme="light"] .new-chat{background:#09090b!important;color:#ffffff!important;border-color:#09090b!important;box-shadow:0 8px 22px rgba(9,9,11,.18)}
+body[data-theme="light"] .primary-button *,body[data-theme="light"] .send-button *,body[data-theme="light"] .new-chat *{color:#ffffff!important}
+body[data-theme="light"] button:disabled,body[data-theme="light"] input:disabled,body[data-theme="light"] select:disabled{background:#e4e4e7!important;color:#52525b!important;border-color:#d4d4d8!important;opacity:1}
+body[data-theme="light"] input,body[data-theme="light"] select,body[data-theme="light"] textarea,body[data-theme="light"] .search-field,body[data-theme="light"] .composer{background:#ffffff!important;color:#09090b!important;border-color:rgba(9,9,11,.28)!important;box-shadow:inset 0 1px 2px rgba(9,9,11,.04)}
+body[data-theme="light"] input::placeholder,body[data-theme="light"] textarea::placeholder{color:#52525b;opacity:1}
+body[data-theme="light"] :focus-visible{outline:2px solid #09090b!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(161,161,170,.45)}
+body[data-theme="light"] .composer:focus-within{border-color:#09090b!important;box-shadow:0 16px 42px rgba(9,9,11,.13),0 0 0 3px rgba(161,161,170,.4)}
+body[data-theme="light"] .page-tag,body[data-theme="light"] .eyebrow,body[data-theme="light"] .chip,body[data-theme="light"] .music-source-tab,body[data-theme="light"] .suggestion{background:#f1f1f4;color:#27272a;border-color:rgba(9,9,11,.2)}
+body[data-theme="light"] .suggestion:hover,body[data-theme="light"] .music-source-tab.active{background:#09090b;color:#fff}
+body[data-theme="light"] .suggestion:hover *,body[data-theme="light"] .music-source-tab.active *{color:#fff}
+body[data-theme="light"] a{color:#09090b;text-decoration-color:#a1a1aa}
+body[data-theme="light"] .success,body[data-theme="light"] [data-state="success"]{color:#14532d;background:#dcfce7;border-color:#86efac}
+body[data-theme="light"] .error,body[data-theme="light"] .danger-button,body[data-theme="light"] [data-state="error"]{color:#7f1d1d;background:#fee2e2;border-color:#fca5a5}
+body[data-theme="light"] svg{color:currentColor}
+body[data-theme="light"] ::selection{background:#09090b;color:#fff}
+body[data-theme="light"] .conversation-row{background:#fff;color:#09090b}
+body[data-theme="light"] .conversation-row *{color:#09090b}
+body[data-theme="light"] .nav-item svg,body[data-theme="light"] .nav-icon{color:#09090b;opacity:1}
+body[data-theme="light"] .settings-nav button,body[data-theme="light"] .settings-tabs button{background:#fff;color:#09090b}
