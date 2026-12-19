@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.26.49 — YouTube contido, resposta numa superfície, idioma do usuário e compacto travado
+
+- YouTube só aparece na aba Música (ou onde o usuário abriu o
+  clipe): trocar de aba esconde a página sem parar a música nem
+  reiniciar; voltar mostra a mesma página.
+- Widget com música e tarefa ao mesmo tempo sem cortar nem piscar:
+  pintura idempotente e altura estável.
+- Resposta numa superfície só: pediu na interface, responde na
+  interface e o widget mostra só o estado; pediu no widget/voz,
+  responde no widget. Aprovação continua sincronizada nos dois.
+- A Myra responde na língua do usuário (detecção ampliada para
+  espanhol, francês, alemão, italiano e várias outras, incluindo
+  alfabetos não latinos); a interface continua PT/EN.
+- Compacto com música travado na estrutura aprovada 356x58:
+  vidro opaco mesmo sem capa, título pequeno e engrenagem discreta
+  na curva, sem esticar nem sobrepor.
+- Fallback por recusa sem classificador de pedido: se um modelo
+  local recusar de forma genérica, tenta o próximo e avisa.
+
 ## 0.26.48 — widget inteiro, voz/aparelhos, desempenho e correções da auditoria
 
 - Boas-vindas únicas na plataforma, logo oficial embutida e cartão

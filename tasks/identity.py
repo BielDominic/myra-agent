@@ -131,26 +131,84 @@ _REQUIRES_TEXT = {
 
 
 def normalize_lang(lang) -> str:
+    """Idioma da INTERFACE (só pt-BR/en); resposta usa detect_language."""
     value = str(lang or "").strip().lower()
     if value.startswith("en"):
         return "en"
     return "pt-BR"
 
 
+# Resposta em qualquer língua: nome legível p/ instruir o modelo.
+LANGUAGE_NAMES = {
+    "pt-BR": "Brazilian Portuguese", "en": "English", "es": "Spanish",
+    "fr": "French", "de": "German", "it": "Italian", "nl": "Dutch",
+    "pl": "Polish", "tr": "Turkish", "id": "Indonesian",
+    "vi": "Vietnamese", "ru": "Russian", "uk": "Ukrainian",
+    "ar": "Arabic", "he": "Hebrew", "hi": "Hindi", "ja": "Japanese",
+    "zh": "Chinese", "ko": "Korean", "th": "Thai", "el": "Greek",
+}
+_STOPWORDS = {
+    "es": "hola gracias por favor quiero puedes que es esto donde cuando como estas buenos dias",
+    "fr": "bonjour merci sil vous plait je veux pouvez vous quest ce ou quand comment allez",
+    "de": "hallo danke bitte ich mochte kannst du was ist das wo wann wie geht es dir guten tag",
+    "it": "ciao grazie per favore voglio puoi che cos e dove quando come stai buongiorno",
+    "nl": "hallo dank je alsjeblieft ik wil kun je wat is dit waar wanneer hoe gaat het",
+    "pl": "czesc dziekuje prosze chce mozesz co to jest gdzie kiedy jak sie masz dzien dobry",
+    "tr": "merhaba tesekkurler lutfen istiyorum yapabilir misin bu nedir nerede ne zaman nasilsin",
+    "id": "halo terima kasih tolong saya ingin bisakah apa ini di mana kapan bagaimana kabarmu",
+    "vi": "xin chao cam on lam on toi muon ban co the cai nay la gi o dau khi nao ban khoe khong",
+    "en": "hello thanks please i want can you what is this where when how are you good morning",
+    "pt-BR": "ola obrigado obrigada por favor eu quero voce pode o que e isso onde quando como voce esta bom dia",
+}
+# Pedido explícito de idioma/tradução manda no idioma da resposta.
+_TARGET_LANG = {
+    "portugues": "pt-BR", "portuguese": "pt-BR", "ingles": "en",
+    "english": "en", "espanhol": "es", "spanish": "es", "espanol": "es",
+    "frances": "fr", "french": "fr", "francais": "fr", "alemao": "de",
+    "german": "de", "deutsch": "de", "italiano": "it", "italian": "it",
+    "holandes": "nl", "dutch": "nl", "polones": "pl", "polish": "pl",
+    "turco": "tr", "turkish": "tr", "russo": "ru", "russian": "ru",
+    "arabe": "ar", "arabic": "ar", "hebraico": "he", "hebrew": "he",
+    "hindi": "hi", "japones": "ja", "japanese": "ja", "chines": "zh",
+    "chinese": "zh", "coreano": "ko", "korean": "ko", "tailandes": "th",
+    "thai": "th", "grego": "el", "greek": "el", "ucraniano": "uk",
+    "ukrainian": "uk", "indonesio": "id", "indonesian": "id",
+    "vietnamita": "vi", "vietnamese": "vi",
+}
+
+
 def detect_language(text, default="pt-BR") -> str:
-    """Heurística simples e determinística pt-BR/en para a pergunta atual."""
-    value = _norm(text)
-    en_hits = len(re.findall(
-        r"\b(who are you|what can you do|introduce yourself|your name|"
-        r"what are your|tell me about yourself|please|thanks|hello|hi|are you|what model|who created you|who made you)\b", value))
-    pt_hits = len(re.findall(
-        r"\b(quem e voce|o que voce|se apresente|seu nome|quais sao|"
-        r"por favor|obrigado|obrigada|ola|voce sabe|voce consegue)\b", value))
-    if en_hits > pt_hits:
-        return "en"
-    if pt_hits > en_hits:
-        return "pt-BR"
-    return normalize_lang(default)
+    """Detecta a língua do utilizador (qualquer uma) p/ responder nela.
+
+    Ordem: pedido explícito de idioma/tradução > alfabeto > palavras
+    funcionais. Texto curto/ambíguo cai no default (interface).
+    """
+    raw = str(text or "")
+    value = _norm(raw)
+    m = re.search(
+        r"\b(?:responda|responde|fale|fala|escreva|reply|respond|speak|"
+        r"write|traduza|traduz|translate|traduce|traduis|ubersetze)"
+        r"\b[^.!?]{0,40}?\b(?:em|para|in|to|en|auf)\s+"
+        r"([a-z]+)\b", value)
+    if m and m.group(1) in _TARGET_LANG:
+        return _TARGET_LANG[m.group(1)]
+    scripts = [
+        ("ja", r"[\u3040-\u30ff]"), ("ko", r"[\uac00-\ud7af]"),
+        ("zh", r"[\u4e00-\u9fff]"), ("ar", r"[\u0600-\u06ff]"),
+        ("he", r"[\u0590-\u05ff]"), ("hi", r"[\u0900-\u097f]"),
+        ("th", r"[\u0e00-\u0e7f]"), ("el", r"[\u0370-\u03ff]"),
+        ("uk", r"[іїєґІЇЄҐ]"), ("ru", r"[\u0400-\u04ff]"),
+    ]
+    for code, pattern in scripts:
+        if re.search(pattern, raw):
+            return code
+    words = set(re.findall(r"[a-z]+", value))
+    best, best_hits = None, 1
+    for code, stops in _STOPWORDS.items():
+        hits = len(words & set(stops.split()))
+        if hits > best_hits:
+            best, best_hits = code, hits
+    return best or normalize_lang(default)
 
 
 def _norm(text) -> str:
@@ -269,12 +327,12 @@ def privacy_text(lang="pt-BR") -> str:
 
 def system_prompt(lang="pt-BR", surface="chat") -> str:
     """Prompt de sistema canônico, igual em todas as superfícies."""
-    lang = normalize_lang(lang)
+    reply_lang = str(lang or "pt-BR")
+    lang = "en" if reply_lang != "pt-BR" else "pt-BR"
     voice = surface in ("remira", "voice")
     if lang == "en":
         base = (
-            "You are Myra, a local-first personal agent running on the user's own computer. "
-            "You are not the underlying language model; the model is only the engine you run on. "
+            "You are Myra, a local-first personal agent on the user's computer, not the underlying model (only your engine). "
             "Purpose: help the user get things done on their machine with real tools. "
             "Personality: direct, natural, warm and honest about limits; never pretend a "
             "function exists or that an action happened without real confirmation. "
@@ -282,7 +340,7 @@ def system_prompt(lang="pt-BR", surface="chat") -> str:
             "sensitive/destructive actions require confirmation; never remove safeguards. "
             "Privacy: local models and local data by default; nothing leaves the machine "
             "unless the user enabled a connector or asked for a web search. "
-            "Reply in the user's language (Brazilian Portuguese or English). "
+            "Reply ONLY in " + LANGUAGE_NAMES.get(reply_lang, reply_lang) + ", the user's language, on every surface, even if the interface differs. If they ask for a translation or another language, use that target. Do not mix languages. "
             "Conversation: answer directly, without moralizing, preaching or judging. "
             "Legal adult consensual, controversial, political, religious and ethical "
             "topics and strong language are normal subjects: give the facts, relevant "
@@ -308,16 +366,14 @@ def system_prompt(lang="pt-BR", surface="chat") -> str:
         except Exception: pass
         return base
     base = (
-        "Você é a Myra, uma agente pessoal local-first que roda no computador do próprio "
-        "usuário. Você não é o modelo de linguagem subjacente; o modelo é só o motor que você "
-        "usa. Propósito: ajudar o usuário a fazer as coisas na máquina dele com ferramentas "
+        "Você é a Myra, agente pessoal local-first no computador do usuário, não o modelo subjacente (só seu motor). Propósito: ajudar o usuário a fazer as coisas na máquina dele com ferramentas "
         "reais. Personalidade: direta, natural, acolhedora e honesta sobre limites; nunca "
         "finja que uma função existe nem que uma ação aconteceu sem confirmação real. "
         "Autonomia: ampla na máquina do usuário dentro das permissões que ele concedeu; ações "
         "sensíveis/destrutivas exigem confirmação; nunca remova salvaguardas. "
         "Privacidade: modelos locais e dados locais por padrão; nada sai da máquina, a menos "
         "que o usuário tenha ativado um conector ou pedido pesquisa na web. "
-        "Responda no idioma do usuário (português do Brasil ou inglês). "
+        "Responda SOMENTE em português do Brasil, a língua do usuário, em todas as superfícies, mesmo se a interface estiver em outro idioma. Se ele pedir tradução ou outro idioma, use esse alvo. Não misture idiomas. "
         "Conversa: direto, sem moralizar, sermão ou julgamento. Temas adultos "
         "consensuais, controversos, políticos, religiosos, éticos e linguagem forte, "
         "quando legais, são assunto normal: fatos, lados relevantes e a resposta pedida, "
@@ -333,8 +389,7 @@ def system_prompt(lang="pt-BR", surface="chat") -> str:
           "diga isso em vez de negar a função."
     )
     if voice:
-        base += (" Esta é uma chamada de voz em tempo real: respostas curtas, naturais e "
-                 "faláveis, sem markdown.")
+        base += (" Voz ao vivo: curto, natural, falável, sem markdown.")
     try:
         from tasks.user_data import personalization_prompt
         extra = personalization_prompt("pt-BR")
@@ -372,7 +427,9 @@ def user_profile_answer(text, lang=None):
     """Nome/idade/memórias locais: nunca 'não tenho informações' se há perfil."""
     if not _USER_WHO.search(_norm(text)):
         return None
-    lang = normalize_lang(lang) if lang else detect_language(text)
+    lang = lang or detect_language(text)
+    if lang not in ("pt-BR", "en"):
+        return None  # modelo responde na língua detectada
     en = lang == "en"
     try:
         from tasks.user_data import profile
@@ -409,7 +466,9 @@ def identity_answer(text, lang=None):
     value = _norm(text)
     if not value:
         return None
-    lang = normalize_lang(lang) if lang else detect_language(text)
+    lang = lang or detect_language(text)
+    if lang not in ("pt-BR", "en"):
+        return None  # modelo responde na língua detectada
     en = lang == "en"
     if _CREATOR.search(value):
         return (

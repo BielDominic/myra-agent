@@ -123,7 +123,6 @@ class TermosMinimosWelcomeUsuarioTests(unittest.TestCase):
             rel = terms.release_notes(lang)
             tudo = " ".join(rel["novidades"] + rel["corrigido"] + rel["ajustes"]).lower()
             self.assertGreaterEqual(len(rel["novidades"]), 4)
-            self.assertIn("whatsapp", tudo)
             for proibido in ("auth", "token", "callback", "tauri", "backend",
                              "asset", ".py", ".js", "scripts/", "consent.json",
                              "escopo", "oauth"):

@@ -124,20 +124,34 @@
   const selectCompacto = document.getElementById('music-compacto-modo');
   let compactoModo = localStorage.getItem('myra-music-compacto-modo');
   if (!['sempre','tocando','nunca'].includes(compactoModo)) compactoModo = 'sempre';
+  // Pintura idempotente: atribuir dataset/evento a cada polling
+  // disparava MutationObserver->resize e repaint (widget a piscar
+  // com player ligado). Só escreve/dispara quando muda de verdade.
+  const porDataset = (chave, valor) => {
+    if (document.body.dataset[chave] !== valor)
+      document.body.dataset[chave] = valor;
+  };
+  let visibilidadePintada = '';
   const pintarVisibilidadeCompacto = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
     const tocando = document.body.dataset.musicPlaying === 'on';
     const visivel = tem && !playerOculto && (compactoModo === 'sempre' ||
       (compactoModo === 'tocando' && tocando));
-    document.body.dataset.musicPlayerHidden = playerOculto ? 'on' : 'off';
+    porDataset('musicPlayerHidden', playerOculto ? 'on' : 'off');
     const mostrar=document.getElementById('music-show-player');
-    if(mostrar) mostrar.hidden=!(playerOculto&&tem);
-    document.body.dataset.musicPlayerVisible = visivel ? 'on' : 'off';
-    if (!visivel) document.body.dataset.musicMore = 'off';
-    document.body.dataset.musicCompactMode = compactoModo;
-    if (selectCompacto) selectCompacto.value = compactoModo;
-    window.dispatchEvent(new CustomEvent('myra-music-visibility',
-      { detail: { visible: visivel, mode: compactoModo } }));
+    if(mostrar && mostrar.hidden === (playerOculto&&tem))
+      mostrar.hidden=!(playerOculto&&tem);
+    porDataset('musicPlayerVisible', visivel ? 'on' : 'off');
+    if (!visivel) porDataset('musicMore', 'off');
+    porDataset('musicCompactMode', compactoModo);
+    if (selectCompacto && selectCompacto.value !== compactoModo)
+      selectCompacto.value = compactoModo;
+    const assinatura = visivel + '|' + compactoModo + '|' + tem;
+    if (assinatura !== visibilidadePintada) {
+      visibilidadePintada = assinatura;
+      window.dispatchEvent(new CustomEvent('myra-music-visibility',
+        { detail: { visible: visivel, mode: compactoModo } }));
+    }
   };
   const definirCompactoModo = (modo) => {
     if (!['sempre','tocando','nunca'].includes(modo)) return;
@@ -169,6 +183,11 @@
     const texto = el.dataset.marqueeTexto || '';
     const span = el.querySelector('.marquee-inner');
     if (!span || !texto || !el.clientWidth) return;
+    // Remedir a cada pintura removia/repunha a classe e reiniciava
+    // a animação (nome a piscar/saltar). Mesma assinatura = no-op.
+    const assinatura = texto + '|' + el.clientWidth;
+    if (el.dataset.marqueeMedido === assinatura) return;
+    el.dataset.marqueeMedido = assinatura;
     el.classList.remove('marquee');
     span.textContent = texto;
     const larguraTexto = span.scrollWidth;
@@ -185,6 +204,7 @@
     if (!el) return;
     if (el.dataset.marqueeTexto !== (texto || '')) {
       el.dataset.marqueeTexto = texto || '';
+      delete el.dataset.marqueeMedido;
       el.classList.remove('marquee');
       el.replaceChildren();
       const span = document.createElement('span');
@@ -229,7 +249,7 @@
   }
   const pintarFaixa = () => {
     const tem = !!(faixaAtual && (faixaAtual.titulo || faixaAtual.artista));
-    document.body.dataset.musicTrack = tem ? 'on' : 'off';
+    porDataset('musicTrack', tem ? 'on' : 'off');
     pintarVisibilidadeCompacto();
     pintarTextoMarquee(tituloFaixa, tem ? (faixaAtual.titulo || 'Música') : '');
     // Ideia 3: artista curto, sem sufixo da fonte (so "Rick Astley").
@@ -293,8 +313,12 @@
     pintarBotoesSalto();
     if (typeof pintarTransferir === 'function') pintarTransferir();
     const btn = box.querySelector('.music-compact-bar [data-music="pause"]');
-    if (btn) btn.innerHTML = document.body.dataset.musicPlaying === 'on'
+    const iconePausa = document.body.dataset.musicPlaying === 'on';
+    if (btn && btn.dataset.iconePausa !== String(iconePausa)) {
+      btn.dataset.iconePausa = String(iconePausa);
+      btn.innerHTML = iconePausa
       ? '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/><rect x="13.9" y="5" width="3.6" height="14" rx="1.2" fill="currentColor" stroke="none"/></svg>' : '<svg class="music-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 5.5v13l11-6.5Z" fill="currentColor"/></svg>';
+    }
   };
   let cmdSeq = 0, estadoSeq = -1;
   const posicaoAtualSeg = () => Math.max(0, Math.floor(

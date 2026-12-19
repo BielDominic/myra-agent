@@ -349,6 +349,38 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.49": {
+        "pt": {
+            "novidades": [
+                "A Myra responde na sua língua: fale ou escreva em espanhol, francês, alemão, japonês e várias outras que ela responde na mesma.",
+                "Resposta numa superfície só: interface ou widget, sem duplicar nos dois.",
+                "YouTube contido na aba Música, sem invadir as outras telas.",
+                "Compacto com música na estrutura aprovada, estável com tarefa ao mesmo tempo.",
+            ],
+            "corrigido": [
+                "O YouTube não invade mais outras telas: trocar de aba esconde o vídeo sem parar a música.",
+                "Widget com música e tarefa ao mesmo tempo não corta nem pisca mais.",
+                "A resposta aparece numa superfície só: pediu na interface, fica na interface; pediu no widget, fica no widget.",
+                "O compacto com música voltou à estrutura aprovada, sem esticar nem ficar transparente.",
+            ],
+            "ajustes": [],
+        },
+        "en": {
+            "novidades": [
+                "Myra replies in your language: speak or write in Spanish, French, German, Japanese and many others and she answers in the same one.",
+                "Replies on one surface only: interface or widget, never duplicated in both.",
+                "YouTube contained in the Music tab, without invading other screens.",
+                "Compact mode with music in the approved structure, stable while a task runs.",
+            ],
+            "corrigido": [
+                "YouTube no longer invades other screens: switching tabs hides the video without stopping the music.",
+                "The widget with music and a task at the same time no longer clips or flickers.",
+                "Replies appear on one surface only: asked in the interface, they stay there; asked in the widget, they stay in the widget.",
+                "Compact mode with music is back to the approved structure, without stretching or going transparent.",
+            ],
+            "ajustes": [],
+        },
+    },
     "0.26.48": {
         "pt": {
             "novidades": [

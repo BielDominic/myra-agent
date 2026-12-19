@@ -4145,21 +4145,6 @@ def _myra_engine_for(by_name, model):
 _MYRA_MODEL_IDLE_TIMEOUT = 180
 
 
-def _myra_request_text(messages):
-    """Últimos pedidos do usuário p/ decidir fallback por recusa.
-
-    Inclui contexto curto para um "continua" não contornar a barreira
-    de pedido claro de dano/ilegalidade.
-    """
-    users = []
-    for message in messages or []:
-        if isinstance(message, dict) and message.get("role") == "user":
-            text = _myra_message_text(message.get("content"))
-            if text:
-                users.append(text)
-    return "\n".join(users[-3:])
-
-
 def _myra_chat_with_fallback(messages, task="conversa", lang="pt",
                              options=None, images=None, preferred=""):
     """Conversa real com roteamento por tarefa + fallback com aviso.
@@ -4181,9 +4166,7 @@ def _myra_chat_with_fallback(messages, task="conversa", lang="pt",
 
     return _mi.call_with_fallback(
         call, chain, lang, task=routed["tarefa"], mode=routed["modo"],
-        request_text=_myra_request_text(messages),
-        # Com imagem, o classificador de texto não vê o conteúdo visual:
-        # não faz "shopping" de modelo por recusa nesse caso.
+        # Com imagem, não troca de modelo por recusa.
         allow_refusal_fallback=not images)
 
 
@@ -4191,8 +4174,7 @@ def _myra_chat_stream_with_fallback(messages, lang="pt", options=None,
                                     images=None, preferred=""):
     """Streaming com fallback por erro/vazio e por recusa indevida.
 
-    Com imagem, o classificador de texto não vê o conteúdo visual:
-    não faz "shopping" de modelo por recusa nesse caso.
+    Com imagem, não troca de modelo por recusa.
     """
     from tasks import engines as _engines
     from tasks import model_index as _mi
@@ -4206,7 +4188,7 @@ def _myra_chat_stream_with_fallback(messages, lang="pt", options=None,
 
     yield from _mi.stream_with_fallback(
         call_stream, chain, lang, task=routed["tarefa"],
-        mode=routed["modo"], request_text=_myra_request_text(messages),
+        mode=routed["modo"],
         allow_refusal_fallback=not images)
 
 def _myra_message_text(content):
