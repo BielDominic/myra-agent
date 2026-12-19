@@ -17,13 +17,25 @@
     return en > pt ? "en" : "pt";
   }
   function explicitOptions(text) {
+    // Só é opção de resposta quando a Myra PERGUNTA e lista escolhas
+    // curtas logo a seguir. Lista de conteúdo (explicação com bullets
+    // e dois-pontos) nunca vira chip — era o erro da foto.
     const lines = String(text || "").split(/\n+/).map((l) => l.trim()).filter(Boolean);
-    const opts = [];
-    for (const line of lines) {
-      const m = line.match(/^(?:[-•*]|\d+[.)])\s+(.{2,90})$/);
-      if (m) opts.push(clean(m[1]).replace(/[.;:]$/, ""));
+    for (let i = 0; i < lines.length; i++) {
+      const intro = lines[i];
+      if (!/[?:]\s*$/.test(intro)) continue;
+      if (!/(como (quer|prefere)|qual|quais|escolh|opç|opcoes|options|choose|which|prefer|quer que|posso)/i.test(intro)) continue;
+      const opts = [];
+      for (let j = i + 1; j < lines.length; j++) {
+        const m = lines[j].match(/^(?:[-•*]|\d+[.)])\s+(.{2,48})$/);
+        if (!m) break;
+        const opt = clean(m[1]).replace(/[.;:]$/, "");
+        if (/[:;.!?]/.test(opt) || opt.split(" ").length > 6) break;
+        opts.push(opt);
+      }
+      if (opts.length >= 2) return [...new Set(opts)].slice(0, 4);
     }
-    return [...new Set(opts)].slice(0, 4);
+    return [];
   }
   function suggestionsFor(text, hint) {
     const raw = String(text || ""); const t = clean(raw); const low = t.toLowerCase();
@@ -34,7 +46,7 @@
 
     // Opções explícitas listadas pela própria Myra vencem tudo.
     const opts = explicitOptions(raw);
-    if (opts.length >= 2 && /[?:]/.test(raw))
+    if (opts.length >= 2)
       return opts.map((o) => send(cap(o)));
 
     // Aprovação / confirmação de ação.
@@ -80,7 +92,7 @@
       return en ? [send("Yes"), send("No")] : [send("Sim"), send("Não")];
 
     // Erro: próximos passos reais a partir do próprio erro.
-    if (/(erro|falhou|não consegui|nao consegui|error|failed|couldn't|could not)/.test(low))
+    if (/^(erro|falhou|não consegui|nao consegui|error|failed|couldn't|could not|it failed)\b/.test(low) || /(não consegui|nao consegui|couldn't|could not) (abrir|executar|concluir|open|run|complete)/.test(low))
       return en ? [send("Try again"), send("Show the error details"), send("Try another way")]
                 : [send("Tentar de novo"), send("Mostrar detalhes do erro"), send("Tentar de outro jeito")];
 

@@ -134,8 +134,6 @@
     "jazz instrumental": "instrumental jazz",
     "lo-fi beats": "lo-fi beats", "música clássica": "classical music", "Código ao vivo": "Live code",
     "Ver preview": "View preview", "em curso": "running",
-    "MYRA trabalhando — converse aqui, ações vão para a fila...":
-      "MYRA is working — chat here, actions will queue...",
     "Fechar resumo diário": "Close daily summary",
     "Sistema operacional": "System operational",
     "Autenticação local recusada": "Local authentication refused",

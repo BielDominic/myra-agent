@@ -3696,6 +3696,9 @@ def task_simple(data: TaskSimple):
         _hub.registrar(data.objetivo, origem=origem, task_id=task_id,
                        passo_total=data.max_passos,
                        conversa=not _myra_explicit_action(data.objetivo))
+    else:
+        _hub.atualizar(task_id, origem=origem,
+                       conversa=not _myra_explicit_action(data.objetivo))
     try:
         # Deterministico ANTES de anunciar "Planejando": timer/volume/
         # agenda nao podem ficar 77s em planejando (foto do timer).
@@ -3890,6 +3893,10 @@ async def openai_chat_completions(request: Request):
         data = {}
 
     data = _myra_apply_identity_headers(data, request.headers)
+    _metadata = data.get("metadata") if isinstance(data.get("metadata"), dict) else {}
+    origem_chat = _execution.normalizar_origem(
+        _metadata.get("origem") or _metadata.get("surface")
+        or data.get("origem") or "chat")
     messages = data.get("messages", [])
     model = data.get("model", "myra-agent")
 
@@ -3964,7 +3971,7 @@ async def openai_chat_completions(request: Request):
         async def _run():
             try:
                 await _myra_route_message(data, messages, user_msg, model,
-                                          emit=_emit)
+                                          origem=origem_chat, emit=_emit)
                 q.put_nowait(("done", None))
             except Exception as exc:
                 q.put_nowait(("error", exc))
@@ -4026,7 +4033,7 @@ async def openai_chat_completions(request: Request):
                    headers={"Cache-Control": "no-cache",
                             "X-Accel-Buffering": "no"})
 
-    resposta_texto = await _myra_route_message(data, messages, user_msg, model)
+    resposta_texto = await _myra_route_message(data, messages, user_msg, model, origem=origem_chat)
 
     return JSONResponse({
         "id": f"chatcmpl-myra-{int(time.time())}",
@@ -4341,7 +4348,7 @@ def _myra_ollama_call(request):
         return json.loads(response.read().decode("utf-8"))
 
 
-async def _myra_route_message_inner(data, messages, user_msg, model, origem="chat", emit=None):
+async def _myra_route_message_inner(data, messages, user_msg, model, origem="chat", emit=None, task_id=None):
     key = _myra_chat_key(data, messages)
     incoming = []
     for item in messages[-24:]:
@@ -4481,7 +4488,7 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
                 # Usa a rota central já existente para manter um único ciclo de task,
                 # estado, cancelamento, histórico e eventos do widget.
                 result = await asyncio.to_thread(
-                    _myra_http_json, "/task_simple", {"objetivo": objective, "max_passos": 15, "origem": origem}, 1800
+                    _myra_http_json, "/task_simple", {"objetivo": objective, "max_passos": 15, "origem": origem, "task_id": task_id}, 1800
                 )
                 status = result.get("status", "desconhecido")
                 if status == "ok":
@@ -4511,11 +4518,16 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
         # codigo/pedidos longos sobem. Landing page continua a caber.
         _pedido_longo = len(user_msg) > 600 or bool(_re.search(
             r"\b(landing|pagina|site|website|codigo|code|programa|script|"
-            r"aplicativo|app|funcao|function|html|css|python|javascript)\b",
+            r"aplicativo|app|funcao|function|html|css|python|javascript|"
+            r"explique|explica|detalhe|detalhado|lista|tipos|compare|"
+            r"explain|detail|list|types|compare)\b",
             user_msg.lower()))
+        # 700 cortava explicação normal no meio da palavra (foto).
+        # Teto maior não atrasa resposta curta (para no fim natural);
+        # se ainda truncar, engines continua automaticamente.
         _opts = ({"temperature": 0.2, "num_ctx": 8192, "num_predict": 4096}
                  if _pedido_longo else
-                 {"temperature": 0.2, "num_ctx": 4096, "num_predict": 700})
+                 {"temperature": 0.2, "num_ctx": 4096, "num_predict": 1536})
         if emit is not None:
             parts = []
             async for chunk in _myra_stream_chunks(
@@ -4591,7 +4603,7 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
     try:
         answer = await _myra_route_message_inner(
             data, messages, user_msg, model, origem=origem,
-            emit=_emit)
+            emit=_emit, task_id=task_id)
         if emit is not None and not emitted and answer:
             # Ramos deterministicos (identidade, hora, tarefa): a
             # resposta inteira vai como um chunk final.

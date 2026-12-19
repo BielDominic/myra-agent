@@ -195,26 +195,20 @@ class SubstituicaoTotalTests(unittest.TestCase):
             marker = json.loads((dados / "ui-cache-invalidated.json").read_text())
             self.assertEqual(marker["manifest_hash"], result["manifest_hash"])
 
-    def test_sha_errado_recusado_sem_tocar(self):
-        with tempfile.TemporaryDirectory() as tmp, _env(tmp, "branch"):
+    def test_digest_errado_recusado_sem_tocar(self):
+        with tempfile.TemporaryDirectory() as tmp, _env(tmp, "release"):
             root = Path(tmp) / "instalacao"
             _write(root, {"agent.py": "# velho\n",
                           "tasks/version.py": f'VERSION = "{VERSION}"\n'})
-            sha = "a" * 40
-            payload = _zip_bytes("myra-" + "b" * 40, {
-                "agent.py": "# de outro commit\n",
+            payload = _zip_bytes("myra-9.9.9", {
+                "agent.py": "# novo\n",
                 "tasks/version.py": 'VERSION = "9.9.9"\n'})
-            urls = []
-            with mock.patch.object(updater, "_remote_branch_sha",
-                                   return_value=sha):
-                result = updater.apply(
-                    True, fetch_json=_branch_fetch(sha),
-                    fetch_text=lambda url: 'VERSION = "9.9.9"\n',
-                    download=_download_factory(payload, urls), root=root)
+            outro = _zip_bytes("myra-9.9.9", {"agent.py": "# outro\n"})
+            result = updater.apply(
+                True, fetch_json=_release_fetch(payload),
+                download=_download_factory(outro), root=root)
             self.assertEqual(result["state"], "error", result)
-            self.assertIn("SHA", result["message"])
             self.assertEqual((root / "agent.py").read_text(), "# velho\n")
-            self.assertTrue(urls and urls[0].endswith("/zip/" + sha), urls)
 
     def test_release_sem_digest_nem_sha_recusada(self):
         with tempfile.TemporaryDirectory() as tmp, _env(tmp, "release"):
@@ -252,147 +246,28 @@ class SubstituicaoTotalTests(unittest.TestCase):
                              b"logo-fixo-oficial")
 
 
-class MesmaVersaoReparacaoTests(unittest.TestCase):
-    def test_mesma_versao_divergente_reparada(self):
+class MesmaVersaoSemReparacaoTests(unittest.TestCase):
+    def test_mesma_versao_divergente_sem_atualizacao(self):
         with tempfile.TemporaryDirectory() as tmp, _env(tmp, "branch"):
             root = Path(tmp) / "repo"
-            sha = _init_repo(root, {
-                "agent.py": "x=1\n",
-                "tasks/version.py": f'VERSION = "{VERSION}"\n',
-                "src/desktop.html": "<html>alvo</html>",
-                "src-tauri/Cargo.toml": "[package]\nname='myra'\n",
-            })
-            # Instalada misturada: alterado, ausente, untracked, exe velho.
-            (root / "agent.py").write_text("x=velho-misturado\n")
-            (root / "src" / "desktop.html").unlink()
-            (root / "obsoleto_untracked.py").write_text("velho\n")
-            exe = root / "src-tauri/target/debug/myra-widget"
-            exe.parent.mkdir(parents=True)
-            exe.write_bytes(b"exe-velho")
-            velho = time.time() - 86400 * 3
-            os.utime(exe, (velho, velho))
-            with mock.patch.object(updater, "_remote_branch_sha",
-                                   return_value=sha):
-                info = updater.check(
-                    fetch_json=_branch_fetch(sha), root=root,
-                    fetch_text=lambda url: f'VERSION = "{VERSION}"\n')
-                self.assertTrue(info["update_available"], info)
-                self.assertTrue(info["repair"], info)
-                div = info["divergence"]
-                self.assertIn("alterados", div)
-                self.assertIn("ausentes", div)
-                self.assertIn("obsoletos", div)
-                self.assertIn("interface", div)
-
-                def rebuild(r):
-                    alvo = Path(r) / "src-tauri/target/debug/myra-widget"
-                    alvo.parent.mkdir(parents=True, exist_ok=True)
-                    alvo.write_bytes(b"exe-novo"); alvo.with_suffix(".exe").write_bytes(b"exe-novo")
-                    return {"frontend_rebuild": "built"}
-
-                result = updater.apply(
-                    True, fetch_json=_branch_fetch(sha),
-                    fetch_text=lambda url: f'VERSION = "{VERSION}"\n',
-                    root=root, rebuild_runner=rebuild)
-            self.assertEqual(result["state"], "applied", result)
-            self.assertEqual((root / "agent.py").read_text(), "x=1\n")
-            self.assertEqual((root / "src/desktop.html").read_text(),
-                             "<html>alvo</html>")
-            self.assertFalse((root / "obsoleto_untracked.py").exists())
-            self.assertEqual(exe.read_bytes(), b"exe-novo")
-            stash = subprocess.run(["git", "-C", str(root), "stash", "list"],
-                                   capture_output=True, text=True).stdout
-            self.assertIn("myra-update-backup-", stash)
-
-    def test_mesma_versao_limpa_e_mais_recente_com_prova(self):
-        with tempfile.TemporaryDirectory() as tmp, _env(tmp, "branch"):
-            root = Path(tmp) / "repo"
-            sha = _init_repo(root, {
-                "agent.py": "x=1\n",
-                "tasks/version.py": f'VERSION = "{VERSION}"\n',
-            })
-            with mock.patch.object(updater, "_remote_branch_sha",
-                                   return_value=sha):
-                info = updater.check(
-                    fetch_json=_branch_fetch(sha), root=root,
-                    fetch_text=lambda url: f'VERSION = "{VERSION}"\n')
+            _write(root, {"agent.py": "divergente\n"})
+            info = updater.check(
+                fetch_json=lambda url: {"tag_name": f"v{VERSION}", "assets": []},
+                root=root, fetch_text=lambda url: 'VERSION = "9.9.9"\n')
+            self.assertEqual(info["state"], "up_to_date", info)
             self.assertFalse(info["update_available"], info)
-            self.assertEqual(info["state"], "up_to_date")
-            self.assertIn("manifest", info["message"])
+            self.assertFalse(info["repair"], info)
 
-    def test_empate_release_branch_nao_esconde_branch(self):
+    def test_branch_nova_sem_release_e_ignorada(self):
         with tempfile.TemporaryDirectory() as tmp, _env(tmp, "auto"):
-            root = Path(tmp) / "repo"
-            _init_repo(root, {
-                "agent.py": "x=1\n",
-                "tasks/version.py": f'VERSION = "{VERSION}"\n',
-            })
-            sha = "f" * 40
-
             def fetch(url):
                 if "releases/latest" in url:
-                    return {"tag_name": f"v{VERSION}", "assets": [],
-                            "zipball_url": "https://example.invalid/z"}
-                if "/branches/" in url:
-                    return {"commit": {"sha": sha}}
-                raise RuntimeError("sem ref")
-
-            with mock.patch.object(updater, "_remote_branch_sha",
-                                   return_value=sha):
-                info = updater.check(
-                    fetch_json=fetch, root=root,
-                    fetch_text=lambda url: f'VERSION = "{VERSION}"\n')
-            self.assertTrue(info["update_available"], info)
-            self.assertEqual(info["latest"]["kind"], "branch")
-            self.assertEqual(info["latest"]["sha"], sha)
-
-
-class GitTotalTests(unittest.TestCase):
-    def test_git_remove_untracked_e_apagados(self):
-        with tempfile.TemporaryDirectory() as tmp, _env(tmp, "branch"):
-            bare = Path(tmp) / "remote.git"
-            subprocess.run(["git", "init", "-q", "--bare", str(bare)],
-                           check=True)
-            seed = Path(tmp) / "seed"
-            _init_repo(seed, {
-                "agent.py": "x=1\n",
-                "tasks/version.py": f'VERSION = "{VERSION}"\n',
-                "apagado.py": "sai na nova\n",
-            })
-            _git(seed, "push", "-q", str(bare), "main")
-            subprocess.run(["git", "-C", str(bare), "symbolic-ref", "HEAD",
-                            "refs/heads/main"], check=True)
-            root = Path(tmp) / "repo"
-            subprocess.run(["git", "clone", "-q", str(bare), str(root)],
-                           check=True)
-            (seed / "agent.py").write_text("x=2\n")
-            (seed / "novo.py").write_text("novo\n")
-            (seed / "tasks" / "version.py").write_text(
-                'VERSION = "9.9.9"\n')
-            (seed / "apagado.py").unlink()
-            _git(seed, "add", "-A")
-            _git(seed, "-c", "user.email=a@b.c", "-c", "user.name=t",
-                 "commit", "-qm", "nova")
-            _git(seed, "push", "-q", str(bare), "main")
-            sha = subprocess.run(["git", "-C", str(seed), "rev-parse", "HEAD"],
-                                 capture_output=True, text=True,
-                                 check=True).stdout.strip()
-            (root / "untracked_velho.py").write_text("obsoleto\n")
-            (root / ".env").write_text("SEGREDO=1\n")
-            with mock.patch.object(updater, "_remote_branch_sha",
-                                   return_value=sha):
-                result = updater.apply(
-                    True, fetch_json=_branch_fetch(sha),
-                    fetch_text=lambda url: 'VERSION = "9.9.9"\n', root=root)
-            self.assertEqual(result["state"], "applied", result)
-            self.assertEqual((root / "agent.py").read_text(), "x=2\n")
-            self.assertTrue((root / "novo.py").exists())
-            self.assertFalse((root / "apagado.py").exists())
-            self.assertFalse((root / "untracked_velho.py").exists())
-            self.assertEqual((root / ".env").read_text(), "SEGREDO=1\n")
-            head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
-                                  capture_output=True, text=True).stdout.strip()
-            self.assertEqual(head, sha)
+                    return {"tag_name": f"v{VERSION}", "assets": []}
+                return {"commit": {"sha": "f" * 40}}
+            info = updater.check(fetch_json=fetch, root=Path(tmp),
+                                 fetch_text=lambda url: 'VERSION = "9.9.9"\n')
+            self.assertFalse(info["update_available"], info)
+            self.assertEqual(info["latest"]["kind"], "release")
 
 
 class RollbackTests(unittest.TestCase):

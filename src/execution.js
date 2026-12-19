@@ -120,7 +120,12 @@
     function render(snapshot) {
         if (!snapshot) return;
         // Nunca voltar no tempo: snapshot antigo não sobrescreve o novo.
-        if (typeof snapshot.seq === "number" && snapshot.seq < ultimoSeq) return;
+        // Excecao: backend reiniciado zera o seq; snapshot mais novo no
+        // relogio (atualizado_em) vence, senao o widget fica preso na
+        // resposta antiga ignorando tudo (foto 0.26.49).
+        if (typeof snapshot.seq === "number" && snapshot.seq < ultimoSeq
+                && !((snapshot.atualizado_em || 0)
+                    > ((snapshotAtual || {}).atualizado_em || 0))) return;
         if (typeof snapshot.seq === "number") ultimoSeq = snapshot.seq;
         snapshotAtual = snapshot;
         window.__ultimoStatus = snapshot;

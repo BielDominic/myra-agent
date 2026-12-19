@@ -160,8 +160,11 @@ def chat_activity(payload: dict = None):
     _chat_activity["updated_at"] = time.time()
     snapshot = None
     if hub is not None and active and payload.get("task_mode") is False:
-        # Chat comum: quem registra é _myra_route_message no backend,
-        # para não duplicar a mesma mensagem no hub/widget.
+        # Chat comum/stream: quem registra é _myra_route_message no
+        # backend (origem chat), para não duplicar no hub/widget.
+        # Limpa id antigo: o active=false nao pode concluir tarefa
+        # de outro pedido/superficie.
+        _chat_activity["task_id"] = None
         snapshot = hub.snapshot()
     elif hub is not None and active:
         objetivo = str(payload.get("objetivo") or payload.get("mensagem")
@@ -206,8 +209,10 @@ def task_start(payload: dict):
     if executor is None:
         return _err("executor de tarefas indisponível", 503)
     import threading
+    from tasks import execution as _execution
+    origem = _execution.normalizar_origem(payload.get("origem") or "plataforma")
     hub = _deps.get("hub")
-    task = hub.registrar(objetivo, origem="plataforma") if hub else {}
+    task = hub.registrar(objetivo, origem=origem) if hub else {}
     task_id = task.get("task_id") if isinstance(task, dict) else None
 
     def _run():
@@ -218,7 +223,7 @@ def task_start(payload: dict):
         try:
             resultado = executor(
                 objetivo, max_passos=int(payload.get("max_passos") or 20),
-                origem="plataforma", task_id=task_id)
+                origem=origem, task_id=task_id)
         except Exception as exc:  # erro real vai para o hub, não some
             if hub and task_id:
                 hub.atualizar(task_id, fase=_execution.FALHOU,

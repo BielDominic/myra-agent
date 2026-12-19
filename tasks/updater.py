@@ -11,19 +11,12 @@ raiz e untracked no caminho git. Só se preserva a allowlist explícita
 logo/ícones fixos versionados verificados
 pelo selo da marca) e o ambiente venv (dependências verificadas à parte).
 
-Canais (MYRA_UPDATE_CHANNEL=auto|release|branch):
-1. branch: resolvida para um commit SHA fixo (ls-remote/API); versão lida
-   nesse SHA; download do zip desse SHA (codeload .../zip/<sha>, pasta
-   raiz do zip conferida contra o SHA) ou git fetch + merge --ff-only
-   desse SHA, com HEAD conferido. Branch móvel sem verificação: nunca.
-2. release: asset .zip só com digest SHA-256 da API conferido; sem
-   digest, zipball do commit da tag resolvido para SHA. Sem digest nem
-   SHA: erro honesto, nada aplicado.
-
-Mesma versão mas ficheiros divergentes do manifest (alterados, ausentes,
-obsoletos, binário/interface velhos) = reparação oferecida e aplicada,
-nunca "versão mais recente" fingido. Empate release/branch não esconde
-commits da branch.
+Canal único: GitHub Releases oficiais versionadas. Commits, funções ou
+pastas na branch/main que ainda não viraram release nunca aparecem como
+atualização. Asset .zip só com digest SHA-256 conferido; sem digest,
+zipball do commit da tag resolvido para SHA. Sem digest nem SHA: erro
+honesto, nada aplicado. Mesma versão ou versão anterior nunca gera
+atualização nem reparação por divergência local/main.
 
 Transação: backup do código atual antes de tocar; qualquer passo que
 falhe (aplicar, dependências, ícones, cache, rebuild, verificação)
@@ -36,7 +29,7 @@ um marcador de resultado; até lá o estado é "rebuilding", nunca
 para não servir UI velha.
 
 Sem rede/sem canal: estado honesto + caminho de configuração
-(MYRA_UPDATE_REPO / MYRA_UPDATE_BRANCH / MYRA_UPDATE_CHANNEL).
+(MYRA_UPDATE_REPO).
 Nunca apaga .env, venv, .git, workspace, notas ou a pasta de dados.
 """
 from __future__ import annotations
@@ -129,8 +122,9 @@ def _branch() -> str:
 
 
 def _channel() -> str:
-    value = os.environ.get("MYRA_UPDATE_CHANNEL", "auto").strip().lower()
-    return value if value in {"auto", "release", "branch"} else "auto"
+    # Decisão do produto: só releases oficiais. Variável antiga de
+    # branch/auto não pode reabrir commits ainda não lançados.
+    return "release"
 
 
 def _state_path() -> Path:
@@ -169,6 +163,12 @@ def _read_state() -> dict:
 
 def status() -> dict:
     state = _reconcile_pending(_read_state())
+    latest = state.get("latest") or {}
+    if state.get("repair") or latest.get("kind") != "release" or not _is_newer(latest.get("version")):
+        if state.get("state") in {"update_available", "error"} and not state.get("restart_required"):
+            state = {**state, "state": "up_to_date", "update_available": False,
+                     "repair": False, "latest": latest if latest.get("kind") == "release" else None,
+                     "message": "Você já está na versão mais recente."}
     return {
         "current_version": VERSION,
         "repo": _repo(), "branch": _branch(), "channel": _channel(),
@@ -178,14 +178,13 @@ def status() -> dict:
         "latest": state.get("latest"),
         "update_available": bool(state.get("update_available")),
         "restart_required": bool(state.get("restart_required")),
-        "repair": bool(state.get("repair")),
+        "repair": False,
         "divergence": state.get("divergence"),
         "manifest_hash": state.get("manifest_hash"),
         "frontend_hash": state.get("frontend_hash"),
         "frontend_rebuild": state.get("frontend_rebuild"),
         "auto_update": bool(load_settings().get("auto_update", False)),
-        "config_hint": ("Configure MYRA_UPDATE_REPO (dono/repo), MYRA_UPDATE_BRANCH e "
-                        "MYRA_UPDATE_CHANNEL=auto|release|branch no ambiente."),
+        "config_hint": "Atualizações vêm somente de releases oficiais do GitHub.",
     }
 
 
@@ -511,11 +510,10 @@ def _resolve_tag_sha(repo, tag, fetch):
 
 
 def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
-    """Disponibilidade real ou estado honesto.
+    """Só release oficial mais nova que a instalada.
 
-    Compara release E branch no canal auto; empate de versão não esconde
-    commits da branch; mesma versão com ficheiros/binário divergentes do
-    manifest oferece reparação. Nunca oferece downgrade.
+    Branch/main, commits, funções/pastas não lançados e divergência
+    local nunca geram atualização ou reparação.
     """
     pending = _read_state()
     if pending.get("state") in {"rebuilding", "restarting"}:
@@ -523,8 +521,6 @@ def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
         if reconciled.get("state") in {"rebuilding", "restarting"}:
             return {**reconciled, "current_version": VERSION}
     fetch = fetch_json or _get_json
-    text_fetch = fetch_text if fetch_text is not None else (
-        _get_text if fetch_json is None else None)
     root = Path(root or ROOT)
     repo, branch, channel = _repo(), _branch(), _channel()
     base = {"current_version": VERSION, "repo": repo, "branch": branch,
@@ -536,137 +532,38 @@ def check(fetch_json=None, root: Path | None = None, fetch_text=None) -> dict:
     if "/" not in repo:
         return _save_state({**base, "state": "not_configured",
                             "message": "MYRA_UPDATE_REPO inválido; use o formato dono/repo."})
-    errors, release, branch_info = [], None, None
-    if channel in {"auto", "release"}:
-        try:
-            rel = fetch(f"https://api.github.com/repos/{repo}/releases/latest")
-            tag = str(rel.get("tag_name") or "").lstrip("v")
-            if tag:
-                sha = _resolve_tag_sha(repo, rel.get("tag_name") or tag, fetch)
-                release = {"kind": "release", "version": tag,
-                           "name": rel.get("name") or tag,
-                           "url": rel.get("html_url"), "sha": sha,
-                           "zipball_url": (f"https://codeload.github.com/{repo}"
-                                           f"/zip/{sha}" if sha
-                                           else rel.get("zipball_url")),
-                           "assets": [{"name": a.get("name"),
-                                       "url": a.get("browser_download_url"),
-                                       "digest": a.get("digest")}
-                                      for a in rel.get("assets") or []],
-                           "notes": str(rel.get("body") or "")[:4000]}
-        except Exception as exc:  # 404 = nenhuma release publicada ainda
-            errors.append(f"release: {type(exc).__name__}")
-            if channel == "release":
-                return _save_state({**base, "state": "no_release",
-                                    "message": ("Nenhuma release válida encontrada no GitHub. "
-                                                "Publique uma release ou use "
-                                                "MYRA_UPDATE_CHANNEL=branch.")})
-    if channel in {"auto", "branch"}:
-        # Sem api.github.com quando possível: a API pública sem chave
-        # limita a 60 req/h. SHA vem do git ls-remote; versão e zip são
-        # pedidos nesse SHA fixo, nunca na branch móvel.
-        try:
-            remote_sha = _remote_branch_sha(repo, branch)
-            if fetch_json is not None and not remote_sha:
-                info = fetch(
-                    f"https://api.github.com/repos/{repo}/branches/{branch}")
-                remote_sha = str((info.get("commit") or {}).get("sha") or "")
-            if not _SHA_RE.match(remote_sha or ""):
-                raise ValueError("branch sem SHA resolvível")
-            remote_version = _remote_version_at(repo, remote_sha, text_fetch)
-            branch_info = {
-                "kind": "branch", "branch": branch, "sha": remote_sha,
-                "local_sha": _local_commit(root), "version": remote_version,
-                "zipball_url": f"https://codeload.github.com/{repo}/zip/{remote_sha}",
-                "notes": ""}
-        except Exception as exc:
-            errors.append(f"branch: {type(exc).__name__}")
-    if release is None and branch_info is None:
-        return _save_state({**base, "state": "unavailable",
-                            "message": ("Não consegui consultar o GitHub agora. "
-                                        "Verifique sua internet e toque em "
-                                        "Verificar atualização de novo.")})
-    divergence = _local_divergence(root)
-    div_total = _divergence_total(divergence)
-    stored = _stored_manifest()
-
-    def candidate_state(info):
-        """(é_novo, é_reparação) de um candidato face à instalação."""
-        if not info:
-            return False, False
-        version = info.get("version")
-        if version and _is_newer(version):
-            return True, False
-        if version and _version_tuple(version) < _version_tuple(VERSION):
-            return False, False  # local à frente: nunca downgrade
-        # Mesma versão (ou versão ilegível): SHA diferente do instalado
-        # é atualização escondida pelo empate; SHA igual/guardado com
-        # ficheiros divergentes é reparação.
-        sha = info.get("sha") or ""
-        local_sha = _local_commit(root)
-        if sha and local_sha and sha != local_sha:
-            return True, False
-        if sha and not local_sha and stored.get("sha") and sha != stored["sha"]:
-            return True, False
-        if div_total:
-            return False, True
-        if divergence.get("sem_manifest") and not local_sha:
-            # Sem .git e sem manifest guardado não dá para provar que os
-            # ficheiros são os do alvo: oferecer verificação/reparação
-            # honesta em vez de declarar "mais recente" sem prova.
-            return False, True
-        if sha and not local_sha and not stored.get("sha"):
-            return False, True
-        return False, False
-
-    release_newer, release_repair = candidate_state(release)
-    branch_newer, branch_repair = candidate_state(branch_info)
-    # Candidato mais novo; em empate de versão a branch (SHA fixo mais
-    # recente) vence a release — a release nunca esconde commits novos.
-    chosen, repair = None, False
-    if branch_newer and (not release_newer or _version_tuple(
-            branch_info.get("version") or VERSION)
-            >= _version_tuple(release.get("version") or VERSION)):
-        chosen = branch_info
-    elif release_newer:
-        chosen = release
-    elif branch_newer:
-        chosen = branch_info
-    elif branch_repair:
-        chosen, repair = branch_info, True
-    elif release_repair:
-        chosen, repair = release, True
-    if chosen:
-        version = chosen.get("version")
-        chosen = {**chosen, "repair": repair}
-        if repair:
-            message = (f"Reparação disponível: a versão {VERSION} está "
-                       f"instalada mas {div_total} ficheiro(s)/item(ns) "
-                       "divergem do código alvo (alterados, ausentes, "
-                       "obsoletos ou interface velha). Atualizar repõe "
-                       "100% do código preservando dados e configurações."
-                       if div_total else
-                       "Verificação/reparação disponível: sem manifest "
-                       "guardado não dá para provar que todos os ficheiros "
-                       "são os do alvo. Atualizar repõe e verifica 100% "
-                       "do código preservando dados e configurações.")
-        else:
-            message = (f"Nova versão {version} disponível."
-                       if version and _is_newer(version)
-                       else "Nova atualização disponível.")
-        return _save_state({**base, "state": "update_available",
-                            "update_available": True, "latest": chosen,
-                            "repair": repair,
-                            "divergence": _divergence_summary(divergence),
-                            "notes": chosen.get("notes", ""),
-                            "message": message})
-    latest = branch_info or release
-    return _save_state({**base, "state": "up_to_date",
-                        "update_available": False, "latest": latest,
-                        "divergence": _divergence_summary(divergence),
-                        "notes": (latest or {}).get("notes", ""),
-                        "message": "Você já está na versão mais recente "
-                                   "(ficheiros conferidos contra o manifest)."})
+    try:
+        rel = fetch(f"https://api.github.com/repos/{repo}/releases/latest")
+    except Exception:
+        return _save_state({**base, "state": "no_release",
+                            "message": "Nenhuma release oficial encontrada no GitHub."})
+    if rel.get("draft") or rel.get("prerelease"):
+        return _save_state({**base, "state": "no_release",
+                            "message": "Nenhuma release oficial encontrada no GitHub."})
+    tag_raw = str(rel.get("tag_name") or "")
+    tag = tag_raw.lstrip("v")
+    if not tag or not _is_newer(tag):
+        latest = {"kind": "release", "version": tag or None,
+                  "name": rel.get("name") or tag,
+                  "url": rel.get("html_url"), "repair": False}
+        return _save_state({**base, "latest": latest,
+                            "notes": str(rel.get("body") or "")[:4000],
+                            "message": "Você já está na versão mais recente."})
+    sha = _resolve_tag_sha(repo, tag_raw, fetch)
+    release = {"kind": "release", "version": tag,
+               "name": rel.get("name") or tag,
+               "url": rel.get("html_url"), "sha": sha, "repair": False,
+               "zipball_url": (f"https://codeload.github.com/{repo}/zip/{sha}"
+                               if sha else rel.get("zipball_url")),
+               "assets": [{"name": a.get("name"),
+                           "url": a.get("browser_download_url"),
+                           "digest": a.get("digest")}
+                          for a in rel.get("assets") or []],
+               "notes": str(rel.get("body") or "")[:4000]}
+    return _save_state({**base, "state": "update_available",
+                        "update_available": True, "latest": release,
+                        "notes": release["notes"],
+                        "message": f"Nova versão {tag} disponível."})
 
 
 # --- Download / pacote ---------------------------------------------------
@@ -1279,6 +1176,10 @@ def apply(confirm: bool, fetch_json=None, download=None,
     if not info.get("update_available"):
         return info
     latest = info["latest"]
+    if latest.get("kind") != "release" or not _is_newer(latest.get("version")):
+        return {**info, "state": "up_to_date", "update_available": False,
+                "repair": False,
+                "message": "Você já está na versão mais recente."}
     expected_version = latest.get("version")
     expected_sha = latest.get("sha") or ""
     _save_state({**info, "state": "applying", "progress": 10,
@@ -1299,7 +1200,9 @@ def apply(confirm: bool, fetch_json=None, download=None,
                         and _SHA_RE.match(expected_sha or ""))
         if not git_plan:
             zip_plan = _prepare_zip(latest, download)
-        # 2) Backup completo do código atual: rollback de qualquer passo.
+        # 2) Preserva alterações locais e faz backup completo.
+        if (root / ".git").exists():
+            preserved = _preserve_dirty(root)
         backup = _backup_code(root)
         mutated = True
         if git_plan:

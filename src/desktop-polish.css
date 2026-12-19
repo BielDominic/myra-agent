@@ -324,3 +324,15 @@ body[data-theme="light"] .welcome-chip:hover{background:rgba(167,139,250,.16)}
 
 .welcome-release.has-terms .welcome-release-cols{max-height:15vh;overflow-y:auto;overscroll-behavior:contain}
 .welcome-release.has-terms .welcome-terms-scroll{max-height:19vh}
+
+/* Botao voltar ao fim: so aparece quando o usuario subiu para ler
+   enquanto a resposta escreve (autoscroll nao puxa a tela). */
+#view-chat{position:relative}
+.chat-back-to-bottom{position:absolute;right:26px;bottom:178px;z-index:30;
+  padding:8px 16px;border-radius:999px;cursor:pointer;font:inherit;font-size:12.5px;
+  color:#f5f5f7;background:rgba(20,20,24,.82);border:1px solid rgba(255,255,255,.22);
+  backdrop-filter:blur(12px);box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.chat-back-to-bottom:hover{border-color:rgba(255,255,255,.45)}
+.chat-back-to-bottom[hidden]{display:none!important}
+body[data-theme="light"] .chat-back-to-bottom{color:#111;background:rgba(255,255,255,.88);border-color:rgba(0,0,0,.18)}
+@media(max-width:700px){.chat-back-to-bottom{right:14px;bottom:168px}}

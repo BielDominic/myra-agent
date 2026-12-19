@@ -349,6 +349,38 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.50": {
+        "pt": {
+            "novidades": [
+                "Respostas longas sem corte no meio: se bater no limite, a Myra continua sozinha.",
+                "Fila de verdade: uma mensagem de cada vez, sem a segunda falhar.",
+                "Atualização só quando sair uma versão oficial nova.",
+                "Você pode rolar a resposta enquanto ela escreve, sem a tela puxar de volta.",
+            ],
+            "corrigido": [
+                "O relógio do widget não sobrepõe mais o estado.",
+                "Capa e título da música voltaram ao compacto, sem pílula vazia.",
+                "A busca de música no expandido não corta nem sobrepõe mais.",
+                "Pedido na interface não abre mais a resposta no widget.",
+            ],
+            "ajustes": [],
+        },
+        "en": {
+            "novidades": [
+                "Long replies without cutting off midway: if a limit is hit, Myra continues on her own.",
+                "A real queue: one message at a time, without the second one failing.",
+                "Updates only when a new official version is released.",
+                "You can scroll the reply while it is being written, without the screen pulling back.",
+            ],
+            "corrigido": [
+                "The widget clock no longer overlaps the state.",
+                "Music cover and title are back in compact mode, without an empty pill.",
+                "Music search in expanded mode no longer clips or overlaps.",
+                "Asking in the interface no longer opens the reply in the widget.",
+            ],
+            "ajustes": [],
+        },
+    },
     "0.26.49": {
         "pt": {
             "novidades": [

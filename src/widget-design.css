@@ -125,10 +125,10 @@ myra-orb{position:relative}
 body[data-compact="on"] .view-idle .mascot{max-width:44px!important;max-height:44px!important}
 
 /* Resultados YouTube expandido: vence as regras fit-content acima.
-   Ilha = altura medida (teto 640), view/miniplayer/extra encolhem
+   Ilha = altura medida (teto 760, estrutura completa + busca), view/miniplayer/extra encolhem
    com min-height:0 e a lista rola dentro — barra e estado sempre
    visiveis, sem corte nem vazio preto. Compacto intocado. */
-body[data-music-open="on"]:not([data-compact="on"]) .island.idle{height:min(var(--idle-h,640px),calc(100dvh - 12px))!important}
+body[data-music-open="on"]:not([data-compact="on"]) .island.idle{height:min(var(--idle-h,760px),calc(100dvh - 12px))!important}
 body[data-music-open="on"]:not([data-compact="on"]) .island.idle .view-idle{height:100%!important;min-height:0!important;overflow:hidden}
 body[data-music-open="on"]:not([data-compact="on"]) .music-miniplayer{flex:1 1 0!important;min-height:0!important}
 body[data-music-open="on"]:not([data-compact="on"]) .music-extra{flex:1 1 0!important;min-height:0!important;overflow:hidden}
@@ -450,8 +450,6 @@ body:not([data-compact="on"]) .quick-ask input{flex:1;min-height:44px!important;
 body:not([data-compact="on"]) .quick-ask button{width:44px;height:44px;border-radius:50%;flex:none}
 body:not([data-compact="on"]):not([data-music-track="on"]):not([data-music-open="on"]) .music-miniplayer{display:none!important}
 body:not([data-compact="on"])[data-music-open="on"]:not([data-music-track="on"]) .music-miniplayer{order:3}
-body:not([data-compact="on"])[data-music-open="on"]:not([data-music-track="on"]) .widget-hoje,
-body:not([data-compact="on"])[data-music-open="on"]:not([data-music-track="on"]) .widget-quick-chips{display:none!important}
 /* com musica: player fundido, uma fileira, secundarias no ⋯ */
 body:not([data-compact="on"])[data-music-track="on"] .music-miniplayer{order:2;padding:11px 13px!important;border-radius:17px!important}
 body:not([data-compact="on"])[data-music-track="on"] .music-compact-bar{flex-wrap:nowrap!important;gap:7px!important;align-items:center}
@@ -868,7 +866,6 @@ body:not([data-compact="on"]) .idle-row #btn-open-settings{order:8!important}
 /* Completo com ou sem musica: Hoje/player -> chips -> prompt.
    Busca de musica continua so pelo botao/chip. */
 body:not([data-compact="on"]) .widget-quick-chips,body:not([data-compact="on"])[data-music-track="on"] .widget-quick-chips{display:flex!important;order:4!important;gap:7px;flex-wrap:wrap}
-body:not([data-compact="on"])[data-music-open="on"]:not([data-music-track="on"]) .widget-quick-chips{display:none!important}
 body:not([data-compact="on"]) .quick-ask{order:5!important}
 body:not([data-compact="on"])[data-music-track="on"] .music-miniplayer{order:2!important}
 body:not([data-compact="on"]):not([data-music-track="on"]) .widget-hoje{order:2!important}
@@ -900,7 +897,7 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .view-idle .mascot{order:1!important;flex:none!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #music-miniplayer{order:2!important;flex:1 1 auto!important;min-width:0!important;width:auto!important;display:block!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar{display:flex!important;align-items:center!important;width:100%!important;min-width:0!important;gap:6px!important;flex-wrap:nowrap!important}
-body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar .music-cover{flex:none!important;width:30px!important;height:30px!important;min-width:30px!important;border-radius:9px!important;object-fit:cover!important}
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar .music-cover{display:block!important;flex:none!important;width:30px!important;height:30px!important;min-width:30px!important;border-radius:9px!important;object-fit:cover!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar .music-cover[hidden]{display:none!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-track-label{flex:1 1 auto!important;min-width:0!important;max-width:none!important;height:auto!important;min-height:30px!important;padding:1px 2px!important;display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:1px!important;background:transparent!important;border:0!important;color:inherit!important;text-align:left!important;overflow:hidden!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-track-title{max-width:100%!important;font-size:12px!important;font-weight:700!important;line-height:1.15!important;white-space:nowrap!important;overflow:hidden!important;color:inherit!important}
@@ -912,3 +909,45 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"][d
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-open-settings{order:3!important;flex:none!important;display:flex!important;align-items:center!important;justify-content:center!important;width:20px!important;height:28px!important;min-width:20px!important;min-height:28px!important;margin:0 -4px 0 0!important;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;color:rgba(255,255,255,.76)!important;font-size:13px!important;opacity:.85!important}
 body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-open-settings{color:rgba(9,9,11,.68)!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-progress{display:block!important;position:absolute!important;left:16px!important;right:16px!important;bottom:5px!important;height:2.5px!important;border-radius:999px!important;background:rgba(255,255,255,.35)!important;overflow:hidden!important;pointer-events:none!important}
+
+/* Foto pos-0.26.49: pilula vazia, controlos a esquerda, sem capa
+   nem titulo. Causas: @media (max-width:360px) antiga escondia a
+   capa justamente nos 356px aprovados, e a regra do mascote
+   trabalhando escondia o rotulo (especificidade maior que a trava).
+   Capa real e titulo ficam SEMPRE na estrutura aprovada. */
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar .music-cover:not([hidden]){display:block!important}
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"]:not([data-mascot-state="idle"]) .music-track-label{display:flex!important;flex:1 1 auto!important;min-width:0!important}
+
+/* Busca expandida sem corte/sobreposicao (foto): estrutura completa
+   FICA do jeito que esta (Hoje/chips/prompt/pedidos recentes visiveis
+   com a busca aberta — ordem do Gabriel: "do jeito que ta, arrume o
+   erro"); so o erro sai: botao Abrir YouTube com altura propria (nao
+   herda os 26px genericos), nenhum resultado vaza a direita e, se
+   estrutura+busca+resultados nao couberem no teto, quem rola e a
+   lista de resultados — nada some nem espreme. */
+body[data-music-open="on"]:not([data-compact="on"]) .view-idle>.idle-row,
+body[data-music-open="on"]:not([data-compact="on"]) .widget-hoje,
+body[data-music-open="on"]:not([data-compact="on"]) .widget-quick-chips,
+body[data-music-open="on"]:not([data-compact="on"]) .quick-ask,
+body[data-music-open="on"]:not([data-compact="on"]) .request-history{flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important;box-sizing:border-box!important}
+body[data-music-open="on"]:not([data-compact="on"]) .view-idle{width:100%!important;min-width:0!important;overflow:hidden!important;box-sizing:border-box!important}
+body[data-music-open="on"]:not([data-compact="on"]) #music-miniplayer{width:100%!important;min-width:0!important;max-width:100%!important;display:flex!important;flex-direction:column!important;gap:8px!important;overflow:hidden!important}
+body[data-music-open="on"]:not([data-compact="on"]) #music-search-form{flex:none!important;width:100%!important;min-width:0!important;display:flex!important;gap:8px!important}
+body[data-music-open="on"]:not([data-compact="on"]) #music-search-input{flex:1 1 auto!important;min-width:0!important;width:auto!important}
+body[data-music-open="on"]:not([data-compact="on"]) #music-search-form button{flex:none!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-extra{flex:1 1 0!important;min-height:0!important;width:100%!important;min-width:0!important;max-width:100%!important;display:flex!important;flex-direction:column!important;gap:8px!important;overflow:hidden!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-open-youtube{flex:none!important;width:100%!important;max-width:100%!important;height:auto!important;min-height:38px!important;padding:9px 14px!important;border-radius:999px!important;font-size:13px!important;font-weight:600!important;line-height:1.25!important;white-space:normal!important;text-align:center!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-results{flex:1 1 0!important;min-height:0!important;width:100%!important;min-width:0!important;max-width:100%!important;overflow-y:auto!important;overflow-x:hidden!important;padding:0 6px 0 0!important;scrollbar-width:thin!important;overscroll-behavior:contain!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-results li{flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-result{display:flex!important;width:100%!important;max-width:100%!important;min-width:0!important;height:auto!important;min-height:52px!important;align-items:center!important;gap:10px!important;padding:6px 10px!important;border-radius:14px!important;text-align:left!important;overflow:hidden!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-result img,
+body[data-music-open="on"]:not([data-compact="on"]) .music-result-sem-capa{flex:none!important;width:44px!important;height:44px!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-result-text{flex:1 1 auto!important;min-width:0!important;max-width:100%!important;display:flex!important;flex-direction:column!important;gap:2px!important;overflow:hidden!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-result-text strong,
+body[data-music-open="on"]:not([data-compact="on"]) .music-result-text small{display:block!important;max-width:100%!important;white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-advanced{flex:none!important;width:100%!important;min-width:0!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-advanced .music-row{width:100%!important;min-width:0!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-advanced input{flex:1 1 auto!important;min-width:0!important;width:auto!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-compact-bar{flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-track-label{min-width:0!important}
+body[data-music-open="on"]:not([data-compact="on"]) .music-state{flex:none!important;white-space:normal!important;overflow:visible!important}

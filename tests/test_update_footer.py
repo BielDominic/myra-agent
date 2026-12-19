@@ -54,7 +54,7 @@ class UpdateFooterTest(unittest.TestCase):
         self.assertIn(f'version = "{VERSION}"', read("src-tauri/Cargo.toml"))
         self.assertIn(VERSION, read("README.md"))
 
-    def test_branch_check_reports_remote_version(self):
+    def test_branch_sem_release_e_ignorada(self):
         from tasks import updater
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
@@ -76,11 +76,9 @@ class UpdateFooterTest(unittest.TestCase):
                     fetch_text=lambda url: 'VERSION = "9.9.9"\n')
             finally:
                 os.environ.pop("MYRA_UPDATE_CHANNEL", None)
-            self.assertTrue(info["update_available"])
-            self.assertEqual(info["latest"]["version"], "9.9.9")
-            self.assertIn("9.9.9", info["message"])
-            # status() expõe update_available p/ o rodapé ao reabrir.
-            self.assertTrue(updater.status()["update_available"])
+            self.assertFalse(info["update_available"])
+            self.assertEqual(info["state"], "no_release")
+            self.assertFalse(updater.status()["update_available"])
 
 
 if __name__ == "__main__":

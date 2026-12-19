@@ -54,12 +54,12 @@ def test_pergunta_tela_visao_responde():
     assert 'direct_intent(user_msg) or (None,))[0] == "screen_context"' in agent
     assert "_myra_resolve_models()" in agent.split("def see(")[1][:4000]
 
-def test_conversa_paralela_nao_bloqueia_tarefa():
+def test_fila_sequencial_sem_concorrencia():
     js = rd("src/desktop.js")
-    assert "processParallelChat" in js
-    assert "const parallel=busy&&!item.taskMode" in js
-    assert "parallel_chat:true" in js
-    assert "converse aqui, ações vão para a fila" in js
+    assert "processParallelChat" not in js
+    assert "parallel_chat" not in js
+    assert "queueProcessing" in js
+    assert "Na fila: executa assim que a atual terminar." in js
 
 def test_compacto_so_mascote_balao_hover():
     html, js, css = rd("src/index.html"), rd("src/main.js"), rd("src/style.css")
