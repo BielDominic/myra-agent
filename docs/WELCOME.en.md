@@ -1,10 +1,10 @@
-# Welcome to Myra 0.26.48
+# Welcome to Myra 0.26.49
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Generated automatically from the capability registry (tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->
 
-I'm Myra (version 0.26.48), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
+I'm Myra (version 0.26.49), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
 
 ## What Myra can do
 
@@ -73,26 +73,21 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 ## What's new (changelog excerpt)
 
-## 0.26.48 — widget inteiro, voz/aparelhos, desempenho e correções da auditoria
+## 0.26.49 — YouTube contido, resposta numa superfície, idioma do usuário e compacto travado
 
-- Boas-vindas únicas na plataforma, logo oficial embutida e cartão
-  centrado/responsivo; mascote reage à brincadeira sem deformar ou
-  duplicar os olhos e sem boca.
-- Resposta do widget uma vez só, sugestões/campo livre sem duplicar,
-  idioma inteiro PT/EN, X discreto para voltar ao compacto, logo
-  oficial na sidebar e conversa normal fora da Automação.
-- Estrutura aprovada do widget restaurada nos estados compacto e
-  completo opção 5, com e sem música; atualizador limpa versões e
-  caches antigos silenciosamente após validar, sem tocar em dados.
-- WhatsApp por voz com contatos guardados, desambiguação e
-  confirmação, abrindo o link oficial para o usuário enviar; ponte
-  de aparelhos com pareamento persistente, permissões, revogação,
-  fila por polling e agente no outro aparelho.
-- Resumo automático 1x/dia no horário configurado ou manual,
-  imagem ComfyUI real quando há checkpoint, inglês de Agenda/GPS/
-  Mídias, Testar de plugins com sondas reais e URL do Ollama
-  configurada valendo no chat.
-- Modelos respondem direto, sem moralizar temas legais/controversos;
-  recusa indevida cai para outro modelo local com aviso.
-- Desempenho: menos polling ocioso, scripts com defer, logo leve e
-  blur com teto, sem remover funções.
+- YouTube só aparece na aba Música (ou onde o usuário abriu o
+  clipe): trocar de aba esconde a página sem parar a música nem
+  reiniciar; voltar mostra a mesma página.
+- Widget com música e tarefa ao mesmo tempo sem cortar nem piscar:
+  pintura idempotente e altura estável.
+- Resposta numa superfície só: pediu na interface, responde na
+  interface e o widget mostra só o estado; pediu no widget/voz,
+  responde no widget. Aprovação continua sincronizada nos dois.
+- A Myra responde na língua do usuário (detecção ampliada para
+  espanhol, francês, alemão, italiano e várias outras, incluindo
+  alfabetos não latinos); a interface continua PT/EN.
+- Compacto com música travado na estrutura aprovada 356x58:
+  vidro opaco mesmo sem capa, título pequeno e engrenagem discreta
+  na curva, sem esticar nem sobrepor.
+- Fallback por recusa sem classificador de pedido: se um modelo
+  local recusar de forma genérica, tenta o próximo e avisa.

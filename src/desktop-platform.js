@@ -319,6 +319,9 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
      A ponte de estado (Rust) diz id/título/posição/a tocar, para
      uma só reprodução ativa com widget e player incorporado. */
   let ytWebviewOk = false, ytWebviewVisivel = false;
+  let ytSyncSeq = 0; // corrida: show assíncrono não pode reaparecer
+                     // depois de trocar de aba (só o esconder invalida)
+  let ytMostrando = false;
   let ytEstado = null;        // último estado vindo da ponte
   let ytDono = false;         // o vídeo a tocar vive na webview
   let ytBounds = "";
@@ -329,27 +332,44 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     const fb = $("youtube-fallback");
     if (fb) fb.hidden = !mostrar;
   }
+  function youtubeBloqueadoPorOverlay() {
+    // Webview nativa fica sempre por cima do HTML: modal/boas-vindas/
+    // bloqueio abertos escondem o YouTube em vez de serem invadidos.
+    const modal = $("modal-backdrop");
+    if (modal && !modal.hidden) return true;
+    return !!document.querySelector(".myra-modal-overlay");
+  }
   async function youtubeSincronizar() {
+    const seq = ytSyncSeq;
     const stage = $("youtube-stage");
     const view = $("view-music");
     if (!stage || !view) return;
-    const ativa = view.classList.contains("active") && !document.hidden;
+    const ativa = view.classList.contains("active") && !document.hidden
+      && !youtubeBloqueadoPorOverlay();
     const rect = stage.getBoundingClientRect();
-    const dentro = ativa && rect.width > 80 && rect.height > 80
-      && rect.bottom > 0 && rect.top < window.innerHeight;
+    // Contenção: recorta o palco à área visível da janela, para a
+    // webview nunca invadir topbar/outras telas ao rolar.
+    const x = Math.max(0, rect.left), y = Math.max(0, rect.top);
+    const largura = Math.min(rect.right, window.innerWidth) - x;
+    const altura = Math.min(rect.bottom, window.innerHeight) - y;
+    const dentro = ativa && largura > 80 && altura > 80;
     if (!dentro) {
-      if (ytWebviewVisivel) {
+      ytSyncSeq++; // invalida qualquer show ainda a caminho
+      if (ytWebviewVisivel || ytMostrando) {
         ytWebviewVisivel = false; ytBounds = "";
+        // Só esconde: não pausa nem navega — a música continua e
+        // voltar à aba Música mostra a mesma página, sem reiniciar.
         ytInvoke("youtube_hide").catch(() => {});
       }
       return;
     }
-    const chave = [rect.left, rect.top, rect.width, rect.height]
+    const chave = [x, y, largura, altura]
       .map(v => Math.round(v)).join(",");
+    if (ytMostrando) return; // show a caminho; não duplicar
     if (ytWebviewVisivel && chave === ytBounds) return;
     ytBounds = chave;
-    const args = {x: rect.left, y: rect.top,
-      width: rect.width, height: rect.height};
+    const args = {x, y, width: largura, height: altura};
+    ytMostrando = true;
     try {
       if (!ytWebviewOk) {
         await ytInvoke("youtube_show", args);
@@ -360,13 +380,20 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
       } else {
         await ytInvoke("youtube_bounds", args);
       }
+      if (seq !== ytSyncSeq) {
+        // Trocou de aba/modal enquanto o show assíncrono corria:
+        // esconde de novo em vez de invadir a tela nova.
+        ytWebviewVisivel = false; ytBounds = "";
+        ytInvoke("youtube_hide").catch(() => {});
+        return;
+      }
       ytWebviewVisivel = true;
     } catch (e) {
       // App antigo sem o comando, ou fora do Tauri: estado honesto,
       // nunca um iframe fingido do youtube.com.
       ytWebviewOk = false; ytWebviewVisivel = false; ytBounds = "";
       youtubeFallback(true);
-    }
+    } finally { ytMostrando = false; }
   }
   function youtubeControlar(acao, valor) {
     if (!ytWebviewOk) return Promise.resolve(false);
@@ -414,7 +441,13 @@ esc(d.aviso || d.result?.aviso || "Nenhum resultado no YouTube.") + "</p>";
     }
     window.addEventListener("resize", youtubeSincronizar);
     document.addEventListener("scroll", youtubeSincronizar, true);
-    setInterval(()=>{if(!document.hidden&&document.getElementById("view-music")?.classList.contains("active"))youtubeSincronizar()},500);
+    // Trocar de aba esconde já (antes só sincronizava com a aba
+    // Música ativa, por isso o YouTube invadia Automação/Chat).
+    document.addEventListener("myra:view-change", youtubeSincronizar);
+    document.addEventListener("visibilitychange", youtubeSincronizar);
+    // Rede de segurança barata: também fora da aba, para esconder
+    // se algum caminho trocar a vista sem disparar o evento.
+    setInterval(()=>{if(!document.hidden)youtubeSincronizar()},500);
     youtubeSincronizar();
   }
   // Estado real do vídeo na webview -> estado partilhado. A tocar

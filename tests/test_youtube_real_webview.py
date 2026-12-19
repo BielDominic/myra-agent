@@ -92,6 +92,51 @@ class TestPlataforma(unittest.TestCase):
                          "abrir-youtube")
         music.limpar_estado_reproducao()
 
+    def test_trocar_de_aba_esconde_sem_pausar(self):
+        # Foto do Gabriel: YouTube invadia Automação porque a
+        # sincronização só corria com a aba Música ativa.
+        js = read("src/desktop-platform.js")
+        self.assertIn('addEventListener("myra:view-change"', js)
+        self.assertIn("visibilitychange", js)
+        # rede de segurança também fora da aba (sem exigir active)
+        self.assertIn("setInterval(()=>{if(!document.hidden)"
+                      "youtubeSincronizar()},500)", js)
+        self.assertNotIn('classList.contains("active"))'
+                         'youtubeSincronizar()}', js)
+        desktop = read("src/desktop.js")
+        self.assertIn('CustomEvent("myra:view-change"', desktop)
+        # esconder não pausa nem navega: música continua, voltar
+        # mostra a mesma página sem reiniciar
+        trecho = js.split("if (!dentro) {")[1].split("return;")[0]
+        self.assertIn('ytInvoke("youtube_hide")', trecho)
+        self.assertNotIn("pause", trecho)
+        self.assertNotIn("navigate", trecho)
+
+    def test_contencao_overlay_e_corrida(self):
+        js = read("src/desktop-platform.js")
+        # recorte à área visível da janela
+        self.assertIn("Math.min(rect.right, window.innerWidth)", js)
+        self.assertIn("Math.min(rect.bottom, window.innerHeight)", js)
+        # modal/boas-vindas por cima: webview esconde
+        self.assertIn("youtubeBloqueadoPorOverlay", js)
+        self.assertIn(".myra-modal-overlay", js)
+        # show assíncrono que aterra depois da troca de aba esconde
+        self.assertIn("seq !== ytSyncSeq", js)
+        self.assertIn("ytMostrando", js)
+
+    def test_widget_musica_tarefa_sem_flicker(self):
+        # Player ligado + tarefa: pintura idempotente, marquee sem
+        # reiniciar, altura quantizada — sem piscar nem cortar.
+        music = read("src/music.js")
+        self.assertIn("const porDataset", music)
+        self.assertIn("visibilidadePintada", music)
+        self.assertIn("marqueeMedido", music)
+        self.assertIn("btn.dataset.iconePausa", music)
+        main = read("src/main.js")
+        self.assertIn("Math.ceil(alvo[1] / 4) * 4", main)
+        # player persistente: nunca mover o nó (iframe recarregava)
+        self.assertIn("Player PERSISTENTE", main)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -244,6 +244,12 @@ async function pedirResizeJanela(size, tentativa = 0) {
     if (alvo && size.startsWith("compact") && !size.startsWith("compact-playing"))
         alvo = [larguraCompacto(), alvo[1]];
     if (!alvo) return;
+    // Altura medida quantizada a 4px (para cima, nunca corta):
+    // medições oscilavam 1-3px entre frames com música+tarefa e
+    // cada oscilação era um resize nativo = janela a piscar.
+    if (["idle","idle-history","music","running","running-music",
+         "done","error"].includes(size))
+        alvo = [alvo[0], Math.ceil(alvo[1] / 4) * 4];
     // Histerese de 1px: medições com ceil oscilavam 1px entre
     // frames (DPI fracionário) e cada oscilação era um set_size
     // nativo = janela a tremer. Dentro de 1px, tamanho estável.
@@ -753,6 +759,19 @@ function renderExecucao(snapshot, destaque) {
         : aResponder ? "done"  // resposta a crescer no cartão, token a token
         : conversa ? "idle"  // conversa: mascote pensando, sem janela de passos
         : "running";
+    // Fonte única por superfície ativa (combinado com Gabriel): pediu
+    // na interface, a resposta vive na interface e o widget mostra só
+    // o estado no mascote/pílula; pediu no widget (ou por voz), a
+    // resposta vive no widget. Aprovação/pergunta é a exceção: o
+    // cartão sincroniza nos dois lados e some dos dois ao responder.
+    const origemTarefa = String(task.origem || "sistema");
+    const respostaAqui = origemTarefa === "widget" || origemTarefa === "voz";
+    const pendenteAqui = fase === "aguardando_aprovacao"
+        || fase === "aguardando_resposta";
+    const viewState = pendenteAqui ? "running"
+        : respostaAqui ? state
+        : state === "running" && !conversa ? "running" : "idle";
+    document.body.dataset.respostaAqui = respostaAqui ? "on" : "off";
     renderTaskProgress(snapshot);
     updatePauseResumeButton(snapshot);
     const seloExpirado = estadoTerminalExpirado(task, fase);
@@ -827,7 +846,7 @@ function renderExecucao(snapshot, destaque) {
     }
     // Resposta (parcial ou final) renderiza a cada snapshot, mesmo
     // sem mudança de estado — era o "travado": só pintava na transição.
-    if (state === "done") {
+    if (state === "done" && respostaAqui) {
         const result = document.getElementById("result-text");
         const texto = fase === "concluida"
             ? (task.resultado || "(sem resultado)") : parcial;
@@ -839,7 +858,7 @@ function renderExecucao(snapshot, destaque) {
         const acoes = document.querySelector(".view-done .quick-actions");
         if (acoes) acoes.hidden = fase !== "concluida";
     }
-    if (state === "error") {
+    if (state === "error" && respostaAqui) {
         const err = document.getElementById("error-text");
         const textoErro = parcial
             ? parcial + "\n\n⚠ " + (task.erro || "Algo falhou.")
@@ -848,12 +867,12 @@ function renderExecucao(snapshot, destaque) {
     }
     // Streaming -> concluida mantem state "done": a finalizacao
     // (sugestoes/historico/balao) corre na transicao de FASE.
-    const chaveEstado = state + ":" + (fase || "");
+    const chaveEstado = viewState + ":" + state + ":" + (fase || "") + ":" + origemTarefa;
     if (chaveEstado !== lastChaveEstado) {
-        const mudouView = state !== lastState;
+        const mudouView = viewState !== lastState;
         lastChaveEstado = chaveEstado;
-        lastState = state;
-        if (state === "done" && fase === "concluida") {
+        lastState = viewState;
+        if (state === "done" && fase === "concluida" && respostaAqui) {
             const sug = document.getElementById("widget-reply-suggestions");
             if (sug && window.MyraReplySuggestions) {
                 window.MyraReplySuggestions.render(sug, task.resultado || "", {
@@ -870,16 +889,17 @@ function renderExecucao(snapshot, destaque) {
             // legível e as sugestões em pílulas vivem no cartão done.
             if (window.myraCompactBalloonHide) window.myraCompactBalloonHide();
         }
-        if (state === "error") {
+        if (state === "error" && respostaAqui) {
             saveTaskHistory(snapshot, "error");
             if (window.myraOnError) window.myraOnError();
         }
         // Concluído/erro abre direto o cartão da resposta, mesmo em
         // compacto: sem duplicar em balão sobreposto nem exigir
         // "Ver sugestões/Fechar" para continuar a conversa.
-        if (!mudouView && !aResponder && state !== "done" && state !== "error") {
+        if (!mudouView && !(aResponder && respostaAqui)
+                && viewState !== "done" && viewState !== "error") {
             /* mesma view: sem resize */
-        } else switchView(state);
+        } else switchView(viewState);
     }
 }
 
@@ -932,7 +952,8 @@ document.addEventListener("myra-language", () => {
     const sug = document.getElementById("widget-reply-suggestions");
     const status = window.__ultimoStatus || {};
     const task = (status.tarefas || []).find(t => t.task_id === status.task_id) || status;
-    if (sug && window.MyraReplySuggestions && task.fase === "concluida") {
+    if (sug && window.MyraReplySuggestions && task.fase === "concluida"
+            && ["widget", "voz"].includes(String(task.origem || ""))) {
         window.MyraReplySuggestions.render(sug, task.resultado || "", {
             lang: idiomaResposta(),
             onSend: (v) => { recordRequest(v); void runMyraObjective(v); },

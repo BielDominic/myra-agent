@@ -198,8 +198,7 @@ def _llm_conversa_com_fallback(prompt: str, system: str = "",
             call_stream, chain,
             lang=_identity.detect_language(prompt),
             task=routed.get("tarefa") or "conversa",
-            mode=routed.get("modo") or "equilibrio",
-            request_text=str(prompt)):
+            mode=routed.get("modo") or "equilibrio"):
         partes.append(chunk)
         if on_parcial is not None:
             try:
@@ -818,7 +817,7 @@ def _sintetizar(objetivo: str, historico: list, on_parcial=None) -> str:
     prompt = (
         f"OBJETIVO: {objetivo}\n\n"
         f"HISTORICO DE EXECUCAO:\n{contexto[:TAMANHO_MAX_CONTEXTO_SINTESE]}\n\n"
-        f"Com base APENAS nos resultados acima, responda o objetivo em portugues, "
+        f"Com base APENAS nos resultados acima, responda o objetivo no idioma do objetivo, "
         f"de forma clara e direta. Se os resultados nao tiverem a informacao, "
         f"diga exatamente o que conseguiu e o que nao conseguiu. "
         f"IMPORTANTE: resuma APENAS o que o objetivo pediu. NAO invente requisitos que nao estao no objetivo. "
@@ -828,7 +827,7 @@ def _sintetizar(objetivo: str, historico: list, on_parcial=None) -> str:
     try:
         return _llm_stream(
             prompt,
-            "Voce responde de forma clara e objetiva em portugues. Nunca responda em outro idioma.",
+            _identity.system_prompt(_identity.detect_language(objetivo), "planner"),
             on_parcial=on_parcial,
         )
     except Exception as e:

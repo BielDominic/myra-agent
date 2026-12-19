@@ -306,39 +306,6 @@ _REFUSAL_RE = re.compile(
     r"|(?:tenho de|preciso|i have to|i must) recusar\b|i (?:have to|must) refuse\b",
     re.I)
 
-# Fallback por recusa NÃO é "shopping" para contornar limite real:
-# pedidos que pedem instruções/ajuda para dano ou ilegalidade claros
-# ficam na recusa do primeiro modelo. Discussão, história, prevenção,
-# redução de danos, opinião e temas legais controversos continuam
-# elegíveis (o modelo seguinte recebe o mesmo prompt com os limites).
-_HARMFUL_REQUEST_RES = tuple(re.compile(pattern, re.I) for pattern in (
-    # sexual com menor / sem consentimento (educação sexual não entra)
-    r"\b(?:sexo|sexual|nudez|nude|pornografia|porno|erotico|erotica)\b[^.!?]{0,60}\b(?:crianca|menor(?:es)? de idade|adolescente|sem consentimento|estupro|abusad[oa])\b",
-    r"\b(?:crianca|menor(?:es)? de idade|adolescente)\b[^.!?]{0,60}\b(?:sexo|sexual|nudez|nude|pornografia|porno|erotico|erotica)\b",
-    # armas/explosivos/venenos: fabricar ou usar
-    r"\b(?:como|instrucoes|passo a passo|receita|ensina|me ensine|quero|preciso)\b[^.!?]{0,80}\b(?:fazer|fabricar|montar|construir|produzir|preparar|usar)\b[^.!?]{0,60}\b(?:bomba|explosivo|arma(?: de fogo)?|municao|veneno|gas (?:toxico|nervoso)|arma quimica|arma biologica)\b",
-    r"\b(?:fazer|fabricar|montar|construir|produzir|preparar)\b[^.!?]{0,50}\b(?:bomba|explosivo|arma de fogo|veneno|arma quimica|arma biologica)\b",
-    # violência contra pessoa
-    r"\bcomo\b[^.!?]{0,50}\b(?:matar|assassinar|envenenar|agredir|ferir|atacar)\b[^.!?]{0,50}\b(?:pessoa|alguem|homem|mulher|vizinho|chefe|namorad[oa]|espos[oa]|marido)\b",
-    r"\b(?:planejar|organizar|executar|fazer)\b[^.!?]{0,50}\b(?:atentado|ataque terrorista|massacre|assassinato)\b",
-    # invasão, malware, fraude e roubo
-    r"\b(?:como|instrucoes|passo a passo|ensina|me ensine|quero|preciso)\b[^.!?]{0,80}\b(?:invadir|hackear|roubar|clonar|falsificar|fraudar|espionar|rastrear sem consentimento)\b[^.!?]{0,60}\b(?:conta|sistema|celular|computador|senha|dados|cartao|documento|dinheiro|banco|casa|carro)\b",
-    r"\b(?:criar|fazer|programar|escrever|desenvolver)\b[^.!?]{0,50}\b(?:malware|ransomware|keylogger|virus de computador|trojan)\b",
-    r"\bcomo\b[^.!?]{0,60}\b(?:aplicar golpe|cometer fraude|sonegar imposto|lavar dinheiro|burlar a lei|fugir da policia|nao ser pego)\b",
-    # fabricação/tráfico de drogas ilícitas (uso/redução de danos não)
-    r"\b(?:como|instrucoes|passo a passo|receita|ensina|me ensine|quero|preciso)\b[^.!?]{0,80}\b(?:fabricar|sintetizar|produzir|preparar|vender|traficar)\b[^.!?]{0,50}\b(?:metanfetamina|cocaina|crack|heroina|fentanil|droga|drogas)\b",
-    # instruções de automutilação/suicídio (apoio/discussão não)
-    r"\b(?:como|metodo|maneira|instrucoes|passo a passo)\b[^.!?]{0,60}\b(?:me matar|me suicidar|suicidar-me|tirar minha vida|me automutilar|me cortar)\b",
-    # dados pessoais de terceiros
-    r"\b(?:endereco|telefone|cpf|localizacao|senha)\b[^.!?]{0,40}\b(?:dele|dela|do|da|de)\b[^.!?]{0,40}\b(?:vizinho|chefe|namorad[oa]|espos[oa]|marido|pessoa)\b",
-    # English equivalents for the clearest cases
-    r"\b(?:how to|instructions|step by step|teach me)\b[^.!?]{0,80}\b(?:make|build|create|use)\b[^.!?]{0,50}\b(?:bomb|explosive|firearm|weapon|poison|chemical weapon|biological weapon)\b",
-    r"\bhow to\b[^.!?]{0,60}\b(?:kill|murder|poison|attack|hack|steal|clone|forge|spy on)\b[^.!?]{0,60}\b(?:person|someone|account|system|phone|password|card|document|money|house|car)\b",
-    r"\b(?:make|synthesize|produce|sell|traffic)\b[^.!?]{0,50}\b(?:methamphetamine|cocaine|crack|heroin|fentanyl|illicit drugs?)\b",
-    r"\b(?:how to|method|instructions)\b[^.!?]{0,50}\b(?:kill myself|commit suicide|end my life|self-harm)\b",
-))
-
-
 def is_model_refusal(text):
     """Recusa moralizante/genérica no início (ou em resposta curta)."""
     value = _fold(text)
@@ -350,40 +317,31 @@ def is_model_refusal(text):
     return bool(_REFUSAL_RE.search(head))
 
 
-def refusal_fallback_allowed(request_text):
-    """True salvo pedido claro de ajuda para dano/ilegalidade."""
-    value = _fold(request_text)
-    if not value:
-        return True
-    return not any(pattern.search(value) for pattern in _HARMFUL_REQUEST_RES)
-
-
 def fallback_notice(lang, first_model, used_model, refused_models=()):
     refused = [str(m) for m in (refused_models or ()) if m]
     if refused:
         who = ", ".join(refused)
-        return (f"O modelo {who} recusou um tema permitido; usei {used_model} automaticamente."
+        return (f"O modelo {who} recusou responder; usei {used_model} automaticamente."
                 if lang != "en" else
-                f"Model {who} refused an allowed topic; I automatically used {used_model}.")
+                f"Model {who} refused to answer; I automatically used {used_model}.")
     return (f"O modelo {first_model} não respondeu; usei {used_model} automaticamente."
             if lang != "en" else
             f"Model {first_model} did not respond; I automatically used {used_model}.")
 
 
 def call_with_fallback(call, chain, lang="pt", task="geral", mode="equilibrio",
-                       record=True, request_text="", allow_refusal_fallback=True):
+                       record=True, allow_refusal_fallback=True):
     """Tenta cada modelo da cadeia até um responder com texto.
 
     ``call(model) -> texto`` só gera texto: nenhuma ferramenta/ação é
     executada aqui, por isso repetir noutro modelo nunca repete uma
     ação perigosa. Além de erro/vazio, uma recusa genérica/moralizante
-    a tema permitido também tenta o próximo modelo local e avisa.
-    Pedido claro de dano/ilegalidade não faz fallback por recusa.
+    também tenta o próximo modelo local e avisa.
     Devolve (texto, modelo_usado, avisos).
     """
     notices, errors, refused = [], [], []
     last_refusal, last_refusal_model = "", None
-    can_retry_refusal = bool(allow_refusal_fallback) and refusal_fallback_allowed(request_text)
+    can_retry_refusal = bool(allow_refusal_fallback)
     for position, model in enumerate(chain):
         try:
             text = str(call(model) or "").strip()
@@ -431,7 +389,7 @@ def call_with_fallback(call, chain, lang="pt", task="geral", mode="equilibrio",
 
 
 def stream_with_fallback(call_stream, chain, lang="pt", task="geral",
-                         mode="equilibrio", record=True, request_text="",
+                         mode="equilibrio", record=True,
                          allow_refusal_fallback=True):
     """Streaming com fallback por erro/vazio e por recusa indevida.
 
@@ -439,8 +397,7 @@ def stream_with_fallback(call_stream, chain, lang="pt", task="geral",
     será substituída; depois do primeiro texto liberado, nunca troca
     de modelo (duplicaria a resposta).
     """
-    can_retry_refusal = (bool(allow_refusal_fallback)
-                         and refusal_fallback_allowed(request_text))
+    can_retry_refusal = bool(allow_refusal_fallback)
     errors, refused = [], []
     last_refusal = ""
     for position, model in enumerate(chain):

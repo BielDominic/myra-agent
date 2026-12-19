@@ -394,7 +394,7 @@ class TelegramBot:
             lambda model: self._ollama_generate(
                 prompt, system=system, timeout=90,
                 num_predict=MAX_CHAT_TOKENS, model=model),
-            chain, lang, task="conversa", request_text=user_text)
+            chain, lang, task="conversa")
         if not text:
             raise RuntimeError("nenhum modelo local respondeu")
         return (notices[0] + "\n\n" + text) if notices else text
