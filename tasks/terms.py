@@ -353,6 +353,9 @@ _WELCOME_NOTES = {
         "pt": {
             "novidades": [
                 "A Myra responde na sua língua: fale ou escreva em espanhol, francês, alemão, japonês e várias outras que ela responde na mesma.",
+                "Resposta numa superfície só: interface ou widget, sem duplicar nos dois.",
+                "YouTube contido na aba Música, sem invadir as outras telas.",
+                "Compacto com música na estrutura aprovada, estável com tarefa ao mesmo tempo.",
             ],
             "corrigido": [
                 "O YouTube não invade mais outras telas: trocar de aba esconde o vídeo sem parar a música.",
@@ -365,6 +368,9 @@ _WELCOME_NOTES = {
         "en": {
             "novidades": [
                 "Myra replies in your language: speak or write in Spanish, French, German, Japanese and many others and she answers in the same one.",
+                "Replies on one surface only: interface or widget, never duplicated in both.",
+                "YouTube contained in the Music tab, without invading other screens.",
+                "Compact mode with music in the approved structure, stable while a task runs.",
             ],
             "corrigido": [
                 "YouTube no longer invades other screens: switching tabs hides the video without stopping the music.",

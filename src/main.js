@@ -759,7 +759,7 @@ function renderExecucao(snapshot, destaque) {
         : aResponder ? "done"  // resposta a crescer no cartão, token a token
         : conversa ? "idle"  // conversa: mascote pensando, sem janela de passos
         : "running";
-    // Fonte única por superfície ativa (combinado com Gabriel): pediu
+    // Fonte única por superfície ativa (regra combinada): pediu
     // na interface, a resposta vive na interface e o widget mostra só
     // o estado no mascote/pílula; pediu no widget (ou por voz), a
     // resposta vive no widget. Aprovação/pergunta é a exceção: o
