@@ -24,7 +24,7 @@ class SoReleases(unittest.TestCase):
    info=updater.check(fetch_json=lambda u:{'tag_name':'v9.9.9','assets':[],'zipball_url':'u'} if 'releases/latest' in u else (_ for _ in ()).throw(RuntimeError('ref')),root=Path(tmp))
    self.assertTrue(info['update_available']); self.assertEqual(info['latest']['kind'],'release')
  def test_footer_sem_main_ou_reparacao(self):
-  js=(ROOT/'src/update-footer.js').read_text(); py=(ROOT/'tasks/updater.py').read_text()
+  js=(ROOT/'src/update-footer.js').read_text(encoding='utf-8'); py=(ROOT/'tasks/updater.py').read_text(encoding='utf-8')
   self.assertIn('releases/latest',js); self.assertNotIn('raw.githubusercontent.com/BielDominic/myra-agent/main',js)
   self.assertNotIn('repairTriedKey',js); self.assertNotIn('branch_info',py)
 if __name__=='__main__': unittest.main()
