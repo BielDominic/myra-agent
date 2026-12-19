@@ -35,7 +35,7 @@
     if(key===STORAGE_KEY){clearTimeout(_convSyncTimer);_convSyncTimer=setTimeout(()=>{fetch(API+"/conversations/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({conversations:value})}).catch(()=>{})},400);} }
   function activeConversation(){return conversations.find(x=>x.id===activeId)}
 
-  /* Autoscroll respeitoso (foto Gabriel 2026-12-19: nao conseguia
+  /* Autoscroll respeitoso (foto 2026-12-19: nao conseguia
      rolar a resposta enquanto ela escrevia): cada trecho forcava
      scrollTop=fim e lutava contra a rolagem manual. Agora so
      acompanha se o usuario estiver colado no fim; se ele subir
