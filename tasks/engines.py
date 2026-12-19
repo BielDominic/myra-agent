@@ -210,6 +210,32 @@ def _post(url, body, timeout, poster=None):
 
 
 def chat_stream(engine, model, messages, timeout=180, config=None, opener=None):
+    """Streaming com continuação automática se truncar no limite.
+
+    Se o motor parar por limite de tokens (done_reason/finish_reason
+    = "length") a meio da palavra, pede a continuação exata ao mesmo
+    modelo (até 3x) em vez de entregar a resposta cortada.
+    """
+    msgs = list(messages or [])
+    for _tentativa in range(4):
+        estado = {}
+        partes = []
+        for texto in _chat_stream_once(engine, model, msgs, timeout=timeout,
+                                       config=config, opener=opener,
+                                       estado=estado):
+            partes.append(texto)
+            yield texto
+        if estado.get("finish") != "length" or not "".join(partes).strip():
+            return
+        msgs = msgs + [
+            {"role": "assistant", "content": "".join(partes)},
+            {"role": "user", "content":
+             "Continue exatamente de onde parou, sem repetir nada do "
+             "que já escreveu e sem recomeçar a frase."}]
+
+
+def _chat_stream_once(engine, model, messages, timeout=180, config=None,
+                      opener=None, estado=None):
     """Streaming real de tokens do motor local (yields de texto).
 
     ``timeout`` e de INATIVIDADE por leitura, nao total: com um modelo
@@ -265,6 +291,15 @@ def chat_stream(engine, model, messages, timeout=180, config=None, opener=None):
     with open_fn(req, timeout=max(1, int(timeout))) as resp:
         for line in _mp._iter_lines(resp):
             if parse == "sse":
+                if estado is not None and '"finish_reason"' in line:
+                    try:
+                        dados = json.loads(line.split("data:", 1)[-1])
+                        fim = ((dados.get("choices") or [{}])[0]
+                               .get("finish_reason"))
+                        if fim:
+                            estado["finish"] = fim
+                    except (ValueError, IndexError, AttributeError):
+                        pass
                 text = _mp._sse_delta_text(line)
                 if text:
                     yield text
@@ -278,6 +313,8 @@ def chat_stream(engine, model, messages, timeout=180, config=None, opener=None):
                 continue
             if data.get("error"):
                 raise RuntimeError("Ollama: " + str(data["error"])[:300])
+            if estado is not None and data.get("done_reason"):
+                estado["finish"] = data["done_reason"]
             text = ((data.get("message") or {}).get("content") or "")
             if text:
                 yield text

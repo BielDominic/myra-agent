@@ -22,7 +22,9 @@ def test_sequencia_e_titulo_pequeno():
     assert "#btn-open-settings{order:3!important" in GUARD
     assert ".music-track-title{max-width:100%!important;font-size:12px!important" in GUARD
     assert ".music-track-artist{max-width:100%!important;font-size:10.5px!important" in GUARD
-    assert ".music-cover{flex:none!important;width:30px!important" in GUARD
+    assert ".music-cover{display:block!important;flex:none!important;width:30px!important" in GUARD
+    assert ".music-cover:not([hidden]){display:block!important}" in GUARD
+    assert ':not([data-mascot-state="idle"]) .music-track-label{display:flex!important' in GUARD
     assert ".music-ctrl-main{width:33px!important" in GUARD
 
 

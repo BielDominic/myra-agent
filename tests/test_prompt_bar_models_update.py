@@ -76,7 +76,7 @@ class UpdaterTest(unittest.TestCase):
             "MYRA_DATA_DIR": tmp, "MYRA_UPDATE_REPO": "dono/myra",
             "MYRA_UPDATE_BRANCH": "main", "MYRA_UPDATE_CHANNEL": "auto"})
 
-    def test_old_release_does_not_hide_newer_branch(self):
+    def test_branch_nova_sem_release_e_ignorada(self):
         from tasks import updater
         with tempfile.TemporaryDirectory() as tmp, self._env(tmp):
             def fetch(url):
@@ -88,9 +88,9 @@ class UpdaterTest(unittest.TestCase):
             info = updater.check(
                 fetch_json=fetch, root=Path(tmp),
                 fetch_text=lambda url: 'VERSION = "9.9.9"\n')
-            self.assertTrue(info["update_available"], info)
-            self.assertEqual(info["latest"]["kind"], "branch")
-            self.assertEqual(info["latest"]["version"], "9.9.9")
+            self.assertFalse(info["update_available"], info)
+            self.assertEqual(info["latest"]["kind"], "release")
+            self.assertEqual(info["latest"]["version"], "0.26.19")
 
     def test_no_downgrade_when_local_ahead(self):
         from tasks import updater
@@ -110,7 +110,7 @@ class UpdaterTest(unittest.TestCase):
     def test_footer_fallback_without_backend(self):
         js = read("src/update-footer.js")
         self.assertIn("checkWithoutBackend", js)
-        self.assertIn("raw.githubusercontent.com", js)
+        self.assertIn("releases/latest", js)
         self.assertIn('cache: "no-store"', js)
 
 

@@ -24,7 +24,7 @@ def test_resultados_youtube_altura_real_e_resize():
     js = rd("src/main.js")
     # mede a lista pelo conteudo, nao pela altura ja cortada
     assert 'parte.id === "music-miniplayer"' in js
-    assert "lista.scrollHeight" in js and "n * 54" in js
+    assert "lista.scrollHeight" in js and "n * 56" in js
     assert "tentativa < 4" in js  # retry ate janela confirmar
     css = rd("src/widget-design.css")
     assert ".music-results:has(li){min-height:170px}" in css

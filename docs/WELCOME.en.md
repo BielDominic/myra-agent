@@ -1,10 +1,10 @@
-# Welcome to Myra 0.26.49
+# Welcome to Myra 0.26.50
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Generated automatically from the capability registry (tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->
 
-I'm Myra (version 0.26.49), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
+I'm Myra (version 0.26.50), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
 
 ## What Myra can do
 
@@ -73,21 +73,23 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 ## What's new (changelog excerpt)
 
-## 0.26.49 — YouTube contido, resposta numa superfície, idioma do usuário e compacto travado
+## 0.26.50 — relógio sem sobrepor, resposta longa, fila sequencial e atualização só por release oficial
 
-- YouTube só aparece na aba Música (ou onde o usuário abriu o
-  clipe): trocar de aba esconde a página sem parar a música nem
-  reiniciar; voltar mostra a mesma página.
-- Widget com música e tarefa ao mesmo tempo sem cortar nem piscar:
-  pintura idempotente e altura estável.
-- Resposta numa superfície só: pediu na interface, responde na
-  interface e o widget mostra só o estado; pediu no widget/voz,
-  responde no widget. Aprovação continua sincronizada nos dois.
-- A Myra responde na língua do usuário (detecção ampliada para
-  espanhol, francês, alemão, italiano e várias outras, incluindo
-  alfabetos não latinos); a interface continua PT/EN.
-- Compacto com música travado na estrutura aprovada 356x58:
-  vidro opaco mesmo sem capa, título pequeno e engrenagem discreta
-  na curva, sem esticar nem sobrepor.
-- Fallback por recusa sem classificador de pedido: se um modelo
-  local recusar de forma genérica, tenta o próximo e avisa.
+- Compacto: relógio centrado sem sobrepor o estado (a pílula alarga
+  conforme o estado; "Pronta" intocada) e, com música, capa e
+  título sempre visíveis na estrutura aprovada 356x58.
+- Resposta numa superfície só também no chat simples e em
+  streaming: pedido na interface não expande o widget.
+- Busca de música no expandido mantendo a estrutura completa:
+  botão inteiro, resultados sem corte à direita, lista rolando
+  por dentro.
+- Resposta longa sem corte no limite: teto maior e continuação
+  automática; sugestões só quando a Myra pergunta e lista
+  escolhas curtas.
+- Fila sequencial real: uma mensagem de cada vez, a segunda
+  executa quando a primeira termina, sem falhar por concorrência.
+- Atualização só para release oficial versionada maior que a
+  instalada; commit, função ou pasta ainda sem release não gera
+  aviso nem reparação. Mensagem simples, status uma vez só.
+- Rolagem da resposta respeitada enquanto ela escreve, com
+  botão para voltar ao fim.

@@ -34,6 +34,37 @@
   function save(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { console.warn("[MYRA] storage",e); }
     if(key===STORAGE_KEY){clearTimeout(_convSyncTimer);_convSyncTimer=setTimeout(()=>{fetch(API+"/conversations/sync",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({conversations:value})}).catch(()=>{})},400);} }
   function activeConversation(){return conversations.find(x=>x.id===activeId)}
+
+  /* Autoscroll respeitoso (foto Gabriel 2026-12-19: nao conseguia
+     rolar a resposta enquanto ela escrevia): cada trecho forcava
+     scrollTop=fim e lutava contra a rolagem manual. Agora so
+     acompanha se o usuario estiver colado no fim; se ele subir
+     para ler, a resposta continua escrevendo sem puxar a tela e
+     aparece o botao de voltar ao fim. */
+  let chatColadoNoFim=true,chatRolagemSuaveAte=0;
+  function chatPertoDoFim(){const el=$("chat-scroll");return !el||el.scrollHeight-el.scrollTop-el.clientHeight<80}
+  function atualizarBotaoVoltarFim(){
+    let btn=$("chat-back-to-bottom");
+    if(!btn){
+      btn=document.createElement("button");btn.id="chat-back-to-bottom";btn.type="button";btn.className="chat-back-to-bottom";
+      btn.addEventListener("click",()=>chatIrParaFim(true,true));
+      $("view-chat")?.append(btn);
+    }
+    const en=(document.documentElement.lang||"").toLowerCase().startsWith("en");
+    btn.textContent=en?"\u2193 Back to bottom":"\u2193 Voltar ao fim";
+    btn.setAttribute("aria-label",btn.textContent);
+    btn.hidden=chatColadoNoFim;
+  }
+  function chatIrParaFim(forcar=false,suave=false){
+    const el=$("chat-scroll");if(!el)return;
+    if(!forcar&&!chatColadoNoFim){atualizarBotaoVoltarFim();return}
+    chatColadoNoFim=true;
+    if(suave){chatRolagemSuaveAte=Date.now()+700;el.scrollTo({top:el.scrollHeight,behavior:"smooth"})}
+    else{const antes=el.style.scrollBehavior;el.style.scrollBehavior="auto";el.scrollTop=el.scrollHeight;el.style.scrollBehavior=antes}
+    atualizarBotaoVoltarFim();
+  }
+  $("chat-scroll")?.addEventListener("scroll",()=>{if(Date.now()<chatRolagemSuaveAte&&!chatPertoDoFim())return;chatColadoNoFim=chatPertoDoFim();atualizarBotaoVoltarFim()},{passive:true});
+  ["wheel","touchmove"].forEach(t=>$("chat-scroll")?.addEventListener(t,()=>{chatRolagemSuaveAte=0},{passive:true}));
   function createConversation(render=true){const item={id:"chat-"+Date.now()+"-"+Math.random().toString(36).slice(2,7),title:"Nova conversa",messages:[],toolsOff:[],updatedAt:Date.now()};conversations.unshift(item);activeId=item.id;if(render){save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();renderMessages()}return item.id}
   let sidebarUndoTimer=null,sidebarUndoPayload=null;
   function sidebarDateGroup(item){
@@ -100,7 +131,7 @@
     $("modal-confirm").textContent=count===1?"Excluir conversa":"Excluir "+count+" conversas";
     $("modal-confirm").onclick=()=>{conversations=conversations.filter(c=>!ids.includes(c.id));ids.forEach(id=>selectedConversationIds.delete(id));if(!conversations.some(c=>c.id===activeId))activeId=conversations[0]?.id||null;if(!conversations.length)createConversation(false);save(STORAGE_KEY,conversations.slice(0,60));closeModal();renderSidebar();renderMessages()};
   }
-  function renderMessages(){const c=activeConversation(),box=$("messages");box.replaceChildren();const empty=!c||!c.messages.length;$("welcome").hidden=!empty;renderComposerPluginsState();if(!empty)c.messages.forEach(m=>{appendMessage(m.role,m.content,false,m.createdAt??m.timestamp??null);if(m.image){const img=document.createElement("img");img.className="chat-image-attachment generated-image";img.alt="Imagem gerada pela MYRA";img.src=m.image;const content=box.lastElementChild?.querySelector(".message-content");content?.append(img,createImageDownloadButton(m.image,m.filename||"myra-image.png"))}});$("chat-scroll").scrollTop=$("chat-scroll").scrollHeight}
+  function renderMessages(){const c=activeConversation(),box=$("messages");box.replaceChildren();const empty=!c||!c.messages.length;$("welcome").hidden=!empty;renderComposerPluginsState();if(!empty)c.messages.forEach(m=>{appendMessage(m.role,m.content,false,m.createdAt??m.timestamp??null);if(m.image){const img=document.createElement("img");img.className="chat-image-attachment generated-image";img.alt="Imagem gerada pela MYRA";img.src=m.image;const content=box.lastElementChild?.querySelector(".message-content");content?.append(img,createImageDownloadButton(m.image,m.filename||"myra-image.png"))}});chatIrParaFim(true)}
   function createImageDownloadButton(imageUrl,filename){const button=document.createElement("button");button.type="button";button.className="image-download-button";button.textContent="Baixar imagem";button.addEventListener("click",async()=>{button.disabled=true;button.textContent="Preparando...";try{const response=await fetch(imageUrl);if(!response.ok)throw new Error("Não foi possível obter o arquivo da imagem.");const blob=await response.blob();const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=String(filename||"myra-image.png").split(/[\\/]/).pop();document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),3000);button.textContent="Imagem baixada"}catch(error){button.textContent="Falha ao baixar";setComposerStatus(error.message)}finally{setTimeout(()=>{button.disabled=false;button.textContent="Baixar imagem"},1800)}});return button}
 
   function appendMessage(role,content,scroll=true,timestamp=Date.now()){
@@ -123,7 +154,7 @@
     if(role!=="user"&&window.MyraReplySuggestions){document.querySelectorAll("#messages .reply-suggestions").forEach(n=>n.remove());const sug=document.createElement("div");sug.className="reply-suggestions";body.append(sug);window.MyraReplySuggestions.render(sug,display,{lang:document.documentElement.lang,onSend:v=>sendMessage(v),onEdit:v=>{const input=$("message-input");input.value=v;resizeInput();input.focus()}})}
     body.append(time);row.append(body);$("messages").appendChild(row);
     if(questionnaire)renderQuestionnaire(body,questionnaire);
-    if(scroll)$("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
+    if(scroll)chatIrParaFim(role==="user");
   }
   function appendInlineMarkdown(parent,value){
     const pattern=/(`[^`]+`|\*\*[^*]+\*\*|~~[^~]+~~|\*[^*]+\*|\[[^\]]+\]\(https?:\/\/[^\s)]+\))/g;
@@ -552,8 +583,8 @@
     const modelIcon=document.querySelector(".model-current-icon");if(modelIcon)modelIcon.innerHTML=iconSvg("cpu");
     const settings=$("settings-button");if(settings)settings.innerHTML=iconSvg("settings");
   }
-  function setBusy(v){busy=Boolean(v);document.body.dataset.busy=busy?"on":"off";const indicator=$("typing");if(indicator){indicator.hidden=!busy;indicator.style.display=busy?"flex":"none";indicator.setAttribute("aria-hidden",String(!busy));}const send=$("send-button");if(send){send.classList.toggle("is-stop",busy);send.disabled=busy?stopRequested:!$("message-input").value.trim();send.title=busy?"Interromper tarefa atual":"Enviar mensagem";send.setAttribute("aria-label",busy?"Interromper tarefa atual":"Enviar mensagem");send.innerHTML=busy?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\" fill=\"currentColor\"/></svg>":"↑";}$("message-input").disabled=false;$("message-input").placeholder=busy?"MYRA trabalhando — converse aqui, ações vão para a fila...":"Pergunta ou pede uma tarefa..."}
-  async function setChatActivity(active,extra={}){try{const r=await fetch(API+"/chat_activity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:Boolean(active),...extra})});if(!r.ok)throw new Error("HTTP "+r.status)}catch(e){console.warn("[WIDGET CHAT ACTIVITY]",e)}}
+  function setBusy(v){busy=Boolean(v);document.body.dataset.busy=busy?"on":"off";const indicator=$("typing");if(indicator){indicator.hidden=!busy;indicator.style.display=busy?"flex":"none";indicator.setAttribute("aria-hidden",String(!busy));}const send=$("send-button");if(send){send.classList.toggle("is-stop",busy);send.disabled=busy?stopRequested:!$("message-input").value.trim();send.title=busy?"Interromper tarefa atual":"Enviar mensagem";send.setAttribute("aria-label",busy?"Interromper tarefa atual":"Enviar mensagem");send.innerHTML=busy?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\" fill=\"currentColor\"/></svg>":"↑";}$("message-input").disabled=false;$("message-input").placeholder="Pergunta ou pede uma tarefa..."}
+  async function setChatActivity(active,extra={}){try{const r=await fetch(API+"/chat_activity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:Boolean(active),origem:"plataforma",...extra})});if(!r.ok)throw new Error("HTTP "+r.status)}catch(e){console.warn("[WIDGET CHAT ACTIVITY]",e)}}
   const WIDGET_VISIBILITY_REPAIR_KEY="myra-widget-visibility-repaired-v1";
   // Widget abre por padrão junto da plataforma; o botão no topo
   // oculta/ativa e a preferência fica salva.
@@ -672,29 +703,6 @@
       if(signal)signal.removeEventListener("abort",onAbort);
     }
   }
-  async function processParallelChat(item){
-    // Conversa durante a tarefa: faixa paralela, não entra na fila da
-    // tarefa nem a interrompe. Ações/correções continuam na fila.
-    const c=conversations.find(x=>x.id===item.conversationId)||activeConversation();
-    if(!c)return;
-    const sentAt=Date.now();
-    c.messages.push({role:"user",content:item.content,createdAt:sentAt});c.updatedAt=sentAt;
-    if(activeId===c.id){$("welcome").hidden=true;appendMessage("user",item.content,true,sentAt)}
-    save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
-    setComposerStatus("Respondendo em paralelo — a tarefa continua trabalhando.");
-    try{
-      const answer=await streamChatCompletion({model:"myra-agent",metadata:{chat_id:c.id,user_id:"local-user",agent_id:"auto",tools_auto:true,parallel_chat:true,plugins_off:item.toolsOff||c.toolsOff||[]},messages:c.messages.map(m=>({role:m.role,content:m.content}))});
-      if(!answer)throw new Error("A MYRA retornou uma resposta vazia.");
-      const at=Date.now();c.messages.push({role:"assistant",content:answer,createdAt:at});c.updatedAt=at;
-      if(activeId===c.id)appendMessage("assistant",answer,true,at);
-    }catch(e){
-      const at=Date.now();const failure="Não consegui responder em paralelo. "+(e?.message||"Verifique o backend local.");
-      c.messages.push({role:"assistant",content:failure,createdAt:at});c.updatedAt=at;
-      if(activeId===c.id)appendMessage("assistant",failure,true,at);
-    }
-    save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
-    if(busy)setComposerStatus("MYRA trabalhando — converse à vontade, ações entram na fila.");
-  }
   function sendMessage(raw){if(imageGenerationBusy||imageEditBusy)return;
     const displayContent=String(raw||"").trim();if(!displayContent)return;
     if(!pendingImages.length && isExplicitImageGenerationRequest(displayContent)){
@@ -714,10 +722,14 @@
     if(activeSkills.size){const guidance=[...activeSkills].map(key=>instructions[key]).filter(Boolean).join("\n\n");content="[MODO DE TRABALHO ATIVADO]\n"+guidance+"\n\n[PEDIDO]\n"+content}
     activeSkills.clear();document.querySelectorAll(".skill-chip").forEach(b=>b.classList.remove("active"));
     const images=pendingImages.splice(0),documents=pendingDocuments.splice(0);const documentContext=documents.length?"\n\n[DOCUMENTOS ANEXADOS — texto extraído para análise]\n"+documents.map(d=>"--- "+d.filename+" ("+d.format+") ---\n"+d.text).join("\n\n"):"";const contextualContent=content+documentContext;const apiContent=images.length?[{type:"text",text:contextualContent},...images.map(url=>({type:"image_url",image_url:{url}}))]:contextualContent;const visibleContent=displayContent+(documents.length?"\n\n📎 "+documents.map(d=>d.filename).join(", "):"");const toolsOff=[...(activeConversation()?.toolsOff||[])];const item={content:apiContent,displayContent:visibleContent,taskMode:isExplicitActionRequest(displayContent)&&!images.length,conversationId:activeId,toolsOff,createdAt:Date.now()};
-    const parallel=busy&&!item.taskMode;
-    if(!parallel)messageQueue.push(item);
+    // Fila sequencial real: nada corre em paralelo com a mensagem
+    // atual (a segunda competia pelo mesmo modelo e falhava/fora de
+    // ordem). Entra na fila e executa logo após a primeira terminar.
+    messageQueue.push(item);
     renderPendingImages();$("message-input").value="";resizeInput();renderQueue();
-    if(parallel){processParallelChat(item);return}const bar=$("metal-prompt-bar");bar.classList.remove("is-sending");void bar.offsetWidth;bar.classList.add("is-sending");setTimeout(()=>bar.classList.remove("is-sending"),800);
+    // Status uma vez só: painel da fila + indicador Pensando.
+    // Sem repetir no placeholder nem na linha abaixo do prompt.
+    const bar=$("metal-prompt-bar");bar.classList.remove("is-sending");void bar.offsetWidth;bar.classList.add("is-sending");setTimeout(()=>bar.classList.remove("is-sending"),800);
     if(!busy&&!queueNeedsResume)processQueue();
   }
 
@@ -748,7 +760,7 @@
     const spinner=document.createElement("span");spinner.className="image-generation-spinner";spinner.setAttribute("aria-hidden","true");
     const title=document.createElement("strong");title.textContent="Gerando imagem";head.append(spinner,title);
     const detail=document.createElement("p");detail.className="image-generation-progress-detail";detail.textContent="Preparando o gerador local…";
-    body.append(label,head,detail);row.append(body);$("messages").append(row);$("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
+    body.append(label,head,detail);row.append(body);$("messages").append(row);chatIrParaFim();
     return {update(message,state="running"){detail.textContent=message;row.dataset.state=state;title.textContent=state==="done"?"Imagem pronta":state==="error"?"Falha na geração":"Gerando imagem";spinner.hidden=state!=="running";}};
   }
   function resolveImagePrompt(prompt){
@@ -805,7 +817,7 @@
       if(!resultConversation)throw new Error("Não há conversa ativa para salvar a imagem.");
       const msg={role:"assistant",content:"Imagem gerada localmente: "+(data.filename||"imagem"),image:imageUrl,createdAt:Date.now()};
       resultConversation.messages.push(msg);resultConversation.updatedAt=Date.now();
-      if(activeId===resultConversation.id){appendMessage("assistant",msg.content);$("messages").lastElementChild.querySelector(".message-content").append(img,createImageDownloadButton(imageUrl,data.filename||"myra-image.png"));$("chat-scroll").scrollTop=$("chat-scroll").scrollHeight}
+      if(activeId===resultConversation.id){appendMessage("assistant",msg.content);$("messages").lastElementChild.querySelector(".message-content").append(img,createImageDownloadButton(imageUrl,data.filename||"myra-image.png"));chatIrParaFim()}
       save(STORAGE_KEY,conversations.slice(0,60));input.value="";resizeInput();
       setComposerStatus("Imagem gerada e exibida na conversa. Processamento local concluído.");
     }catch(e){
@@ -1146,7 +1158,7 @@
       else if(!supported){status.textContent="Esta ação ainda não possui execução de aprovação conectada."}
       approve.addEventListener("click",async()=>{approve.disabled=true;cancel.disabled=true;status.textContent="Registrando aprovação…";try{const a=await fetch(API+"/confirm_action",{method:"POST"});const approvalResult=await a.json().catch(()=>({}));if(!a.ok||approvalResult.status==="erro")throw new Error(approvalResult.detail||approvalResult.result||"Falha ao registrar aprovação");status.textContent="Executando ação aprovada…";const r=await fetch(API+"/confirm_and_execute",{method:"POST",signal:AbortSignal.timeout(120000)});const d=await r.json().catch(()=>({}));if(!r.ok||d.status==="erro"||d.status==="bloqueado")throw new Error(d.detail||d.result||"Falha ao executar");status.textContent=d.result||"Ação aprovada e executada.";card.dataset.approvalComplete="true"}catch(e){status.textContent="Não foi possível concluir: "+e.message;approve.disabled=false;cancel.disabled=false}});
       cancel.addEventListener("click",async()=>{approve.disabled=true;cancel.disabled=true;try{const r=await fetch(API+"/cancel_confirmation",{method:"POST"});const d=await r.json().catch(()=>({}));if(!r.ok||d.status==="erro"||d.status==="bloqueado")throw new Error(d.detail||d.result||"Falha ao cancelar");status.textContent=d.result||"Ação cancelada.";card.dataset.approvalComplete="true"}catch(e){status.textContent="Falha ao cancelar: "+e.message;approve.disabled=false;cancel.disabled=false}});
-      controls.append(approve,cancel);card.append(heading,action,detail,expiry,controls,status);host.append(card);$("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
+      controls.append(approve,cancel);card.append(heading,action,detail,expiry,controls,status);host.append(card);chatIrParaFim();
     }catch(_){}
   }
   async function refreshPendingCard(){
@@ -1196,7 +1208,7 @@
         controls.append(input,send);
       }
       card.append(heading,detail,controls,status);host.append(card);
-      $("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
+      chatIrParaFim();
     }catch(_){}
   }
   setInterval(()=>{if(document.hidden||!online)return;refreshPendingCard();refreshToolApproval()},3000);
@@ -1228,23 +1240,26 @@
     };
     return sites[target]||null;
   }
+  let queueProcessing=false;
   async function processQueue(){
-    if(busy||queueNeedsResume||!messageQueue.length)return;
+    if(queueProcessing||busy||queueNeedsResume||!messageQueue.length)return;
+    queueProcessing=true;
     const queued=messageQueue.shift(),content=queued.content,displayContent=queued.displayContent||queued.content,taskMode=queued.taskMode;
     activeTaskMode=Boolean(taskMode);activeChatController=null;stopRequested=false;
     renderQueue();
     let c=conversations.find(x=>x.id===queued.conversationId)||activeConversation();if(!c){createConversation();c=activeConversation()}
-    const sentAt=Date.now();c.messages.push({role:"user",content:content,createdAt:sentAt});c.updatedAt=sentAt;
+    const sentAt=Date.now();if(!queued.retry){c.messages.push({role:"user",content:content,createdAt:sentAt})}c.updatedAt=sentAt;
     if(c.title==="Nova conversa")c.title=displayContent.slice(0,38)+(displayContent.length>38?".":"");
-    if(activeId===c.id){$("welcome").hidden=true;appendMessage("user",content,true,sentAt)}setBusy(true);
+    if(activeId===c.id&&!queued.retry){$("welcome").hidden=true;appendMessage("user",content,true,sentAt)}setBusy(true);
     window.__myraProgressSuppressed=false;
     document.dispatchEvent(new CustomEvent("myra:chat-started"));
     save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
     try{
-      await setChatActivity(true,{objetivo:displayContent.slice(0,500),task_mode:Boolean(taskMode)});let answer;
+      if(!taskMode)await setChatActivity(true,{objetivo:displayContent.slice(0,500),task_mode:false});let answer;
       if(taskMode){
         const directSite=resolveDirectWebUrl(displayContent);
         if(directSite){
+          await setChatActivity(true,{objetivo:displayContent.slice(0,500),task_mode:true});
           let opened;
           if(window.__TAURI__?.core?.invoke)opened=await window.__TAURI__.core.invoke("open_external_url",{url:directSite.url});
           else opened=window.open(directSite.url,"_blank","noopener,noreferrer");
@@ -1254,7 +1269,7 @@
         const previous=c.messages.slice(0,-1).slice(-6);
         const refers=/(isso|esse|essa|ele|ela|dessa|desse|continue|that|it)/i.test(content);
         const toolsNote=(queued.toolsOff||[]).length?("[PLUGINS DESLIGADOS NESTA CONVERSA: "+queued.toolsOff.join(", ")+". Não use esses plugins.]"+String.fromCharCode(10,10)):"";const objective=toolsNote+(refers&&previous.length?("CONTEXTO RECENTE:"+String.fromCharCode(10)+previous.map(m=>m.role+": "+m.content.slice(0,500)).join(String.fromCharCode(10))+String.fromCharCode(10,10)+"PEDIDO ATUAL:"+String.fromCharCode(10)+content):content);
-        const res=await fetch(API+"/task_start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({objetivo:objective.slice(0,4000),max_passos:20})});
+        const res=await fetch(API+"/task_start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({objetivo:objective.slice(0,4000),max_passos:20,origem:"plataforma"})});
         const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.detail||data.result||"Backend HTTP "+res.status);
         const final=await waitForTaskCompletion();
         answer=final.state==="done"?(final.resultado||"Tarefa concluída."):final.state==="idle"?"A tarefa foi encerrada.":("Estado da tarefa: "+final.state);
@@ -1275,13 +1290,13 @@
           if(!liveRow){appendMessage("assistant",text||"…",true,Date.now());liveRow=$("messages").lastElementChild}
           const body=liveRow.querySelector(".message-content");
           if(body){const label=body.querySelector(".message-label");body.textContent="";if(label)body.append(label);const div=document.createElement("div");div.textContent=text;body.append(div)}
-          $("chat-scroll").scrollTop=$("chat-scroll").scrollHeight;
+          chatIrParaFim();
         };
         const querVozStream=voicePrefs().auto_speak||voicePrefs().continuous||speakNextResponse||liveVoiceMode;
         if(querVozStream)voiceStreamStart();
         try{
           answer=await streamChatCompletion(
-            {model:"myra-agent",metadata:{chat_id:c.id,user_id:"local-user",agent_id:"auto",tools_auto:true,plugins_off:queued.toolsOff||c.toolsOff||[]},messages:c.messages.map(m=>({role:m.role,content:m.content}))},
+            {model:"myra-agent",metadata:{chat_id:c.id,user_id:"local-user",agent_id:"auto",origem:"chat",tools_auto:true,plugins_off:queued.toolsOff||c.toolsOff||[]},messages:c.messages.map(m=>({role:m.role,content:m.content}))},
             {signal:activeChatController.signal,
              onChunk:(full)=>{showLive(full);voiceStreamPush(full)},
              onProgress:(secs,stage)=>{const el=$("composer-task-progress");if(el&&busy){el.hidden=false;el.textContent=(stage==="pensando"?"◌ Pensando… (modelo local)":"◌ Gerando resposta… "+secs+"s (modelo local; pode interromper)")}}});
@@ -1299,7 +1314,7 @@
         if(!stopRequested){const row=$("messages").lastElementChild,body=row?.querySelector(".message-content");
           if(body){const retry=document.createElement("button");retry.type="button";retry.className="chat-retry-button";retry.textContent="Tentar novamente";
             retry.addEventListener("click",()=>{retry.disabled=true;retry.textContent="A tentar novamente…";
-              messageQueue.push({content:queued.content,displayContent:queued.displayContent,taskMode:queued.taskMode,conversationId:c.id,toolsOff:queued.toolsOff||[],createdAt:Date.now()});
+              messageQueue.push({content:queued.content,displayContent:queued.displayContent,taskMode:queued.taskMode,conversationId:c.id,toolsOff:queued.toolsOff||[],retry:true,createdAt:Date.now()});
               renderQueue();if(!busy&&!queueNeedsResume)processQueue()});
             body.append(retry)}}}
       save(STORAGE_KEY,conversations.slice(0,60));renderSidebar();
@@ -1317,6 +1332,7 @@
       const typing=$("typing");if(typing){typing.hidden=true;typing.style.display="none"}
       document.dispatchEvent(new CustomEvent("myra:chat-finished",{detail:{error:hadFailure}}));
       refreshTaskStatus();
+      queueProcessing=false;
       if(messageQueue.length)processQueue();else $("message-input").focus();
     }
   }

@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.26.50 — relógio sem sobrepor, resposta longa, fila sequencial e atualização só por release oficial
+
+- Compacto: relógio centrado sem sobrepor o estado (a pílula alarga
+  conforme o estado; "Pronta" intocada) e, com música, capa e
+  título sempre visíveis na estrutura aprovada 356x58.
+- Resposta numa superfície só também no chat simples e em
+  streaming: pedido na interface não expande o widget.
+- Busca de música no expandido mantendo a estrutura completa:
+  botão inteiro, resultados sem corte à direita, lista rolando
+  por dentro.
+- Resposta longa sem corte no limite: teto maior e continuação
+  automática; sugestões só quando a Myra pergunta e lista
+  escolhas curtas.
+- Fila sequencial real: uma mensagem de cada vez, a segunda
+  executa quando a primeira termina, sem falhar por concorrência.
+- Atualização só para release oficial versionada maior que a
+  instalada; commit, função ou pasta ainda sem release não gera
+  aviso nem reparação. Mensagem simples, status uma vez só.
+- Rolagem da resposta respeitada enquanto ela escreve, com
+  botão para voltar ao fim.
+
 ## 0.26.49 — YouTube contido, resposta numa superfície, idioma do usuário e compacto travado
 
 - YouTube só aparece na aba Música (ou onde o usuário abriu o

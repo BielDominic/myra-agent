@@ -187,7 +187,7 @@ class TestUpdater(unittest.TestCase):
                                             "MYRA_UPDATE_BRANCH": "main",
                                             "MYRA_UPDATE_CHANNEL": "auto"})
 
-    def test_no_release_falls_back_to_branch_honestly(self):
+    def test_no_release_nao_usa_branch(self):
         from tasks import updater
         with tempfile.TemporaryDirectory() as tmp, self._env(tmp):
             def fetch(url):
@@ -195,14 +195,11 @@ class TestUpdater(unittest.TestCase):
                     raise RuntimeError("404")
                 return {"commit": {"sha": "f" * 40, "commit": {"message": "novidades"}}}
             info = updater.check(fetch_json=fetch, root=Path(tmp))
-            self.assertEqual(info["latest"]["kind"], "branch")
-            # Sem .git aplica o zip do SHA fixo; sem manifest guardado
-            # oferece verificacao/reparacao honesta, nao "mais recente".
-            self.assertTrue(info["update_available"], info)
-            self.assertTrue(info["repair"], info)
-            self.assertTrue(info["latest"]["zipball_url"].endswith("/" + "f" * 40))
+            self.assertEqual(info["state"], "no_release")
+            self.assertFalse(info["update_available"], info)
+            self.assertFalse(info["repair"], info)
 
-    def test_branch_apply_and_rollback_on_failure(self):
+    def test_branch_sem_release_nao_aplica(self):
         from tasks import updater
         with tempfile.TemporaryDirectory() as tmp, self._env(tmp):
             root = Path(tmp) / "repo"; root.mkdir()
@@ -224,9 +221,9 @@ class TestUpdater(unittest.TestCase):
                 calls.append(cmd)
                 return R(0 if "fetch" in cmd or "reset" in cmd else 1)
             result = updater.apply(True, fetch_json=fetch, root=root, runner=runner)
-            self.assertEqual(result["state"], "error")
-            self.assertIn("revertida", result["message"])
-            self.assertTrue(any("reset" in c for c in calls))
+            self.assertEqual(result["state"], "no_release")
+            self.assertFalse(result["update_available"])
+            self.assertEqual(calls, [])
 
     def test_release_zip_apply_preserves_user_files(self):
         from tasks import updater

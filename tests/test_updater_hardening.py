@@ -2,7 +2,7 @@
 """Update/rollback endurecidos: zip-slip por prefixo irmão, árvore
 suja não é apagada pelo rollback e backup não colide no mesmo segundo.
 """
-import os
+import hashlib, io, os
 import subprocess
 import tempfile
 import unittest
@@ -55,98 +55,41 @@ class UpdaterHardeningTests(unittest.TestCase):
             self.assertFalse(
                 (Path(tmp) / "update-staging-evil").exists())
 
-    def test_dirty_tree_old_version_updates_and_preserves_local(self):
-        # Ponta a ponta (bug 0.26.24): arvore suja por icones gerados
-        # abortava e revertia. Agora preserva em stash/patch e aplica.
+    def _release(self, files, version="9.9.9"):
+        buf=io.BytesIO()
+        with zipfile.ZipFile(buf,"w") as zf:
+            for rel,content in files.items(): zf.writestr(f"myra-{version}/{rel}",content)
+        payload=buf.getvalue(); digest="sha256:"+hashlib.sha256(payload).hexdigest()
+        fetch=lambda url: {"tag_name":f"v{version}","assets":[{"name":"myra.zip","browser_download_url":"https://example.invalid/myra.zip","digest":digest}]}
+        def download(url,dest): Path(dest).write_bytes(payload); return hashlib.sha256(payload).hexdigest()
+        return fetch,download
+
+    def test_dirty_tree_release_updates_and_preserves_local(self):
         with tempfile.TemporaryDirectory() as tmp, _env(tmp):
-            bare = Path(tmp) / "remote.git"
-            subprocess.run(["git", "init", "-q", "--bare", str(bare)],
-                           check=True)
-            seed = Path(tmp) / "seed"
-            _init_repo(seed)
-            (seed / "tasks").mkdir()
-            (seed / "tasks" / "version.py").write_text(
-                'VERSION = "0.26.24"\n')
-            subprocess.run(["git", "-C", str(seed), "add", "."], check=True)
-            subprocess.run(["git", "-C", str(seed), "-c",
-                            "user.email=a@b.c", "-c", "user.name=t",
-                            "commit", "-qm", "old"], check=True)
-            subprocess.run(["git", "-C", str(seed), "branch", "-M", "main"],
-                           check=True)
-            subprocess.run(["git", "-C", str(seed), "push", "-q",
-                            str(bare), "main"], check=True)
-            subprocess.run(["git", "-C", str(bare), "symbolic-ref",
-                            "HEAD", "refs/heads/main"], check=True)
-            root = Path(tmp) / "repo"
-            subprocess.run(["git", "clone", "-q", str(bare), str(root)],
-                           check=True)
-            # nova versao no remoto
-            (seed / "tasks" / "version.py").write_text(
-                'VERSION = "0.26.35"\n')
-            (seed / "agent.py").write_text("x=2\n")
-            subprocess.run(["git", "-C", str(seed), "add", "."], check=True)
-            subprocess.run(["git", "-C", str(seed), "-c",
-                            "user.email=a@b.c", "-c", "user.name=t",
-                            "commit", "-qm", "new"], check=True)
-            subprocess.run(["git", "-C", str(seed), "push", "-q",
-                            str(bare), "main"], check=True)
-            # sujeira local rastreada (icone gerado/Cargo.lock simulado)
-            (root / "agent.py").write_text("icone gerado local\n")
-            remote_sha = subprocess.run(
-                ["git", "-C", str(seed), "rev-parse", "HEAD"],
-                capture_output=True, text=True, check=True).stdout.strip()
-            def fetch_real(url):
-                return {"commit": {"sha": remote_sha,
-                                   "commit": {"message": "novo"}}}
-            result = updater.apply(True, fetch_json=fetch_real,
-                                   root=root)
-            self.assertEqual(result["state"], "applied", result)
-            self.assertTrue(result["restart_required"])
-            self.assertIn("0.26.35",
-                          (root / "tasks" / "version.py").read_text())
-            self.assertEqual((root / "agent.py").read_text(), "x=2\n")
-            stash = subprocess.run(
-                ["git", "-C", str(root), "stash", "list"],
-                capture_output=True, text=True).stdout
-            self.assertIn("myra-update-backup-", stash)
-            patches = list(Path(tmp).glob("myra-update-backup-*.patch"))
-            self.assertTrue(patches)
-            self.assertIn("icone gerado local",
-                          patches[0].read_text(errors="replace"))
+            root=Path(tmp)/"repo"; _init_repo(root)
+            (root/"tasks").mkdir(exist_ok=True); (root/"tasks/version.py").write_text('VERSION="0.26.24"\n')
+            subprocess.run(["git","-C",str(root),"add","."],check=True)
+            subprocess.run(["git","-C",str(root),"-c","user.email=a@b.c","-c","user.name=t","commit","-qm","old"],check=True)
+            (root/"agent.py").write_text("icone gerado local\n")
+            fetch,download=self._release({"agent.py":"x=2\n","tasks/version.py":'VERSION="9.9.9"\n',"src/assets/myra-logo.png":b"logo-fixa"})
+            result=updater.apply(True,fetch_json=fetch,download=download,root=root)
+            self.assertEqual(result["state"],"applied",result); self.assertTrue(result["restart_required"])
+            self.assertIn("9.9.9",(root/"tasks/version.py").read_text()); self.assertEqual((root/"agent.py").read_text(),"x=2\n")
+            stash=subprocess.run(["git","-C",str(root),"stash","list"],capture_output=True,text=True).stdout
+            self.assertIn("myra-update-backup-",stash)
+            patches=list(Path(tmp).glob("myra-update-backup-*.patch")); self.assertTrue(patches)
+            self.assertIn("icone gerado local",patches[0].read_text(errors="replace"))
 
-    def test_diverged_local_falls_back_to_zip_with_rollback_backup(self):
+    def test_diverged_local_release_zip_with_rollback_backup(self):
         with tempfile.TemporaryDirectory() as tmp, _env(tmp):
-            root = Path(tmp) / "repo"
-            _init_repo(root)
-            (root / "tasks").mkdir()
-            (root / "tasks" / "version.py").write_text(
-                'VERSION = "0.26.24"\n')
-            subprocess.run(["git", "-C", str(root), "add", "."], check=True)
-            subprocess.run(["git", "-C", str(root), "-c",
-                            "user.email=a@b.c", "-c", "user.name=t",
-                            "commit", "-qm", "local divergente"], check=True)
-            subprocess.run(["git", "-C", str(root), "branch", "-M", "main"],
-                           check=True)
-            # origin aponta p/ repo sem relacao: ff impossivel
-            outro = Path(tmp) / "outro"
-            _init_repo(outro)
-            subprocess.run(["git", "-C", str(root), "remote", "add",
-                            "origin", str(outro)], check=True)
-
-            def download(url, dest):
-                with zipfile.ZipFile(dest, "w") as zf:
-                    # Pasta raiz do codeload por SHA fixo: repo-<sha>.
-                    zf.writestr("myra-" + "f" * 40 + "/agent.py", "x=9\n")
-                    zf.writestr("myra-" + "f" * 40 + "/src/assets/myra-logo.png", b"logo-fixa")
-                    zf.writestr("myra-" + "f" * 40 + "/tasks/version.py",
-                                'VERSION = "0.26.35"\n')
-                return "0" * 64
-
-            result = updater.apply(True, fetch_json=_fetch_branch,
-                                   root=root, download=download)
-            self.assertEqual(result["state"], "applied", result)
-            self.assertEqual((root / "agent.py").read_text(), "x=9\n")
-            self.assertTrue(list((Path(tmp) / "update-backup").iterdir()))
+            root=Path(tmp)/"repo"; _init_repo(root)
+            (root/"tasks").mkdir(exist_ok=True); (root/"tasks/version.py").write_text('VERSION="0.26.24"\n')
+            subprocess.run(["git","-C",str(root),"add","."],check=True)
+            subprocess.run(["git","-C",str(root),"-c","user.email=a@b.c","-c","user.name=t","commit","-qm","local"],check=True)
+            fetch,download=self._release({"agent.py":"x=9\n","src/assets/myra-logo.png":b"logo-fixa","tasks/version.py":'VERSION="9.9.9"\n'})
+            result=updater.apply(True,fetch_json=fetch,root=root,download=download)
+            self.assertEqual(result["state"],"applied",result); self.assertEqual((root/"agent.py").read_text(),"x=9\n")
+            self.assertTrue(list((Path(tmp)/"update-backup").iterdir()))
 
     def test_backup_dir_unique_within_same_second(self):
         with tempfile.TemporaryDirectory() as tmp, _env(tmp):

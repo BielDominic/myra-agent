@@ -1,6 +1,6 @@
 /* Rodapé de versão/atualização compartilhado: plataforma + widget.
    Fonte única = backend /update/status (tasks/version.py). Verifica no
-   GitHub (release ou branch main, conforme o updater existente), mostra
+   GitHub Releases oficiais versionadas, mostra
    estados reais e aplica com confirmação/progresso/rollback do backend,
    sem duplicar o app nem perder dados. */
 (function () {
@@ -40,10 +40,6 @@
 
   function latestLabel(data) {
     var latest = data.latest || {};
-    if (data.repair || latest.repair) {
-      return L("Reparação disponível — ficheiros divergem do código alvo",
-               "Repair available — files diverge from the target code");
-    }
     if (latest.version && latest.version !== data.current_version) {
       return L("Nova versão ", "New version ") + latest.version + L(" disponível", " available");
     }
@@ -131,12 +127,13 @@
     // Aplicar continua exigindo o backend: estado honesto, sem fingir.
     var current = knownVersion();
     try {
-      var url = "https://raw.githubusercontent.com/BielDominic/myra-agent/main/tasks/version.py?v=" + Date.now();
+      var url = "https://api.github.com/repos/BielDominic/myra-agent/releases/latest";
       var response = await fetch(url, { cache: "no-store" });
       if (!response.ok) throw new Error("HTTP " + response.status);
-      var match = (await response.text()).match(/^VERSION\s*=\s*["']([^"']+)["']/m);
-      if (!match) throw new Error("versão remota ilegível");
-      var remote = match[1];
+      var release = await response.json();
+      if (release.draft || release.prerelease) throw new Error("sem release oficial");
+      var remote = String(release.tag_name || "").replace(/^v/, "");
+      if (!remote) throw new Error("versão remota ilegível");
       if (current && newer(remote, current)) {
         return { state: "unavailable", current_version: current,
                  latest: { version: remote }, update_available: false,
@@ -174,9 +171,11 @@
     render();
     if (last && (last.state === "rebuilding" ||
                  last.state === "restarting")) pollRebuilding();
+    maybeAutoApply();
   }
   async function maybeAutoApply() {
-    if (!last || !last.auto_update || busy) return;
+    if (!last || busy) return;
+    if (!last.auto_update) return;
     if (last.state === "rebuilding" || last.state === "restarting") {
       pollRebuilding(); return;
     }
@@ -185,8 +184,8 @@
       return;
     }
     if (!last.update_available) return;
-    var v = (last.latest && (last.latest.version || last.latest.sha)) || "nova";
-    if (autoTriedVersion === v) return; // erro: nao tenta em loop
+    var v = (last.latest && last.latest.version) || "nova";
+    if (autoTriedVersion === v) return;
     autoTriedVersion = v;
     await apply(true);
   }
@@ -212,8 +211,8 @@
       return;
     }
     if (!automatic && !await myraConfirm(L(
-      "Baixar e aplicar a atualização agora? Seus dados, configurações e chaves são preservados; se falhar, a Myra faz rollback e continua na versão atual.",
-      "Download and apply the update now? Your data, settings and keys are preserved; if it fails, Myra rolls back and stays on the current version."))) return;
+      "Atualizar agora? Seus dados e configurações serão mantidos.",
+      "Update now? Your data and settings will be kept."))) return;
     busy = "applying"; render();
     var poll = setInterval(refresh, 1500);
     try { last = await api("/update/apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ confirm: true }), timeoutMs: 600000 }); }

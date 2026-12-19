@@ -42,7 +42,7 @@ const WIDGET_WINDOW_SIZES = {
     pill: [252, 44], running: [540, 340], settings: [SETTINGS_W, SETTINGS_H],
     done: [340, 232], error: [340, 232],
     // Player expandido (busca/resultados): ilha opaca cresce, compacto não.
-    music: [540, 640],
+    music: [540, 760],
 };
 let __ultimoResizePedido = "";
 let __ultimoResizeAplicado = { chave: "", inner: "", t: 0 };
@@ -104,17 +104,28 @@ function alturaIdle() {
                 if (resto) h = resto;
             } else if (n) {
                 const listaH = Math.min(320, Math.max(
-                    lista.scrollHeight || 0, n * 54));
+                    lista.scrollHeight || 0, n * 56));
                 let resto = 0;
                 for (const filho of parte.children) {
                     const fcs = getComputedStyle(filho);
                     if (fcs.display === "none" || filho.hidden) continue;
                     if (filho.classList.contains("music-extra")) {
-                        // extra = resultados (+clipe/advanced se abertos)
-                        let extra = listaH + 6;
-                        const clip = filho.querySelector(".music-clip-wrap");
-                        if (clip && !clip.hidden)
-                            extra += Math.min(220, clip.scrollHeight || 0) + 6;
+                        // extra = Abrir YouTube + resultados + link
+                        // opcional (+clipe): medir TODOS os filhos,
+                        // nao so a lista — ignorar o botao/link
+                        // espremia e sobrepunha (foto busca expandida).
+                        let extra = 0;
+                        for (const neto of filho.children) {
+                            const ncs = getComputedStyle(neto);
+                            if (ncs.display === "none" || neto.hidden) continue;
+                            if (neto.id === "music-results") extra += listaH;
+                            else if (neto.classList.contains("music-clip-wrap"))
+                                extra += Math.min(220, neto.scrollHeight || 0);
+                            else extra += Math.max(
+                                neto.getBoundingClientRect().height,
+                                neto.scrollHeight || 0);
+                            extra += 8; // gap do extra
+                        }
                         resto += extra;
                     } else {
                         resto += Math.max(filho.getBoundingClientRect().height,
@@ -131,9 +142,10 @@ function alturaIdle() {
     }
     if (visiveis > 1) total += gap * (visiveis - 1);
     total = Math.ceil(total);
-    // Musica aberta: teto 640; acima disso os resultados rolam
-    // DENTRO da ilha (scroll interno), sem vazio preto nem corte.
-    const teto = document.body.dataset.musicOpen === "on" ? 640 : 760;
+    // Teto 760 tambem com musica aberta: estrutura completa
+    // (Hoje/chips/prompt/pedidos recentes) + busca + resultados sem
+    // espremer; acima disso os resultados rolam DENTRO da ilha.
+    const teto = 760;
     total = Math.min(teto, total);
     const island = document.getElementById("island");
     if (island && island.style.getPropertyValue("--idle-h") !== total + "px")
@@ -161,19 +173,35 @@ function larguraCompacto() {
     // -> estado -> engrenagem. MYRA/telefone/minimizar/X sao do
     // completo e nao entram na largura da pilula (timer, mostrar
     // player e telefone em chamada sao excecoes temporarias).
-    const partes = [
-        Math.max(40, visivel(document.getElementById("mascot"))),
-        Math.max(52, visivel(document.getElementById("widget-clock"))),
-        visivel(document.getElementById("widget-state")),
+    const mascote = Math.max(40, visivel(document.getElementById("mascot")));
+    const relogio = visivel(document.getElementById("widget-clock"));
+    const estadoW = visivel(document.getElementById("widget-state"));
+    const direita = [
+        // ponto de atividade (::before) pode nao entrar no scrollWidth
+        estadoW > 0 && document.body.dataset.activity
+            && document.body.dataset.activity !== "off"
+            ? estadoW + 12 : estadoW,
         visivel(document.querySelector(".widget-timer-btns")),
         visivel(document.getElementById("music-show-player")),
         document.body.dataset.call === "on"
             ? visivel(document.getElementById("btn-remira")) : 0,
         Math.max(30, visivel(document.getElementById("btn-open-settings"))),
     ].filter(w => w > 0);
-    const gaps = 7 * Math.max(0, partes.length - 1);
-    const total = Math.max(264, Math.min(356,
-        24 + gaps + partes.reduce((a, w) => a + w, 0) + 18));
+    // O relogio e ABSOLUTO no centro da pilula (widget-design.css):
+    // somar as larguras em linha nao basta — estado longo
+    // ("Dormindo", "Precisa de voce") invadia o relogio centrado
+    // (foto 15:59Dormindo). A largura tem de caber, dos DOIS lados
+    // do centro: metade do relogio + respiro 14 + bloco maior
+    // (mascote a esquerda, estado+engrenagem a direita).
+    const blocoEsquerda = 16 + mascote;
+    const blocoDireita = 12 + direita.reduce((a, w) => a + w, 0)
+        + 6 * Math.max(0, direita.length - 1);
+    const total = relogio > 0
+        ? Math.max(264, Math.min(380,
+            2 * (Math.max(blocoEsquerda, blocoDireita)
+                + Math.ceil(relogio / 2) + 14)))
+        : Math.max(196, Math.min(380,
+            blocoEsquerda + 14 + blocoDireita));
     if (document.documentElement.style.getPropertyValue("--compact-w")
             !== total + "px")
         document.documentElement.style.setProperty(
@@ -768,9 +796,27 @@ function renderExecucao(snapshot, destaque) {
     const respostaAqui = origemTarefa === "widget" || origemTarefa === "voz";
     const pendenteAqui = fase === "aguardando_aprovacao"
         || fase === "aguardando_resposta";
+    // Pedido da interface NUNCA expande o widget (nem em tarefa):
+    // so o estado no mascote/pilula. Aprovacao/pergunta e a excecao.
     const viewState = pendenteAqui ? "running"
-        : respostaAqui ? state
-        : state === "running" && !conversa ? "running" : "idle";
+        : respostaAqui ? state : "idle";
+    if (!respostaAqui) {
+        // Limpa qualquer resposta antiga (ex.: pedido anterior pelo
+        // widget) para nao reaparecer ao lado da interface aberta.
+        ["result-text", "error-text"].forEach((id) => {
+            const el = document.getElementById(id);
+            if (el && el.childNodes.length) el.replaceChildren();
+        });
+        const sugAntigas = document.getElementById("widget-reply-suggestions");
+        if (sugAntigas && sugAntigas.childNodes.length) {
+            sugAntigas.replaceChildren();
+            delete sugAntigas.dataset.sig;
+        }
+    }
+    const ilha = document.getElementById("island");
+    const vistaRespostaAberta = !respostaAqui && !pendenteAqui && !!ilha
+        && (ilha.classList.contains("done") || ilha.classList.contains("error")
+            || document.querySelector(".view-done.active, .view-error.active"));
     document.body.dataset.respostaAqui = respostaAqui ? "on" : "off";
     renderTaskProgress(snapshot);
     updatePauseResumeButton(snapshot);
@@ -900,6 +946,16 @@ function renderExecucao(snapshot, destaque) {
                 && viewState !== "done" && viewState !== "error") {
             /* mesma view: sem resize */
         } else switchView(viewState);
+    } else if (vistaRespostaAberta) {
+        // Cartao de resposta aberto mas a tarefa em destaque e da
+        // interface: fecha ja, mesmo sem mudanca de chave de estado
+        // (era a foto: resposta no widget com a interface aberta).
+        const chaveForcar = (task.task_id || "") + ":" + (fase || "")
+            + ":" + viewState;
+        if (window.__forcarVistaChave !== chaveForcar) {
+            window.__forcarVistaChave = chaveForcar;
+            switchView(viewState);
+        }
     }
 }
 
@@ -1122,9 +1178,15 @@ function setupWidgetExtras() {
         e.stopPropagation();
         if (window.myraSetCompact) window.myraSetCompact(false);
         const status = window.__ultimoStatus || {};
-        if (status.fase === "concluida") switchView("done");
-        else if (status.fase === "falhou") switchView("error");
-        else switchView("running");
+        const tarefaAtual = (status.tarefas || [])
+            .find(t => t.task_id === status.task_id) || status;
+        const respostaAqui = ["widget", "voz"]
+            .includes(String(tarefaAtual.origem || ""));
+        if (respostaAqui && status.fase === "concluida") switchView("done");
+        else if (respostaAqui && status.fase === "falhou") switchView("error");
+        else if (["aguardando_aprovacao", "aguardando_resposta"]
+            .includes(status.fase)) switchView("running");
+        else switchView("idle");
     });
     document.getElementById("btn-undo-last")?.addEventListener("click", async (e) => {
         e.stopPropagation();
@@ -2060,7 +2122,10 @@ window.addEventListener("DOMContentLoaded", () => {
             // Expandir com resposta a chegar abre o cartão em
             // streaming (não a vista de tarefa vazia).
             const snap = window.__ultimoStatus || {};
-            if (runningMode === "full" && snap.resposta_parcial) {
+            const tarefaSnap = (snap.tarefas || [])
+                .find(t => t.task_id === snap.task_id) || snap;
+            if (runningMode === "full" && snap.resposta_parcial
+                    && ["widget", "voz"].includes(String(tarefaSnap.origem || ""))) {
                 switchView("done");
                 setWindowSize("done");
             } else setWindowSize(lastState || "running");
