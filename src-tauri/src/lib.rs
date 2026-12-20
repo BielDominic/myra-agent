@@ -643,7 +643,7 @@ async fn youtube_show(app: tauri::AppHandle, x: f64, y: f64,
         webview.set_size(size).map_err(|e| e.to_string())?;
         webview.show().map_err(|e| e.to_string())?;
         if let Some(url) = url.filter(|u| youtube_url_permitida(u)) {
-            let parsed: tauri::Url = url.parse().map_err(|e| e.to_string())?;
+            let parsed: tauri::Url = tauri::Url::parse(&url).map_err(|e| e.to_string())?;
             webview.navigate(parsed).map_err(|e| e.to_string())?;
         }
         return Ok(true);
@@ -652,7 +652,7 @@ async fn youtube_show(app: tauri::AppHandle, x: f64, y: f64,
         .ok_or_else(|| "janela da plataforma não encontrada".to_string())?;
     let inicial = url.filter(|u| youtube_url_permitida(u))
         .unwrap_or_else(|| YOUTUBE_HOME.to_string());
-    let parsed: tauri::Url = inicial.parse()
+    let parsed: tauri::Url = tauri::Url::parse(&inicial)
         .map_err(|e| e.to_string())?;
     let app_nav = app.clone();
     let app_titulo = app.clone();
@@ -720,7 +720,7 @@ fn youtube_navigate(app: tauri::AppHandle, url: String)
     if !youtube_url_permitida(&url) {
         return Err("só URLs do YouTube podem abrir nesta vista".to_string());
     }
-    let parsed: tauri::Url = url.parse()
+    let parsed: tauri::Url = tauri::Url::parse(&url)
         .map_err(|e| e.to_string())?;
     youtube_webview(&app)?.navigate(parsed).map_err(|e| e.to_string())?;
     Ok(true)
