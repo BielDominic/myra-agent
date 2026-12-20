@@ -80,3 +80,7 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 - Atualizador ignora pastas temporárias de teste (pytest-*) sem
   permissão em vez de falhar a atualização inteira; erro vira
   mensagem simples.
+- Ajustes de voz funcionam de verdade: cada controle guarda
+  sozinho com confirmação do servidor, a amostra ouve no idioma
+  e voz escolhidos, transcrição usa idioma/modelo guardados e o
+  widget respeita voz/velocidade/estilo/tom guardados.

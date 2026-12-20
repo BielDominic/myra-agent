@@ -2398,8 +2398,12 @@ async function remiraFetchSpeech(text, controller) {
     const prefs = await remiraVoicePrefs();
     const response = await myraAuthFetch("http://127.0.0.1:8000/voice/speak", {
         method:"POST", headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({text, language:"pt-br",
-            voice:prefs.pt_voice || "pf_dora",
+        body:JSON.stringify({text,
+            language:(prefs.tts_language && prefs.tts_language!=="auto") ? prefs.tts_language
+              : (/\b(the|you|your|please|thanks|hello|what|how)\b/i.test(text) ? "en-us" : "pt-br"),
+            voice:((prefs.tts_language==="en-gb") ? (prefs.en_gb_voice||"bf_emma")
+              : (prefs.tts_language==="en-us" || /\b(the|you|your|please|thanks|hello|what|how)\b/i.test(text))
+                ? (prefs.en_voice||"af_sarah") : (prefs.pt_voice || "pf_dora")),
             speed:prefs.tts_speed || 0.98,
             estilo:prefs.tts_style || "natural",
             tom:prefs.tts_tone ?? 0}),
@@ -2426,7 +2430,7 @@ async function remiraSpeak(text, prefetched) {
         if (!controller.signal.aborted && "speechSynthesis" in window) {
             await new Promise((resolve) => {
                 const u = new SpeechSynthesisUtterance(text);
-                u.lang = "pt-BR"; u.rate = 0.98; u.pitch = 1.0; // pitch forçado soava robotizado
+                u.lang = "pt-BR"; u.rate = Math.min(1.15,Math.max(0.85,(remira._voicePrefs||{}).tts_speed||0.98)); u.pitch = Math.min(2,Math.max(0.5,Math.pow(2,((remira._voicePrefs||{}).tts_tone??0)/12)));
                 const voices = window.speechSynthesis.getVoices().filter(v => /^pt[-_]BR/i.test(v.lang));
                 u.voice = voices.find(v => /natural|neural|francisca|maria|luciana|fernanda/i.test(v.name)) || voices[0] || null;
                 u.onend = u.onerror = resolve;

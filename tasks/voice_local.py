@@ -151,7 +151,9 @@ def instalar_voz_natural() -> dict:
             "detalhe": "A instalar Kokoro (grátis)…"}
 
 
-def transcrever_audio_bytes(dados: bytes, extensao: str = ".wav") -> dict:
+def transcrever_audio_bytes(dados: bytes, extensao: str = ".wav",
+                            language: str | None = None,
+                            model_path: str | None = None) -> dict:
     """Transcreve áudio localmente; erro honesto se nenhum motor houver."""
     if not dados:
         raise ValueError("áudio vazio")
@@ -165,7 +167,8 @@ def transcrever_audio_bytes(dados: bytes, extensao: str = ".wav") -> dict:
         caminho = Path(tmp.name)
     try:
         from tasks.file_reader import _transcribe_audio
-        texto, motor = _transcribe_audio(caminho)
+        texto, motor = _transcribe_audio(caminho, language=language,
+                                         model_path=model_path)
     finally:
         caminho.unlink(missing_ok=True)
     if not texto:
