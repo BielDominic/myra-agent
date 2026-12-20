@@ -1,0 +1,8 @@
+# Transcrição de áudio local (opcional, gratuito).
+# faster-whisper roda na CPU; o modelo (MYRA_WHISPER_MODEL, padrão "small")
+# baixa uma vez do Hugging Face e depois funciona offline.
+# Alternativa sem pip: binário whisper.cpp (whisper-cli) + MYRA_WHISPER_CPP_MODEL.
+faster-whisper>=1.0
+# Voz natural local pt-BR/en (Apache-2.0, ~327 MB, CPU/GPU/MPS).
+kokoro>=0.9
+soundfile>=0.12
