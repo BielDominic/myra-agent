@@ -63,7 +63,7 @@
       case "restarting": return data.message || L(
         "Código novo verificado — a recompilar a interface e a reabrir…",
         "New code verified — rebuilding the interface and reopening…");
-      case "error": return data.message || L("Não foi possível atualizar (revertido) — toque em Tentar de novo", "Update failed (rolled back) — tap Try again");
+      case "error": return L("Não consegui atualizar agora — toque em Tentar de novo", "Could not update now — tap Try again");
       case "unavailable": return data.message || L("Não consegui consultar o GitHub", "Could not reach GitHub");
       case "no_release": return L("Nenhuma versão publicada encontrada", "No published version found");
       case "not_configured": return L("Atualização não configurada", "Updates not configured");
@@ -222,8 +222,8 @@
       try { last = remember(await api("/update/status")); } catch (_) {}
       if (!last || (last.state !== "applied" && !last.restart_required)) {
         last = Object.assign({}, last || {}, { state: "error", update_available: true,
-          message: L("Não foi possível atualizar (" + err.message + "). Toque em Tentar de novo.",
-                     "Update failed (" + err.message + "). Tap Try again.") });
+          message: L("Não consegui atualizar agora. Toque em Tentar de novo.",
+                     "Could not update now. Tap Try again.") });
       }
     } finally {
       clearInterval(poll);

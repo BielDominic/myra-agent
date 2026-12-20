@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.51 — widget sem M, só mascote, e atualização sem travar em temporário de teste
+
+- Widget: removido o M/label de todos os estados; só o mascote
+  representa a Myra no widget, como combinado.
+- Atualizador ignora pastas temporárias de teste (pytest-*) sem
+  permissão em vez de falhar a atualização inteira; erro vira
+  mensagem simples.
+- Ajustes de voz funcionam de verdade: cada controle guarda
+  sozinho com confirmação do servidor, a amostra ouve no idioma
+  e voz escolhidos, transcrição usa idioma/modelo guardados e o
+  widget respeita voz/velocidade/estilo/tom guardados.
+
 ## 0.26.50 — relógio sem sobrepor, resposta longa, fila sequencial e atualização só por release oficial
 
 - Compacto: relógio centrado sem sobrepor o estado (a pílula alarga

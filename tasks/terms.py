@@ -349,6 +349,26 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.51": {
+        "pt": {
+            "novidades": [],
+            "corrigido": [
+                "O widget voltou a mostrar só o mascote, sem o M ao lado.",
+                "A atualização não trava mais em pasta temporária de teste.",
+                "Os ajustes de voz guardam sozinhos e aplicam de verdade, incluindo ouvir a amostra.",
+            ],
+            "ajustes": [],
+        },
+        "en": {
+            "novidades": [],
+            "corrigido": [
+                "The widget shows only the mascot again, without the M beside it.",
+                "Updating no longer gets stuck on a temporary test folder.",
+                "Voice settings save automatically and really apply, including the preview sample.",
+            ],
+            "ajustes": [],
+        },
+    },
     "0.26.50": {
         "pt": {
             "novidades": [

@@ -559,12 +559,14 @@ def _read_image(path: Path) -> dict:
                           "altura": size[1] if size else None}}
 
 
-def _transcribe_audio(path: Path) -> tuple[str | None, str]:
+def _transcribe_audio(path: Path, language: str | None = None,
+                      model_path: str | None = None) -> tuple[str | None, str]:
     try:
         from faster_whisper import WhisperModel
-        model_name = os.environ.get("MYRA_WHISPER_MODEL", "small")
+        model_name = (model_path or "").strip() or os.environ.get("MYRA_WHISPER_MODEL", "small")
         model = WhisperModel(model_name, device="cpu", compute_type="int8")
-        parts, _info = model.transcribe(str(path), vad_filter=True)
+        parts, _info = model.transcribe(str(path), vad_filter=True,
+                                        language=(language or None) if language != 'auto' else None)
         text = " ".join(p.text.strip() for p in parts).strip()
         return text, f"faster-whisper ({model_name}, local)"
     except ImportError:
@@ -572,11 +574,11 @@ def _transcribe_audio(path: Path) -> tuple[str | None, str]:
     except Exception as exc:
         return None, f"faster-whisper falhou ({type(exc).__name__}: {exc})"
     binary = shutil.which("whisper-cli") or shutil.which("whisper-cpp")
-    model_path = os.environ.get("MYRA_WHISPER_CPP_MODEL", "").strip()
+    model_path = (model_path or "").strip() or os.environ.get("MYRA_WHISPER_CPP_MODEL", "").strip()
     if binary and model_path and Path(model_path).is_file():
         try:
             proc = subprocess.run(
-                [binary, "-m", model_path, "-f", str(path), "-nt", "-l", "auto"],
+                [binary, "-m", model_path, "-f", str(path), "-nt", "-l", (language or "auto")],
                 capture_output=True, text=True, timeout=1800)
             if proc.returncode == 0 and proc.stdout.strip():
                 return proc.stdout.strip(), "whisper.cpp (local)"

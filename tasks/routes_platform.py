@@ -412,8 +412,11 @@ _DEFAULT_RUNTIME = {
     "channels": {"telegram": False, "whatsapp": False},
     "voice": {"wake_word": False, "auto_send": True,
               "auto_speak": False, "continuous": False,
-              "stt_language": "pt", "tts_language": "auto",
-              "tts_speed": 1.0},
+              "stt_language": "pt", "stt_model_path": "",
+              "tts_engine": "kokoro", "tts_language": "auto",
+              "pt_voice": "pf_dora", "en_voice": "af_sarah",
+              "en_gb_voice": "bf_emma", "tts_speed": 1.0,
+              "tts_style": "natural", "tts_tone": 0},
 }
 
 
@@ -423,6 +426,10 @@ def _runtime_config():
         return json.loads(json.dumps(_DEFAULT_RUNTIME))
     merged = json.loads(json.dumps(_DEFAULT_RUNTIME))
     merged.update(cfg)
+    voice = dict(_DEFAULT_RUNTIME["voice"])
+    if isinstance(cfg.get("voice"), dict):
+        voice.update(cfg["voice"])
+    merged["voice"] = voice
     return merged
 
 
@@ -519,7 +526,10 @@ async def voice_transcribe(request: Request):
     ctype = request.headers.get("content-type", "")
     ext = ".webm" if "webm" in ctype else ".wav"
     try:
-        result = _voice.transcrever_audio_bytes(data, ext)
+        vcfg = (_runtime_config().get("voice") or {})
+        result = _voice.transcrever_audio_bytes(
+            data, ext, language=vcfg.get("stt_language") or "pt",
+            model_path=vcfg.get("stt_model_path") or None)
     except Exception as exc:
         return _err(str(exc), 503)
     text = ""
@@ -535,11 +545,19 @@ def voice_speak(payload: dict):
     if not text:
         return _err("texto é obrigatório")
     try:
+        vcfg = (_runtime_config().get("voice") or {})
+        language = str(payload.get("language") or
+                       (vcfg.get("tts_language") if vcfg.get("tts_language") != "auto" else None)
+                       or "pt-br")
+        voice = payload.get("voice") or (
+            vcfg.get("pt_voice") if language.startswith("pt") else
+            vcfg.get("en_gb_voice") if language == "en-gb" else
+            vcfg.get("en_voice"))
         result = _voice.sintetizar(
-            text[:12000], language=str(payload.get("language") or "pt-br"),
-            voice=payload.get("voice"), speed=payload.get("speed") or 0.98,
-            estilo=payload.get("estilo") or "natural",
-            tom=payload.get("tom", 0))
+            text[:12000], language=language, voice=voice,
+            speed=payload.get("speed") or vcfg.get("tts_speed") or 0.98,
+            estilo=payload.get("estilo") or vcfg.get("tts_style") or "natural",
+            tom=payload.get("tom", vcfg.get("tts_tone", 0)))
     except Exception:
         result = {}
     if isinstance(result, dict) and result.get("audio_base64"):
