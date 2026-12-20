@@ -16,7 +16,7 @@
 
 ## Resumo executivo
 
-MYRA é um agente pessoal de IA local-first para Windows. Combina FastAPI, um modelo local via Ollama, ferramentas de navegador, extensão Chrome Manifest V3 com bridge persistente em SQLite, controles desktop, visão local e interface própria MYRA Desktop (sem OpenWebUI). O planner adaptativo escolhe ferramentas passo a passo, observa os resultados retornados e pode tentar novamente dentro do limite de passos.
+MYRA é um agente pessoal de IA local-first para Windows. Combina FastAPI, um modelo local via Ollama, ferramentas de navegador via CDP sem extensão, perfil próprio persistente da Myra, controles desktop, visão local e interface própria MYRA Desktop (sem OpenWebUI). O planner adaptativo escolhe ferramentas passo a passo, observa os resultados retornados e pode tentar novamente dentro do limite de passos.
 
 O commit `8bc41fc` adicionou as ferramentas `vision_locate`, `vision_click` e `vision_type` à integração `tools/browseragent.py` e regras no planner. A FASE 25 (Visão com Coordenadas) foi marcada como concluída em 2026-10-12. A FASE 26 (Ciclo Autónomo Completo) está **em progresso a 80%**: observação textual (`computer/observer.py`), verificação de objetivo e recuperação de falhas (`tasks/autonomy.py`), persistência de tasks em SQLite (`tasks/task_store.py`), pausa/retomada (`/task_pause`, `/task_resume`) e retomada após crash estão implementadas e cobertas por 43 testes automatizados. A validação end-to-end com Ollama real (`qwen2.5:7b`) foi executada em 2026-10-15 (conclusão por evidência do observer, falha com motivo explícito e pausa/retomada com contexto preservado); falta a observação com screenshot e a validação com o navegador em uso real.
 
@@ -39,8 +39,8 @@ O commit `8bc41fc` adicionou as ferramentas `vision_locate`, `vision_click` e `v
 
 ### Navegador
 - Ferramentas Playwright legadas para abrir URLs, pesquisar, ler páginas, clicar, digitar, navegar para trás e esperar.
-- Extensão Chrome MV3 conectada ao backend pelo bridge.
-- Bridge usa uma fila SQLite local para enfileirar comandos, entregá-los à extensão e receber resultados.
+- Chrome conectado ao backend via CDP em 127.0.0.1, sem extensão.
+- Navegador usa perfil persistente da Myra por padrão; perfil pessoal é opcional nas configurações e o Chrome pode recusar o controle.
 - Ferramentas do bridge incluem leitura de separadores/página, navegação, pesquisa, digitação, cliques por texto, scroll e fechar/abrir separadores.
 
 ### Visão

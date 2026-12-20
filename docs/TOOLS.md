@@ -1,6 +1,6 @@
 # MYRA Tools Reference
 
-This document inventories public tools and bridge actions found in `tools/browseragent.py`, `tools/codeagent.py`, `tools/visuals_core.py`, `tasks/browser_bridge.py` and `tasks/structured_tools.py` on the documented repository revision. Tool registration/configuration may differ by runtime. Parameters marked optional have defaults in the source; verify the current signature before integrating.
+This document inventories public tools and bridge actions found in `tools/browseragent.py`, `tools/codeagent.py`, `tools/visuals_core.py`, `tasks/browser_cdp.py` and `tasks/structured_tools.py` on the documented repository revision. Tool registration/configuration may differ by runtime. Parameters marked optional have defaults in the source; verify the current signature before integrating.
 
 ## Navegador
 
@@ -166,13 +166,12 @@ Estas funções estão em `tasks/structured_tools.py` e são registadas no plann
 | `get_current_url` | Retorna a URL atual do navegador. | Nenhum | `get_current_url()` |
 | `read_page_structured` | Retorna conteúdo da página em JSON estruturado. | Nenhum | `read_page_structured()` |
 
-## API do Browser Bridge (integração, não ferramentas de usuário)
+## Navegador via CDP (sem extensão)
 
-- `browser_bridge_next`: entrega à extensão o próximo comando da fila; recebe token `X-MYRA-BRIDGE-TOKEN` e parâmetros de espera/long-poll.
-- `browser_bridge_complete`: recebe `command_id` e o resultado da extensão, com o mesmo token.
-- A bridge permite somente as ações listadas na allowlist do código: `read_active_tab`, `read_page_url`, `navigate_active_tab`, `click_text`, `get_tabs`, `type_text`, `new_tab`, `close_tab`, `scroll`, `search_google`, `search_google_visivel`.
-- Os parâmetros são validados (URLs HTTP/HTTPS, tamanho de texto, termos de pesquisa, direções/quantidade de scroll e IDs de separador). A bridge persiste comandos/resultados em SQLite local.
-- Exemplo de fluxo: o planner chama `browser_click_text(text="Settings")`; a bridge grava o comando, a extensão executa e devolve o resultado; o planner recebe o resultado estruturado.
+- `GET /browser/status`: estado real, perfil escolhido e limitação do perfil pessoal.
+- `POST /browser/profile-mode`: guarda `myra` (padrão, perfil próprio persistente) ou `user` (perfil pessoal opcional).
+- `POST /browser/open`: abre/anexa ao Chrome via CDP para login uma vez ou uso imediato.
+- Exemplo de fluxo: o planner chama `browser_click_text(text="Settings")`; a Myra executa na aba real do perfil escolhido e devolve o resultado.
 
 ## Observações de segurança
 

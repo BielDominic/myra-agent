@@ -300,6 +300,73 @@
             if (snapshotAtual) render(snapshotAtual);
         }
     }
+
+    // Carta de permissão no widget: mesma fonte do chat. Expandido
+    // mostra Permitir uma vez / sempre / Recusar; compacto avisa no
+    // balão (uma vez/recusar ali, sempre em Detalhes).
+    async function decidirPermissao(card, decision) {
+        const data = await post("/permissions/" +
+            encodeURIComponent(card.id) + "/decide", { decision });
+        await refreshPermissionCard();
+        return data;
+    }
+    async function refreshPermissionCard() {
+        try {
+            const data = await api("/permissions");
+            const card = (data.pending || [])[0] || null;
+            const host = $("permission-card");
+            if (!card) {
+                if (host) { host.hidden = true; host.replaceChildren(); delete host.dataset.sig; }
+                if (window.myraCompactBalloon) window.myraCompactBalloon(null);
+                return;
+            }
+            if (window.myraCompactBalloon) window.myraCompactBalloon({
+                kind: "permissao", destino: "running",
+                texto: L("Preciso da sua permissão: ", "I need your permission: ") +
+                    (card.titulo || ""),
+                onDecide: (decision) => decidirPermissao(card, decision),
+            });
+            if (!host) return;
+            const sig = card.id + "|" + card.status;
+            if (host.dataset.sig === sig && !host.hidden) return;
+            host.dataset.sig = sig;
+            host.hidden = false;
+            host.replaceChildren();
+            const title = document.createElement("p");
+            title.className = "exec-question";
+            title.textContent = L("Permissão necessária: ", "Permission needed: ") +
+                (card.titulo || "");
+            const detail = document.createElement("p");
+            detail.textContent = card.descricao || "";
+            const controls = document.createElement("div");
+            controls.className = "exec-controls";
+            if (card.status === "pendente") {
+                [["Permitir uma vez", "Allow once", "uma_vez", true],
+                 ["Permitir sempre", "Always allow", "sempre", false],
+                 ["Recusar", "Refuse", "recusar", false]].forEach(([pt, en, decision, primary]) => {
+                    const b = document.createElement("button");
+                    b.type = "button";
+                    b.className = "exec-control" + (primary ? " exec-primary" : "") +
+                        (decision === "recusar" ? " exec-danger" : "");
+                    b.textContent = L(pt, en);
+                    b.addEventListener("click", async () => {
+                        controls.querySelectorAll("button").forEach(x => x.disabled = true);
+                        try { await decidirPermissao(card, decision); }
+                        catch (err) {
+                            detail.textContent = err.message;
+                            controls.querySelectorAll("button").forEach(x => x.disabled = false);
+                        }
+                    });
+                    controls.appendChild(b);
+                });
+            } else {
+                detail.textContent = L("Permissão concedida — executando…",
+                                       "Permission granted — running…");
+            }
+            host.append(title, detail, controls);
+        } catch (_) { /* backend fora: mantém último estado */ }
+    }
+    window.myraRefreshPermissionCard = refreshPermissionCard;
     window.myraControlarTarefa = controlar;
 
     // ---------- reconciliação (polling) ----------
@@ -416,6 +483,8 @@
             } catch (_) { img.hidden = true; }
         }, 2000);
         setInterval(() => void reconciliar(), 30000);
+        void refreshPermissionCard();
+        setInterval(() => { if (!document.hidden) void refreshPermissionCard(); }, 3000);
     });
 
     window.myraExecucao = { render, reconciliar, faseLabel,

@@ -1151,3 +1151,5 @@ body[data-theme="light"] .model-skill{background:#f1f5f9;color:#475569}body[data
 body[data-theme="light"] .model-memory-warning{color:#92400e}
 @media(max-width:600px){.model-auto{margin-left:0}.model-row{align-items:flex-start;flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){.model-mode{transition:none}}
+
+.model-fallback-toggle{display:inline-flex;align-items:center;gap:6px;font-size:9px;cursor:pointer;white-space:nowrap}.model-fallback-toggle input{width:15px;height:15px;accent-color:#8b5cf6;cursor:pointer}

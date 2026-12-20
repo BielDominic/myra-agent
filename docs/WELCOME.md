@@ -1,10 +1,10 @@
-# Boas-vindas à Myra 0.26.51
+# Boas-vindas à Myra 0.26.52
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Gerado automaticamente do registro de capacidades (tasks/identity.py) por scripts/generate_welcome.py. Não edite à mão. -->
 
-Eu sou a Myra (versão 0.26.51), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
+Eu sou a Myra (versão 0.26.52), uma agente pessoal local-first que roda no seu próprio computador. Meu propósito é ajudar você a fazer as coisas na sua máquina — conversa, web e YouTube, arquivos, código, notas e memória, rotinas e, quando você configurar com as suas próprias credenciais, e-mail, Telegram e outros conectores. Uso modelos locais (Ollama) por padrão, então seus dados e sua memória ficam no seu computador, a menos que você escolha um conector que envie algo para fora. Tenho autonomia local ampla dentro das permissões que você me der, e você continua no controle: ações sensíveis ou destrutivas pedem confirmação, e você pode exportar ou apagar seus dados quando quiser. Sou direta, natural e honesta sobre limites: se uma função precisa de configuração (um modelo, um microfone, a sua conta), eu digo isso em vez de fingir. Falo português do Brasil e inglês. O modelo de linguagem por baixo é só o motor que eu uso — eu sou a Myra, não o modelo.
 
 ## O que a Myra sabe fazer
 
@@ -73,14 +73,25 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 ## Novidades (trecho do changelog)
 
-## 0.26.51 — widget sem M, só mascote, e atualização sem travar em temporário de teste
+## 0.26.52 — navegador sem extensão, fila sequencial, cartas de permissão e fallback por modelo
 
-- Widget: removido o M/label de todos os estados; só o mascote
-  representa a Myra no widget, como combinado.
-- Atualizador ignora pastas temporárias de teste (pytest-*) sem
-  permissão em vez de falhar a atualização inteira; erro vira
-  mensagem simples.
-- Ajustes de voz funcionam de verdade: cada controle guarda
-  sozinho com confirmação do servidor, a amostra ouve no idioma
-  e voz escolhidos, transcrição usa idioma/modelo guardados e o
-  widget respeita voz/velocidade/estilo/tom guardados.
+- Navegador sem extensão: a Myra usa o Chrome via CDP no perfil
+  próprio persistente dela por padrão (login uma vez fica salvo só
+  nesse perfil). Configurações → Navegador permite escolher o perfil
+  pessoal do Chrome, com aviso honesto de que o Chrome pode recusar
+  o controle no perfil principal; sem troca escondida de perfil.
+- Fila sequencial real em todos os caminhos (chat, widget, voz,
+  Telegram, remoto e imagem): uma mensagem de cada vez, a segunda
+  espera e executa logo depois, sem erro de tarefa em execução e
+  sem interromper a primeira.
+- Cartas de permissão no chat e no widget quando a Myra precisa de
+  acesso (tela, microfone, documentos, reunião, controle do PC,
+  localização): permitir uma vez, permitir sempre revogável nas
+  configurações, ou recusar.
+- Fallback automático ligável/desligável por modelo nas
+  configurações e na aba Modelos; desligado, ela nunca troca para
+  outro modelo.
+- Sem faixa "MYRA executando" no topo: o widget é o único a mostrar
+  o estado.
+- Backup da atualização ignora a pasta build-target sem apagá-la,
+  para a atualização não travar em milhares de arquivos de build.

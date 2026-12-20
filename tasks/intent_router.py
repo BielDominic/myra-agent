@@ -56,6 +56,8 @@ def is_capability_query(text) -> bool:
     value = normalize(text).rstrip("?.! ")
     if _CAPABILITY.search(value):
         # "você consegue abrir o Google" é pedido de ação, não pergunta.
+        if _has(value, r"\b(ver|olhar|enxergar)\b.*\btela\b"):
+            return False  # pedido real de tela: carta de permissão
         if _has(value, r"\b(abre|abra|abrir|pesquisa|pesquise|manda|envia|cria|apaga|lista|veja|mostra)\b.*\b(agora|pra mim|para mim)\b"):
             return False
         return True
@@ -280,7 +282,7 @@ def direct_intent(text):
     if _has(value, r"\b(o que (esta|tem|aparece|voce ve|voce esta vendo)|"
                    r"o que estou vendo|qual (o |e o )?(erro|texto|titulo|app|programa|site).{0,30}\btela\b|"
                    r"descreve (a |minha )?tela|olha (a |minha )?tela|veja (a |minha )?tela|"
-                   r"leia (a |minha )?tela|what('s| is) on (my )?screen|describe (my )?screen)\b"):
+                   r"leia (a |minha )?tela|(pode|consegue|conseguiria) (ver|olhar|enxergar) (a |minha )?tela|what('s| is) on (my )?screen|describe (my )?screen)\b"):
         return ("screen_context", {"pergunta": str(text).strip()})
     # PC: screenshot / janelas
     if _has(value, r"\b(tira|tire|tirar|faz|faca|fazer)\b.*\b(print|screenshot|captura)\b") or value in {"screenshot", "print da tela"}:

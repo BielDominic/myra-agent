@@ -64,7 +64,7 @@ app/fork não versionado. Não é gerado por nada que esteja neste repo.
 | `src/` + `src-tauri/` | **Widget oficial Tauri** (`frontendDist: ../src`, janela 320×144, always-on-top). `src/index.html` é a ilha do widget: mascote, Hey Myra, miniplayer, configurações **Widget \| Plataforma** e painéis (Biblioteca, Conectores, Aprovações, Documentos, Objetivos, …). É aqui que identidade P&B, mascote e configurações separadas vivem hoje. | Ativo, é o que mudou |
 | `clients/webui-custom/` | **Removido** (era customização do OpenWebUI). A plataforma é `src/desktop.*`. | Removido |
 | `clients/mobile-ios/` | Scaffold SwiftUI (`MyraMobileApp.swift`, `ContentView.swift`, `RemoteAPI.swift`); nem é projeto Xcode ainda. Fala com `/remote/v1/*` (auth própria). | Scaffold |
-| `clients/browser-extension/` | Extensão Chrome MV3 (bridge). | Ativo |
+| `tasks/browser_cdp.py` | Chrome via CDP sem extensão, perfil da Myra. | Ativo |
 | `clients/widget/`, `clients/widget-tauri/` | Widgets antigos, mantidos até cobertura provada do oficial. | Legado |
 | `tools/` | **Removido** (wrappers OpenWebUI); ferramentas vivem no backend/plataforma. | Removido |
 
@@ -97,8 +97,9 @@ esperado enquanto a fonte da plataforma não subir.
   `MYRA_BIND_PORT` no arranque direto, `MYRA_HOST` / `MYRA_PORT` no
   `start.sh`). Backend é **loopback por padrão** — não expor à rede.
 - **Saúde sem auth:** `GET /` → `{"status":"online","agent":"myra","version":…}`.
-  É a **única** rota GET isenta (além de `OPTIONS`, `/browser_bridge/*`
-  e `/remote/v1/*`, que têm auth própria).
+  É a **única** rota GET isenta (além de `OPTIONS` e `/remote/v1/*`,
+  que tem auth própria). Navegador é CDP sem extensão: `/browser/status`,
+  `/browser/profile-mode` e `/browser/open` exigem auth local.
 - **Auth local obrigatória** (`tasks/local_auth.py`, middleware global,
   `MYRA_AUTH_MODE=enforce` por padrão): toda a outra rota exige
   `Authorization: Bearer <token local>`. O token é gerado fora do repo:

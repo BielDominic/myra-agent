@@ -18,7 +18,7 @@ from pathlib import Path
 logger = logging.getLogger("myra.local_auth")
 
 ALL_SCOPES = frozenset({"read", "write", "execute", "pc"})
-_EXEMPT_PREFIXES = ("/browser_bridge/", "/remote/v1/")
+_EXEMPT_PREFIXES = ("/remote/v1/",)
 # Só YouTube por hora: nenhum callback OAuth de música é isento.
 _EXEMPT_PATHS = frozenset({"/agenda/google/callback"})  # state+PKCE
 _READ_POSTS = frozenset({
@@ -33,7 +33,7 @@ _PC_PREFIXES = ("/pc_", "/vision_click", "/vision_type", "/vision_locate", "/see
 _EXECUTE_POSTS = frozenset({
     "/task_simple", "/task_resume", "/task_cancel", "/task_pause", "/confirm_and_execute", "/run_python",
     "/code_run", "/code_run_file", "/code_test", "/code_benchmark",
-    "/open_url", "/click_element", "/type_text", "/press_key", "/go_back",
+    "/open_url", "/browser/open", "/browser/profile-mode", "/click_element", "/type_text", "/press_key", "/go_back",
     "/telegram/start", "/telegram/stop", "/v1/chat/completions", "/remira/turn", "/remira/stream", "/hey-myra/turn", "/hey-myra/stream",
     "/update/apply", "/lock/setup", "/lock/remove", "/email_send",
     "/delete_file", "/write_file", "/user_data/reset", "/voice/install",
@@ -168,6 +168,8 @@ def required_scope(method: str, path: str) -> str:
         return "execute" if method.upper() != "GET" else "write"
     if path == "/browser/live":
         return "pc"
+    if path == "/browser/status":
+        return "write"
     if path in ("/daily-briefing", "/daily_summary", "/agenda/history",
                 "/agenda/month", "/media-library", "/media-library/download"):
         return "write"

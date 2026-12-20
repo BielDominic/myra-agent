@@ -10,7 +10,7 @@
        | Frontend                             |
        | MYRA Desktop (interface própria)     |
        | Tauri widget                         |
-       | Chrome MV3 extension                 |
+       | Chrome via CDP (sem extensão)        |
        +------------------+-------------------+
                           |
              chat / tool calls / task events
@@ -32,22 +32,22 @@
  | tasks/                    |  | computer/                 |
  | simple_task.py            |  | controller.py             |
  | structured_tools.py       |  | screen.py                 |
- | browser_bridge.py         |  | windows.py                |
+ | browser_cdp.py            |  | windows.py                |
  | cancel_state.py           |  | vision_locate.py          |
  +-------------+-------------+  +-------------+-------------+
                |                              |
                | bridge commands              | screenshots,
                v                              | mouse/keyboard
  +---------------------------+                v
- | SQLite: browser bridge    |       +-------------------------+
- | command queue + results   |       | Windows desktop/apps    |
+ | Perfil persistente Myra   |       +-------------------------+
+ | cookies/logins próprios   |       | Windows desktop/apps    |
  +-------------+-------------+       +-------------------------+
                |
-       HTTP polling / completion
+       CDP em 127.0.0.1
                |
                v
  +---------------------------+
- | Chrome MV3 extension      |
+ | Chrome/Chromium           |
  | active tab / navigation   |
  | click / type / scroll     |
  +---------------------------+
@@ -67,13 +67,13 @@
 |---|---|
 | MYRA Desktop | Own chat/platform interface (Tauri), no OpenWebUI/Docker. |
 | Tauri widget | Desktop mascot/widget and task status UI; optional local build. |
-| Chrome extension (Manifest V3) | Executes browser commands in the user's active authenticated browser context. |
+| Chrome/Chromium via CDP | Real tabs/actions with no extension; Myra-owned persistent profile by default, user profile optional with Chrome limitation. |
 | `agent.py` | FastAPI application, API routes, tool registration, task endpoints and OpenAI-compatible chat endpoint. |
 | `tasks/simple_task.py` | Adaptive planner/executor loop and tool selection; observe → act → verify → recover cycle with pause/resume support. |
 | `tasks/autonomy.py` | Goal verification (`verificar`) and failure recovery (`recuperar`) with blocked-action signatures and explicit limits. |
 | `tasks/task_store.py` | Task persistence in SQLite: goal, current step, history, state, timestamps and audit events; enables resume after pause or crash. |
 | `tasks/structured_tools.py` | Structured web and YouTube discovery helpers. |
-| `tasks/browser_bridge.py` | Token-protected command queue and routes for the Chrome extension; commands/results persist in SQLite. |
+| `tasks/browser_cdp.py` | Launches/attaches Chrome on a 127.0.0.1 CDP port; persistent Myra profile by default, optional user profile, honest failure. |
 | `tasks/cancel_state.py` | Shared cancellation state for tasks. |
 | `computer/controller.py` | Desktop mouse/keyboard actions. |
 | `computer/screen.py` | Screen capture. |
@@ -99,8 +99,8 @@ These are documented defaults, not a guarantee that every service is running or 
 1. The user sends a message through the MYRA Desktop interface.
 2. MYRA Desktop calls the FastAPI endpoint; tools run in the backend.
 3. `agent.py` passes a task to `tasks/simple_task.py`, which selects a tool and parses its result.
-4. Planner browser actions keep the published browser_* tool names but execute through Playwright wrappers in agent.py, isolated from the user's real Chrome session.
-5. The separate Browser Bridge routes remain available to clients that explicitly use them; in that flow, the Chrome extension polls the bridge, executes the allowed action in Chrome, and posts the result.
+4. Planner browser actions keep the published browser_* tool names and execute through CDP in agent.py, with no extension.
+5. The default profile is Myra's own persistent profile (sign in once there); the user's Chrome profile is an explicit settings option and Chrome may refuse CDP control of the main profile, which is reported honestly.
 6. For visual interaction, `computer/vision_locate.py` captures/analyses the screen using its OCR/fuzzy-match/LLM pipeline, returns coordinates, and can invoke click/type actions.
 7. For local reasoning, the configured LLM is called through Ollama on port 11434. Vision inference is served separately through llm-eyes on port 8081.
 8. The planner uses the tool result to decide the next step until it finishes, fails, or reaches the step limit. Task state/events can update the widget.
@@ -108,18 +108,18 @@ These are documented defaults, not a guarantee that every service is running or 
 
 ### OpenAI-compatible chat routing
 
-POST /v1/chat/completions is the single chat entry point for the myra-agent model; no external chat UI is required. Ordinary questions use the configured local Ollama chat model, while explicit computer actions go through the existing POST /task_simple route so task state, cancellation, persistence, and widget events remain centralized. The planner keeps the existing browser_* tool names, but their registered implementations use the isolated Playwright browser; the Chrome extension/Browser Bridge remains available through its own routes and is not invoked by planner browser actions. Task status/control and current-time requests reuse existing backend routes. A short local chat history is stored per stable user_id/chat_id under %LOCALAPPDATA%\MYRA\myra_chat_memory.json (legacy file migrated by copy, never deleted); explicit IDs are read from request metadata/body or headers `X-Myra-Chat-Id` / `X-Myra-User-Id`. If the provider omits IDs, MYRA falls back to a fingerprint of the first user message in the supplied history. When the client sends a full conversation, that incoming history takes precedence. Important limitation: if the provider sends only the latest message and omits all conversation IDs, reliable per-chat persistence is impossible; callers should forward a stable chat ID rather than using shared per-user history, which could mix conversations.
+POST /v1/chat/completions is the single chat entry point for the myra-agent model; no external chat UI is required. Ordinary questions use the configured local Ollama chat model, while explicit computer actions go through the existing POST /task_simple route so task state, cancellation, persistence, and widget events remain centralized. The planner keeps the existing browser_* tool names, but their registered implementations use Chrome through CDP with no extension, in Myra's persistent profile by default. Task status/control and current-time requests reuse existing backend routes. A short local chat history is stored per stable user_id/chat_id under %LOCALAPPDATA%\MYRA\myra_chat_memory.json (legacy file migrated by copy, never deleted); explicit IDs are read from request metadata/body or headers `X-Myra-Chat-Id` / `X-Myra-User-Id`. If the provider omits IDs, MYRA falls back to a fingerprint of the first user message in the supplied history. When the client sends a full conversation, that incoming history takes precedence. Important limitation: if the provider sends only the latest message and omits all conversation IDs, reliable per-chat persistence is impossible; callers should forward a stable chat ID rather than using shared per-user history, which could mix conversations.
 
 ## Databases and persistence
 
-- **Browser bridge SQLite:** stores queued browser commands and completion results. Default location is under `%LOCALAPPDATA%\MYRA\browser_bridge.sqlite3` (or `~/.myra/browser_bridge.sqlite3` when `LOCALAPPDATA` is unavailable); `MYRA_BROWSER_BRIDGE_DB` can override it.
+- **Browser profile:** Myra's persistent Chrome profile lives under the local data dir (`browser_profile`, or the previous dedicated `chrome_profile` when it already has logins); `MYRA_BROWSER_PROFILE` can override it.
 - **Task store SQLite:** stores task goal, current step, history, state, timestamps and audit events for pause/resume and crash recovery. Default location is `%LOCALAPPDATA%\MYRA\myra_tasks.sqlite3` (or `~/.myra/myra_tasks.sqlite3`); `MYRA_TASK_DB` can override it (used by the tests).
 - **Conversations:** MYRA Desktop syncs conversations to `myra_conversations.json` in the local data dir. Any old OpenWebUI Docker volume is untouched and no longer used.
 - **Other state:** some features use JSON files or local workspace files, depending on the module.
 
 ## Security and operational notes
 
-- Keep the browser bridge token private and configure it consistently for the backend and extension.
+- The CDP debugging port is bound to 127.0.0.1 only; never expose it on the network.
 - Use local-only networking unless access controls and firewall rules have been reviewed.
 - Authenticated browser sessions can perform real actions. Supervise sensitive operations.
 - Do not commit credentials, cookies, tokens, or personal data.

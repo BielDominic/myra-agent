@@ -4,7 +4,6 @@ DELETE /files/permissions
 DELETE /plugins/{name}
 GET /
 GET /approvals
-GET /browser_bridge/next
 GET /code/panel
 GET /code/preview
 GET /cognitive/memory/index-path
@@ -77,7 +76,6 @@ POST /approvals
 POST /approvals/{approval_id}/decide
 POST /backup/export
 POST /backup/import
-POST /browser_bridge/complete
 POST /cancel_confirmation
 POST /chat/attachments/{filename}
 POST /chat_activity
@@ -310,3 +308,6 @@ GET /lab/spec
 GET /lab/status
 POST /edit_file
 POST /glob_files
+GET /browser/status
+POST /browser/profile-mode
+POST /browser/open

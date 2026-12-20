@@ -349,6 +349,34 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 # welcome usa estas notas curadas e, sem nota curada, um filtro que
 # descarta itens internos em vez de os expor.
 _WELCOME_NOTES = {
+    "0.26.52": {
+        "pt": {
+            "novidades": [
+                "O navegador da Myra agora funciona sem extensão, no perfil próprio dela: você faz login uma vez e fica salvo só ali.",
+                "Quando ela precisar de uma permissão, aparece uma carta no chat para você permitir uma vez, permitir sempre ou recusar.",
+                "Você pode ligar ou desligar o fallback automático de cada modelo nas configurações.",
+            ],
+            "corrigido": [
+                "A fila funciona de verdade: a segunda mensagem espera a primeira terminar, sem erro e sem interromper.",
+                "Saiu a faixa duplicada no topo da tela; só o widget mostra o estado.",
+                "A atualização não fica mais lenta fazendo backup de arquivos de build.",
+            ],
+            "ajustes": [],
+        },
+        "en": {
+            "novidades": [
+                "Myra's browser now works without an extension, in her own profile: log in once and it stays saved only there.",
+                "When she needs a permission, a card appears in the chat so you can allow once, always allow, or decline.",
+                "You can turn automatic fallback on or off for each model in settings.",
+            ],
+            "corrigido": [
+                "The queue really works: the second message waits for the first to finish, with no error and no interruption.",
+                "The duplicated banner at the top of the screen is gone; only the widget shows the state.",
+                "Updating is no longer slowed down by backing up build files.",
+            ],
+            "ajustes": [],
+        },
+    },
     "0.26.51": {
         "pt": {
             "novidades": [],

@@ -172,9 +172,8 @@ def test_sintese_direta_leitura_simples():
 
 
 def test_planner_prompt_dentro_do_num_ctx():
-    from tasks import browser_bridge, rea_tools, structured_tools, system_tools
+    from tasks import rea_tools, structured_tools, system_tools
     for registrar in (structured_tools.registrar_todas,
-                      browser_bridge.registrar_ferramentas,
                       system_tools.registrar_todas,
                       rea_tools.registrar_todas):
         registrar(simple_task.registrar_ferramenta)

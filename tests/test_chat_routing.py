@@ -101,7 +101,7 @@ def test_chat_key_prefers_explicit_id_and_falls_back_to_stable_conversation_fing
     assert agent._myra_chat_key({}, []) is None
 
 
-def test_planner_browser_tools_use_playwright_not_real_chrome(monkeypatch):
+def test_planner_browser_tools_use_cdp_myra_profile(monkeypatch):
     captured = {}
 
     def fake_llm(prompt, system=""):
@@ -110,7 +110,7 @@ def test_planner_browser_tools_use_playwright_not_real_chrome(monkeypatch):
             "acao": "chamar",
             "ferramenta": "browser_new_tab",
             "args": {"url": "https://example.com"},
-            "motivo": "abrir com Playwright isolado",
+            "motivo": "abrir via CDP no perfil da Myra",
         })
 
     monkeypatch.setattr(simple_task, "_llm", fake_llm)
@@ -118,7 +118,7 @@ def test_planner_browser_tools_use_playwright_not_real_chrome(monkeypatch):
 
     assert decision["ferramenta"] == "browser_new_tab"
     assert "browser_new_tab:" in captured["prompt"]
-    assert "Playwright isolado" in captured["prompt"]
+    assert "CDP" in captured["prompt"] and "perfil próprio persistente da Myra" in captured["prompt"]
     assert "playwright_open_url:" not in captured["prompt"]
     assert simple_task.FERRAMENTAS_DISPONIVEIS["browser_new_tab"].__name__ == "_t_browser_new_tab"
 
@@ -131,7 +131,7 @@ def test_synthesis_history_preserves_structured_browser_metadata():
         "ok": True,
         "resultado": {
             "status": "ok",
-            "result": "Abri https://example.com em uma nova página Playwright.",
+            "result": "Abri https://example.com numa nova aba do navegador da Myra.",
             "url": "https://example.com/",
             "title": "Example Domain",
         },

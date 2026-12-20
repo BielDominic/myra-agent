@@ -4,7 +4,7 @@
 Liga cada papel (pesquisa/codigo/desktop/revisao) às ferramentas já
 registadas no planner (``tasks.simple_task.FERRAMENTAS_DISPONIVEIS``,
 populado pelo agent.py a partir de structured_tools, system_tools,
-rea_tools e browser_bridge), com:
+rea_tools e navegador CDP), com:
 
 - **Escopo por papel** (allowlist, default-deny): ferramenta fora do
   escopo do papel — ou desconhecida — nunca executa, mesmo registada.

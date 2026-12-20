@@ -450,6 +450,11 @@ def generate(
         data = _request_json(request, remote_budget, "O provider remoto")
         return _remote_chat_text(data)
     except Exception as remote_exc:
+        from tasks import model_index as _mi
+        if not _mi.fallback_enabled(model):
+            raise RuntimeError(
+                f"Provider remoto falhou e o fallback automático está "
+                f"desativado para {model}: {remote_exc}") from remote_exc
         remaining = deadline - time.monotonic()
         if remaining < 1.0:
             raise RuntimeError(
@@ -509,6 +514,12 @@ def generate_stream(
     except Exception as remote_exc:
         if emitted:
             raise
+        from tasks import model_index as _mi
+        remote_model = str(selected.get("model") or "")
+        if not _mi.fallback_enabled(remote_model):
+            raise RuntimeError(
+                f"Provider remoto falhou e o fallback automático está "
+                f"desativado para {remote_model}: {remote_exc}") from remote_exc
         remaining = deadline - time.monotonic()
         if remaining < 1.0:
             raise RuntimeError(

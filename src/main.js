@@ -1123,6 +1123,12 @@ function setupCompactBalloon() {
     btns.open.addEventListener("click", expandir);
     btns.close.addEventListener("click", esconder);
     const decidir = (acao) => async (e) => {
+        if (atual?.onDecide) {  // carta de permissão
+            e.currentTarget.disabled = true;
+            await atual.onDecide(acao === "aprovar" ? "uma_vez" : "recusar");
+            e.currentTarget.disabled = false;
+            return;
+        }
         if (!atual?.task || !window.myraControlarTarefa) return;
         e.currentTarget.disabled = true;
         await window.myraControlarTarefa(atual.task, acao, e.currentTarget);
@@ -1138,16 +1144,18 @@ function setupCompactBalloon() {
         atual = info;
         texto.textContent = info.texto || "";
         const controles = info.task?.controles || [];
-        btns.approve.hidden = !controles.includes("aprovar");
-        btns.reject.hidden = !controles.includes("recusar");
+        btns.approve.hidden = !(controles.includes("aprovar") || info.onDecide);
+        btns.reject.hidden = !(controles.includes("recusar") || info.onDecide);
         const en = (localStorage.getItem("myra-lang") || "pt-BR").startsWith("en");
-        btns.approve.textContent = en ? "Approve" : "Aprovar";
+        btns.approve.textContent = info.kind === "permissao"
+            ? (en ? "Allow once" : "Permitir uma vez")
+            : (en ? "Approve" : "Aprovar");
         btns.reject.textContent = en ? "Reject" : "Recusar";
         btns.close.textContent = en ? "Close" : "Fechar";
         btns.open.textContent = info.kind === "sugestoes"
             ? (en ? "See suggestions" : "Ver sugestões")
             : (en ? "Details" : "Detalhes");
-        btns.close.hidden = info.kind === "aprovacao";
+        btns.close.hidden = info.kind === "aprovacao" || info.kind === "permissao";
         box.hidden = false;
         document.body.dataset.compactBalloon = "on";
         sincronizarJanelaComIlha();

@@ -362,7 +362,9 @@ def clipboard_transform(text: str, action: str = "resumir") -> dict:
     return _post("/clipboard/transform", {"text": text, "action": action})
 
 def screen_context(pergunta: str = "O que estou vendo?") -> dict:
-    return _post("/screen_context", {"pergunta": pergunta, "confirm": True})
+    # Sem permissão permanente, o backend cria a carta de aprovação
+    # no chat/widget em vez de olhar a tela por conta própria.
+    return _post("/screen_context", {"pergunta": pergunta})
 
 def registrar_todas(registrar_ferramenta):
     """Registra todas as ferramentas do planner."""

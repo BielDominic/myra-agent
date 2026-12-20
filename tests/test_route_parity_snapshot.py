@@ -7,12 +7,12 @@ ROOT = Path(__file__).resolve().parent.parent
 
 
 def route_files():
-    """agent.py + bridge + todos os routers extraídos tasks/routes_*.py.
+    """agent.py + todos os routers extraídos tasks/routes_*.py.
 
     Varredura por glob (não lista fixa): extrair um novo bloco para
     tasks/routes_*.py não pode fazer rotas sumirem deste snapshot.
     """
-    files = [ROOT / "agent.py", ROOT / "tasks" / "browser_bridge.py"]
+    files = [ROOT / "agent.py"]
     files += sorted((ROOT / "tasks").glob("routes_*.py"))
     return files
 

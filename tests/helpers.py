@@ -42,7 +42,7 @@ class AmbienteIsolado:
 
     VARIAVEIS = (
         "MYRA_TASK_DB",
-        "MYRA_BROWSER_BRIDGE_DB",
+        "MYRA_BROWSER_PROFILE",
         "MYRA_TEST_MODE",
     )
 
@@ -54,7 +54,7 @@ class AmbienteIsolado:
         self.tmp = Path(tempfile.mkdtemp(prefix="myra_test_"))
         valores = {
             "MYRA_TASK_DB": str(self.tmp / "tasks.sqlite3"),
-            "MYRA_BROWSER_BRIDGE_DB": str(self.tmp / "browser_bridge.sqlite3"),
+            "MYRA_BROWSER_PROFILE": str(self.tmp / "browser_profile"),
             "MYRA_TEST_MODE": "1",
         }
         for var in self.VARIAVEIS:

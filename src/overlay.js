@@ -1,15 +1,11 @@
 (() => {
   "use strict";
   const API = "http://127.0.0.1:8000";
-  const state = document.getElementById("state");
-  const label = document.getElementById("state-label");
   const target = document.getElementById("target");
   const targetLabel = document.getElementById("target-label");
   const cursor = document.getElementById("cursor");
   const trail = document.getElementById("trail");
   const activityBorder = document.getElementById("activity-border");
-  const activityBanner = document.getElementById("activity-banner");
-  const activityText = document.getElementById("activity-text");
   const points = [];
   let hideTargetTimer = null;
   let lastTargetSignature = "";
@@ -46,15 +42,13 @@
     const next = active
       ? (/observ|pens|planej|verific|analis/i.test(tool) ? "thinking" : "executing")
       : "idle";
-    label.textContent = active
-      ? (tool ? "MYRA · " + tool.replace(/_/g, " ") : "MYRA interagindo com o computador")
-      : "MYRA pronta";
-    state.dataset.state = next;
-    state.classList.toggle("visible", active);
+    // Sem faixa/pilula de estado no topo: quem mostra o estado e o
+    // widget (mascote + relogio + estado). O overlay so desenha a
+    // borda de atividade, o alvo e o cursor do controle do PC.
     if (!active) {
       lastState = "idle";
       clearTarget();
-      syncActivityUI("idle", "");
+      syncActivityUI("idle");
       void setOverlayVisible(false);
       return;
     }
@@ -67,7 +61,7 @@
         showTarget(coords.x, coords.y, coords.label);
       }
     }
-    syncActivityUI(next, tool);
+    syncActivityUI(next);
     const cursorCoords = data.cursor || data.mouse;
     if (cursorCoords && finite(cursorCoords.x) !== null && finite(cursorCoords.y) !== null) {
       const scale = window.devicePixelRatio || 1;
@@ -75,17 +69,9 @@
     }
     void setOverlayVisible(true);
   }
-  function syncActivityUI(next, tool) {
+  function syncActivityUI(next) {
     const active = next !== "idle";
     if (activityBorder) activityBorder.classList.toggle("active", active);
-    if (activityBanner) activityBanner.classList.toggle("active", active);
-    if (activityText) {
-      activityText.textContent = next === "executing" ? (tool ? "MYRA executando · " + tool : "MYRA executando…")
-        : next === "thinking" ? "MYRA observando / pensando…"
-        : next === "done" ? "Tarefa concluída ✓"
-        : next === "error" ? "Tarefa com erro"
-        : "MYRA pronta";
-    }
   }
 
   function showTarget(x, y, text) {
@@ -147,8 +133,7 @@
       }
       throw new Error("stream encerrado");
     } catch (e) {
-      state.dataset.state = "idle"; state.classList.remove("visible");
-      label.textContent = "Reconectando ao MYRA..."; lastState = "idle";
+      lastState = "idle"; syncActivityUI("idle");
       clearTarget(); void setOverlayVisible(false);
       setTimeout(connect, 2000);
     }

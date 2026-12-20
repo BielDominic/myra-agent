@@ -10,7 +10,7 @@
   let projects = load(PROJECT_KEY, []);
   let activeId = conversations[0]?.id || null;
   let busy = false, online = false, selectedModel = "", taskModelLocked = false, knownModels = [], modelRefreshTimer = null;
-  let activeTaskMode = false, activeChatController = null, stopRequested = false;
+  let activeTaskMode = false, activeChatController = null, stopRequested = false, activeQueueKind = "";
   let imageGenerationBusy = false, imageEditBusy = false, voiceStarting = false, voiceTranscriptionBusy = false, voiceReadBusy = false;
   const GITHUB_PROJECT_PATH_KEY = "myra-github-project-path-v1";
   let historySelectionMode = false;
@@ -540,6 +540,7 @@
   async function improvePrompt(){
     const input=$("message-input"),draft=input.value.trim(),button=$("improve-prompt");
     if(!draft){input.focus();button.title="Escreva primeiro o que deseja pedir à MYRA.";return}
+    if(busy||messageQueue.length){setComposerStatus("Aguarde a fila terminar para melhorar o prompt.");return}
     button.disabled=true;button.textContent="Aprimorando…";
     try{
       const r=await fetch(API+"/v1/chat/completions",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:"myra-agent",stream:false,messages:[{role:"system",content:"Você é um especialista sênior em engenharia de prompts. Reescreva o pedido do usuário para ficar claro, específico, completo e executável. Preserve a intenção e as restrições; acrescente critérios de sucesso, formato esperado e perguntas apenas quando indispensáveis. Não execute o pedido, não invente requisitos. Retorne somente o prompt aprimorado em português brasileiro."},{role:"user",content:draft}]}),signal:AbortSignal.timeout(180000)});
@@ -583,7 +584,21 @@
     const modelIcon=document.querySelector(".model-current-icon");if(modelIcon)modelIcon.innerHTML=iconSvg("cpu");
     const settings=$("settings-button");if(settings)settings.innerHTML=iconSvg("settings");
   }
-  function setBusy(v){busy=Boolean(v);document.body.dataset.busy=busy?"on":"off";const indicator=$("typing");if(indicator){indicator.hidden=!busy;indicator.style.display=busy?"flex":"none";indicator.setAttribute("aria-hidden",String(!busy));}const send=$("send-button");if(send){send.classList.toggle("is-stop",busy);send.disabled=busy?stopRequested:!$("message-input").value.trim();send.title=busy?"Interromper tarefa atual":"Enviar mensagem";send.setAttribute("aria-label",busy?"Interromper tarefa atual":"Enviar mensagem");send.innerHTML=busy?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\" fill=\"currentColor\"/></svg>":"↑";}$("message-input").disabled=false;$("message-input").placeholder="Pergunta ou pede uma tarefa..."}
+  function updateSendButton(){
+    const send=$("send-button");if(!send)return;
+    const hasText=Boolean($("message-input")?.value.trim());
+    // Com texto escrito, enviar SEMPRE enfileira (mesmo ocupado);
+    // parar só aparece com o campo vazio. Antes, clicar com a segunda
+    // mensagem escrita interrompia a primeira em vez de enfileirar.
+    const isStop=busy&&!hasText;
+    const imageBusy=activeQueueKind==="image-generate"||activeQueueKind==="image-edit";
+    send.classList.toggle("is-stop",isStop);
+    send.disabled=isStop?(stopRequested||imageBusy):!hasText;
+    const label=busy&&hasText?"Enviar para a fila":isStop?(imageBusy?"Imagem em andamento":"Interromper tarefa atual"):"Enviar mensagem";
+    send.title=label;send.setAttribute("aria-label",label);
+    send.innerHTML=isStop?"<svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\" fill=\"currentColor\"/></svg>":"\u2191";
+  }
+  function setBusy(v){busy=Boolean(v);document.body.dataset.busy=busy?"on":"off";const indicator=$("typing");if(indicator){indicator.hidden=!busy;indicator.style.display=busy?"flex":"none";indicator.setAttribute("aria-hidden",String(!busy));}updateSendButton();$("message-input").disabled=false;$("message-input").placeholder="Pergunta ou pede uma tarefa..."}
   async function setChatActivity(active,extra={}){try{const r=await fetch(API+"/chat_activity",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({active:Boolean(active),origem:"plataforma",...extra})});if(!r.ok)throw new Error("HTTP "+r.status)}catch(e){console.warn("[WIDGET CHAT ACTIVITY]",e)}}
   const WIDGET_VISIBILITY_REPAIR_KEY="myra-widget-visibility-repaired-v1";
   // Widget abre por padrão junto da plataforma; o botão no topo
@@ -632,7 +647,12 @@
       resume.textContent="Retomar fila";resume.addEventListener("click",()=>{queueNeedsResume=false;renderQueue();processQueue()});head.append(resume);
     }
     panel.append(head);
-    messageQueue.forEach((item,index)=>{const row=document.createElement("div");row.className="queue-item";const label=document.createElement("span");label.textContent=(index+1)+". "+(item.displayContent||item.content);const mode=document.createElement("small");mode.textContent=item.taskMode?"TAREFA AUTOMÁTICA":"CHAT";const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.title="Remover da fila";remove.addEventListener("click",()=>{messageQueue.splice(index,1);renderQueue()});row.append(label,mode,remove);panel.append(row)});
+    messageQueue.forEach((item,index)=>{const row=document.createElement("div");row.className="queue-item";const label=document.createElement("span");label.textContent=(index+1)+". "+(item.displayContent||item.content);const mode=document.createElement("small");mode.textContent=item.kind==="image-generate"?"GERAR IMAGEM":item.kind==="image-edit"?"EDITAR IMAGEM":item.taskMode?"TAREFA AUTOMÁTICA":"CHAT";const remove=document.createElement("button");remove.type="button";remove.textContent="×";remove.title="Remover da fila";remove.addEventListener("click",()=>{messageQueue.splice(index,1);renderQueue()});row.append(label,mode,remove);panel.append(row)});
+  }
+  function enqueueQueueItem(item){
+    messageQueue.push(item);renderQueue();
+    const bar=$("metal-prompt-bar");bar.classList.remove("is-sending");void bar.offsetWidth;bar.classList.add("is-sending");setTimeout(()=>bar.classList.remove("is-sending"),800);
+    if(!busy&&!queueNeedsResume)processQueue();
   }
   function isExplicitActionRequest(text){
     const value=String(text||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").trim().toLowerCase();
@@ -703,15 +723,18 @@
       if(signal)signal.removeEventListener("abort",onAbort);
     }
   }
-  function sendMessage(raw){if(imageGenerationBusy||imageEditBusy)return;
+  function sendMessage(raw){
     const displayContent=String(raw||"").trim();if(!displayContent)return;
     if(!pendingImages.length && isExplicitImageGenerationRequest(displayContent)){
-      const input=$("message-input");if(input)input.value=displayContent;
-      generateImage();return;
+      $("message-input").value="";resizeInput();
+      enqueueQueueItem({kind:"image-generate",content:resolveImagePrompt(displayContent),displayContent,conversationId:activeId,createdAt:Date.now()});
+      return;
     }
     if(pendingImages.length && isExplicitImageEditRequest(displayContent)){
-      const input=$("message-input");if(input)input.value=displayContent;
-      editImage();return;
+      const source=pendingImages.shift();renderPendingImages();
+      $("message-input").value="";resizeInput();
+      enqueueQueueItem({kind:"image-edit",content:displayContent,displayContent,source,conversationId:activeId,createdAt:Date.now()});
+      return;
     }
     if(!load(SETUP_KEY,{}).completed){
       save(SETUP_KEY,{completed:true,deferred:true,completedAt:Date.now(),reason:"chat-started-before-optional-setup"});
@@ -725,12 +748,9 @@
     // Fila sequencial real: nada corre em paralelo com a mensagem
     // atual (a segunda competia pelo mesmo modelo e falhava/fora de
     // ordem). Entra na fila e executa logo após a primeira terminar.
-    messageQueue.push(item);
-    renderPendingImages();$("message-input").value="";resizeInput();renderQueue();
+    renderPendingImages();$("message-input").value="";resizeInput();
     // Status uma vez só: painel da fila + indicador Pensando.
-    // Sem repetir no placeholder nem na linha abaixo do prompt.
-    const bar=$("metal-prompt-bar");bar.classList.remove("is-sending");void bar.offsetWidth;bar.classList.add("is-sending");setTimeout(()=>bar.classList.remove("is-sending"),800);
-    if(!busy&&!queueNeedsResume)processQueue();
+    enqueueQueueItem(item);
   }
 
   function readImageFile(file){return new Promise((resolve,reject)=>{if(!file.type.startsWith("image/")&&!/\.(png|jpe?g|webp|gif|bmp)$/i.test(file.name)){reject(new Error("Formato de imagem inválido."));return}const reader=new FileReader();reader.onerror=()=>reject(new Error("Falha ao ler imagem."));reader.onload=()=>{const img=new Image();img.onload=()=>{const max=1800,scale=Math.min(1,max/Math.max(img.width,img.height)),canvas=document.createElement("canvas");canvas.width=Math.max(1,Math.round(img.width*scale));canvas.height=Math.max(1,Math.round(img.height*scale));canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);resolve(canvas.toDataURL("image/jpeg",0.84))};img.onerror=()=>reject(new Error("Imagem inválida."));img.src=reader.result};reader.readAsDataURL(file)})}
@@ -751,7 +771,8 @@
     renderPendingImages();
   }
   function renderPendingImages(){let host=$("pending-image-list");if(!host){host=document.createElement("div");host.id="pending-image-list";host.className="pending-image-list";$("message-input").parentElement.insertBefore(host,$("message-input"))}host.replaceChildren();pendingImages.forEach((url,index)=>{const wrap=document.createElement("span"),img=document.createElement("img"),remove=document.createElement("button");img.src=url;img.alt="Imagem a enviar";remove.type="button";remove.textContent="×";remove.title="Remover imagem";remove.setAttribute("aria-label","Remover imagem");remove.addEventListener("click",()=>{pendingImages.splice(index,1);renderPendingImages()});wrap.append(img,remove);host.append(wrap)});pendingDocuments.forEach((doc,index)=>{const wrap=document.createElement("span"),chip=document.createElement("small"),remove=document.createElement("button");wrap.className="pending-document-chip";chip.textContent="📄 "+doc.filename;remove.type="button";remove.textContent="×";remove.title="Remover documento";remove.addEventListener("click",()=>{pendingDocuments.splice(index,1);renderPendingImages()});wrap.append(chip,remove);host.append(wrap)});const editButton=$("edit-image");if(editButton)editButton.disabled=!pendingImages.length}
-  async function editImage(){if(imageEditBusy)return;const prompt=$("message-input").value.trim(),source=pendingImages[0];if(!source){setComposerStatus("Anexe uma foto antes de solicitar a edição.");return}if(!prompt){$("message-input").focus();setComposerStatus("Descreva o que deseja mudar na foto.");return}const button=$("edit-image");imageEditBusy=true;button.disabled=true;button.textContent="Editando…";setComposerStatus("Editando sua foto localmente. A composição original será preservada tanto quanto possível.");try{const r=await fetch(API+"/images/edit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,image_data_url:source,include_data_url:false}),signal:AbortSignal.timeout(900000)});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail||data.message||"Não foi possível editar a foto.");const c=activeConversation(),userContent=[{type:"text",text:prompt},{type:"image_url",image_url:{url:source}}];const editedAt=Date.now();c.messages.push({role:"user",content:userContent,createdAt:editedAt});const msg={role:"assistant",content:"Foto editada localmente: "+(data.filename||"imagem editada"),image:data.image_url||data.data_url,createdAt:editedAt};c.messages.push(msg);c.updatedAt=editedAt;if(activeId===c.id){appendMessage("user",userContent,true,editedAt);appendMessage("assistant",msg.content,true,editedAt);const img=document.createElement("img");img.className="chat-image-attachment generated-image";img.alt="Foto editada pela MYRA";img.src=msg.image;$("messages").lastElementChild.querySelector(".message-content").append(img)}save(STORAGE_KEY,conversations.slice(0,60));pendingImages.shift();renderPendingImages();$("message-input").value="";resizeInput();setComposerStatus("Edição concluída. A foto original permanece no histórico da conversa.");}catch(e){setComposerStatus("Falha na edição: "+e.message)}finally{imageEditBusy=false;button.disabled=!pendingImages.length;button.textContent="✎ Editar foto"}}
+  function editImage(){const prompt=$("message-input").value.trim(),source=pendingImages[0];if(!source){setComposerStatus("Anexe uma foto antes de solicitar a edição.");return}if(!prompt){$("message-input").focus();setComposerStatus("Descreva o que deseja mudar na foto.");return}pendingImages.shift();renderPendingImages();$("message-input").value="";resizeInput();enqueueQueueItem({kind:"image-edit",content:prompt,displayContent:prompt,source,conversationId:activeId,createdAt:Date.now()})}
+  async function runEditImage(queued){const prompt=queued.content,source=queued.source;const button=$("edit-image");imageEditBusy=true;button.disabled=true;button.textContent="Editando…";setComposerStatus("Editando sua foto localmente. A composição original será preservada tanto quanto possível.");try{const r=await fetch(API+"/images/edit",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt,image_data_url:source,include_data_url:false}),signal:AbortSignal.timeout(900000)});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.detail||data.message||"Não foi possível editar a foto.");const c=conversations.find(x=>x.id===queued.conversationId)||activeConversation(),userContent=[{type:"text",text:prompt},{type:"image_url",image_url:{url:source}}];const editedAt=Date.now();c.messages.push({role:"user",content:userContent,createdAt:editedAt});const msg={role:"assistant",content:"Foto editada localmente: "+(data.filename||"imagem editada"),image:data.image_url||data.data_url,createdAt:editedAt};c.messages.push(msg);c.updatedAt=editedAt;if(activeId===c.id){appendMessage("user",userContent,true,editedAt);appendMessage("assistant",msg.content,true,editedAt);const img=document.createElement("img");img.className="chat-image-attachment generated-image";img.alt="Foto editada pela MYRA";img.src=msg.image;$("messages").lastElementChild.querySelector(".message-content").append(img)}save(STORAGE_KEY,conversations.slice(0,60));setComposerStatus("Edição concluída. A foto original permanece no histórico da conversa.");}catch(e){setComposerStatus("Falha na edição: "+e.message)}finally{imageEditBusy=false;button.disabled=!pendingImages.length;button.textContent="✎ Editar foto";updateSendButton()}}
   function appendImageGenerationProgress(){
     const row=document.createElement("div");row.className="message assistant image-generation-message";
     const body=document.createElement("div");body.className="message-content";
@@ -781,20 +802,23 @@
     if(priorUser)return priorUser.content;
     return prompt;
   }
-  async function generateImage(){if(imageGenerationBusy)return;
-    const input=$("message-input"),prompt=resolveImagePrompt(input.value.trim()),button=$("generate-image");
-    if(!prompt){input.focus();setComposerStatus("Descreva a imagem que deseja gerar.");return}
-    // Commit the user's request to the conversation before starting generation.
-    const c=activeConversation();
+  function generateImage(){
+    const input=$("message-input"),displayContent=input.value.trim();
+    if(!displayContent){input.focus();setComposerStatus("Descreva a imagem que deseja gerar.");return}
+    input.value="";resizeInput();
+    enqueueQueueItem({kind:"image-generate",content:resolveImagePrompt(displayContent),displayContent,conversationId:activeId,createdAt:Date.now()});
+  }
+  async function runGenerateImage(queued){
+    const input=$("message-input"),prompt=queued.content,button=$("generate-image");
+    const c=conversations.find(x=>x.id===queued.conversationId)||activeConversation();
     if(!c){setComposerStatus("Abra uma conversa antes de gerar uma imagem.");return}
     const sentAt=Date.now();
     c.messages.push({role:"user",content:prompt,createdAt:sentAt});
     c.updatedAt=sentAt;
     if(activeId===c.id){$("welcome").hidden=true;appendMessage("user",prompt,true,sentAt)}
     save(STORAGE_KEY,conversations.slice(0,60));
-    input.value="";resizeInput();
-    if(!online){setComposerStatus("Seu pedido foi enviado e ficou no histórico, mas a API local está offline. Verifique o serviço e tente gerar novamente.");return}
-    imageGenerationBusy=true;button.disabled=true;$("send-button").disabled=true;button.textContent="Gerando...";const progress=appendImageGenerationProgress();progress.update("Verificando o ComfyUI local e preparando a fila de geração.");setComposerStatus("Pedido enviado. Preparando o gerador local...");
+    if(!online){setComposerStatus("Seu pedido foi enviado e ficou no histórico, mas a API local está offline. Verifique o serviço e tente gerar novamente.");throw new Error("API local offline")}
+    imageGenerationBusy=true;button.disabled=true;button.textContent="Gerando...";updateSendButton();const progress=appendImageGenerationProgress();progress.update("Verificando o ComfyUI local e preparando a fila de geração.");setComposerStatus("Pedido enviado. Preparando o gerador local...");
     try{
       const health=await fetch(API+"/images/status",{cache:"no-store",signal:AbortSignal.timeout(10000)});
       const status=await health.json().catch(()=>({}));
@@ -813,17 +837,17 @@
       const img=document.createElement("img");img.className="chat-image-attachment generated-image";img.alt="Imagem gerada pela MYRA";img.loading="eager";
       img.src=imageUrl;
       await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("A imagem foi gerada, mas a interface não conseguiu carregá-la. Verifique o endpoint local /images/files."));});
-      const resultConversation=activeConversation();
+      const resultConversation=c;
       if(!resultConversation)throw new Error("Não há conversa ativa para salvar a imagem.");
       const msg={role:"assistant",content:"Imagem gerada localmente: "+(data.filename||"imagem"),image:imageUrl,createdAt:Date.now()};
       resultConversation.messages.push(msg);resultConversation.updatedAt=Date.now();
       if(activeId===resultConversation.id){appendMessage("assistant",msg.content);$("messages").lastElementChild.querySelector(".message-content").append(img,createImageDownloadButton(imageUrl,data.filename||"myra-image.png"));chatIrParaFim()}
-      save(STORAGE_KEY,conversations.slice(0,60));input.value="";resizeInput();
+      save(STORAGE_KEY,conversations.slice(0,60));
       setComposerStatus("Imagem gerada e exibida na conversa. Processamento local concluído.");
     }catch(e){
-      console.error("[MYRA IMAGE GENERATION]",e);
+      console.error("[MYRA IMAGE GENERATION]",e);queued._imageError=e;
       progress?.update("Falha ao gerar imagem: "+(e?.message||String(e))+". Seu prompt foi mantido; tente novamente após corrigir o serviço.", "error");setComposerStatus("Falha ao gerar imagem: "+(e?.message||String(e))+". Seu prompt foi mantido; tente novamente após corrigir o serviço.");
-    }finally{imageGenerationBusy=false;button.disabled=false;button.textContent="✧ Gerar imagem";resizeInput()}
+    }finally{imageGenerationBusy=false;button.disabled=false;button.textContent="✧ Gerar imagem";updateSendButton()}
   }
 
   async function startVoiceInput(){if(voiceStarting||voiceTranscriptionBusy||bargeCapturing)return;
@@ -1224,13 +1248,66 @@
       chatIrParaFim();
     }catch(_){}
   }
-  setInterval(()=>{if(document.hidden||!online)return;refreshPendingCard();refreshToolApproval()},3000);
-  async function waitForTaskCompletion(){
+
+  const permissionCardsSeen=new Set();
+  async function refreshPermissionCards(){
+    // Carta de permissão: mesma no chat e no widget (fonte única).
+    // Permitir uma vez / sempre / recusar; decidir num lado resolve
+    // nos dois e o resultado aparece na própria carta.
+    try{
+      const r=await fetch(API+"/permissions",{cache:"no-store",signal:AbortSignal.timeout(2500)});
+      if(!r.ok)return;
+      const data=await r.json();
+      const host=$("messages");if(!host)return;
+      const dismissed=JSON.parse(localStorage.getItem("myra-permission-dismissed")||"[]");
+      const cards=[...(data.pending||[]),...(data.recent||[]).filter(c=>["concluida","recusada","erro"].includes(c.status)&&Date.now()/1000-(c.decided_at||0)<600)];
+      const ids=new Set(cards.map(c=>c.id));
+      host.querySelectorAll("[data-permission-card]").forEach(el=>{if(!ids.has(el.dataset.permissionCard))el.remove()});
+      cards.forEach(card=>{
+        if(dismissed.includes(card.id))return;
+        let el=host.querySelector(`[data-permission-card="${CSS.escape(card.id)}"]`);
+        const sig=card.status+"|"+(card.result||"");
+        if(el&&el.dataset.sig===sig)return;
+        if(!el){el=document.createElement("article");el.dataset.permissionCard=card.id;host.append(el);chatIrParaFim()}
+        el.className="tool-approval-card permission-card";el.dataset.sig=sig;
+        el.replaceChildren();
+        const heading=document.createElement("strong");heading.textContent="Permissão necessária";
+        const title=document.createElement("b");title.textContent=card.titulo||"Permissão";
+        const detail=document.createElement("p");detail.textContent=card.descricao||"";
+        const status=document.createElement("p");status.className="tool-approval-status";status.setAttribute("role","status");
+        const controls=document.createElement("div");controls.className="tool-approval-actions";
+        if(card.status==="pendente"){
+          status.textContent="Você decide: uma vez, sempre ou recusar. Sempre pode ser revogado nas configurações.";
+          [["Permitir uma vez","uma_vez","primary-button"],["Permitir sempre","sempre","soft-button"],["Recusar","recusar","soft-button"]].forEach(([label,decision,cls])=>{
+            const b=document.createElement("button");b.type="button";b.className=cls;b.textContent=label;
+            b.addEventListener("click",async()=>{controls.querySelectorAll("button").forEach(x=>x.disabled=true);status.textContent=decision==="recusar"?"Recusando…":"Permitindo e executando…";try{const res=await fetch(API+"/permissions/"+encodeURIComponent(card.id)+"/decide",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({decision}),signal:AbortSignal.timeout(180000)});const d=await res.json().catch(()=>({}));if(!res.ok||d.status==="erro")throw new Error(d.result||"Falha ao decidir");delete el.dataset.sig;await refreshPermissionCards()}catch(e){status.textContent="Não foi possível: "+e.message;controls.querySelectorAll("button").forEach(x=>x.disabled=false)}});
+            controls.append(b);
+          });
+        }else if(card.status==="executando"){
+          status.textContent="Permissão concedida — executando…";
+        }else{
+          status.textContent=card.result||"Decidido.";
+          const close=document.createElement("button");close.type="button";close.className="soft-button";close.textContent="Fechar";
+          close.addEventListener("click",()=>{const list=JSON.parse(localStorage.getItem("myra-permission-dismissed")||"[]");list.push(card.id);localStorage.setItem("myra-permission-dismissed",JSON.stringify(list.slice(-50)));el.remove()});
+          controls.append(close);
+        }
+        el.append(heading,title,detail,controls,status);
+      });
+    }catch(_){}
+  }
+  setInterval(()=>{if(document.hidden||!online)return;refreshPendingCard();refreshToolApproval();refreshPermissionCards()},3000);
+  async function waitForTaskCompletion(taskId){
     const started=Date.now();
     while(Date.now()-started<30*60*1000){
       await new Promise(resolve=>setTimeout(resolve,1100));
       await refreshToolApproval();
-      try{const r=await fetch(API+"/task_status",{cache:"no-store"});if(!r.ok)continue;const s=await r.json();if(s.state!=="running")return s;}catch(_){}
+      try{const r=await fetch(API+"/task_status",{cache:"no-store"});if(!r.ok)continue;const s=await r.json();
+        // Espera ESTA tarefa, nao o destaque: outra superficie pode
+        // enfileirar atras e nao pode encerrar/adiantar esta espera.
+        const mine=taskId?(s.tarefas||[]).find(t=>t.task_id===taskId):s;
+        if(mine&&mine.state!=="running"&&mine.state!=="question")return mine;
+        if(!taskId&&s.state!=="running")return s;
+      }catch(_){}
     }
     return {state:"timeout",resultado:"A tarefa continua sem confirma\u00e7\u00e3o ap\u00f3s 30 minutos. Consulte Automação > Histórico/Execuções."};
   }
@@ -1258,8 +1335,20 @@
     if(queueProcessing||busy||queueNeedsResume||!messageQueue.length)return;
     queueProcessing=true;
     const queued=messageQueue.shift(),content=queued.content,displayContent=queued.displayContent||queued.content,taskMode=queued.taskMode;
-    activeTaskMode=Boolean(taskMode);activeChatController=null;stopRequested=false;
+    activeTaskMode=Boolean(taskMode);activeChatController=null;stopRequested=false;activeQueueKind=queued.kind||"chat";
     renderQueue();
+    if(queued.kind==="image-generate"||queued.kind==="image-edit"){
+      setBusy(true);
+      try{
+        if(queued.kind==="image-generate")await runGenerateImage(queued);
+        else await runEditImage(queued);
+      }finally{
+        activeQueueKind="";stopRequested=false;setBusy(false);
+        queueProcessing=false;
+        if(messageQueue.length)processQueue();else $("message-input").focus();
+      }
+      return;
+    }
     let c=conversations.find(x=>x.id===queued.conversationId)||activeConversation();if(!c){createConversation();c=activeConversation()}
     const sentAt=Date.now();if(!queued.retry){c.messages.push({role:"user",content:content,createdAt:sentAt})}c.updatedAt=sentAt;
     if(c.title==="Nova conversa")c.title=displayContent.slice(0,38)+(displayContent.length>38?".":"");
@@ -1284,7 +1373,7 @@
         const toolsNote=(queued.toolsOff||[]).length?("[PLUGINS DESLIGADOS NESTA CONVERSA: "+queued.toolsOff.join(", ")+". Não use esses plugins.]"+String.fromCharCode(10,10)):"";const objective=toolsNote+(refers&&previous.length?("CONTEXTO RECENTE:"+String.fromCharCode(10)+previous.map(m=>m.role+": "+m.content.slice(0,500)).join(String.fromCharCode(10))+String.fromCharCode(10,10)+"PEDIDO ATUAL:"+String.fromCharCode(10)+content):content);
         const res=await fetch(API+"/task_start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({objetivo:objective.slice(0,4000),max_passos:20,origem:"plataforma"})});
         const data=await res.json().catch(()=>({}));if(!res.ok)throw new Error(data.detail||data.result||"Backend HTTP "+res.status);
-        const final=await waitForTaskCompletion();
+        const final=await waitForTaskCompletion(data.task_id);
         answer=final.state==="done"?(final.resultado||"Tarefa concluída."):final.state==="idle"?"A tarefa foi encerrada.":("Estado da tarefa: "+final.state);
         // Erro/timeout da tarefa: caminho de falha honesto (estados
         // limpos + "Tentar novamente"), nao sucesso fingido.
@@ -1345,12 +1434,15 @@
       const typing=$("typing");if(typing){typing.hidden=true;typing.style.display="none"}
       document.dispatchEvent(new CustomEvent("myra:chat-finished",{detail:{error:hadFailure}}));
       refreshTaskStatus();
+      const st=$("composer-status");
+      if(st&&/Interrompendo|Solicitando interrupção|Interrupção solicitada/.test(st.textContent||""))setComposerStatus("");
+      activeQueueKind="";
       queueProcessing=false;
       if(messageQueue.length)processQueue();else $("message-input").focus();
     }
   }
-  function resizeInput(){const el=$("message-input");el.style.height="auto";el.style.height=Math.min(el.scrollHeight,130)+"px";const send=$("send-button");if(send)send.disabled=busy?stopRequested:!el.value.trim()}
-  async function stopCurrentTask(){if(!busy||stopRequested)return;stopRequested=true;const button=$("send-button");if(button){button.disabled=true;button.title="Solicitando interrupção...";button.setAttribute("aria-label","Solicitando interrupção");}setComposerStatus("Solicitando interrupção da tarefa atual...");try{if(activeTaskMode){const response=await fetch(API+"/task_cancel",{method:"POST",signal:AbortSignal.timeout(8000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||data.result||"O backend não confirmou o cancelamento.");setComposerStatus(data.result||"Interrupção solicitada. A MYRA está encerrando a tarefa com segurança.");}else{activeChatController?.abort();setComposerStatus("Interrompendo a resposta atual...");}}catch(error){stopRequested=false;if(button){button.disabled=false;button.title="Interromper tarefa atual";}setComposerStatus("Não foi possível interromper: "+error.message)}}
+  function resizeInput(){const el=$("message-input");el.style.height="auto";el.style.height=Math.min(el.scrollHeight,130)+"px";updateSendButton()}
+  async function stopCurrentTask(){if(!busy||stopRequested)return;if(activeQueueKind==="image-generate"||activeQueueKind==="image-edit"){setComposerStatus("Imagem em andamento. Você pode enviar outra mensagem para a fila.");return}stopRequested=true;const button=$("send-button");if(button){button.disabled=true;button.title="Solicitando interrupção...";button.setAttribute("aria-label","Solicitando interrupção");}setComposerStatus("Solicitando interrupção da tarefa atual...");try{if(activeTaskMode){const response=await fetch(API+"/task_cancel",{method:"POST",signal:AbortSignal.timeout(8000)});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.detail||data.result||"O backend não confirmou o cancelamento.");setComposerStatus(data.result||"Interrupção solicitada. A MYRA está encerrando a tarefa com segurança.");}else{activeChatController?.abort();setComposerStatus("Interrompendo a resposta atual...");}}catch(error){stopRequested=false;if(button){button.disabled=false;button.title="Interromper tarefa atual";}setComposerStatus("Não foi possível interromper: "+error.message)}}
   async function checkBackend(){
     const card=$("service-card"),light=$("service-light"),title=$("service-title"),sub=$("service-subtitle"),btn=$("service-reconnect");
     let widgetState=null;
@@ -1487,7 +1579,12 @@
         const fw=document.createElement("small");fw.className="model-fw";fw.textContent=[(idx.forcas_pt||[]).length?"Fortes: "+idx.forcas_pt.join(", "):"", (idx.fraquezas_pt||[]).length?"Fracos: "+idx.fraquezas_pt.join(", "):""].filter(Boolean).join(" · ");
         if(m.aviso_memoria){const warn=document.createElement("small");warn.className="model-memory-warning";warn.textContent="⚠ "+m.aviso_memoria.pt;details.append(warn)}
         details.append(badges,bars,fw);
-        const btn=document.createElement("button");const isChat=isChatModel(m);btn.textContent=!isChat?"Memória":(m.name===selectedModel?"Em uso":"Selecionar");btn.disabled=!isChat||m.name===selectedModel;btn.title=isChat?"Usar como modelo de conversa":"Modelo de embeddings da memória — não conversa";btn.addEventListener("click",()=>stageModelSelection(m.name));row.append(info,details,btn);list.append(row)});
+        const btn=document.createElement("button");const isChat=isChatModel(m);btn.textContent=!isChat?"Memória":(m.name===selectedModel?"Em uso":"Selecionar");btn.disabled=!isChat||m.name===selectedModel;btn.title=isChat?"Usar como modelo de conversa":"Modelo de embeddings da memória — não conversa";btn.addEventListener("click",()=>stageModelSelection(m.name));
+        const fbLabel=document.createElement("label");fbLabel.className="model-fallback-toggle";fbLabel.title="Desligado, a Myra nunca troca este modelo por outro";
+        const fbBox=document.createElement("input");fbBox.type="checkbox";fbBox.checked=m.fallback_automatico!==false;fbBox.disabled=!isChat;fbBox.setAttribute("aria-label","Fallback automático de "+m.name);
+        const fbText=document.createElement("span");fbText.textContent="Fallback automático";
+        fbBox.addEventListener("change",async()=>{fbBox.disabled=true;try{const r=await fetch(API+"/models/fallback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:m.name,enabled:fbBox.checked})});const d=await r.json().catch(()=>({}));if(!r.ok||d.status!=="ok")throw new Error(d.detail||"Não foi possível guardar");m.fallback_automatico=d.fallback_automatico;setComposerStatus("Fallback automático de "+m.name+": "+(d.fallback_automatico?"ligado":"desligado — a Myra não troca este modelo por outro")+".");await refreshModels(false)}catch(e){fbBox.checked=!fbBox.checked;fbBox.disabled=false;setComposerStatus("Falha ao guardar o fallback de "+m.name+": "+e.message)}});
+        fbLabel.append(fbBox,fbText);row.append(info,details,fbLabel,btn);list.append(row)});
       const crit=document.createElement("details");crit.className="model-criteria";const sum=document.createElement("summary");sum.textContent="Critérios do índice — todos os modelos baixados são testados com a mesma bateria curta";const ul=document.createElement("ul");((ordered.find(m=>m.indice?.criterios_pt)?.indice.criterios_pt)||[]).forEach(t=>{const li=document.createElement("li");li.textContent=t;ul.append(li)});crit.append(sum,ul);list.append(crit);
       const benchBar=document.createElement("div");benchBar.className="model-bench-bar";const bb=document.createElement("button");bb.textContent="Testar todos os modelos";const rb=document.createElement("button");rb.textContent="Retestar";const prog=document.createElement("small");prog.textContent="Sem teste, a nota é estimada; testado ganha o selo ✓.";benchBar.append(bb,rb,prog);list.append(benchBar);
       const runBench=async force=>{bb.disabled=rb.disabled=true;prog.textContent="A testar em segundo plano… pode continuar a usar a Myra.";try{await fetch(API+"/models/benchmark-all",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({force})});const poll=setInterval(async()=>{try{const st=await (await fetch(API+"/models/benchmark-all",{cache:"no-store"})).json();prog.textContent=st.status==="running"?("A testar "+(st.atual||"…")+" ("+st.done+"/"+st.total+")"):st.status==="done"?("Testados: "+(st.results||[]).length+" · não testados: "+(st.skipped||[]).map(x=>x.model+" ("+x.motivo_pt+")").join("; ")):("Erro: "+(st.atual||st.status));if(st.status!=="running"){clearInterval(poll);bb.disabled=rb.disabled=false;if(st.status==="done")refreshModels(false)}}catch(_){}},1500)}catch(e){prog.textContent="Não consegui iniciar: "+e.message;bb.disabled=rb.disabled=false}};
@@ -1497,7 +1594,8 @@
       [["qualidade","Qualidade"],["equilibrio","Equilíbrio"],["velocidade","Velocidade"]].forEach(([value,label])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.className="model-mode"+((data.modo||"equilibrio")===value?" active":"");b.setAttribute("aria-pressed",String((data.modo||"equilibrio")===value));b.addEventListener("click",async()=>{await fetch(API+"/models/mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:value,auto:data.roteamento_automatico!==false})}).catch(()=>{});refreshModels(false)});modeBar.append(b)});
       const autoLabel=document.createElement("label");autoLabel.className="model-auto";const autoBox=document.createElement("input");autoBox.type="checkbox";autoBox.checked=data.roteamento_automatico!==false;autoBox.addEventListener("change",async()=>{await fetch(API+"/models/mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:data.modo||"equilibrio",auto:autoBox.checked})}).catch(()=>{});refreshModels(false)});autoLabel.append(autoBox,document.createTextNode(" Escolher por tarefa"));modeBar.append(autoLabel);list.prepend(modeBar);
       if($("settings-routing-summary"))$("settings-routing-summary").textContent=(data.roteamento_automatico!==false?"Automático":"Manual")+" · "+({qualidade:"Qualidade",equilibrio:"Equilíbrio",velocidade:"Velocidade"}[data.modo||"equilibrio"]);if($("routing-summary"))$("routing-summary").textContent=(data.roteamento_automatico!==false?"Automático":"Manual")+" · "+({qualidade:"Qualidade",equilibrio:"Equilíbrio",velocidade:"Velocidade"}[data.modo||"equilibrio"]);
-      if((data.fallback_ordem||[]).length>1){const note=document.createElement("p");note.className="model-fallback-note";note.textContent="Fallback automático: se o modelo em uso não responder, a Myra tenta "+data.fallback_ordem.slice(1,4).join(" → ")+" e avisa você.";list.append(note)}
+      const fbPrefs=data.fallback_por_modelo||{};const selFb=fbPrefs[selectedModel]!==false;const settingsFb=$("settings-model-fallback");if(settingsFb){settingsFb.checked=selFb;settingsFb.disabled=!selectedModel;settingsFb.onchange=async()=>{settingsFb.disabled=true;try{const r=await fetch(API+"/models/fallback",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({model:selectedModel,enabled:settingsFb.checked})});const d=await r.json().catch(()=>({}));if(!r.ok||d.status!=="ok")throw new Error(d.detail||"Não foi possível guardar");if($("model-settings-status"))$("model-settings-status").textContent="Fallback automático de "+selectedModel+": "+(d.fallback_automatico?"ligado ✓":"desligado ✓ — a Myra não troca este modelo por outro.");await refreshModels(false)}catch(e){settingsFb.checked=!settingsFb.checked;settingsFb.disabled=false;if($("model-settings-status"))$("model-settings-status").textContent="Falha ao guardar o fallback: "+e.message}}}
+      {const note=document.createElement("p");note.className="model-fallback-note";note.textContent=!selFb?("Fallback automático desativado para "+selectedModel+": se ele falhar, recusar ou não responder, a Myra não troca por outro modelo."):((data.fallback_ordem||[]).length>1?("Fallback automático: se o modelo em uso não responder, a Myra tenta "+data.fallback_ordem.slice(1,4).join(" → ")+" e avisa você."):"Fallback automático ligado, mas não há outro modelo disponível para assumir.");list.append(note)}
       const hist=data.historico_fallback||{};if(hist.total){const h=document.createElement("details");h.className="model-criteria";const hs=document.createElement("summary");hs.textContent="Histórico de fallback ("+hist.total+")";const ul=document.createElement("ul");Object.entries(hist.por_modelo||{}).forEach(([name,c])=>{const li=document.createElement("li");li.textContent=name+": falhou "+c.falhou+"× · assumiu "+c.assumiu+"×";ul.append(li)});h.append(hs,ul);list.append(h)}
     }catch(e){
       // Não apaga a lista conhecida: backend/token pode estar reconectando.
@@ -1693,6 +1791,46 @@
     $("file-permissions-refresh")?.addEventListener("click",refreshFilePermissions);
     refreshFilePermissions();
   }
+  async function refreshBrowserSettings(){
+    const select=$("browser-profile-mode"),state=$("browser-profile-state"),detail=$("browser-profile-detail"),status=$("browser-settings-status");
+    if(!select)return;
+    try{
+      const r=await fetch(API+"/browser/status");const d=await r.json().catch(()=>({}));
+      if(!r.ok||d.status!=="ok")throw new Error(d.result||d.detail||"estado indisponível");
+      select.value=d.profile_mode||"myra";
+      if(state)state.textContent=d.connected?"Conectado via CDP":"Pronto para abrir";
+      if(detail)detail.textContent=(d.profile_label||"Perfil da Myra")+" · sem extensão"+(d.limitation?" · "+d.limitation:"");
+      if(status)status.textContent=d.login_hint||"Sem extensão para instalar.";
+    }catch(e){if(state)state.textContent="Backend offline";if(status)status.textContent="Não consegui consultar o navegador: "+e.message}
+  }
+  function initBrowserSettings(){
+    const select=$("browser-profile-mode");if(!select)return;
+    select.addEventListener("change",async()=>{
+      const status=$("browser-settings-status");select.disabled=true;
+      try{
+        const r=await fetch(API+"/browser/profile-mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:select.value})});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok||d.status!=="ok")throw new Error(d.result||d.detail||"não foi possível guardar");
+        if(status)status.textContent="Perfil guardado ✓ "+(d.login_hint||"");
+        await refreshBrowserSettings();
+      }catch(e){if(status)status.textContent="Falha ao guardar o perfil: "+e.message;await refreshBrowserSettings()}
+      finally{select.disabled=false}
+    });
+    $("browser-refresh")?.addEventListener("click",refreshBrowserSettings);
+    $("browser-open")?.addEventListener("click",async()=>{
+      const status=$("browser-settings-status"),button=$("browser-open");button.disabled=true;
+      if(status)status.textContent="Abrindo o navegador da Myra…";
+      try{
+        const r=await fetch(API+"/browser/open",{method:"POST",headers:{"Content-Type":"application/json"},body:"{}"});
+        const d=await r.json().catch(()=>({}));
+        if(!r.ok||d.status!=="ok")throw new Error(d.result||d.detail||"não foi possível abrir");
+        if(status)status.textContent="Navegador aberto ✓ Faça login uma vez nessa janela; fica salvo no perfil escolhido.";
+        await refreshBrowserSettings();
+      }catch(e){if(status)status.textContent=e.message}
+      finally{button.disabled=false}
+    });
+    refreshBrowserSettings();
+  }
   function initSettings(){
     const prefs=load(PREF_KEY,{});
     settingsDraft={theme:prefs.theme||"dark",density:prefs.density||"comfortable",accent:prefs.accent||"purple",animations:prefs.animations!==false};
@@ -1710,6 +1848,7 @@
     $("general-settings-save").addEventListener("click",()=>saveSettingsDraft("general"));
     $("appearance-settings-save").addEventListener("click",()=>saveSettingsDraft("appearance"));
     document.querySelectorAll("[data-settings-tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-settings-tab]").forEach(x=>x.classList.toggle("selected",x===b));document.querySelectorAll("[data-settings-panel]").forEach(p=>p.classList.toggle("active",p.dataset.settingsPanel===b.dataset.settingsTab))}));
+    initBrowserSettings();
   }
   function syncTopThemeToggle(){const t=$("top-theme-toggle");if(t)t.checked=document.body.dataset.theme!=="light";}
   function applyTopTheme(){const theme=$("top-theme-toggle")?.checked?"dark":"light";document.body.dataset.theme=theme;settingsDraft.theme=theme;const setting=$("theme-setting");if(setting)setting.value=theme;markSettingsPending("appearance");}
@@ -1756,7 +1895,7 @@
   $("sidebar-collapse-toggle")?.addEventListener("click",()=>{const collapsed=!$("sidebar").classList.contains("sidebar-collapsed");$("sidebar").classList.toggle("sidebar-collapsed",collapsed);localStorage.setItem("myra-sidebar-collapsed-v1",String(collapsed));const button=$("sidebar-collapse-toggle");button?.setAttribute("aria-label",collapsed?"Expandir barra lateral":"Recolher barra lateral");button.title=collapsed?"Expandir barra lateral":"Recolher barra lateral"});
   $("top-wake-toggle")?.addEventListener("click",startWakeWord);
   $("widget-visibility-toggle").addEventListener("click",toggleWidgetVisibility);$("top-theme-toggle").addEventListener("change",applyTopTheme);syncNativeWidgetVisibility().then(syncTopThemeToggle);
-  $("new-chat").addEventListener("click",()=>{createConversation();showView("chat");$("message-input").focus()});$("send-button").addEventListener("click",()=>busy?stopCurrentTask():sendMessage($("message-input").value));$("message-input").addEventListener("input",()=>{resizeInput()});$("message-input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage($("message-input").value)}});
+  $("new-chat").addEventListener("click",()=>{createConversation();showView("chat");$("message-input").focus()});$("send-button").addEventListener("click",()=>{const v=$("message-input").value;if(v.trim())sendMessage(v);else if(busy)stopCurrentTask()});$("message-input").addEventListener("input",()=>{resizeInput()});$("message-input").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();sendMessage($("message-input").value)}});
   document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));document.addEventListener("click",async e=>{const a=e.target.closest("a[href]");if(!a)return;const href=a.href;if(!(href.startsWith("http://")||href.startsWith("https://")))return;e.preventDefault();try{if(window.__TAURI__?.core?.invoke)await window.__TAURI__.core.invoke("open_external_url",{url:href});else window.open(href,"_blank","noopener,noreferrer")}catch(err){console.error("[EXTERNAL LINK]",err);myraAlert("Não foi possível abrir o link: "+err)}});document.querySelectorAll("[data-prompt]").forEach(b=>b.addEventListener("click",()=>sendMessage(b.dataset.prompt)));$("settings-button").addEventListener("click",()=>showView("settings"));updateWidgetVisibilityButton();fetch(API+"/widget/preferences").then(r=>r.ok?r.json():{}).then(p=>applyWidgetVisibility(p.widget_autostart!==false)).catch(()=>applyWidgetVisibility(true).catch(()=>{}));
   $("history-search").addEventListener("input",e=>{historyFilter=e.target.value.trim().toLocaleLowerCase();renderSidebar()});
   $("select-history").addEventListener("click",()=>{historySelectionMode=!historySelectionMode;if(!historySelectionMode)selectedConversationIds.clear();renderSidebar()});

@@ -235,7 +235,9 @@ def task_score(index, task):
 def enrich(models, benchmarks_by_model=None):
     """Anexa ``indice`` a cada modelo e devolve recomendações por tarefa."""
     benchmarks_by_model = benchmarks_by_model or {}
+    prefs = fallback_settings()
     for model in models:
+        model["fallback_automatico"] = prefs.get(str(model.get("name") or ""), True)
         model["indice"] = score_model(model, benchmarks_by_model.get(model.get("name")))
     recommendations = {}
     chat = [m for m in models if m.get("chat", True)]
@@ -247,7 +249,10 @@ def enrich(models, benchmarks_by_model=None):
         model["aviso_memoria"] = memory_warning(model, ram)
     return {"recomendacoes": recommendations, "ram_gb": ram,
             "modos": list(MODES),
-            "fallback_ordem": [m["name"] for m in rank(models, "geral") if m.get("disponivel")]}
+            "fallback_por_modelo": prefs,
+            "fallback_ordem": effective_chain(
+                [m["name"] for m in rank(models, "geral") if m.get("disponivel")],
+                {"model_fallback": prefs})}
 
 
 def rank(models, task="geral", only_available=False):
@@ -269,14 +274,65 @@ def rank(models, task="geral", only_available=False):
     return [item[3] for item in candidates]
 
 
+def fallback_settings(settings=None):
+    """Mapa modelo -> fallback automático ligado? (padrão: ligado)."""
+    if settings is None:
+        try:
+            from tasks import user_data
+            settings = user_data.load_settings() or {}
+        except Exception:
+            settings = {}
+    raw = (settings or {}).get("model_fallback")
+    if not isinstance(raw, dict):
+        return {}
+    return {str(k): bool(v) for k, v in raw.items() if str(k).strip()}
+
+
+def fallback_enabled(model, settings=None):
+    """Desativado só por escolha explícita do usuário para este modelo."""
+    return fallback_settings(settings).get(str(model or ""), True)
+
+
+def set_fallback_enabled(model, enabled):
+    """Persiste o interruptor de um modelo e devolve o mapa guardado."""
+    from tasks import user_data
+    model = str(model or "").strip()
+    if not model:
+        raise ValueError("modelo é obrigatório")
+    current = fallback_settings()
+    current[model] = bool(enabled)
+    user_data.save_settings({"model_fallback": current})
+    return current
+
+
+def effective_chain(chain, settings=None):
+    """Cadeia real: para no primeiro modelo com fallback desativado.
+
+    Desativado nunca troca: se esse modelo falhar/recusar/não
+    responder, nenhum outro assume no lugar dele.
+    """
+    prefs = fallback_settings(settings)
+    out = []
+    for name in chain or []:
+        if name and name not in out:
+            out.append(name)
+            if not prefs.get(str(name), True):
+                break
+    return out
+
+
 def fallback_chain(models, task="geral", selected=""):
     """Selecionado primeiro (se compatível), depois os melhores disponíveis."""
     ranked = rank(models, task, only_available=True)
     names = [m["name"] for m in ranked]
     if selected and selected in names:
+        # Modelo escolhido com fallback desativado fica sozinho:
+        # nem o roteamento nem uma falha trocam para outro.
+        if not fallback_enabled(selected):
+            return [selected]
         names.remove(selected)
         names.insert(0, selected)
-    return names
+    return effective_chain(names)
 
 
 # ------------------------------------------------- recusa indevida
@@ -339,6 +395,7 @@ def call_with_fallback(call, chain, lang="pt", task="geral", mode="equilibrio",
     também tenta o próximo modelo local e avisa.
     Devolve (texto, modelo_usado, avisos).
     """
+    chain = effective_chain(chain)
     notices, errors, refused = [], [], []
     last_refusal, last_refusal_model = "", None
     can_retry_refusal = bool(allow_refusal_fallback)
@@ -397,6 +454,7 @@ def stream_with_fallback(call_stream, chain, lang="pt", task="geral",
     será substituída; depois do primeiro texto liberado, nunca troca
     de modelo (duplicaria a resposta).
     """
+    chain = effective_chain(chain)
     can_retry_refusal = bool(allow_refusal_fallback)
     errors, refused = [], []
     last_refusal = ""
@@ -584,10 +642,15 @@ def route(models, text="", has_image=False, mode="equilibrio",
             ranked.remove(fastest)
             ranked.insert(0, fastest)
     names = [m["name"] for m in ranked]
-    if not auto and selected in names:  # utilizador mandou: selecionado primeiro
+    if selected in names and not fallback_enabled(selected):
+        # Fallback desativado para o modelo escolhido: ele fica
+        # sozinho na cadeia, mesmo com roteamento automático.
+        names = [selected]
+    elif not auto and selected in names:  # utilizador mandou: selecionado primeiro
         names.remove(selected); names.insert(0, selected)
     elif auto and selected in names and task == "conversa" and mode == "equilibrio":
         pass  # conversa normal respeita a escolha se ela já é boa
+    names = effective_chain(names)
     chosen = names[0] if names else None
     return {"tarefa": task, "modo": mode, "automatico": bool(auto),
             "escolhido": chosen, "cadeia": names,
