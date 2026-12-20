@@ -34,6 +34,8 @@ GENERATED = {
     "docs/assets/myra-logo.png", "src-tauri/icons/.myra-brand.json",
 }
 GENERATED_DIRS = {"__pycache__", ".pytest_cache", "node_modules"}
+GENERATED_DIR_RE = re.compile(
+    r"^(?:\.pytest-.*|pytest-tmp|pytest-.*|test_.*_tmp|tmp_?test.*|tempmyra-.*)$", re.I)
 SECRET_NAME = re.compile(
     r"(^\.env($|\.)|local_token$|token\.(txt|json|key)$|^\.token|^\.telegram_|\.(key|pem|sqlite3?|db)$"
     r"|secret|api[_-]?key|apikey)", re.I)
@@ -54,7 +56,9 @@ def is_user_path(rel: str) -> bool:
 
 def is_generated_path(rel: str) -> bool:
     parts = PurePosixPath(rel).parts
-    if rel in GENERATED or any(p in GENERATED_DIRS for p in parts):
+    if (rel in GENERATED
+            or any(p in GENERATED_DIRS or GENERATED_DIR_RE.match(p)
+                   for p in parts)):
         return True
     if parts[:2] in (("src-tauri", "target"), ("src-tauri", "gen")):
         return True
@@ -113,17 +117,26 @@ def rollback(root: Path, backup: Path) -> None:
             if f.name not in (meta.get("config") or []):
                 f.unlink()
     base = root / "src-tauri" / "target" / "debug"
+    exe_rel = meta.get("exe_rel")
+    saved = (backup / ".myra-rollback" / Path(exe_rel).name
+             if exe_rel else None)
     for candidate in (base / "myra-widget.exe", base / "myra-widget"):
-        if candidate.is_file():
-            candidate.unlink()
-    if meta.get("exe_rel"):
-        saved = backup / ".myra-rollback" / Path(meta["exe_rel"]).name
-        if saved.is_file():
-            target = root / meta["exe_rel"]
+        if not candidate.is_file():
+            continue
+        if (saved and saved.is_file() and exe_rel and candidate == root / exe_rel
+                and hashlib.sha256(candidate.read_bytes()).digest()
+                == hashlib.sha256(saved.read_bytes()).digest()):
+            continue
+        candidate.unlink()
+    if exe_rel:
+        if not saved or not saved.is_file():
+            raise RuntimeError("Executável anterior ausente no backup de rollback")
+        target = root / exe_rel
+        if (not target.is_file()
+                or hashlib.sha256(target.read_bytes()).digest()
+                != hashlib.sha256(saved.read_bytes()).digest()):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(saved, target)
-            if meta.get("exe_mtime"):
-                os.utime(target, (meta["exe_mtime"], meta["exe_mtime"]))
 
 
 def main(argv=None) -> int:
