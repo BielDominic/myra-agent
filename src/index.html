@@ -418,6 +418,9 @@
                             <p class="panel-help">Pedidos que aguardam a sua decisão. Aprovar ou rejeitar registra a decisão no backend.</p>
                             <button type="button" class="set-btn panel-primary" id="btn-refresh-approvals">Atualizar aprovações</button>
                             <div class="panel-status" id="status-aprovacoes" role="status" aria-live="polite"></div>
+                            <div class="panel-sub">Permissões permanentes</div>
+                            <p class="panel-help">O que você permitiu com "Permitir sempre" fica aqui. Revogue quando quiser; a Myra volta a perguntar com a carta no chat/widget.</p>
+                            <div id="permissions-list" class="local-list"></div>
                             <div id="approvals-list" class="local-list"></div>
                         </div>
 
@@ -510,7 +513,7 @@
                         </div>
 
                         <div class="fn-panel" role="tabpanel" id="panel-tela" aria-label="tela" hidden>
-                            <p class="panel-help">Contexto de tela é privado: a Myra só captura e descreve a tela depois da sua confirmação explícita, a cada pedido.</p>
+                            <p class="panel-help">Contexto de tela é privado: a Myra só captura e descreve a tela com a sua permissão — uma vez, sempre (revogável em Aprovações) ou recusada na carta do chat/widget.</p>
                             <label class="set-name" for="screen-question">Pergunta sobre a tela (opcional)</label>
                             <input id="screen-question" class="routine-input" placeholder="Ex.: o que está aberto agora?">
                             <label class="panel-check"><input type="checkbox" id="screen-confirm"> Confirmo: pode olhar minha tela agora</label>
@@ -671,6 +674,7 @@
                 <div class="tool-row">
                     <span class="tool-name" id="tool-name">&mdash;</span>
                 </div>
+                <div id="permission-card" hidden></div>
                 <div id="running-pending" hidden>
                     <p class="exec-question" id="running-question"></p>
                     <form id="running-answer-form" hidden>

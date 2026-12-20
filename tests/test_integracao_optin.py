@@ -99,24 +99,18 @@ class FerramentasReaisTestCase(unittest.TestCase):
         resultado = system_tools.list_dir(".")
         self.assertEqual(resultado.get("status"), "ok", f"falhou: {resultado}")
 
-    def test_bridge_recusa_sem_token(self):
-        status, _ = _get(f"{BACKEND}/browser_bridge/next?wait=0")
-        self.assertIn(status, (401, 403, 503), "bridge aceitou pedido sem token valido")
+    def test_browser_cdp_status_recusa_sem_token(self):
+        status, _ = _get(f"{BACKEND}/browser/status")
+        self.assertIn(status, (401, 403), "estado do navegador aceitou pedido sem token")
 
-    def test_bridge_aceita_token_do_ambiente(self):
-        token = os.environ.get("MYRA_BROWSER_BRIDGE_TOKEN", "").strip()
-        if not token:
-            self.skipTest("MYRA_BROWSER_BRIDGE_TOKEN nao definido no ambiente")
+    def test_browser_cdp_status_sem_extensao(self):
+        from tasks.local_auth import auth_headers
         req = urllib.request.Request(
-            f"{BACKEND}/browser_bridge/next?wait=0",
-            headers={"X-MYRA-BRIDGE-TOKEN": token},
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=10) as r:
-                status = r.status
-        except urllib.error.HTTPError as e:
-            status = e.code
-        self.assertEqual(status, 200, f"bridge rejeitou o token do ambiente (HTTP {status})")
+            f"{BACKEND}/browser/status", headers=auth_headers())
+        with urllib.request.urlopen(req, timeout=10) as r:
+            dados = json.loads(r.read().decode("utf-8"))
+        self.assertEqual(dados.get("transport"), "cdp")
+        self.assertIs(dados.get("extension_required"), False)
 
     def test_vision_locate_real_nao_clica(self):
         """vision_locate real: so localiza, nunca clica. Pode nao encontrar nada."""

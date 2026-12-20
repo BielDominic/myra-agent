@@ -73,11 +73,16 @@ _PRESERVE = set(_PRESERVE_TOP) | {"__pycache__", "diff-local-myra.patch"}
 _GENERATED = set()
 _GENERATED_DIRS = {"__pycache__", ".pytest_cache", "pytest-tmp",
                    ".mypy_cache", ".ruff_cache", ".tox", ".nox", "htmlcov",
-                   "node_modules"}
+                   "node_modules", "build-target"}
 # Temporarios de teste (ex.: pytest-tmp/test_... no Windows) podem estar
 # bloqueados/sem permissao e nunca sao codigo: ignorar sem falhar update.
+# build-target e a pasta de artefatos do build (ex.: CARGO_TARGET_DIR na
+# previa do Windows): milhares de ficheiros gerados, nunca codigo. Fica
+# fora de manifest/backup/verificacao/remocao, mas NAO e apagada -- como
+# pytest-tmp, ignorar nao e apagar (so src-tauri/target e limpo a parte).
 _GENERATED_DIR_RE = re.compile(
-    r"^(pytest-tmp|pytest-.*|\.pytest_cache|test_.*_tmp|tmp_?test.*)$", re.I)
+    r"^(pytest-tmp|pytest-.*|\.pytest_cache|test_.*_tmp|tmp_?test.*"
+    r"|build-target)$", re.I)
 _SECRET_NAME = re.compile(
     r"(^\.env($|\.)|local_token$|token\.(txt|json|key)$|^\.token|^\.telegram_|\.(key|pem|sqlite3?|db)$"
     r"|secret|api[_-]?key|apikey)", re.I)
@@ -694,7 +699,9 @@ def _remove_code_tree(root: Path) -> None:
             pass
     for dirpath, dirnames, _ in os.walk(root, topdown=False):
         rel = Path(dirpath).relative_to(root).as_posix()
-        if rel == "." or _is_user_path(rel):
+        # Gerados ignorados (pytest-*, build-target) nao sao apagados,
+        # nem vazios: ignorar nao e apagar a pasta do utilizador.
+        if rel == "." or _is_user_path(rel) or _is_generated_path(rel):
             continue
         try:
             Path(dirpath).rmdir()  # só sai se ficou vazio
@@ -875,7 +882,7 @@ def _clean_obsolete(root: Path, manifest: dict) -> None:
             shutil.rmtree(alvo, ignore_errors=True)
     for dirpath, dirnames, _ in os.walk(root, topdown=False):
         rel = Path(dirpath).relative_to(root).as_posix()
-        if rel == "." or _is_user_path(rel):
+        if rel == "." or _is_user_path(rel) or _is_generated_path(rel):
             continue
         try:
             Path(dirpath).rmdir()

@@ -17,7 +17,7 @@ Seguranca (obrigatoria):
 
 * ``sem_rede()`` em todos os testes que poderiam abrir um socket (nada de
   Ollama :11434, backend :8000, visao :8081, IMAP/SMTP, Internet);
-* ``helpers.CasoBase`` isola ``MYRA_TASK_DB`` / ``MYRA_BROWSER_BRIDGE_DB`` num
+* ``helpers.CasoBase`` isola ``MYRA_TASK_DB`` / ``MYRA_BROWSER_PROFILE`` num
   diretorio temporario (nenhum banco do utilizador e' tocado);
 * ``_executar_passo`` corre sempre com ferramentas FALSAS registadas em
   ``FERRAMENTAS_DISPONIVEIS`` (nunca chama browser, pyautogui, subprocess, etc.);
@@ -477,7 +477,7 @@ class FormatarResultadoTestCase(CasoOffline):
                         st._formatar_resultado(valor)
 
     # ------------------------------------------------------------
-    # BUG: estruturas malformadas (dados vindos do Browser Bridge) derrubam a
+    # BUG: estruturas malformadas (dados vindos do navegador) derrubam a
     # formatacao, em vez de degradarem para texto/linha vazia.
     # ------------------------------------------------------------
 

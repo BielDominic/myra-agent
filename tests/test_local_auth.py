@@ -55,10 +55,10 @@ class LocalAuthTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         return TestClient(build_app())
 
-    def test_health_bridge_and_remote_keep_own_schemes(self):
+    def test_health_and_remote_keep_own_schemes_and_bridge_is_not_exempt(self):
         client = self.client()
         self.assertEqual(client.get("/").status_code, 200)
-        self.assertEqual(client.get("/browser_bridge/next").status_code, 200)
+        self.assertEqual(client.get("/browser_bridge/next").status_code, 401)
         self.assertEqual(client.get("/remote/v1/status").status_code, 200)
 
     def test_missing_and_wrong_token_are_rejected(self):

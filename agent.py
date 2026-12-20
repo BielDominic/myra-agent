@@ -26,7 +26,7 @@ import urllib.error
 import re as _re
 from tasks.simple_task import executar_task, listar_tasks_pendentes, registrar_ferramenta
 from tasks import structured_tools as st
-from tasks import browser_bridge as browser_bridge
+from tasks import browser_cdp as browser_cdp
 from tasks import rea_tools as rea_tools
 from tasks import remote_access as remote_access
 from tasks.telegram_bot import criar_bot_do_ambiente
@@ -49,6 +49,7 @@ from tasks import agenda as _agenda
 from tasks import gps as _gps
 from tasks import music as _music_mod
 from tasks import prompt_direct as _prompt_direct
+from tasks import turn_queue as _turn_queue
 
 def _music_prompt(texto):
     try:
@@ -159,9 +160,8 @@ async def _lifespan(_app):
 
 
 app = FastAPI(lifespan=_lifespan)
-app.include_router(browser_bridge.router)
 
-# Autenticação local obrigatória por padrão. Bridge e remote/v1 mantêm os
+# Autenticação local obrigatória por padrão. remote/v1 mantém o
 # esquemas próprios. MYRA_AUTH_MODE=warn/off existe apenas para transição e
 # rollback controlado; o padrão seguro é enforce.
 app.add_middleware(LocalAuthMiddleware)
@@ -190,6 +190,8 @@ browser = None
 context = None
 page = None
 playwright = None
+browser_process = None
+browser_info = {}
 
 # Clean-install: caminhos do próprio usuário (MYRA_DATA_DIR/%LOCALAPPDATA%\MYRA
 # ou ~/.local/share/myra). Instalação legada existente continua sendo usada
@@ -197,7 +199,7 @@ playwright = None
 _DATA_DIR = _user_data.data_dir()
 WORKSPACE_DIR = str(_user_data.workspace_dir())
 _LEGACY_BASE = Path(WORKSPACE_DIR).parent if WORKSPACE_DIR.endswith("workspace") else _DATA_DIR
-PERFIL_DIR = os.environ.get("MYRA_CHROME_PROFILE", str(_LEGACY_BASE / "chrome_profile"))
+PERFIL_DIR = str(browser_cdp.myra_profile_dir())
 NOTES_FILE = os.environ.get("MYRA_NOTES_FILE", str(_LEGACY_BASE / "notes.txt"))
 
 
@@ -615,6 +617,9 @@ class TaskSimple(BaseModel):
     max_passos: int = 15
     origem: str = "sistema"
     task_id: str | None = None
+    # Token interno do turno dono da fila (chat -> /task_simple por HTTP):
+    # executa dentro do mesmo turno, sem deadlock nem furar a fila.
+    queue_token: str | None = None
 
 class RemoteTaskRequest(BaseModel):
     objetivo: str = Field(min_length=1, max_length=1200)
@@ -632,54 +637,46 @@ def _contexto_vivo():
         return False
 
 
-def start_browser():
-    global browser, context, page, playwright
+def _fechar_sessao_browser(*, encerrar_processo=False):
+    """Desconecta do CDP sem fechar o Chrome pessoal do usuário.
 
-    if _contexto_vivo():
-        return
-
-    print("[START_BROWSER] contexto morto ou inexistente. Recriando...")
-
-    try:
-        if context is not None:
-            context.close()
-    except Exception as e:
-        print(f"[START_BROWSER] context.close ignorado: {e}")
-    try:
-        if browser is not None:
-            browser.close()
-    except Exception as e:
-        print(f"[START_BROWSER] browser.close ignorado: {e}")
+    Só encerra o processo quando foi a Myra que o lançou e o chamador
+    pede explicitamente (troca de perfil). Anexar de novo preserva
+    abas e logins do perfil persistente.
+    """
+    global browser, context, page, playwright, browser_process, browser_info
+    processo = browser_process
     try:
         if playwright is not None:
             playwright.stop()
     except Exception as e:
         print(f"[START_BROWSER] playwright.stop ignorado: {e}")
-
-    context = None
+    if encerrar_processo and processo is not None:
+        try:
+            if processo.poll() is None:
+                processo.terminate()
+        except Exception as e:
+            print(f"[START_BROWSER] encerrar Chrome ignorado: {e}")
     browser = None
+    context = None
     page = None
     playwright = None
+    browser_process = None
+    browser_info = {}
 
-    try:
-        lock_file = os.path.join(PERFIL_DIR, "SingletonLock")
-        if os.path.exists(lock_file):
-            os.remove(lock_file)
-            print("[START_BROWSER] lock file removido")
-        for nome in ["SingletonCookie", "SingletonSocket"]:
-            p = os.path.join(PERFIL_DIR, nome)
-            if os.path.exists(p):
-                try:
-                    os.remove(p)
-                except Exception:
-                    pass
-    except Exception as e:
-        print(f"[START_BROWSER] erro ao limpar lock: {e}")
 
-    os.makedirs(PERFIL_DIR, exist_ok=True)
+def start_browser():
+    """Abre/anexa ao Chrome via CDP, sem extensão.
 
-    # Import preguiçoso: sem Playwright o backend/chat continua a arrancar;
-    # só o controlo de navegador fica indisponível (erro honesto aqui).
+    Padrão: perfil próprio persistente da Myra (login uma vez).
+    Opcional nas configurações: perfil pessoal do usuário, com a
+    limitação honesta de o Chrome poder recusar a porta de controle.
+    """
+    global browser, context, page, playwright, browser_process, browser_info
+    if _contexto_vivo() and browser_info.get("mode") == browser_cdp.profile_mode():
+        return
+    if context is not None or playwright is not None:
+        _fechar_sessao_browser(encerrar_processo=True)
     try:
         from playwright.sync_api import sync_playwright
     except Exception as e:
@@ -688,58 +685,24 @@ def start_browser():
             "Instale as dependências (requirements.txt) para ativar."
         ) from e
     playwright = sync_playwright().start()
-
     try:
-        context = playwright.chromium.launch_persistent_context(
-            user_data_dir=PERFIL_DIR,
-            channel="chrome",
-            headless=False,
-            slow_mo=500,
-            viewport={"width": 1280, "height": 800},
-            args=[
-                "--profile-directory=Default",
-                "--disable-blink-features=AutomationControlled",
-                "--disable-features=IsolateOrigins,site-per-process",
-            ],
-        )
-        print("[START_BROWSER] usando Chrome real (perfil dedicado)")
-    except Exception as e:
-        print(f"[START_BROWSER] Chrome real falhou ({e}). Tentando Chromium.")
+        sessao = browser_cdp.connect(playwright)
+    except Exception:
         try:
-            context = playwright.chromium.launch_persistent_context(
-                user_data_dir=PERFIL_DIR,
-                headless=False,
-                slow_mo=500,
-                viewport={"width": 1280, "height": 800},
-                args=[
-                    "--profile-directory=Default",
-                    "--disable-blink-features=AutomationControlled",
-                ],
-            )
-            print("[START_BROWSER] usando Chromium com perfil dedicado")
-        except Exception as e2:
-            print(f"[START_BROWSER] FALHA TOTAL: {e2}")
-            raise
-
-    context.add_init_script("""
-        Object.defineProperty(navigator, 'webdriver', {get: () => undefined});
-        Object.defineProperty(navigator, 'plugins', {get: () => [1, 2, 3, 4, 5]});
-        Object.defineProperty(navigator, 'languages', {get: () => ['pt-BR', 'pt', 'en-US', 'en']});
-        window.chrome = {runtime: {}};
-        const originalQuery = window.navigator.permissions.query;
-        window.navigator.permissions.query = (parameters) => (
-            parameters.name === 'notifications' ?
-                Promise.resolve({state: Notification.permission}) :
-                originalQuery(parameters)
-        );
-    """)
-
-    if context.pages:
-        page = context.pages[0]
-    else:
-        page = context.new_page()
-
-    print(f"[START_BROWSER] perfil persistente em: {PERFIL_DIR}")
+            playwright.stop()
+        except Exception:
+            pass
+        playwright = None
+        raise
+    browser = sessao["browser"]
+    context = sessao["context"]
+    page = sessao["page"]
+    browser_process = sessao["process"]
+    browser_info = {k: sessao[k] for k in
+                    ("endpoint", "mode", "profile_dir", "attached_existing",
+                     "transport", "extension_required")}
+    print(f"[START_BROWSER] CDP sem extensão; perfil={browser_info['mode']} "
+          f"pasta={browser_info['profile_dir']}")
 
 
 def _detectar_captcha():
@@ -1135,55 +1098,46 @@ def wait(data: Wait):
     return {"status": "ok", "result": f"Esperei {data.seconds}s"}
 
 
+@app.get("/browser/status")
+def browser_status():
+    """Estado real do navegador CDP, sem abrir janela nem extensão."""
+    return browser_cdp.status(connected=_contexto_vivo())
+
+
+@app.post("/browser/profile-mode")
+def browser_profile_mode(payload: dict = None):
+    """Guarda perfil da Myra (padrão) ou perfil pessoal opcional."""
+    try:
+        mode = browser_cdp.set_profile_mode(str((payload or {}).get("mode") or ""))
+    except ValueError as exc:
+        return {"status": "erro", "result": str(exc)}
+    if browser_info.get("mode") not in (None, mode):
+        _fechar_sessao_browser(encerrar_processo=True)
+    return browser_cdp.status(connected=_contexto_vivo())
+
+
+@app.post("/browser/open")
+def browser_open(payload: dict = None):
+    """Abre/anexa ao navegador CDP para login uma vez ou uso imediato."""
+    url = str((payload or {}).get("url") or "").strip()
+    if url:
+        parsed = urllib.parse.urlparse(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.netloc:
+            return {"status": "erro", "result": "URL inválida: use http:// ou https://."}
+    try:
+        start_browser()
+        if url:
+            page.goto(url, timeout=20000)
+        page.bring_to_front()
+    except Exception as exc:
+        return {"status": "erro", "result": str(exc)}
+    result = browser_cdp.status(connected=True)
+    result.update({"url": page.url, "title": page.title()})
+    return result
+
+
 @app.post("/read_page")
 def read_page():
-    print("[READ_PAGE] tentando Browser Bridge")
-    try:
-        bridge_result = browser_bridge._browser_read_active_tab_for_route()
-        if bridge_result.get("status") == "ok":
-            payload = bridge_result.get("result")
-            if isinstance(payload, dict):
-                texto = str(payload.get("text") or "")[:2000]
-                clicaveis = []
-                vistos = set()
-                for link in payload.get("links", [])[:30]:
-                    txt = str(link.get("text") or "").strip()
-                    href = str(link.get("href") or "").strip()
-                    if txt and txt not in vistos:
-                        vistos.add(txt)
-                        clicaveis.append(f"LINK {txt} -> {href}")
-                for txt in payload.get("buttons", [])[:20]:
-                    txt = str(txt or "").strip()
-                    if txt and txt not in vistos:
-                        vistos.add(txt)
-                        clicaveis.append(f"BOTAO {txt}")
-                for item in payload.get("inputs", [])[:15]:
-                    ph = str(item.get("placeholder") or "")
-                    nome = str(item.get("name") or "")
-                    tipo = str(item.get("type") or "text")
-                    if ph or nome:
-                        info = f"CAMPO placeholder={ph} name={nome} type={tipo}"
-                        if info not in vistos:
-                            vistos.add(info)
-                            clicaveis.append(info)
-                for tabela in payload.get("tables", [])[:3]:
-                    for linha in tabela.get("rows", [])[:10]:
-                        info = " | ".join(str(c) for c in linha if c)
-                        if info and info not in vistos:
-                            vistos.add(info)
-                            clicaveis.append(f"TABELA {info}")
-                return {
-                    "status": "ok",
-                    "result": texto,
-                    "clicaveis": clicaveis,
-                    "title": payload.get("title", ""),
-                    "url": payload.get("url", ""),
-                    "source": "browser_bridge",
-                }
-        print(f"[READ_PAGE] bridge indisponivel; fallback Playwright: {bridge_result.get('result', 'sem detalhes')}")
-    except Exception as exc:
-        print(f"[READ_PAGE] erro no bridge; fallback Playwright: {type(exc).__name__}: {exc}")
-
     start_browser()
     try:
         texto = page.inner_text("body")[:2000]
@@ -1230,7 +1184,7 @@ def read_page():
                 pass
     except Exception:
         pass
-    return {"status": "ok", "result": texto, "clicaveis": clicaveis, "source": "playwright"}
+    return {"status": "ok", "result": texto, "clicaveis": clicaveis, "title": page.title(), "url": page.url, "source": "browser_cdp"}
 
 
 # ============================================================
@@ -1505,7 +1459,7 @@ def task_resume(data: TaskResumeRequest):
                        task_id=data.task_id,
                        passo_total=registo.get("max_passos") or 15)
     _hub.atualizar(
-        data.task_id, fase=_execution.PLANEJANDO, tipo="retomada",
+        data.task_id, fase=_execution.RECEBIDA, tipo="retomada",
         objetivo=registo.get("objetivo"),
         passo_num=len(historico_anterior),
         passo_total=registo.get("max_passos") or 15,
@@ -1517,8 +1471,9 @@ def task_resume(data: TaskResumeRequest):
 
     def _rodar():
         try:
-            resultado = _simple_task_module.retomar_task(
-                data.task_id, max_passos=data.max_passos)
+            with _turn_queue.sequential_turn("retomar:" + data.task_id):
+                resultado = _simple_task_module.retomar_task(
+                    data.task_id, max_passos=data.max_passos)
             historico = [
                 {"ferramenta": h.get("ferramenta"), "ok": h.get("ok")}
                 for h in (resultado.get("historico") or [])
@@ -3408,90 +3363,43 @@ registrar_ferramenta(
 )
 
 # FASE 24.2 ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Ferramentas estruturadas (devolvem JSON)
+# Ferramentas estruturadas (devolvem JSON)
 st.registrar_todas(registrar_ferramenta)
-browser_bridge.registrar_ferramentas(registrar_ferramenta)
 
-# Mantém os 12 nomes de ferramentas de navegador já publicados, mas liga-os
-# ao Playwright isolado do agent.py. A extensão/Browser Bridge continua com suas
-# rotas próprias, porém o planner não controla a sessão real do Chrome.
-# Helpers internos de Playwright. Não são entradas extras no registro:
-# os nomes públicos browser_* permanecem exatamente os mesmos.
-def _t_playwright_open_url(url: str):
-    try:
-        return _t_open_url(url)
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright open_url: {type(exc).__name__}: {exc}"}
+# Navegador via CDP, sem extensão: os 12 nomes browser_* ligam ao
+# Chrome lançado/anexado por tasks/browser_cdp.py. Padrão é o perfil
+# próprio persistente da Myra; perfil pessoal só se o usuário escolher
+# nas configurações, com a limitação honesta do Chrome.
+def _url_http_valida(url: str) -> str | None:
+    raw = str(url or "").strip()
+    parsed = urllib.parse.urlparse(raw)
+    if len(raw) > 2000 or parsed.scheme not in {"http", "https"} or not parsed.netloc:
+        return None
+    return raw
 
-def _t_playwright_search_google(query: str):
-    try:
-        return _t_search_google(query)
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright search_google: {type(exc).__name__}: {exc}"}
 
-def _t_playwright_search_in_page(query: str):
-    try:
-        return search_in_page(SearchGoogle(query=query))
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright search_in_page: {type(exc).__name__}: {exc}"}
+def _ler_aba_cdp(tab) -> dict:
+    titulo = tab.title()
+    url = tab.url
+    texto = tab.locator("body").inner_text(timeout=10000)[:5000]
+    links = tab.locator("a").evaluate_all(
+        "(els) => els.slice(0, 25).map(a => ({text: (a.innerText || '').trim(), href: a.href}))"
+    )
+    linhas = [f"Title: {titulo}", f"URL: {url}", f"Texto visivel:\n{texto}"]
+    linhas.extend(f"LINK {x.get('text', '')} -> {x.get('href', '')}" for x in links if x.get("text"))
+    return {"status": "ok", "result": "\n".join(linhas), "title": titulo,
+            "url": url, "text": texto, "links": links, "source": "browser_cdp"}
 
-def _t_playwright_click_element(text: str = "", selector: str = ""):
-    try:
-        return click_element(ClickElement(text=text or None, selector=selector or None))
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright click: {type(exc).__name__}: {exc}"}
 
-def _t_playwright_type_text(text: str, field_text: str = "", selector: str = ""):
+def _t_cdp_open_url(url: str):
+    raw = _url_http_valida(url)
+    if not raw:
+        return {"status": "erro", "result": "URL inválida: use uma URL HTTP/HTTPS completa."}
     try:
-        return type_text(TypeText(text=text, field_text=field_text or None, selector=selector or None))
+        return _t_open_url(raw)
     except Exception as exc:
-        return {"status": "erro", "result": f"Playwright type_text: {type(exc).__name__}: {exc}"}
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
 
-def _t_playwright_press_key(key: str):
-    try:
-        return press_key(PressKey(key=key))
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright press_key: {type(exc).__name__}: {exc}"}
-
-def _t_playwright_go_back():
-    try:
-        return go_back()
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright go_back: {type(exc).__name__}: {exc}"}
-
-def _t_playwright_wait(seconds: float = 1):
-    try:
-        return wait(Wait(seconds=seconds))
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright wait: {type(exc).__name__}: {exc}"}
-
-def _t_playwright_read_page():
-    try:
-        start_browser()
-        titulo = page.title()
-        url = page.url
-        texto = page.locator("body").inner_text(timeout=10000)[:5000]
-        links = page.locator("a").evaluate_all(
-            "(els) => els.slice(0, 25).map(a => ({text: (a.innerText || '').trim(), href: a.href}))"
-        )
-        linhas = [f"Title: {titulo}", f"URL: {url}", f"Texto visivel:\n{texto}"]
-        linhas.extend(f"LINK {x.get('text', '')} -> {x.get('href', '')}" for x in links if x.get("text"))
-        return {"status": "ok", "result": "\n".join(linhas), "title": titulo, "url": url, "text": texto, "links": links}
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright read_page: {type(exc).__name__}: {exc}"}
-
-def _t_playwright_scroll(direcao: str = "down", quantidade: int = 500):
-    try:
-        start_browser()
-        if direcao == "top":
-            page.evaluate("window.scrollTo(0, 0)")
-        elif direcao == "bottom":
-            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
-        else:
-            page.mouse.wheel(0, -abs(quantidade) if direcao == "up" else abs(quantidade))
-        page.wait_for_timeout(300)
-        return {"status": "ok", "result": f"Scroll {direcao} executado em {page.url}"}
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright scroll: {type(exc).__name__}: {exc}"}
 
 def _t_browser_get_tabs():
     try:
@@ -3499,43 +3407,82 @@ def _t_browser_get_tabs():
         tabs = []
         for idx, tab in enumerate(context.pages):
             try:
-                tabs.append({"id": idx, "title": tab.title(), "url": tab.url, "active": tab is page})
+                tabs.append({"id": idx, "title": tab.title(), "url": tab.url,
+                             "active": tab is page})
             except Exception:
                 continue
-        return {"status": "ok", "result": tabs, "tabs": tabs}
+        return {"status": "ok", "result": tabs, "tabs": tabs,
+                "profile_mode": browser_info.get("mode"), "source": "browser_cdp"}
     except Exception as exc:
-        return {"status": "erro", "result": f"Playwright get_tabs: {type(exc).__name__}: {exc}"}
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
+
 
 def _t_browser_read_active_tab(url_contains: str = ""):
-    try:
-        start_browser()
-        if url_contains and url_contains.lower() not in page.url.lower():
-            return {"status": "erro", "result": f"A página Playwright atual ({page.url}) não corresponde a {url_contains!r}."}
-        return _t_playwright_read_page()
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright read_active_tab: {type(exc).__name__}: {exc}"}
-
-def _t_browser_read_page(url: str = ""):
-    try:
-        start_browser()
-        if url:
-            page.goto(url, timeout=15000)
-        return _t_playwright_read_page()
-    except Exception as exc:
-        return {"status": "erro", "result": f"Playwright read_page: {type(exc).__name__}: {exc}"}
-
-def _t_browser_navigate_active_tab(url: str):
-    return _t_playwright_open_url(url)
-
-def _t_browser_new_tab(url: str):
     global page
     try:
         start_browser()
-        page = context.new_page()
-        page.goto(url, timeout=15000)
-        return {"status": "ok", "result": f"Abri {url} em uma nova página Playwright.", "url": page.url, "title": page.title()}
+        alvo = page
+        termo = str(url_contains or "").strip().lower()
+        if termo:
+            alvo = next((tab for tab in context.pages
+                         if termo in tab.url.lower()), None)
+            if alvo is None:
+                return {"status": "erro",
+                        "result": f"Nenhuma aba aberta contém {url_contains!r} na URL."}
+            page = alvo
+            page.bring_to_front()
+        return _ler_aba_cdp(alvo)
     except Exception as exc:
-        return {"status": "erro", "result": f"Playwright new_tab: {type(exc).__name__}: {exc}"}
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
+
+
+def _t_browser_read_page(url: str = ""):
+    global page
+    try:
+        start_browser()
+        if not str(url or "").strip():
+            return _ler_aba_cdp(page)
+        raw = _url_http_valida(url)
+        if not raw:
+            return {"status": "erro", "result": "URL inválida: use uma URL HTTP/HTTPS completa."}
+        anterior = page
+        temporaria = context.new_page()
+        try:
+            temporaria.goto(raw, timeout=20000)
+            temporaria.wait_for_timeout(500)
+            return _ler_aba_cdp(temporaria)
+        finally:
+            try:
+                temporaria.close()
+            except Exception:
+                pass
+            page = anterior
+    except Exception as exc:
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
+
+
+def _t_browser_navigate_active_tab(url: str):
+    return _t_cdp_open_url(url)
+
+
+def _t_browser_new_tab(url: str):
+    global page
+    raw = _url_http_valida(url)
+    if not raw:
+        return {"status": "erro", "result": "URL inválida: use uma URL HTTP/HTTPS completa."}
+    try:
+        start_browser()
+        page = context.new_page()
+        page.goto(raw, timeout=20000)
+        page.bring_to_front()
+        return {"status": "ok",
+                "result": f"Abri {raw} numa nova aba do navegador da Myra.",
+                "url": page.url, "title": page.title(),
+                "tab_id": list(context.pages).index(page),
+                "profile_mode": browser_info.get("mode"), "source": "browser_cdp"}
+    except Exception as exc:
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
+
 
 def _t_browser_close_tab(tab_id: int = None):
     global page
@@ -3544,50 +3491,164 @@ def _t_browser_close_tab(tab_id: int = None):
         pages = list(context.pages)
         if not pages:
             page = context.new_page()
-            return {"status": "ok", "result": "Criei uma nova página Playwright."}
-        idx = tab_id if isinstance(tab_id, int) and not isinstance(tab_id, bool) else len(pages) - 1
-        if idx < 0 or idx >= len(pages):
-            return {"status": "erro", "result": f"ID de página Playwright inválido: {tab_id}"}
-        pages[idx].close()
+            return {"status": "ok", "result": "Criei uma nova aba em branco."}
+        if tab_id is None:
+            alvo = page if page in pages else pages[-1]
+        elif isinstance(tab_id, int) and not isinstance(tab_id, bool) and 0 <= tab_id < len(pages):
+            alvo = pages[tab_id]
+        else:
+            return {"status": "erro",
+                    "result": f"ID de aba inválido: {tab_id}. Use browser_get_tabs."}
+        alvo.close()
         remaining = list(context.pages)
         page = remaining[-1] if remaining else context.new_page()
-        return {"status": "ok", "result": "Página Playwright fechada.", "url": page.url}
+        page.bring_to_front()
+        return {"status": "ok", "result": "Aba fechada.", "url": page.url,
+                "source": "browser_cdp"}
     except Exception as exc:
-        return {"status": "erro", "result": f"Playwright close_tab: {type(exc).__name__}: {exc}"}
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
+
 
 def _t_browser_type_text(campo: str, texto: str):
-    return _t_playwright_type_text(text=texto, field_text=campo)
+    campo = str(campo or "").strip()
+    if not campo or len(campo) > 500 or len(str(texto)) > 5000:
+        return {"status": "erro",
+                "result": "Informe campo (seletor CSS ou label) e texto com até 5000 caracteres."}
+    parece_seletor = campo[0] in "#.[" or any(
+        marca in campo for marca in ("=", ">", ":", "input", "textarea", "select"))
+    try:
+        if parece_seletor:
+            return type_text(TypeText(text=texto, selector=campo))
+        return type_text(TypeText(text=texto, field_text=campo))
+    except Exception as exc:
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
+
 
 def _t_browser_click_text(text: str):
-    return _t_playwright_click_element(text=text)
+    alvo = str(text or "").strip()
+    if not alvo or len(alvo) > 500:
+        return {"status": "erro", "result": "Informe o texto do botão/link (até 500 caracteres)."}
+    try:
+        start_browser()
+        for loc in (page.get_by_role("button", name=alvo, exact=True),
+                    page.get_by_role("link", name=alvo, exact=True),
+                    page.get_by_text(alvo, exact=True)):
+            if loc.count() > 0:
+                loc.first.click(timeout=15000)
+                page.wait_for_timeout(1000)
+                return {"status": "ok",
+                        "result": f"Cliquei em '{alvo}'. URL: {page.url}",
+                        "url": page.url, "source": "browser_cdp"}
+        return {"status": "erro",
+                "result": f"Nenhum botão/link visível com texto exato '{alvo}'."}
+    except Exception as exc:
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
+
 
 def _t_browser_scroll(direcao: str = "down", quantidade: int = 500):
-    return _t_playwright_scroll(direcao=direcao, quantidade=quantidade)
+    direcao = str(direcao or "down").strip().lower()
+    if direcao not in {"up", "down", "top", "bottom"}:
+        return {"status": "erro", "result": 'direcao deve ser "up", "down", "top" ou "bottom".'}
+    try:
+        quantidade = max(0, min(int(quantidade), 100000))
+        start_browser()
+        if direcao == "top":
+            page.evaluate("window.scrollTo(0, 0)")
+        elif direcao == "bottom":
+            page.evaluate("window.scrollTo(0, document.body.scrollHeight)")
+        else:
+            page.mouse.wheel(0, -quantidade if direcao == "up" else quantidade)
+        page.wait_for_timeout(300)
+        return {"status": "ok", "result": f"Scroll {direcao} executado em {page.url}",
+                "url": page.url, "source": "browser_cdp"}
+    except Exception as exc:
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
+
+
+def _pesquisar_google_cdp(termo: str, *, visivel: bool,
+                          delay_typing_ms: int = 150,
+                          scroll_suave: bool = False):
+    global page
+    termo = str(termo or "").strip()
+    if not termo or len(termo) > 200:
+        return {"status": "erro", "result": "termo deve conter de 1 a 200 caracteres."}
+    delay = max(0, min(int(delay_typing_ms), 1000))
+    try:
+        start_browser()
+        anterior = page
+        aba = context.new_page()
+        try:
+            aba.goto("https://www.google.com", timeout=20000)
+            campo = aba.locator("textarea[name='q'], input[name='q']").first
+            campo.click(timeout=10000)
+            campo.press_sequentially(termo, delay=delay if visivel else 0)
+            campo.press("Enter")
+            aba.wait_for_timeout(3000)
+            conteudo = aba.content().lower()
+            if "sorry/index" in aba.url or "unusual traffic" in conteudo:
+                aba.goto("https://duckduckgo.com/?q=" + urllib.parse.quote(termo),
+                         timeout=20000)
+                aba.wait_for_timeout(2000)
+            if visivel:
+                page = aba
+                page.bring_to_front()
+                if scroll_suave:
+                    page.evaluate(
+                        "window.scrollBy({top: 600, behavior: 'smooth'})")
+                    page.wait_for_timeout(800)
+                return {"status": "ok",
+                        "result": f"Pesquisei por '{termo}' e deixei a aba aberta.",
+                        "url": page.url, "title": page.title(),
+                        "source": "browser_cdp"}
+            resultado = _ler_aba_cdp(aba)
+            resultado["result"] = (
+                f"Resultados da pesquisa por '{termo}':\n" + resultado["result"])
+            return resultado
+        finally:
+            if not visivel:
+                try:
+                    aba.close()
+                except Exception:
+                    pass
+                page = anterior
+    except Exception as exc:
+        return {"status": "erro", "result": f"Navegador CDP: {exc}"}
+
 
 def _t_browser_search_google(termo: str):
-    return _t_playwright_search_google(query=termo)
+    return _pesquisar_google_cdp(termo, visivel=False)
 
-def _t_browser_search_google_visivel(termo: str, delay_typing_ms: int = 150, scroll_suave: bool = False):
-    return _t_playwright_search_google(query=termo)
+
+def _t_browser_search_google_visivel(termo: str, delay_typing_ms: int = 150,
+                                     scroll_suave: bool = False):
+    return _pesquisar_google_cdp(
+        termo, visivel=True, delay_typing_ms=delay_typing_ms,
+        scroll_suave=bool(scroll_suave))
+
 
 def _t_browser_wait(ms: int = 1000):
-    return _t_playwright_wait(seconds=max(0, min(int(ms), 30000)) / 1000)
+    if isinstance(ms, bool) or not isinstance(ms, int) or not 100 <= ms <= 30000:
+        return {"status": "erro", "result": "ms deve ser um inteiro entre 100 e 30000."}
+    time.sleep(ms / 1000.0)
+    return {"status": "ok", "result": {"waited": ms}, "waited": ms}
+
 
 for _name, _fn, _description in (
-    ("browser_get_tabs", _t_browser_get_tabs, "Lista páginas do navegador Playwright isolado da MYRA; não acessa abas reais do Chrome."),
-    ("browser_read_active_tab", _t_browser_read_active_tab, "Lê a página atual do Playwright isolado. Opcional: url_contains para validar a URL atual."),
-    ("browser_read_page", _t_browser_read_page, "Lê título, URL, texto e links usando Playwright; opcionalmente navega para url antes de ler."),
-    ("browser_navigate_active_tab", _t_browser_navigate_active_tab, "Navega a página Playwright atual para uma URL HTTP/HTTPS."),
-    ("browser_new_tab", _t_browser_new_tab, "Abre URL numa nova página Playwright isolada da MYRA; não usa a sessão real do Chrome."),
-    ("browser_close_tab", _t_browser_close_tab, "Fecha uma página Playwright por índice opcional tab_id; cria uma página em branco se necessário."),
-    ("browser_type_text", _t_browser_type_text, "Preenche um campo da página Playwright; campos: campo e texto."),
-    ("browser_click_text", _t_browser_click_text, "Clica por texto visível na página Playwright."),
-    ("browser_scroll", _t_browser_scroll, "Rola a página Playwright; direcao up/down/top/bottom e quantidade em pixels."),
-    ("browser_search_google_visivel", _t_browser_search_google_visivel, "Pesquisa no Google com Playwright local e mantém a página aberta; não usa extensão Chrome."),
-    ("browser_search_google", _t_browser_search_google, "Pesquisa no Google com Playwright local e retorna resultado."),
-    ("browser_wait", _t_browser_wait, "Aguarda milissegundos sem bloquear o Chrome real; usa a página Playwright local."),
+    ("browser_get_tabs", _t_browser_get_tabs, "Lista as abas reais do navegador da Myra via CDP, sem extensão. Retorna id, título, URL e aba ativa."),
+    ("browser_read_active_tab", _t_browser_read_active_tab, "Lê título, URL, texto e links da aba ativa via CDP. Opcional: url_contains seleciona uma aba aberta cuja URL contenha o trecho."),
+    ("browser_read_page", _t_browser_read_page, "Lê uma página via CDP; com url, abre aba temporária, lê e fecha. Sem url, lê a aba ativa."),
+    ("browser_navigate_active_tab", _t_browser_navigate_active_tab, "Navega a aba ativa do navegador da Myra para uma URL HTTP/HTTPS via CDP, sem extensão."),
+    ("browser_new_tab", _t_browser_new_tab, "Abre URL numa nova aba real do navegador da Myra via CDP. Perfil próprio persistente por padrão; login feito uma vez fica salvo nele."),
+    ("browser_close_tab", _t_browser_close_tab, "Fecha uma aba pelo tab_id de browser_get_tabs; sem ID, fecha a aba ativa."),
+    ("browser_type_text", _t_browser_type_text, "Preenche campo por seletor CSS ou label/placeholder. Obrigatórios: campo e texto."),
+    ("browser_click_text", _t_browser_click_text, "Clica em botão/link visível com texto exato. Obrigatório: text."),
+    ("browser_scroll", _t_browser_scroll, "Rola a aba ativa; direcao up/down/top/bottom e quantidade em pixels."),
+    ("browser_search_google_visivel", _t_browser_search_google_visivel, "Pesquisa no Google numa aba visível via CDP, digitando com delay e mantendo a aba aberta."),
+    ("browser_search_google", _t_browser_search_google, "Pesquisa no Google em aba temporária via CDP e retorna os resultados lidos."),
+    ("browser_wait", _t_browser_wait, "Aguarda de 100 a 30000 milissegundos."),
 ):
     registrar_ferramenta(_name, _fn, _description)
+
 
 # Ferramentas de sistema (arquivos, codigo, email, PC, utilitarias)
 import tasks.system_tools as _system_tools
@@ -3679,6 +3740,15 @@ def _parcial_para_hub(task_id):
 
 @app.post("/task_simple")
 def task_simple(data: TaskSimple):
+    """Entrada única: entra na fila sequencial global e só executa na
+    sua vez (chat/widget/voz/Telegram/remoto/repetir, um de cada vez)."""
+    with _turn_queue.sequential_turn(
+            "tarefa:" + _execution.normalizar_origem(data.origem),
+            bypass_token=data.queue_token):
+        return _task_simple_inner(data)
+
+
+def _task_simple_inner(data: TaskSimple):
     """Executa uma task: recebida -> planejando -> passos -> terminal real.
 
     A tarefa nasce registrada na fonte única (com origem) antes de rodar,
@@ -3796,12 +3866,10 @@ def remote_v1_start_task(data: RemoteTaskRequest, background_tasks: BackgroundTa
     global _remote_task_scheduled
     if not data.objetivo.strip():
         raise HTTPException(status_code=422, detail="Informe um objetivo de tarefa nao vazio.")
-    with _remote_task_lock:
-        if _remote_task_scheduled or _hub.snapshot().get("ativas"):
-            raise HTTPException(status_code=409, detail="Ja existe uma tarefa em execucao.")
-        _remote_task_scheduled = True
-        background_tasks.add_task(_run_remote_task, TaskSimple(objetivo=data.objetivo.strip(), max_passos=data.max_passos, origem="remoto"))
-    return {"status": "accepted", "result": "Tarefa recebida pela MYRA."}
+    # Fila sequencial real: aceita sempre e executa na sua vez, atrás
+    # do turno atual — nunca rejeita por já existir tarefa.
+    background_tasks.add_task(_run_remote_task, TaskSimple(objetivo=data.objetivo.strip(), max_passos=data.max_passos, origem="remoto"))
+    return {"status": "accepted", "result": "Tarefa recebida e enfileirada pela MYRA."}
 
 @app.post("/remote/v1/cancel")
 def remote_v1_cancel(_authorized: bool = Depends(_require_remote_api)):
@@ -4446,15 +4514,26 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
                       "qwen2.5vl) e envie de novo — eu passo a ler imagens "
                       "automaticamente.")
     elif (_intent_router.direct_intent(user_msg) or (None,))[0] == "screen_context":
-        # Pergunta sobre a tela: olha a tela (pedido explícito = confirmação)
-        # e responde com visão, sem virar tarefa de 15 passos.
-        try:
-            result = await asyncio.to_thread(
-                screen_context, {"pergunta": user_msg, "confirm": True})
-            answer = str(result.get("result") or
-                         "Não consegui enxergar a tela agora.")
-        except Exception as exc:
-            answer = f"Não consegui olhar a tela ({type(exc).__name__})."
+        # Pergunta sobre a tela: com permissão permanente olha direto;
+        # sem ela, cria a carta de aprovação no chat/widget (permitir
+        # uma vez, sempre ou recusar) em vez de só mandar ativar fora.
+        from tasks import permissions as _permissions
+        if _permissions.allowed_always("tela"):
+            try:
+                result = await asyncio.to_thread(
+                    screen_context, {"pergunta": user_msg, "confirm": True})
+                answer = str(result.get("result") or
+                             "Não consegui enxergar a tela agora.")
+            except Exception as exc:
+                answer = f"Não consegui olhar a tela ({type(exc).__name__})."
+        else:
+            _permissions.request(
+                "tela",
+                {"type": "screen_context", "pergunta": user_msg},
+                origem=origem)
+            answer = ("Posso, com a sua permissão. A carta de aprovação "
+                      "está aqui no chat e no widget: permita uma vez, "
+                      "permita sempre ou recuse.")
     elif (_lem := _deterministic_prompt(user_msg)):
         # Tudo da Agenda pelo prompt (lembretes, calendário, reuniões com
         # link, trabalhos, consulta, remarcar/concluir): direto na Agenda,
@@ -4462,43 +4541,31 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
         answer = _lem[1]
     elif _myra_explicit_action(user_msg):
         try:
-            current = await asyncio.to_thread(_myra_http_json, "/task_status")
-            if current.get("state") == "running":
-                # Ação nova não fica bloqueada nem descartada: entra como
-                # orientação prioritária na tarefa em curso (steering).
-                try:
-                    await asyncio.to_thread(_myra_http_json, "/task_steer",
-                        {"task_id": current.get("task_id"),
-                         "orientacao": user_msg[:1200]})
-                    answer = ("Recebido — apliquei o pedido à tarefa em curso "
-                              "sem a bloquear: " + user_msg[:200])
-                except Exception:
-                    answer = ("Já existe uma tarefa em execução e não consegui "
-                              "aplicar o pedido a ela. Diga 'cancela a tarefa' "
-                              "se quiser parar a atual primeiro.")
+            # Fila sequencial global já serializou este turno: nada
+            # de "já existe uma tarefa" nem steering que falhava
+            # (campo orientacao x mensagem) — executa na sua vez.
+            # Mantém o pedido atual como objetivo; contexto só é anexado para referências curtas.
+            contextual = _re.search(r"\b(isso|esse|essa|ele|ela|dessa|desse|agora|continue|do that|that|it)\b", user_msg.lower())
+            objective = user_msg[:1200]
+            if contextual:
+                previous = [m for m in history[:-1] if m.get("content")]
+                if previous:
+                    compact = "\n".join(f"{m['role']}: {m['content'][:500]}" for m in previous[-4:])
+                    objective = f"CONTEXTO RECENTE DA CONVERSA:\n{compact}\n\nPEDIDO ATUAL:\n{objective}"
+            # Usa a rota central já existente para manter um único ciclo de task,
+            # estado, cancelamento, histórico e eventos do widget.
+            result = await asyncio.to_thread(
+                _myra_http_json, "/task_simple", {"objetivo": objective, "max_passos": 15, "origem": origem, "task_id": task_id, "queue_token": _turn_queue.current_turn_token()}, 1800
+            )
+            status = result.get("status", "desconhecido")
+            if status == "ok":
+                answer = str(result.get("resultado_final") or "Tarefa concluída sem texto de resultado.")
+            elif status == "pausado":
+                answer = f"Tarefa pausada. ID: {result.get('task_id') or 'não informado'}"
+            elif status == "cancelado":
+                answer = "Tarefa cancelada."
             else:
-                # Mantém o pedido atual como objetivo; contexto só é anexado para referências curtas.
-                contextual = _re.search(r"\b(isso|esse|essa|ele|ela|dessa|desse|agora|continue|do that|that|it)\b", user_msg.lower())
-                objective = user_msg[:1200]
-                if contextual:
-                    previous = [m for m in history[:-1] if m.get("content")]
-                    if previous:
-                        compact = "\n".join(f"{m['role']}: {m['content'][:500]}" for m in previous[-4:])
-                        objective = f"CONTEXTO RECENTE DA CONVERSA:\n{compact}\n\nPEDIDO ATUAL:\n{objective}"
-                # Usa a rota central já existente para manter um único ciclo de task,
-                # estado, cancelamento, histórico e eventos do widget.
-                result = await asyncio.to_thread(
-                    _myra_http_json, "/task_simple", {"objetivo": objective, "max_passos": 15, "origem": origem, "task_id": task_id}, 1800
-                )
-                status = result.get("status", "desconhecido")
-                if status == "ok":
-                    answer = str(result.get("resultado_final") or "Tarefa concluída sem texto de resultado.")
-                elif status == "pausado":
-                    answer = f"Tarefa pausada. ID: {result.get('task_id') or 'não informado'}"
-                elif status == "cancelado":
-                    answer = "Tarefa cancelada."
-                else:
-                    answer = f"Tarefa {status}: {result.get('erro') or result.get('result') or 'sem detalhes'}"
+                answer = f"Tarefa {status}: {result.get('erro') or result.get('result') or 'sem detalhes'}"
         except Exception as exc:
             answer = f"Falha ao executar a ação ({type(exc).__name__}: {str(exc)[:300]})."
             _hub.atualizar(fase=_execution.FALHOU, tipo="falhou", erro=answer)
@@ -4587,8 +4654,9 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
     task = _hub.registrar(str(user_msg or "Mensagem")[:500], origem=origem,
                           conversa=not _myra_explicit_action(user_msg))
     task_id = task["task_id"]
-    _hub.atualizar(task_id, fase=_execution.PLANEJANDO, tipo="planejando")
+    # Recebida = na fila sequencial; planejando só quando chegar a vez.
     emitted = []
+    _eh_controle = bool(_myra_control_intent(user_msg))
 
     _parcial_hub = _parcial_para_hub(task_id)
 
@@ -4600,10 +4668,25 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
         if emit is not None:
             await emit(chunk)
 
-    try:
-        answer = await _myra_route_message_inner(
+    async def _executar_turno():
+        if not _eh_controle:
+            # Controle fica "recebida": o destaque continua sendo a
+            # tarefa executando, que e o alvo de cancelar/pausar/status.
+            _hub.atualizar(task_id, fase=_execution.PLANEJANDO,
+                           tipo="planejando")
+        return await _myra_route_message_inner(
             data, messages, user_msg, model, origem=origem,
             emit=_emit, task_id=task_id)
+
+    try:
+        if _eh_controle:
+            # Cancelar/pausar/status agem sobre o turno atual: nunca
+            # esperam atrás dele na fila.
+            answer = await _executar_turno()
+        else:
+            async with _turn_queue.async_sequential_turn(
+                    "chat:" + str(origem or "chat")):
+                answer = await _executar_turno()
         if emit is not None and not emitted and answer:
             # Ramos deterministicos (identidade, hora, tarefa): a
             # resposta inteira vai como um chunk final.
@@ -4617,7 +4700,7 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
     if atual.get("fase") in _execution.FASES_ATIVAS:
         texto = str(answer or "")
         falhou = texto.startswith(("Não consegui", "Falha ao", "Não encontrei",
-                                   "Nenhum modelo", "Já existe uma tarefa",
+                                   "Nenhum modelo",
                                    "GPS:", "Tarefa falhou", "Tarefa erro"))
         _hub.atualizar(
             task_id,
@@ -5200,13 +5283,82 @@ def clipboard_transform(payload: dict):
 
 @app.post("/screen_context")
 def screen_context(payload: dict):
-    # Privacidade: só olha a tela com confirmação explícita do pedido.
-    if payload.get("confirm") is not True:
+    # Privacidade: confirmação explícita (uma vez) ou permissão
+    # permanente concedida na carta de aprovação.
+    from tasks import permissions as _permissions
+    if payload.get("confirm") is not True and not _permissions.allowed_always("tela"):
+        card = _permissions.request(
+            "tela", {"type": "screen_context",
+                     "pergunta": payload.get("pergunta") or ""},
+            origem=str(payload.get("origem") or "chat"))
         return JSONResponse(
-            {"status": "erro", "result": "confirme com confirm=true para eu olhar a tela"},
+            {"status": "aguardando_aprovacao",
+             "result": "Preciso da sua permissão para ver a tela.",
+             "permission_card": card},
             status_code=403)
     return see(SeeImage(pergunta=payload.get("pergunta") or
                         "Descreva em português o que estou vendo, em 2 frases."))
+
+
+# Cartas de permissão (chat + widget, mesma fonte): permitir uma
+# vez, sempre (persistente, revogável) ou recusar.
+@app.get("/permissions")
+def permissions_status():
+    from tasks import permissions as _permissions
+    return {"status": "ok", **_permissions.status()}
+
+
+@app.post("/permissions/request")
+def permissions_request(payload: dict):
+    from tasks import permissions as _permissions
+    try:
+        card = _permissions.request(
+            payload.get("permission"), payload.get("action") or {},
+            origem=str(payload.get("origem") or "chat"),
+            descricao=str(payload.get("descricao") or ""))
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)},
+                            status_code=400)
+    return {"status": "ok", "permission_card": card,
+            **_permissions.status()}
+
+
+@app.post("/permissions/{request_id}/decide")
+def permissions_decide(request_id: str, payload: dict):
+    from tasks import permissions as _permissions
+    try:
+        decided = _permissions.decide(request_id, payload.get("decision"))
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)},
+                            status_code=400)
+    # Só quem decidiu primeiro executa; o outro lado só lê o estado.
+    if not decided.get("already_decided") and decided.get("status") == "executando":
+        action = decided.get("action") or {}
+        if action.get("type") == "screen_context":
+            result = see(SeeImage(
+                pergunta=action.get("pergunta") or
+                "Descreva em português o que estou vendo, em 2 frases."))
+            ok = result.get("status") == "ok"
+            _permissions.finish(request_id,
+                                str(result.get("result") or ""), ok=ok)
+        else:
+            _permissions.finish(
+                request_id,
+                "Permissão concedida." if decided.get("decision") == "uma_vez"
+                else "Permissão permanente ativada. Pode revogar nas configurações.")
+    return {"status": "ok", "permission_card": _permissions.get_request(request_id),
+            **_permissions.status()}
+
+
+@app.post("/permissions/{permission}/set")
+def permissions_set(permission: str, payload: dict):
+    from tasks import permissions as _permissions
+    try:
+        return {"status": "ok",
+                **_permissions.set_always(permission, bool(payload.get("always")))}
+    except ValueError as exc:
+        return JSONResponse({"status": "erro", "result": str(exc)},
+                            status_code=400)
 
 
 @app.post("/models/status")
@@ -5365,11 +5517,12 @@ async def remira_turn(payload: dict):
         _summary, memories, _identity.detect_language(text)))
     messages.append({"role": "user", "content": text[:4000]})
     model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
-    reply, _used_r, _notices_r = await asyncio.to_thread(
-        _myra_chat_with_fallback, messages, "conversa",
-        _identity.detect_language(text),
-        {"temperature": 0.3, "num_ctx": 4096, "num_predict": 300},
-        None, model)
+    async with _turn_queue.async_sequential_turn("voz:conversa"):
+        reply, _used_r, _notices_r = await asyncio.to_thread(
+            _myra_chat_with_fallback, messages, "conversa",
+            _identity.detect_language(text),
+            {"temperature": 0.3, "num_ctx": 4096, "num_predict": 300},
+            None, model)
     if reply and _notices_r:
         reply = _notices_r[0] + " " + reply
     if not reply:
@@ -5422,17 +5575,18 @@ async def remira_stream(payload: dict):
     _opts_r = {"temperature": 0.3, "num_ctx": 4096, "num_predict": 300}
 
     async def generate():
-        # Mesmo streaming/cadeia do chat: keep_alive, fallback entre
-        # modelos e primeiro token assim que o modelo o produz; a
-        # UI fala por frases (tasks.latency.sentences_from_chunks
-        # e o ponto de integracao do lado do backend).
-        try:
-            async for chunk in _myra_stream_chunks(messages, _lang_r, _opts_r, preferred=model):
-                if chunk:
-                    yield "data: " + json.dumps({"token": chunk}, ensure_ascii=False) + "\n\n"
-        except Exception as exc:
-            yield "data: " + json.dumps({"error": "Ollama indisponível: " + type(exc).__name__}, ensure_ascii=False) + "\n\n"
-        yield "data: [DONE]\n\n"
+      async with _turn_queue.async_sequential_turn("voz:stream"):
+          # Mesmo streaming/cadeia do chat: keep_alive, fallback entre
+          # modelos e primeiro token assim que o modelo o produz; a
+          # UI fala por frases (tasks.latency.sentences_from_chunks
+          # e o ponto de integracao do lado do backend).
+          try:
+              async for chunk in _myra_stream_chunks(messages, _lang_r, _opts_r, preferred=model):
+                  if chunk:
+                      yield "data: " + json.dumps({"token": chunk}, ensure_ascii=False) + "\n\n"
+          except Exception as exc:
+              yield "data: " + json.dumps({"error": "Ollama indisponível: " + type(exc).__name__}, ensure_ascii=False) + "\n\n"
+          yield "data: [DONE]\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")
 

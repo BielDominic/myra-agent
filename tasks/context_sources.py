@@ -68,6 +68,14 @@ def revoke(source: str) -> dict:
 
 def allowed(source: str) -> bool:
     source = _check_source(source)
+    # Carta de permissão "sempre" (chat/widget) vale permanentemente
+    # até revogar nas configurações; concessão temporária antiga segue.
+    try:
+        from tasks import permissions as _permissions
+        if _permissions.allowed_always(source):
+            return True
+    except Exception:
+        pass
     entry = _load().get(source) or {}
     return float(entry.get("expires_at", 0)) > time.time()
 
@@ -76,7 +84,7 @@ def require(source: str) -> None:
     if not allowed(source):
         raise PermissionError(
             f"Sem permissão ativa para contexto de '{source}'. "
-            "Conceda em Configurações → Contexto (expira automaticamente).")
+            "Permita na carta de aprovação no chat/widget ou nas configurações.")
 
 
 def status() -> dict:

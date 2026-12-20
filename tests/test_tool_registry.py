@@ -44,7 +44,7 @@ def tearDownModule():
 # Factos verificados do registo publicado pelo agent.py
 # ============================================================
 GRUPOS_ESPERADOS = {
-    "browser_bridge": frozenset({
+    "browser_cdp": frozenset({
         "browser_get_tabs", "browser_read_active_tab", "browser_read_page",
         "browser_navigate_active_tab", "browser_new_tab", "browser_close_tab",
         "browser_type_text", "browser_click_text", "browser_scroll",
@@ -76,7 +76,7 @@ GRUPOS_ESPERADOS = {
 }
 
 TAMANHOS_ESPERADOS = {
-    "browser_bridge": 12,
+    "browser_cdp": 12,
     "visao_pc": 12,
     "ficheiros": 7,
     "codigo": 2,

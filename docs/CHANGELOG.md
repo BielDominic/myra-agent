@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.26.52 — navegador sem extensão, fila sequencial, cartas de permissão e fallback por modelo
+
+- Navegador sem extensão: a Myra usa o Chrome via CDP no perfil
+  próprio persistente dela por padrão (login uma vez fica salvo só
+  nesse perfil). Configurações → Navegador permite escolher o perfil
+  pessoal do Chrome, com aviso honesto de que o Chrome pode recusar
+  o controle no perfil principal; sem troca escondida de perfil.
+- Fila sequencial real em todos os caminhos (chat, widget, voz,
+  Telegram, remoto e imagem): uma mensagem de cada vez, a segunda
+  espera e executa logo depois, sem erro de tarefa em execução e
+  sem interromper a primeira.
+- Cartas de permissão no chat e no widget quando a Myra precisa de
+  acesso (tela, microfone, documentos, reunião, controle do PC,
+  localização): permitir uma vez, permitir sempre revogável nas
+  configurações, ou recusar.
+- Fallback automático ligável/desligável por modelo nas
+  configurações e na aba Modelos; desligado, ela nunca troca para
+  outro modelo.
+- Sem faixa "MYRA executando" no topo: o widget é o único a mostrar
+  o estado.
+- Backup da atualização ignora a pasta build-target sem apagá-la,
+  para a atualização não travar em milhares de arquivos de build.
+
 ## 0.26.51 — widget sem M, só mascote, e atualização sem travar em temporário de teste
 
 - Widget: removido o M/label de todos os estados; só o mascote

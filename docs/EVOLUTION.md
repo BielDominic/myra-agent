@@ -19,7 +19,7 @@ Validação manual necessária no Windows: permissão de microfone, voz pt-BR in
 `python -m tasks.mcp_server` (stdio JSON-RPC). Leitura liberada; execução exige `MYRA_MCP_ALLOW_EXECUTE=1` e `confirm=true`; PC exige `MYRA_MCP_ALLOW_PC=1` e confirmação. Configuração típica do cliente MCP: comando `python`, args `["-m","tasks.mcp_server"]`, cwd na raiz do repo.
 
 ## Navegador e widget
-Caminho principal: extensão MV3/Browser Bridge; Playwright é reserva/legado do planner. Widget oficial: `src/` + `src-tauri/`. Widgets antigos (`widget/`, `clients/widget-tauri/`) foram mantidos e autenticados; só arquivar após provar cobertura funcional no Windows — ainda não provado aqui.
+Caminho principal: Chrome via CDP sem extensão, perfil próprio persistente da Myra por padrão; perfil pessoal opcional com limitação do Chrome. Widget oficial: `src/` + `src-tauri/`. Widgets antigos (`widget/`, `clients/widget-tauri/`) foram mantidos e autenticados; só arquivar após provar cobertura funcional no Windows — ainda não provado aqui.
 
 ## Telegram e iOS
 Telegram: código e testes automatizados existentes + cliente autenticado; validação com bot real depende de token/chat IDs de Gabriel. iOS: ver `clients/mobile-ios/README.md` e `docs/archive/PHASE28_3_IOS.md`; validação em aparelho não foi feita aqui.

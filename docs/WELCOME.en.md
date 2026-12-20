@@ -1,10 +1,10 @@
-# Welcome to Myra 0.26.51
+# Welcome to Myra 0.26.52
 
 ![MYRA](assets/myra-logo.png)
 
 <!-- Generated automatically from the capability registry (tasks/identity.py) by scripts/generate_welcome.py. Do not edit by hand. -->
 
-I'm Myra (version 0.26.51), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
+I'm Myra (version 0.26.52), a local-first personal agent that runs on your own computer. My purpose is to help you get things done on your machine — chat, web and YouTube, files, code, notes and memory, routines, and, when you configure them with your own credentials, email, Telegram and other connectors. I use local models (Ollama) by default, so your data and memory stay on your computer unless you choose a connector that sends something out. I have broad autonomy on your machine within the permissions you grant, and you stay in control: sensitive or destructive actions ask for confirmation, and you can export or erase your data at any time. I'm direct, natural and honest about limits: if a function needs setup (a model, a microphone, your own account), I'll say so instead of pretending. I speak Brazilian Portuguese and English. The underlying language model is just an engine I run on — I am Myra, not the model itself.
 
 ## What Myra can do
 
@@ -73,14 +73,25 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 ## What's new (changelog excerpt)
 
-## 0.26.51 — widget sem M, só mascote, e atualização sem travar em temporário de teste
+## 0.26.52 — navegador sem extensão, fila sequencial, cartas de permissão e fallback por modelo
 
-- Widget: removido o M/label de todos os estados; só o mascote
-  representa a Myra no widget, como combinado.
-- Atualizador ignora pastas temporárias de teste (pytest-*) sem
-  permissão em vez de falhar a atualização inteira; erro vira
-  mensagem simples.
-- Ajustes de voz funcionam de verdade: cada controle guarda
-  sozinho com confirmação do servidor, a amostra ouve no idioma
-  e voz escolhidos, transcrição usa idioma/modelo guardados e o
-  widget respeita voz/velocidade/estilo/tom guardados.
+- Navegador sem extensão: a Myra usa o Chrome via CDP no perfil
+  próprio persistente dela por padrão (login uma vez fica salvo só
+  nesse perfil). Configurações → Navegador permite escolher o perfil
+  pessoal do Chrome, com aviso honesto de que o Chrome pode recusar
+  o controle no perfil principal; sem troca escondida de perfil.
+- Fila sequencial real em todos os caminhos (chat, widget, voz,
+  Telegram, remoto e imagem): uma mensagem de cada vez, a segunda
+  espera e executa logo depois, sem erro de tarefa em execução e
+  sem interromper a primeira.
+- Cartas de permissão no chat e no widget quando a Myra precisa de
+  acesso (tela, microfone, documentos, reunião, controle do PC,
+  localização): permitir uma vez, permitir sempre revogável nas
+  configurações, ou recusar.
+- Fallback automático ligável/desligável por modelo nas
+  configurações e na aba Modelos; desligado, ela nunca troca para
+  outro modelo.
+- Sem faixa "MYRA executando" no topo: o widget é o único a mostrar
+  o estado.
+- Backup da atualização ignora a pasta build-target sem apagá-la,
+  para a atualização não travar em milhares de arquivos de build.

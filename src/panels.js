@@ -748,6 +748,34 @@
     // ---------- Aprovações ----------
     async function loadApprovals(button) {
         await run("aprovacoes", button, "Carregando aprovações…", async () => {
+            // Permissões permanentes (carta "Permitir sempre"): revogáveis aqui.
+            try {
+                const perm = await api("/permissions");
+                const plist = $("permissions-list");
+                if (plist) {
+                    plist.replaceChildren();
+                    (perm.permissions || []).forEach((item) => {
+                        const row = el("div", "history-item");
+                        const main = el("div", "history-main");
+                        main.append(el("span", "history-objective", item.titulo));
+                        main.append(el("span", "history-meta",
+                            item.mode === "sempre"
+                                ? "Permitido sempre — a Myra não pergunta de novo."
+                                : "Pergunta com carta no chat/widget quando precisar."));
+                        row.append(main);
+                        const always = item.mode === "sempre";
+                        row.append(actionBtn(always ? "Revogar" : "Permitir sempre",
+                            item.titulo, (e) => void run("aprovacoes", e.currentTarget,
+                                always ? "Revogando…" : "Permitindo…", async () => {
+                                    await post("/permissions/" + item.id + "/set",
+                                        { always: !always });
+                                    await loadApprovals(null);
+                                    return always ? "Permissão revogada." : "Permissão permanente ativada.";
+                                }), always));
+                        plist.appendChild(row);
+                    });
+                }
+            } catch (_) { /* lista de aprovações segue */ }
             const data = await api("/approvals");
             const list = $("approvals-list");
             const approvals = data.approvals || [];

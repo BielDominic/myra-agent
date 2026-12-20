@@ -84,7 +84,7 @@ def _is_computer_activity_tool(name: str) -> bool:
     return tool in _COMPUTER_ACTIVITY_TOOLS or tool.startswith(_COMPUTER_ACTIVITY_PREFIXES)
 
 # Ferramentas legadas que deixam de ser expostas ao planner quando
-# a ferramenta equivalente do Browser Bridge estiver registrada.
+# a ferramenta equivalente do navegador CDP estiver registrada.
 # Isso altera somente o registro usado pelo planner; as rotas HTTP do agent.py
 # permanecem intactas para clientes legados, incluindo clientes locais.
 _FERRAMENTAS_LEGADAS_COM_BRIDGE = {
@@ -425,7 +425,7 @@ def _decidir_proximo_passo(
     diretriz_recuperacao: str = "",
     acoes_bloqueadas: list | None = None,
 ) -> dict:
-    # Em pedidos de navegação, priorize o navegador Playwright local isolado.
+    # Em pedidos de navegação, priorize o navegador CDP da Myra.
     # Mantemos as ferramentas de pesquisa disponíveis para outros tipos de objetivo.
     # Latência: intenção clara e segura (hora, clima, e-mails,
     # notas, YouTube...) não precisa de uma chamada ao planner só
@@ -493,7 +493,7 @@ def _decidir_proximo_passo(
         _identity.system_prompt(_identity.detect_language(objetivo), "planner") + " "
         "Voce e um agente autonomo que decide UM passo por vez. "
         "Olhe o objetivo e o historico, e escolha a MELHOR proxima acao. "
-        "As ferramentas browser_* do registro MYRA operam no Playwright local isolado, nunca na sessão real do Chrome. "
+        "As ferramentas browser_* operam via CDP, sem extensão, no perfil próprio persistente da Myra por padrão (ou no perfil pessoal só se o usuário tiver escolhido isso nas configurações). "
         "Responda SEMPRE com JSON puro, sem texto antes ou depois."
     )
 

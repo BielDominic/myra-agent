@@ -228,14 +228,17 @@ class ExecutionHub:
             return self._public(task) if task else None
 
     def ativa(self) -> dict | None:
-        """Tarefa em destaque: a ativa mais recente, ou a terminal não
-        dispensada mais recente (para o cartão de resultado)."""
+        """Tarefa em destaque: quem executa/aguarda resposta primeiro;
+        uma recebida na fila nunca esconde a que está a executar.
+        Sem ativa, a terminal não dispensada mais recente."""
         with self._lock:
             ordenadas = sorted(self._tasks.values(),
                                key=lambda t: t["atualizado_em"], reverse=True)
-            for task in ordenadas:
-                if task["fase"] in FASES_ATIVAS:
-                    return task
+            for fases in ((AGUARDANDO_APROVACAO, AGUARDANDO_RESPOSTA),
+                          (EXECUTANDO, PLANEJANDO), (RECEBIDA,), (PAUSADA,)):
+                for task in ordenadas:
+                    if task["fase"] in fases:
+                        return task
             for task in ordenadas:
                 if not task.get("dispensada"):
                     return task

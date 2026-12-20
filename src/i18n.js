@@ -6,6 +6,17 @@
   "use strict";
   var KEY = "myra-lang";
   var DICT = {
+    "Navegador": "Browser",
+    "A Myra usa o Chrome via CDP, sem extensão. Por padrão ela tem o perfil próprio dela: você faz login uma vez na janela dela e fica salvo só nesse perfil.": "Myra uses Chrome through CDP, with no extension. By default it has its own profile: you sign in once in its window and it stays saved only in that profile.",
+    "Perfil do navegador": "Browser profile",
+    "Perfil da Myra é o recomendado. Meu perfil do Chrome é opcional: o Chrome pode recusar o controle no perfil principal, principalmente se ele já estiver aberto; nesse caso a Myra avisa e não troca de perfil escondido.": "Myra's profile is recommended. My Chrome profile is optional: Chrome may refuse control of the main profile, especially if it is already open; in that case Myra tells you and does not secretly switch profiles.",
+    "Perfil da Myra (recomendado)": "Myra's profile (recommended)",
+    "Meu perfil do Chrome": "My Chrome profile",
+    "Consultando o navegador local…": "Checking the local browser…",
+    "Abrir navegador da Myra": "Open Myra's browser",
+    "Sem extensão para instalar.": "No extension to install.",
+    "Na primeira vez, abra o navegador da Myra e faça login nos sites que ela deve usar. Depois ela abre abas, navega, clica, preenche e lê páginas nesse perfil.": "The first time, open Myra's browser and sign in to the sites it should use. After that it opens tabs, navigates, clicks, fills forms and reads pages in that profile.",
+    "Abas, navegação, leitura e interação via CDP, sem extensão": "Tabs, navigation, reading and interaction through CDP, with no extension",
     "a Myra faz / você faz": "Myra does / you do",
     "Março": "March",
     "você faz": "you do",
@@ -97,6 +108,8 @@
     "Animada": "Lively", "Calma": "Calm", "Direta": "Direct",
     "Automático · Equilíbrio": "Automatic · Balance",
     "Roteamento por tarefa": "Routing by task",
+    "Fallback automático": "Automatic fallback",
+    "Fallback automático do modelo selecionado": "Automatic fallback for the selected model",
     "Código, visão e conversa usam o modelo mais forte em cada tarefa; prioridade e fallback ficam na aba Modelos.":
       "Code, vision and chat use the strongest model for each task; priority and fallback live in the Models tab.",
     "Bem grave": "Very deep", "Grave": "Deep",

@@ -38,6 +38,7 @@ from tasks import plugin_library as _plugin_library
 from tasks import structured_memory as _memory
 from tasks import user_data as _user_data
 from tasks import voice_local as _voice
+from tasks import turn_queue as _turn_queue
 
 router = APIRouter()
 _deps = {"hub": None, "workspace_dir": None, "executar_task": None}
@@ -217,13 +218,16 @@ def task_start(payload: dict):
 
     def _run():
         from tasks import execution as _execution
-        if hub and task_id:
-            hub.atualizar(task_id, fase=_execution.PLANEJANDO,
-                          tipo="planejando", objetivo=objetivo)
         try:
-            resultado = executor(
-                objetivo, max_passos=int(payload.get("max_passos") or 20),
-                origem=origem, task_id=task_id)
+            # Fila sequencial global: recebida aguarda a vez; só vira
+            # planejando/executando quando o turno chega.
+            with _turn_queue.sequential_turn("tarefa:" + origem):
+                if hub and task_id:
+                    hub.atualizar(task_id, fase=_execution.PLANEJANDO,
+                                  tipo="planejando", objetivo=objetivo)
+                resultado = executor(
+                    objetivo, max_passos=int(payload.get("max_passos") or 20),
+                    origem=origem, task_id=task_id)
         except Exception as exc:  # erro real vai para o hub, não some
             if hub and task_id:
                 hub.atualizar(task_id, fase=_execution.FALHOU,
@@ -242,7 +246,7 @@ def task_start(payload: dict):
                 resultado.get("resultado_final"))
 
     threading.Thread(target=_run, daemon=True).start()
-    return {"status": "ok", "task_id": task_id, "state": "running"}
+    return {"status": "ok", "task_id": task_id, "state": "queued"}
 
 
 @router.post("/chat/attachments/{filename}")
@@ -328,6 +332,7 @@ def models_local():
         data["modo"] = settings.get("model_mode") or "equilibrio"
         data["roteamento_automatico"] = settings.get("model_routing_auto", True)
         data["historico_fallback"] = _index.fallback_history()
+        data["fallback_por_modelo"] = _index.fallback_settings(settings)
     except Exception:
         data.setdefault("recomendacoes", {})
         data.setdefault("fallback_ordem", [])
@@ -686,11 +691,12 @@ def images_generate(payload: dict):
     if not prompt:
         return _err("descreva a imagem que você quer gerar")
     try:
-        return _comfy_run(
-            prompt,
-            max(256, min(1536, int(payload.get("width") or 512))),
-            max(256, min(1536, int(payload.get("height") or 768))),
-            max(5, min(60, int(payload.get("steps") or 25))))
+        with _turn_queue.sequential_turn("imagem:gerar"):
+            return _comfy_run(
+                prompt,
+                max(256, min(1536, int(payload.get("width") or 512))),
+                max(256, min(1536, int(payload.get("height") or 768))),
+                max(5, min(60, int(payload.get("steps") or 25))))
     except Exception as exc:
         return _err("ComfyUI falhou: " + str(exc)[:200], 502)
 
@@ -701,7 +707,8 @@ def images_edit(payload: dict):
     if not status["available"]:
         return _err(status["message"], 503)
     prompt = str((payload or {}).get("prompt") or "").strip()
-    data_url = str((payload or {}).get("image") or "")
+    data_url = str((payload or {}).get("image")
+                   or (payload or {}).get("image_data_url") or "")
     if not prompt or "," not in data_url:
         return _err("envie a imagem e descreva a edição")
     import base64
@@ -719,9 +726,10 @@ def images_edit(payload: dict):
     try:
         with urllib.request.urlopen(req, timeout=30) as r:
             uploaded = json.loads(r.read().decode() or "{}")
-        return _comfy_run(prompt, 512, 768, 25,
-                          image_name=uploaded.get("name") or name,
-                          denoise=0.65)
+        with _turn_queue.sequential_turn("imagem:editar"):
+            return _comfy_run(prompt, 512, 768, 25,
+                              image_name=uploaded.get("name") or name,
+                              denoise=0.65)
     except Exception as exc:
         return _err("ComfyUI falhou na edição: " + str(exc)[:200], 502)
 
@@ -1206,6 +1214,22 @@ def cognitive_memory_index_path(payload: dict = None):
         except Exception as exc:
             errors.append(f"{path.name}: {type(exc).__name__}")
     return {"status": "ok", "indexed": indexed, "errors": errors}
+
+
+@router.post("/models/fallback")
+def models_fallback(payload: dict = None):
+    """Liga/desliga o fallback automático de um modelo (persistido)."""
+    payload = payload or {}
+    model = str(payload.get("model") or "").strip()
+    if not model:
+        return _err("modelo é obrigatório")
+    if not isinstance(payload.get("enabled"), bool):
+        return _err("enabled deve ser true ou false")
+    from tasks import model_index as _index
+    prefs = _index.set_fallback_enabled(model, payload["enabled"])
+    return {"status": "ok", "model": model,
+            "fallback_automatico": prefs[model],
+            "fallback_por_modelo": prefs}
 
 
 @router.post("/models/mode")

@@ -17,7 +17,8 @@ def test_activity_border_uses_viewport_sized_overlay_layer():
 def test_overlay_visibility_requires_explicit_computer_activity():
     js = (ROOT / "src" / "overlay.js").read_text(encoding="utf-8")
     assert "const active = data.computer_activity === true;" in js
-    assert 'state.classList.toggle("visible", active);' in js
+    assert "activity-banner" not in js
+    assert "MYRA executando" not in js
     assert "void setOverlayVisible(false);" in js
     assert "void setOverlayVisible(true);" in js
     assert "function scheduleManualPulse" not in js

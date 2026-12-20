@@ -110,8 +110,8 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 
 | Capacidade | Estado | Notas |
 |---|---|---|
-| Pesquisa web e leitura de páginas (Playwright isolado no planner) | ✅ | Ferramentas `browser_*` preservadas |
-| Extensão Chrome MV3 + Browser Bridge (fila SQLite, token próprio) | 🧪 | Rotas próprias fora do fluxo do modelo; validar com Chrome real |
+| Pesquisa web e leitura de páginas (Chrome via CDP, perfil da Myra) | 🧪 | Ferramentas `browser_*` preservadas, sem extensão; validar instalada |
+| Navegador CDP sem extensão (perfil próprio persistente, login uma vez) | 🧪 | Perfil pessoal opcional com limitação honesta; validar com Chrome real instalado |
 | YouTube: buscar, transcrever, resumir, perguntar, guardar transcrições | ✅ | `yt-dlp` + `youtube-transcript-api`; plugin de transcrição um-clique (ver §7) |
 | Conectores gratuitos sem chave: RSS, Wikipedia, OpenStreetMap, GitHub público, Ollama | ✅ | `/connectors/status\|rss\|wikipedia\|osm` |
 
@@ -221,7 +221,7 @@ Utilizador ── chat / widget + mascote / voz Hey Myra / Telegram próprio / i
         FastAPI backend (agent.py, 127.0.0.1:8000, token local)
           ├── planner (tasks/simple_task.py) ── Ollama (11434, modelo local)
           ├── execução/eventos (tasks/execution.py, steering.py, task_store.py)
-          ├── ferramentas: navegador (Playwright + extensão MV3/bridge),
+          ├── ferramentas: navegador (Chrome via CDP, sem extensão),
           │   desktop (computer/: rato/teclado/screenshot/janelas/visão),
           │   ficheiros/documentos, código, e-mail, YouTube, conectores
           ├── plugins (catálogo, instalação um-clique, rollback)
@@ -235,7 +235,7 @@ Persistência: SQLite (tarefas, bridge) + JSON na pasta de dados do utilizador
 | `tasks/` | Planner, autonomia, execução/steering, memória, plugins, conectores, identidade, versão |
 | `computer/` | Controlo de desktop, screenshot, janelas, localização visual |
 | `src/` + `src-tauri/` | Widget oficial Tauri + mascote open-mascot |
-| `clients/` | Extensão Chrome MV3, iOS, widgets antigos |
+| `clients/` | iOS, widgets antigos |
 | `tools/` | Removido (wrappers OpenWebUI) |
 | `requirements/` | Dependências por grupo/plataforma (ver [LIBRARIES.md](LIBRARIES.md)) |
 | `tests/` + `evals/` | Testes automatizados e tarefas de referência |
