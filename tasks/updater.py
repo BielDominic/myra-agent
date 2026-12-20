@@ -71,7 +71,13 @@ _PRESERVE = set(_PRESERVE_TOP) | {"__pycache__", "diff-local-myra.patch"}
 # instalados byte a byte e verificados por hash como todo o codigo.
 # Nenhum artefacto gerado fica fora do manifest.
 _GENERATED = set()
-_GENERATED_DIRS = {"__pycache__", ".pytest_cache", "node_modules"}
+_GENERATED_DIRS = {"__pycache__", ".pytest_cache", "pytest-tmp",
+                   ".mypy_cache", ".ruff_cache", ".tox", ".nox", "htmlcov",
+                   "node_modules"}
+# Temporarios de teste (ex.: pytest-tmp/test_... no Windows) podem estar
+# bloqueados/sem permissao e nunca sao codigo: ignorar sem falhar update.
+_GENERATED_DIR_RE = re.compile(
+    r"^(pytest-tmp|pytest-.*|\.pytest_cache|test_.*_tmp|tmp_?test.*)$", re.I)
 _SECRET_NAME = re.compile(
     r"(^\.env($|\.)|local_token$|token\.(txt|json|key)$|^\.token|^\.telegram_|\.(key|pem|sqlite3?|db)$"
     r"|secret|api[_-]?key|apikey)", re.I)
@@ -102,7 +108,8 @@ def _is_generated_path(rel: str) -> bool:
     parts = PurePosixPath(rel).parts
     if rel in _GENERATED:
         return True
-    if any(p in _GENERATED_DIRS for p in parts):
+    if any(p in _GENERATED_DIRS or _GENERATED_DIR_RE.match(p)
+           for p in parts):
         return True
     if parts[:2] == ("src-tauri", "target") or parts[:2] == ("src-tauri", "gen"):
         return True
@@ -237,7 +244,8 @@ def _walk_code_files(root: Path, include_generated_files: bool = False):
     root = Path(root)
     if not root.is_dir():
         return
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in os.walk(
+            root, onerror=lambda _e: None):
         rel_dir = Path(dirpath).relative_to(root).as_posix()
         keep = []
         for name in dirnames:
@@ -1143,8 +1151,8 @@ def _reconcile_pending(state: dict) -> dict:
             return _save_state({
                 **state, "state": "error", "progress": None,
                 "update_available": True, "restart_required": False,
-                "message": "Finalizador disse aplicado mas o binário "
-                           "não confere; toque em Tentar de novo."})
+                "message": "Não consegui concluir a atualização. "
+                           "Toque em Tentar de novo."})
         limpeza = cleanup_after_update(
             ROOT, keep_backup=Path(state["backup"]) if state.get("backup") else None)
         return _save_state({
@@ -1158,8 +1166,9 @@ def _reconcile_pending(state: dict) -> dict:
         return _save_state({
             **state, "state": "error", "progress": None,
             "update_available": True, "restart_required": False,
-            "message": "Atualização falhou no rebuild e foi revertida: "
-                       + str(result.get("error") or "erro do finalizador")})
+            "error_detail": str(result.get("error") or ""),
+            "message": "Não consegui atualizar agora. Nada foi "
+                       "alterado; toque em Tentar de novo."})
     return state
 
 
@@ -1303,7 +1312,12 @@ def apply(confirm: bool, fetch_json=None, download=None,
         return _save_state({
             **info, "state": "error", "progress": None,
             "update_available": True, "restart_required": False,
-            "message": f"Atualização falhou ({rollback_note}): {exc}"})
+            "error_detail": f"{rollback_note}: {exc}",
+            "message": ("Não consegui atualizar agora. Nada foi "
+                        "alterado; toque em Tentar de novo."
+                        if "ROLLBACK FALHOU" not in rollback_note else
+                        "Não consegui atualizar agora; toque em "
+                        "Tentar de novo.")})
 
 
 def _path_size(path: Path) -> int:

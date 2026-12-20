@@ -951,3 +951,9 @@ body[data-music-open="on"]:not([data-compact="on"]) .music-advanced input{flex:1
 body[data-music-open="on"]:not([data-compact="on"]) .music-compact-bar{flex:none!important;width:100%!important;min-width:0!important;max-width:100%!important}
 body[data-music-open="on"]:not([data-compact="on"]) .music-track-label{min-width:0!important}
 body[data-music-open="on"]:not([data-compact="on"]) .music-state{flex:none!important;white-space:normal!important;overflow:visible!important}
+
+/* Sem M/MYRA no widget (foto Gabriel): so o mascote representa a
+   Myra, em todos os estados. Trava final contra label/logo que
+   alguma camada volte a mostrar (compacto mostrava um M cortado
+   antes do mascote). Estado/relogio/engrenagem intactos. */
+.island .widget-brand .label,.island .header>.label,.island .brand-logo,.island img[src*="myra-logo"]{display:none!important}

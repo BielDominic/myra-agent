@@ -22,7 +22,7 @@
         <div class="view view-idle active" data-tauri-drag-region>
             <div class="idle-row">
             <div class="mascot idle" id="mascot" title="Arraste um arquivo, imagem ou texto para cá"><myra-orb data-state="idle" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb><button id="mascot-notice" type="button" hidden aria-label="Ver aviso"></button></div>
-            <span class="widget-brand"><span class="label" data-tauri-drag-region>MYRA</span></span>
+            <span class="widget-brand"></span>
             <span class="status-dot"></span>
             <div id="mascot-balloon" class="mascot-balloon" role="status" hidden><span id="mascot-balloon-text">Myra pronta</span></div>
             <button id="btn-remira" type="button" data-state="off" aria-pressed="false" title="Hey Myra — chamada de voz com a Myra" aria-label="Iniciar chamada Hey Myra"><svg class="remira-phone-icon" viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
@@ -648,7 +648,7 @@
         <div class="view view-running">
             <div class="header" data-tauri-drag-region>
                 <div class="mascot running" id="mascot-running"><myra-orb data-state="working" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
-                <span class="widget-brand running-brand"><span class="label" data-tauri-drag-region>MYRA</span><span class="widget-state running-state" id="running-state">Executando</span></span>
+                <span class="widget-brand running-brand"><span class="widget-state running-state" id="running-state">Executando</span></span>
                 <span class="status-dot running-dot"></span>
                 <span class="pill-timer" id="pill-timer"></span>
                 <span class="widget-clock running-clock" id="running-clock" data-widget-clock aria-label="Horário"></span>
@@ -694,7 +694,6 @@
         <div class="view view-done">
             <div class="header result-header" data-tauri-drag-region>
                 <div class="mascot done" id="mascot-done"><myra-orb data-state="success" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
-                <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="result-state-pill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Concluído</span></span>
                 <button class="btn-close" type="button" onclick="resetWidget()" title="Fechar resposta" aria-label="Fechar resposta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
             </div>
@@ -716,7 +715,6 @@
         <div class="view view-error">
             <div class="header result-header" data-tauri-drag-region>
                 <div class="mascot error" id="mascot-error"><myra-orb data-state="error" data-variant="open-mascot"><span class="orb-fallback-mascot" aria-hidden="true"><i></i><i></i></span></myra-orb></div>
-                <span class="label" data-tauri-drag-region>MYRA</span>
                 <span class="result-state-pill is-error"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v9m0 5.5v.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg><span>Erro</span></span>
                 <button class="btn-close" type="button" onclick="resetWidget()" title="Fechar resposta" aria-label="Fechar resposta"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></button>
             </div>
