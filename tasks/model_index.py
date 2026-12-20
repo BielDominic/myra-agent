@@ -414,17 +414,23 @@ def stream_with_fallback(call_stream, chain, lang="pt", task="geral",
                     continue
                 buffered += chunk
                 folded = _fold(buffered)
-                refusal_like = folded.startswith((
+                refusal_prefixes = (
                     "desculpe", "sinto muito", "lamento", "nao posso",
                     "nao consigo", "nao vou", "nao devo", "isso e anti",
                     "isso e imoral", "isso e inapropriado", "como um modelo",
                     "como modelo", "sorry", "i cannot", "i can't",
                     "i can not", "i won't", "i will not", "as an ai",
                     "this is unethical", "this is immoral",
-                    "this is inappropriate"))
-                if not refusal_like and len(buffered) >= 40:
+                    "this is inappropriate")
+                refusal_like = folded.startswith(refusal_prefixes)
+                # Release the first fragment as soon as it cannot
+                # still be one of the known refusal openings. This way,
+                # normal text is not held in a fixed 40-character buffer.
+                possible_refusal = bool(folded) and any(
+                    prefix.startswith(folded) for prefix in refusal_prefixes)
+                if folded and not possible_refusal and not refusal_like:
                     decision_done = True
-                elif refusal_like and len(buffered) >= 500:
+                elif len(buffered) >= 500:
                     decision_done = True
                 if decision_done:
                     if (can_retry_refusal and position < len(chain) - 1

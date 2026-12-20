@@ -63,7 +63,7 @@ def platform_notes(system: str | None = None) -> list[str]:
     if system == "Darwin":
         return [
             "macOS — permissões em Ajustes do Sistema > Privacidade e Segurança:",
-            "  • Microfone: necessário para a Remira (o navegador/widget pede na 1ª vez).",
+            "  • Microfone: necessário para a hey_myra (o navegador/widget pede na 1ª vez).",
             "  • Acessibilidade: necessário para mouse/teclado (pyautogui) do Terminal/Python.",
             "  • Gravação de Tela: necessário para screenshot/contexto de tela.",
             "  • Automação: o macOS pergunta na 1ª vez que a Myra controlar outro app.",

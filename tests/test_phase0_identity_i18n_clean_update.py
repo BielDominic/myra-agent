@@ -39,7 +39,7 @@ class TestIdentity(unittest.TestCase):
 
     def test_system_prompt_consistent_all_surfaces(self):
         from tasks import identity
-        for surface in ("chat", "planner", "remira", "telegram", "overlay", "webui"):
+        for surface in ("chat", "planner", "hey_myra", "telegram", "overlay", "webui"):
             prompt = identity.system_prompt("pt-BR", surface)
             self.assertIn("Você é a Myra", prompt, surface)
             self.assertIn("local-first", prompt, surface)

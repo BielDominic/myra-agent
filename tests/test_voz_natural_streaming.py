@@ -98,7 +98,7 @@ def test_frontend_streaming_por_frases_e_sem_pitch_forcado():
     assert "splitSpeechChunks" in desktop and "Prefetch" in desktop
     assert "voice-preview" in desktop and "voice-install" in desktop
     # Widget: usa preferências guardadas, sem tom/pitch forçados.
-    assert "remiraVoicePrefs" in widget and "Prefetch" in widget
+    assert "heyMyraVoicePrefs" in widget and "Prefetch" in widget
     for fonte in (desktop, widget):
         assert "tom:-1.5" not in fonte and "tts_tone??-1.5" not in fonte
         assert "pitch = 0.82" not in fonte and "pitch=0.82" not in fonte

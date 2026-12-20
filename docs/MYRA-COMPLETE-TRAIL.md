@@ -54,7 +54,7 @@ resultados antes de declarar sucesso.
 ## 2. Identidade
 
 - Nome: **Myra**. O botão de chamada de voz chama-se **"Hey Myra"**
-  (não "Remira" — nome antigo, substituído).
+  (não "hey_myra" — nome antigo, substituído).
 - Identidade visual **preto e branco premium**, baseada na logo "M"
   prateado sobre preto (`docs/assets/myra-logo.png`, logo fixa
   versionada, sem gerador nem variantes); identidade
@@ -149,7 +149,7 @@ O registo canónico de capacidades é o de `tasks/identity.py`, do qual
 | Capacidade | Estado | Notas |
 |---|---|---|
 | Botão de chamada **Hey Myra**: conversa por voz em tempo real, transcrição ao vivo, envio automático após silêncio, barge-in (interromper falando) | 🧪 | Web Speech API (STT) + `speechSynthesis` (TTS), gratuitos e sem chave; validar microfone/voz pt-BR no Windows e no macOS |
-| Pedidos de ação por voz usam as ferramentas reais | ✅ testado / 🧪 | `POST /remira/stream` (SSE) — rota interna mantém nome antigo; `/remira/turn` disponível |
+| Pedidos de ação por voz usam as ferramentas reais | ✅ testado / 🧪 | `POST /hey_myra/stream` (SSE) — rota interna mantém nome antigo; `/hey_myra/turn` disponível |
 | STT/TTS 100% locais (faster-whisper/whisper.cpp + Piper) | ✅ backend testado / 🧪 validar voz real | `tasks/voice_local.py` + rotas `/hey-myra/voice-local/status\|transcribe\|synthesize`; estado honesto sem motor instalado, Web Speech como reserva; modelos gratuitos, download único, depois offline |
 
 ### 3.6 E-mail, Telegram e remoto

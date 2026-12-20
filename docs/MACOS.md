@@ -16,7 +16,7 @@ plataforma nos requirements).
   Atenção: o `/usr/bin/python3` que vem no macOS pode ser só um stub que
   pede o Xcode Command Line Tools — o `setup.sh` detecta e avisa.
 - **Ollama** (grátis, modelo local): https://ollama.com/download ou
-  `brew install ollama`. Sem ele, conversa e Remira (voz) não funcionam;
+  `brew install ollama`. Sem ele, conversa e hey_myra (voz) não funcionam;
   arquivos, rotinas, memória e busca local funcionam.
 - **Git** (recomendado): clonar evita a quarentena do Gatekeeper.
 
@@ -71,7 +71,7 @@ Terminal (ou ao app que roda a Myra):
 
 | Permissão | Para quê |
 |---|---|
-| Microfone | Remira (chamada de voz) |
+| Microfone | hey_myra (chamada de voz) |
 | Acessibilidade | Mouse e teclado (pyautogui) |
 | Gravação de Tela | Screenshot e contexto de tela |
 | Automação | Controlar outros apps (o macOS pergunta por app) |

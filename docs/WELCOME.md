@@ -18,7 +18,7 @@ Eu sou a Myra (versão 0.26.51), uma agente pessoal local-first que roda no seu 
 - **Hora, data e clima** (`time-weather`): Informar hora/data locais e previsão do tempo da cidade pedida.
 - **PC e visão da tela** (`pc-vision`): Screenshot, listar/focar janelas, clicar, digitar e usar visão para achar elementos na tela. (requer Windows com display)
 - **Tarefas autônomas** (`autonomous-tasks`): Executar tarefas em vários passos com pausa, retomada, cancelamento e timeline. (requer Ollama local com um modelo instalado)
-- **Hey Myra (chamada de voz)** (`remira`): Chamada de voz com transcrição ao vivo, envio automático e interrupção; pedidos de ação usam as ferramentas reais. (requer microfone e Ollama local)
+- **Hey Myra (chamada de voz)** (`hey_myra`): Chamada de voz com transcrição ao vivo, envio automático e interrupção; pedidos de ação usam as ferramentas reais. (requer microfone e Ollama local)
 - **Rotinas e lembretes** (`routines`): Rotinas recorrentes agendadas (diária, semanal ou a cada intervalo) com vencidas, pausar e concluir.
 - **Aprovações e desfazer** (`approvals-undo`): Caixa de aprovações para decidir pedidos pendentes e pilha de desfazer de operações reversíveis.
 - **Busca em documentos locais** (`knowledge-search`): Buscar nos documentos locais (texto, código, PDF, DOCX, PPTX, XLSX, CSV) e responder com fonte, página/slide/planilha e trecho.
@@ -77,6 +77,7 @@ Privacidade: por padrão eu rodo local — modelos via Ollama no seu computador,
 
 - Widget: removido o M/label de todos os estados; só o mascote
   representa a Myra no widget, como combinado.
+- Chamada de voz com identidade Hey Myra e controles consistentes no widget.
 - Atualizador ignora pastas temporárias de teste (pytest-*) sem
   permissão em vez de falhar a atualização inteira; erro vira
   mensagem simples.

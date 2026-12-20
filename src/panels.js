@@ -1244,7 +1244,7 @@
     async function loadHealth(button) {
         const list = $("health-list");
         if (button) button.disabled = true;
-        setStatus("saude", "Verificando modelos, Remira, Telegram e acesso remoto…", "loading");
+        setStatus("saude", "Verificando modelos, Hey Myra, Telegram e acesso remoto…", "loading");
         const checks = [
             ["Modelos", () => post("/models/status", {}), (d) =>
                 "configurados: " + (d.configurados || []).join(", ") +
@@ -1253,7 +1253,7 @@
                     ? " · " + d.stats.map((s) => s.model + ": " + s.calls + " chamada(s), " +
                         (s.latencia_media ?? "-") + "s médios, " + s.failures + " falha(s)").join("; ")
                     : " · sem medições ainda")],
-            ["Remira (voz)", () => api("/remira/status"), (d) =>
+            ["Hey Myra (voz)", () => api("/hey-myra/status"), (d) =>
                 "modelo " + d.model + " · STT/TTS no widget"],
             ["Telegram", () => api("/telegram/status"), (d) =>
                 JSON.stringify(d).slice(0, 160)],

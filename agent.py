@@ -2,7 +2,7 @@ import asyncio
 from contextlib import asynccontextmanager
 from fastapi import BackgroundTasks, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictStr
 import os
 import sys
 from pathlib import Path
@@ -555,8 +555,8 @@ class CodeDoc(BaseModel):
 
 
 class CodeDiff(BaseModel):
-    codigo_antigo: str
-    codigo_novo: str
+    codigo_antigo: StrictStr
+    codigo_novo: StrictStr
 
 
 class CodeSQL(BaseModel):
@@ -565,7 +565,7 @@ class CodeSQL(BaseModel):
 
 
 class CodeRegex(BaseModel):
-    descricao: str
+    descricao: StrictStr
 
 
 class CodeBenchmark(BaseModel):
@@ -4027,6 +4027,14 @@ async def openai_chat_completions(request: Request):
             finally:
                 if not task.done():
                     task.cancel()
+                # Espera o wrapper registrar CANCELADA/FALHOU antes de liberar
+                # a conexao; evita deixar o hub com uma conversa fantasma ativa.
+                try:
+                    await task
+                except asyncio.CancelledError:
+                    pass
+                except Exception:
+                    pass
             yield b"data: [DONE]\n\n"
 
         return _SR(_sse(), media_type="text/event-stream; charset=utf-8",
@@ -4115,6 +4123,11 @@ def _myra_model_chain(messages, options=None, images=None, preferred=""):
                        selected=selected,
                        auto=settings.get("model_routing_auto", True))
     chain = routed["cadeia"] or ([selected] if selected else [])
+    # Fallback entre modelos e opcional e vem DESLIGADO por padrao.
+    # O roteamento normal escolhe o modelo principal; a lista de alternativas
+    # so e usada quando o usuario ativa explicitamente a opcao nas Configuracoes.
+    if not settings.get("model_fallback_enabled", False):
+        chain = ([chain[0]] if chain else ([selected] if selected else []))
     by_name = {m["name"]: m for m in models}
     msgs = [dict(m) for m in (messages or [])]
     if images and msgs:
@@ -4136,6 +4149,8 @@ def _myra_model_chain(messages, options=None, images=None, preferred=""):
     if remote_enabled and remote_model:
         by_name[remote_model] = {"name": remote_model, "fonte": "remote-openai-compatible"}
         chain = [remote_model] + [name for name in chain if name != remote_model]
+    if not settings.get("model_fallback_enabled", False):
+        chain = chain[:1]
     return chain, by_name, msgs, routed
 
 
@@ -4313,6 +4328,23 @@ def _myra_memory_turn(key, role, content):
             temp.replace(_MYRA_CHAT_MEMORY_PATH)
         except OSError as exc:
             print(f"[CHAT-MEMORY] nao foi possivel salvar historico: {type(exc).__name__}")
+
+
+# Keep conversation-memory disk writes off the SSE completion path.
+_MYRA_MEMORY_SAVE_TASKS = set()
+
+def _myra_schedule_memory_turn(key, pairs):
+    task = asyncio.create_task(asyncio.to_thread(
+        _myra_memory_turn, key, pairs, None))
+    _MYRA_MEMORY_SAVE_TASKS.add(task)
+    def _finished(done):
+        _MYRA_MEMORY_SAVE_TASKS.discard(done)
+        try:
+            done.result()
+        except Exception as exc:
+            print(f"[CHAT-MEMORY] asynchronous save failed: {type(exc).__name__}")
+
+    task.add_done_callback(_finished)
 
 
 _myra_explicit_action = _intent_router.is_explicit_action
@@ -4525,7 +4557,7 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
         # 700 cortava explicação normal no meio da palavra (foto).
         # Teto maior não atrasa resposta curta (para no fim natural);
         # se ainda truncar, engines continua automaticamente.
-        _opts = ({"temperature": 0.2, "num_ctx": 8192, "num_predict": 4096}
+        _opts = ({"temperature": 0.2, "num_ctx": 4096, "num_predict": 4096}
                  if _pedido_longo else
                  {"temperature": 0.2, "num_ctx": 4096, "num_predict": 1536})
         if emit is not None:
@@ -4546,8 +4578,10 @@ async def _myra_route_message_inner(data, messages, user_msg, model, origem="cha
                       "está aberto com um modelo baixado e tente de novo.")
 
     if key:
-        # Persiste somente o turno atual, sem duplicar o histórico que o cliente enviou.
-        _myra_memory_turn(key, [("user", user_msg), ("assistant", answer)], None)
+        # Persist only this turn; do not duplicate the history sent by the client.
+        # Keep the existing memory lock; perform disk I/O outside the SSE path.
+        _myra_schedule_memory_turn(
+            key, [("user", user_msg), ("assistant", answer)])
     return answer
 
 
@@ -4608,9 +4642,20 @@ async def _myra_route_message(data, messages, user_msg, model, origem="chat", em
             # Ramos deterministicos (identidade, hora, tarefa): a
             # resposta inteira vai como um chunk final.
             await emit(answer)
+    except asyncio.CancelledError:
+        # O cliente pode fechar/interromper o SSE depois de receber os tokens.
+        # CancelledError herda de BaseException e nao era tratado por Exception;
+        # isso deixava a conversa eternamente em PLANEJANDO no ExecutionHub.
+        atual = _hub.obter(task_id) or {}
+        if atual.get("fase") in _execution.FASES_ATIVAS:
+            _hub.atualizar(task_id, fase=_execution.CANCELADA,
+                           tipo="cancelada", erro="Streaming interrompido pelo cliente.",
+                           resposta_parcial="", computer_activity=False)
+        raise
     except Exception as exc:
         _hub.atualizar(task_id, fase=_execution.FALHOU, tipo="falhou",
-                       erro=str(exc)[:500])
+                       erro=str(exc)[:500], resposta_parcial="",
+                       computer_activity=False)
         raise
     _timer.report(chars_resposta=len(str(answer or "")))
     atual = _hub.obter(task_id) or {}
@@ -4640,7 +4685,7 @@ async def openai_list_models():
 
 
 # ============================================================
-# EVOLUÇÃO — timeline, memória estruturada e Remira (voz)
+# EVOLUÇÃO — timeline, memória estruturada e hey_myra (voz)
 # ============================================================
 from tasks.task_timeline import timeline as _task_timeline
 from tasks import structured_memory as _structured_memory
@@ -5267,14 +5312,14 @@ from tasks import routes_voice_devices as _routes_voice_devices
 app.include_router(_routes_voice_devices.router)
 
 
-@app.get("/remira/status")
+@app.get("/remira/status")  # compatibilidade tempor?ria
 @app.get("/hey-myra/status")
-def remira_status():
+def hey_myra_status():
     from tasks import voice_local as _voice_local
     return {
         "status": "ok",
-        "remira": True, "hey_myra": True, "nome": "Hey Myra",
-        "model": os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M")),
+        "hey_myra": True, "nome": "Hey Myra",
+        "model": os.environ.get("MYRA_HEY_MYRA_MODEL", os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))),
         "stt": "web_speech_api_no_widget",
         "tts": "speech_synthesis_no_widget",
         "voz_local": _voice_local.status(),
@@ -5319,10 +5364,10 @@ def voice_local_synthesize(payload: dict):
                             status_code=422)
 
 
-async def _remira_tool_reply(text, history):
+async def _hey_myra_tool_reply(text, history):
     """Pedidos de ação na voz usam o mesmo roteamento/ferramentas do chat.
 
-    Sem isso, a Remira era só um modelo de conversa e dizia não ter
+    Sem isso, a hey_myra era só um modelo de conversa e dizia não ter
     funções que a Myra tem (e-mail, tela, clima, arquivos...).
     Retorna None para conversa comum (segue o fluxo de voz normal).
     """
@@ -5344,18 +5389,18 @@ async def _remira_tool_reply(text, history):
     return str(reply or "").strip()[:2000] or None
 
 
-@app.post("/remira/turn")
+@app.post("/remira/turn")  # compatibilidade tempor?ria
 @app.post("/hey-myra/turn")
-async def remira_turn(payload: dict):
-    """Um turno da chamada Remira: texto transcrito -> resposta curta falável."""
+async def hey_myra_turn(payload: dict):
+    """Um turno da chamada Hey Myra: texto transcrito -> resposta curta falável."""
     text = str(payload.get("text") or "").strip()
     if not text:
         return JSONResponse({"status": "erro", "result": "transcrição vazia"}, status_code=422)
     history = payload.get("history") if isinstance(payload.get("history"), list) else []
-    tool_reply = await _remira_tool_reply(text, history)
+    tool_reply = await _hey_myra_tool_reply(text, history)
     if tool_reply:
         return {"status": "ok", "reply": tool_reply, "model": "myra-tools"}
-    messages = [{"role": "system", "content": _identity.system_prompt(_identity.detect_language(text), "remira")}]
+    messages = [{"role": "system", "content": _identity.system_prompt(_identity.detect_language(text), "hey_myra")}]
     messages.extend(_conv_ctx.prompt_history(
         history, budget_chars=3000, max_turns=8, per_message=800))
     _entry = _myra_memory_read().get("local-user:principal", {})
@@ -5364,7 +5409,7 @@ async def remira_turn(payload: dict):
     messages.extend(_conv_ctx.context_messages(
         _summary, memories, _identity.detect_language(text)))
     messages.append({"role": "user", "content": text[:4000]})
-    model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
+    model = os.environ.get("MYRA_HEY_MYRA_MODEL", os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M")))
     reply, _used_r, _notices_r = await asyncio.to_thread(
         _myra_chat_with_fallback, messages, "conversa",
         _identity.detect_language(text),
@@ -5383,10 +5428,10 @@ async def remira_turn(payload: dict):
     return {"status": "ok", "reply": reply, "model": model}
 
 
-@app.post("/remira/stream")
+@app.post("/remira/stream")  # compatibilidade tempor?ria
 @app.post("/hey-myra/stream")
-async def remira_stream(payload: dict):
-    """Remira em streaming: SSE com tokens do modelo para fala por frases."""
+async def hey_myra_stream(payload: dict):
+    """hey_myra em streaming: SSE com tokens do modelo para fala por frases."""
     from fastapi.responses import StreamingResponse
     text = str(payload.get("text") or "").strip()
     if not text:
@@ -5397,18 +5442,18 @@ async def remira_stream(payload: dict):
         # de silêncio até a ação terminar.
         async def _gen_ack():
             yield "data: " + json.dumps({"token": "Já vou. "}, ensure_ascii=False) + "\n\n"
-            reply = await _remira_tool_reply(text, history)
+            reply = await _hey_myra_tool_reply(text, history)
             if reply:
                 yield "data: " + json.dumps({"token": reply}, ensure_ascii=False) + "\n\n"
             yield "data: [DONE]\n\n"
         return StreamingResponse(_gen_ack(), media_type="text/event-stream")
-    tool_reply = await _remira_tool_reply(text, history)
+    tool_reply = await _hey_myra_tool_reply(text, history)
     if tool_reply:
         def _gen_tool():
             yield "data: " + json.dumps({"token": tool_reply}, ensure_ascii=False) + "\n\n"
             yield "data: [DONE]\n\n"
         return StreamingResponse(_gen_tool(), media_type="text/event-stream")
-    messages = [{"role": "system", "content": _identity.system_prompt(_identity.detect_language(text), "remira")}]
+    messages = [{"role": "system", "content": _identity.system_prompt(_identity.detect_language(text), "hey_myra")}]
     messages.extend(_conv_ctx.prompt_history(
         history, budget_chars=3000, max_turns=8, per_message=800))
     _entry = _myra_memory_read().get("local-user:principal", {})
@@ -5417,7 +5462,7 @@ async def remira_stream(payload: dict):
     messages.extend(_conv_ctx.context_messages(
         _summary, memories, _identity.detect_language(text)))
     messages.append({"role": "user", "content": text[:4000]})
-    model = os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M"))
+    model = os.environ.get("MYRA_HEY_MYRA_MODEL", os.environ.get("MYRA_REMIRA_MODEL", os.environ.get("MYRA_CHAT_MODEL", "qwen2.5:3b-instruct-q5_K_M")))
     _lang_r = _identity.detect_language(text)
     _opts_r = {"temperature": 0.3, "num_ctx": 4096, "num_predict": 300}
 

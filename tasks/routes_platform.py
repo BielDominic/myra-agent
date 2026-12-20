@@ -327,6 +327,7 @@ def models_local():
             data["models"], "geral", selected)
         data["modo"] = settings.get("model_mode") or "equilibrio"
         data["roteamento_automatico"] = settings.get("model_routing_auto", True)
+        data["fallback_automatico"] = settings.get("model_fallback_enabled", False)
         data["historico_fallback"] = _index.fallback_history()
     except Exception:
         data.setdefault("recomendacoes", {})
@@ -1214,10 +1215,14 @@ def models_mode(payload: dict = None):
     mode = str(payload.get("mode") or "equilibrio")
     if mode not in ("qualidade", "equilibrio", "velocidade"):
         return _err("modo inválido")
-    _user_data.save_settings({"model_mode": mode,
-                              "model_routing_auto": bool(payload.get("auto", True))})
+    values = {"model_mode": mode,
+              "model_routing_auto": bool(payload.get("auto", True))}
+    if "fallback" in payload:
+        values["model_fallback_enabled"] = bool(payload.get("fallback"))
+    _user_data.save_settings(values)
     return {"status": "ok", "mode": mode,
-            "auto": bool(payload.get("auto", True))}
+            "auto": bool(payload.get("auto", True)),
+            "fallback": bool(_user_data.load_settings().get("model_fallback_enabled", False))}
 
 
 @router.post("/models/benchmark-all")

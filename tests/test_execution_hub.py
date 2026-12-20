@@ -72,7 +72,7 @@ class TestFasesEOrigens(HubBase):
 
     def test_origens_normalizadas(self):
         self.assertEqual(normalizar_origem("Telegram"), "telegram")
-        self.assertEqual(normalizar_origem("remira"), "voz")
+        self.assertEqual(normalizar_origem("hey_myra"), "voz")
         self.assertEqual(normalizar_origem("chat"), "chat")
         self.assertEqual(normalizar_origem("???"), "sistema")
 

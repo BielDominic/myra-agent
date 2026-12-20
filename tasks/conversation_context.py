@@ -10,7 +10,7 @@ from __future__ import annotations
 RECENT_TURNS = 24
 COMPACT_AFTER = 48
 SUMMARY_MAX_CHARS = 3000
-SHARED_SURFACES = {"widget", "voz", "voice", "telegram", "remira", "hey-myra"}
+SHARED_SURFACES = {"widget", "voz", "voice", "telegram", "hey_myra", "hey-myra"}
 
 
 # Orçamento do prompt (latência): o histórico guardado pode ser

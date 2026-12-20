@@ -72,7 +72,7 @@ _LEGACY_STATE = {
 
 def normalizar_origem(origem) -> str:
     valor = str(origem or "").strip().lower()
-    aliases = {"voice": "voz", "remira": "voz", "webui": "chat",
+    aliases = {"voice": "voz", "hey_myra": "voz", "webui": "chat",
                "remote": "remoto", "routine": "rotina"}
     valor = aliases.get(valor, valor)
     return valor if valor in ORIGENS else "sistema"

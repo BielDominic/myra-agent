@@ -8,10 +8,10 @@ import { createDefinition } from "./vendor/open-mascot/definition.js";
 import { createMascot } from "./vendor/open-mascot/web.js";
 
 // Estado real da Myra -> movimento do mascote. Nada é decorativo:
-// quem chama é a fonte única de execução / Remira / sono do widget.
+// quem chama é a fonte única de execução / hey_myra / sono do widget.
 export const MYRA_MASCOT_STATES = {
   idle: "idle",            // ociosa
-  listening: "listening",  // ouvindo (Remira)
+  listening: "listening",  // ouvindo (hey_myra)
   thinking: "thinking",    // planejando / pensando
   working: "working",      // executando passo real
   waiting: "waiting",      // aguardando aprovação/resposta

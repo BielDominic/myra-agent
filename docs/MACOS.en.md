@@ -16,7 +16,7 @@ in the requirements files).
   Note: the bundled `/usr/bin/python3` may just be a stub that asks for
   the Xcode Command Line Tools — `setup.sh` detects this and tells you.
 - **Ollama** (free, local model): https://ollama.com/download or
-  `brew install ollama`. Without it, chat and Remira (voice) do not work;
+  `brew install ollama`. Without it, chat and hey_myra (voice) do not work;
   files, routines, memory and local search do.
 - **Git** (recommended): cloning avoids Gatekeeper quarantine.
 
@@ -71,7 +71,7 @@ app running Myra):
 
 | Permission | What for |
 |---|---|
-| Microphone | Remira (voice call) |
+| Microphone | hey_myra (voice call) |
 | Accessibility | Mouse and keyboard (pyautogui) |
 | Screen Recording | Screenshot and screen context |
 | Automation | Controlling other apps (macOS asks per app) |

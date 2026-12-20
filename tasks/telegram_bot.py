@@ -517,7 +517,7 @@ class TelegramBot:
 
     @staticmethod
     def _is_explicit_computer_action(user_text: str) -> bool:
-        """Mesmo roteador pt-BR do chat/Remira (auditoria funcional)."""
+        """Mesmo roteador pt-BR do chat/hey_myra (auditoria funcional)."""
         from tasks.intent_router import is_explicit_action
         return is_explicit_action(user_text)
 

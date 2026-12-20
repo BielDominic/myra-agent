@@ -166,6 +166,8 @@ def _llm_conversa_com_fallback(prompt: str, system: str = "",
             selected=settings.get("chat_model") or "",
             auto=settings.get("model_routing_auto", True))
         chain = list(routed["cadeia"])
+        if not settings.get("model_fallback_enabled", False):
+            chain = chain[:1]
         by_name = {m["name"]: m for m in models}
     except Exception:
         chain, by_name = [], {}
@@ -179,6 +181,8 @@ def _llm_conversa_com_fallback(prompt: str, system: str = "",
         remote_label = str((_model_provider.runtime_config() or {}).get("model")
                            or "modelo configurado")
         chain = [remote_label] + [name for name in chain if name != remote_label]
+    if not settings.get("model_fallback_enabled", False):
+        chain = chain[:1]
     messages = ([{"role": "system", "content": system}] if system else []) + [
         {"role": "user", "content": str(prompt)}]
 

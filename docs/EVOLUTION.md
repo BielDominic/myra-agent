@@ -3,16 +3,16 @@
 > **Documento subordinado:** o roadmap/trilha canónico é [MYRA-COMPLETE-TRAIL.md](MYRA-COMPLETE-TRAIL.md). Em caso de divergência, vale a trilha.
 
 
-## Hey Myra — chamada de voz (antes chamada "Remira")
-Diagnóstico: no código disponível não existia botão Remira nem STT/TTS; só menção futura a Whisper/Piper no roadmap. Por isso a função não funcionava.
+## Hey Myra — chamada de voz (antes chamada "hey_myra")
+Diagnóstico: no código disponível não existia botão hey_myra nem STT/TTS; só menção futura a Whisper/Piper no roadmap. Por isso a função não funcionava.
 
-Agora: botão **Hey Myra** no widget oficial (`src/`). Um toque pede permissão do microfone, cumprimenta em voz e entra em conversa contínua: ouvir (Web Speech API, pt-BR) → `POST /remira/stream` autenticado (SSE, fala por frases; `/remira/turn` continua disponível) → resposta falada (`speechSynthesis`, pt-BR) → ouvir de novo. Toque durante a fala interrompe (barge-in) e volta a ouvir; toque fora da fala encerra. Estados visuais: ouvindo/pensando/falando/erro, com transcrição nas configurações. Se STT/TTS/microfone não estiverem disponíveis no WebView/Windows, a Remira mostra o motivo e o restante da Myra continua igual. Modelo: `MYRA_REMIRA_MODEL` ou `MYRA_CHAT_MODEL`, via Ollama local.
+Agora: botão **Hey Myra** no widget oficial (`src/`). Um toque pede permissão do microfone, cumprimenta em voz e entra em conversa contínua: ouvir (Web Speech API, pt-BR) → `POST /hey-myra/stream` autenticado (SSE, fala por frases; `/hey-myra/turn` continua disponível) → resposta falada (`speechSynthesis`, pt-BR) → ouvir de novo. Toque durante a fala interrompe (barge-in) e volta a ouvir; toque fora da fala encerra. Estados visuais: ouvindo/pensando/falando/erro, com transcrição nas configurações. Se STT/TTS/microfone não estiverem disponíveis no WebView/Windows, o Hey Myra mostra o motivo e o restante da Myra continua igual. Modelo: `MYRA_HEY_MYRA_MODEL` ou `MYRA_CHAT_MODEL`, via Ollama local.
 
 Validação manual necessária no Windows: permissão de microfone, voz pt-BR instalada, Ollama rodando com o modelo, e teste de interrupção/encerramento.
 
 ## Timeline, memória e escopos
 - `GET /task_timeline/{task_id}`: objetivo, passos, ferramenta, resultado/erro, tempos e eventos.
-- `POST /memory/remember` e `POST /memory/search`: memória estruturada local (preferência/projeto/decisão/tarefa/nota) com fonte e datas; o planner e a Remira consultam memórias relevantes.
+- `POST /memory/remember` e `POST /memory/search`: memória estruturada local (preferência/projeto/decisão/tarefa/nota) com fonte e datas; o planner e a hey_myra consultam memórias relevantes.
 - Escopos de token: leitura/escrita/execução/PC (ver `docs/SECURITY.md`).
 
 ## MCP local

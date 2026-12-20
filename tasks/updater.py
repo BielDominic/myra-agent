@@ -1309,15 +1309,22 @@ def apply(confirm: bool, fetch_json=None, download=None,
             except Exception as rollback_exc:  # nunca fingir rollback
                 rollback_note = (f"ROLLBACK FALHOU ({rollback_exc}); backup "
                                  f"manual em {backup}")
+        error_text = str(exc).casefold()
+        if "ROLLBACK FALHOU" in rollback_note:
+            public_message = "A atualização falhou e a reversão automática também falhou. Consulte o backup antes de tentar novamente."
+        elif "revertida" in rollback_note:
+            public_message = "A atualização falhou; a versão anterior foi revertida e restaurada."
+        elif "integridade" in error_text or "sha-256 do pacote" in error_text:
+            public_message = "Falha de integridade: o pacote não confere. Nada foi aplicado."
+        elif "digest" in error_text:
+            public_message = "Release sem digest SHA-256 válido; a atualização foi recusada. Nada foi alterado."
+        else:
+            public_message = "Não consegui atualizar agora. Nada foi alterado; toque em Tentar de novo."
         return _save_state({
             **info, "state": "error", "progress": None,
             "update_available": True, "restart_required": False,
             "error_detail": f"{rollback_note}: {exc}",
-            "message": ("Não consegui atualizar agora. Nada foi "
-                        "alterado; toque em Tentar de novo."
-                        if "ROLLBACK FALHOU" not in rollback_note else
-                        "Não consegui atualizar agora; toque em "
-                        "Tentar de novo.")})
+            "message": public_message})
 
 
 def _path_size(path: Path) -> int:

@@ -33,7 +33,7 @@ def test_miniplayer_compacto_sem_corte_tamanhos_sincronizados():
     assert 20+36+6+32+6+48+84+12+52+6+36 <= 540
 
 def test_topo_expandido_controles_direita():
-    assert 'body:not([data-compact="on"]) .idle-row #btn-remira{margin-left:auto}' in rd('src/style.css')
+    assert 'body:not([data-compact="on"]) .idle-row #btn-hey-myra{margin-left:auto}' in rd('src/style.css')
 
 def test_mascote_danca_ocioso_musica_trabalho_prioridade():
     css = rd('src/style.css')

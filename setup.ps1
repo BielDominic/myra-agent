@@ -8,4 +8,4 @@ $req = if ($Vision) { "requirements/requirements-vision.txt" } else { "requireme
 .\venv\Scripts\python.exe -m pip install --upgrade pip
 .\venv\Scripts\python.exe -m pip install -r $req
 if (-not (Get-Command ollama -ErrorAction SilentlyContinue)) { Write-Warning "Ollama não encontrado: instale e baixe o modelo configurado." }
-Write-Host "Setup concluído. Inicie com .\scripts\iniciar_myra.ps1 e abra o widget; a Remira fica no botão Remira."
+Write-Host "Setup concluído. Inicie com .\scripts\iniciar_myra.ps1 e abra o widget; a hey_myra fica no botão hey_myra."

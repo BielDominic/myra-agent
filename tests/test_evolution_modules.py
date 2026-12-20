@@ -23,12 +23,12 @@ class EvolutionTests(unittest.TestCase):
         self.assertIn('myra_task_status',names)
         denied=mcp_server.handle({'jsonrpc':'2.0','id':2,'method':'tools/call','params':{'name':'myra_run_task','arguments':{'objetivo':'x'}}})
         self.assertIn('error',denied)
-    def test_remira_widget_contract(self):
+    def test_hey_myra_widget_contract(self):
         root=Path(__file__).resolve().parents[1]
         html=(root/'src'/'index.html').read_text(encoding='utf-8')
         js=(root/'src'/'main.js').read_text(encoding='utf-8')
-        self.assertIn('id="btn-remira"',html)
-        self.assertIn('/remira/stream',js)
+        self.assertIn('id="btn-hey-myra"',html)
+        self.assertIn('/hey-myra/stream',js)
         self.assertIn('_silenceTimer',js)
         self.assertIn('SpeechRecognition',js)
         self.assertIn('speechSynthesis',js)

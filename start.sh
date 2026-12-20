@@ -33,7 +33,7 @@ if command -v ollama >/dev/null 2>&1; then
     echo "Ollama já está rodando."
   fi
 else
-  echo "AVISO: Ollama não encontrado; conversa/Remira ficam indisponíveis"
+  echo "AVISO: Ollama não encontrado; conversa/hey_myra ficam indisponíveis"
   echo "até instalar (https://ollama.com/download). O backend sobe mesmo assim."
 fi
 

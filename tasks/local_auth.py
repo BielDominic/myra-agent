@@ -34,7 +34,7 @@ _EXECUTE_POSTS = frozenset({
     "/task_simple", "/task_resume", "/task_cancel", "/task_pause", "/confirm_and_execute", "/run_python",
     "/code_run", "/code_run_file", "/code_test", "/code_benchmark",
     "/open_url", "/click_element", "/type_text", "/press_key", "/go_back",
-    "/telegram/start", "/telegram/stop", "/v1/chat/completions", "/remira/turn", "/remira/stream", "/hey-myra/turn", "/hey-myra/stream",
+    "/telegram/start", "/telegram/stop", "/v1/chat/completions", "/hey-myra/turn", "/hey-myra/stream",
     "/update/apply", "/lock/setup", "/lock/remove", "/email_send",
     "/delete_file", "/write_file", "/user_data/reset", "/voice/install",
     "/ollama/pull", "/plugins/install", "/plugins/import", "/task_start",
@@ -191,7 +191,7 @@ def required_scope(method: str, path: str) -> str:
 def _is_exempt(method: str, path: str) -> bool:
     return (
         method.upper() == "OPTIONS"
-        or (method.upper() == "GET" and path == "/")
+        or (method.upper() == "GET" and path in {"/", "/health"})
         or path.startswith(_EXEMPT_PREFIXES)
         or (method.upper() == "GET" and path in _EXEMPT_PATHS)
     )

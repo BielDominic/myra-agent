@@ -111,7 +111,7 @@ if command -v ollama >/dev/null 2>&1; then
     echo "  ollama pull ${MYRA_CHAT_MODEL:-qwen2.5:3b-instruct-q5_K_M}"
   fi
 else
-  echo "AVISO: Ollama não encontrado — conversa/Remira precisam dele."
+  echo "AVISO: Ollama não encontrado — conversa/hey_myra precisam dele."
   echo "Instale grátis em https://ollama.com/download (macOS: app ou 'brew install ollama')."
   echo "O restante local (arquivos, rotinas, memória, busca) funciona sem ele."
 fi
@@ -119,7 +119,7 @@ fi
 if [ "$PLATFORM" = "Darwin" ]; then
   cat <<'EOF'
 Permissões do macOS (Ajustes do Sistema > Privacidade e Segurança):
-  • Microfone        — Remira (voz)
+  • Microfone        — hey_myra (voz)
   • Acessibilidade   — mouse/teclado (Terminal/Python)
   • Gravação de Tela — screenshot/contexto de tela
   • Automação        — o macOS pergunta na 1ª vez por app

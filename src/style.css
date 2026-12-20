@@ -693,23 +693,23 @@ body[data-running-mode="pill"] .view-running .btn-toggle-mode {
 .error-actions { margin-top: 10px; }
 .error-actions .qa { flex: 1; min-width: 0; }
 
-/* Remira — chamada de voz */
-#btn-remira{border:1px solid var(--myra-accent);background:transparent;color:inherit;border-radius:999px;padding:3px 9px;font-size:11px;cursor:pointer}
-#btn-remira[data-state="listening"]{background:var(--ui-accent);color:#fff}
-#btn-remira[data-state="thinking"]{background:var(--ui-accent-2);color:#fff}
-#btn-remira[data-state="speaking"]{background:var(--ui-accent);color:#fff}
-#btn-remira[data-state="error"]{background:var(--text-main);color:#fff}
+/* hey_myra — chamada de voz */
+#btn-hey-myra{border:1px solid var(--myra-accent);background:transparent;color:inherit;border-radius:999px;padding:3px 9px;font-size:11px;cursor:pointer}
+#btn-hey-myra[data-state="listening"]{background:var(--ui-accent);color:#fff}
+#btn-hey-myra[data-state="thinking"]{background:var(--ui-accent-2);color:#fff}
+#btn-hey-myra[data-state="speaking"]{background:var(--ui-accent);color:#fff}
+#btn-hey-myra[data-state="error"]{background:var(--text-main);color:#fff}
 
 /* ============================================================
    Painéis de funções + polimento UX (identidade preservada:
    mesmos roxos da logo/mascote, sem tocar Orb/olho/overlay)
    ============================================================ */
-/* Pílula idle: mascote + MYRA + Remira + engrenagem cabem nos 200px.
+/* Pílula idle: mascote + MYRA + hey_myra + engrenagem cabem nos 200px.
    (O botão Resumo ficava cortado; vive agora em Funções > Resumo.) */
 .view-idle { gap: 6px; padding: 0 8px 0 10px; }
-#btn-remira { white-space: nowrap; font-weight: 600; transition: background 150ms ease, color 150ms ease; }
-#btn-remira:hover { background: color-mix(in srgb, var(--myra-accent) 18%, transparent); }
-body[data-compact="on"] .view-idle #btn-remira { display: none; }
+#btn-hey-myra { white-space: nowrap; font-weight: 600; transition: background 150ms ease, color 150ms ease; }
+#btn-hey-myra:hover { background: color-mix(in srgb, var(--myra-accent) 18%, transparent); }
+body[data-compact="on"] .view-idle #btn-hey-myra { display: none; }
 
 /* Foco visível de teclado em todo controle (antes: nenhum) */
 button:focus-visible, input:focus-visible, select:focus-visible,
@@ -887,7 +887,7 @@ body[data-theme="light"] .panel-status[data-kind="error"] { color: var(--text-ma
 .set-btn, .qa, .history-rerun, .routine-remove { transition: background 150ms ease, color 150ms ease, border-color 150ms ease; }
 .set-btn:active, .qa:active, .panel-tab:active { transform: translateY(1px); }
 @media (prefers-reduced-motion: reduce) {
-    .set-btn, .qa, .panel-tab, #btn-remira { transition: none; }
+    .set-btn, .qa, .panel-tab, #btn-hey-myra { transition: none; }
     .set-btn:active, .qa:active, .panel-tab:active { transform: none; }
     .state-icon.spinning { animation-duration: 2.4s; }
 }
@@ -976,12 +976,12 @@ body[data-compact="on"] #btn-quick { display: none; }
 .timeline-item.failed .timeline-dot {
     background: transparent; border: 1.5px solid var(--ui-accent-2);
 }
-#btn-remira { border-color: var(--border-accent); font-family: var(--font-brand); font-size: 9px; letter-spacing: .08em; }
-#btn-remira[data-state="listening"], #btn-remira[data-state="speaking"] {
+#btn-hey-myra { border-color: var(--border-accent); font-family: var(--font-brand); font-size: 9px; letter-spacing: .08em; }
+#btn-hey-myra[data-state="listening"], #btn-hey-myra[data-state="speaking"] {
     background: var(--silver); color: var(--ui-on-accent);
 }
-#btn-remira[data-state="thinking"] { background: var(--ui-strong); color: var(--text-main); }
-#btn-remira[data-state="error"] {
+#btn-hey-myra[data-state="thinking"] { background: var(--ui-strong); color: var(--text-main); }
+#btn-hey-myra[data-state="error"] {
     background: transparent; color: var(--text-main);
     border-style: dashed;
 }
@@ -1061,7 +1061,7 @@ body[data-compact="on"] .quick-ask,body[data-compact="on"] .drop-actions{display
 .quick-ask input{flex:1;min-width:0;border:1px solid var(--border-accent-soft);border-radius:999px;background:var(--ui-softer);color:var(--text-main);font:inherit;font-size:11px;padding:7px 12px;outline:none}
 .quick-ask input:focus{border-color:var(--border-accent)}
 .quick-ask button{width:30px;height:30px;border-radius:50%;border:1px solid transparent;background:var(--silver);color:var(--ui-on-accent);cursor:pointer;font-weight:700}
-#btn-remira{white-space:nowrap}
+#btn-hey-myra{white-space:nowrap}
 .mascot{position:relative}
 #mascot-notice{position:absolute;top:-3px;right:-3px;width:13px;height:13px;border-radius:50%;border:2px solid var(--bg-island);background:var(--text-main);cursor:pointer;padding:0;z-index:3}
 #mascot-notice[data-kind="erro"]{background:transparent;border-style:dashed;border-color:var(--text-main)}
@@ -1260,7 +1260,7 @@ body[data-compact="on"] .view-idle{flex-direction:row!important;align-items:cent
 body[data-compact="on"] .idle-row{display:contents}
 body[data-compact="on"] .view-idle .label,
 body[data-compact="on"] .view-idle .status-dot,
-body[data-compact="on"] .view-idle #btn-remira,
+body[data-compact="on"] .view-idle #btn-hey-myra,
 body[data-compact="on"] .view-idle #btn-quick,
 body[data-compact="on"] .view-idle #btn-minimize,
 body[data-compact="on"] .quick-ask,
@@ -1350,25 +1350,25 @@ body[data-music-open="on"]:not([data-compact="on"]) .music-state{white-space:nor
    Sem texto visível (aria-label/tooltip dizem "Hey Myra"); estados
    ouvindo/pensando/falando/erro por data-state. Compacto continua
    só mascote + engrenagem (regra display:none acima). */
-#btn-remira{flex:none;width:30px;height:30px;min-width:30px;padding:0;border-radius:50%;
+#btn-hey-myra{flex:none;width:30px;height:30px;min-width:30px;padding:0;border-radius:50%;
   display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--border-accent);background:transparent;color:var(--text-main);
   cursor:pointer;transition:background 150ms ease,color 150ms ease,box-shadow 150ms ease}
-#btn-remira .remira-phone-icon{display:block;pointer-events:none}
-#btn-remira:hover{background:var(--ui-strong)}
-#btn-remira:focus-visible{outline:2px solid var(--border-accent);outline-offset:2px}
-#btn-remira[data-state="listening"]{background:var(--ui-accent);color:var(--ui-on-accent);
-  animation:remira-pulse 1.4s ease-in-out infinite}
-#btn-remira[data-state="thinking"]{background:var(--ui-strong);color:var(--text-main);
-  border-style:dashed;animation:remira-pulse 1s ease-in-out infinite}
-#btn-remira[data-state="speaking"]{background:var(--ui-accent);color:var(--ui-on-accent)}
-#btn-remira[data-state="error"]{background:transparent;color:var(--text-main);
+#btn-hey-myra .hey-myra-phone-icon{display:block;pointer-events:none}
+#btn-hey-myra:hover{background:var(--ui-strong)}
+#btn-hey-myra:focus-visible{outline:2px solid var(--border-accent);outline-offset:2px}
+#btn-hey-myra[data-state="listening"]{background:var(--ui-accent);color:var(--ui-on-accent);
+  animation:hey-myra-pulse 1.4s ease-in-out infinite}
+#btn-hey-myra[data-state="thinking"]{background:var(--ui-strong);color:var(--text-main);
+  border-style:dashed;animation:hey-myra-pulse 1s ease-in-out infinite}
+#btn-hey-myra[data-state="speaking"]{background:var(--ui-accent);color:var(--ui-on-accent)}
+#btn-hey-myra[data-state="error"]{background:transparent;color:var(--text-main);
   border-style:dashed;opacity:.75}
-@keyframes remira-pulse{
+@keyframes hey-myra-pulse{
   0%,100%{box-shadow:0 0 0 0 transparent}
   50%{box-shadow:0 0 0 5px var(--ui-strong)}}
 @media (prefers-reduced-motion: reduce){
-  #btn-remira{transition:none;animation:none}}
+  #btn-hey-myra{transition:none;animation:none}}
 
 /* Fallback do mascote (motor ainda carregando): silhueta com olhos,
    nunca a logo M — à esquerda do miniplayer mora o mascote. */
@@ -1491,7 +1491,7 @@ body[data-compact="on"] #btn-open-settings{flex:none}
 /* Expandido: mascote+MYRA à esquerda; telefone/minimizar/engrenagem
    alinhados à direita, sem vazio sobrando. */
 body:not([data-compact="on"]) .idle-row{width:100%;box-sizing:border-box}
-body:not([data-compact="on"]) .idle-row #btn-remira{margin-left:auto}
+body:not([data-compact="on"]) .idle-row #btn-hey-myra{margin-left:auto}
 /* Mascote dança/balança no ritmo só ocioso com música tocando;
    trabalhando (ilha running/settings/done/error) a expressão de
    trabalho tem prioridade e a dança não se aplica. Pausar para. */

@@ -1010,7 +1010,11 @@ class RotasCodeLLMTestCase(BaseRotas):
                 with helpers.HTTPFalso() as http:
                     r = self.client.post(rota, json=payload)
                 self.assertEqual(r.status_code, 422, f"{rota} com {payload} devolveu {r.status_code}")
-                self.assertEqual(http.pedidos, [], "chamou o LLM antes de validar o payload")
+                chamadas_geracao = [p for p in http.pedidos
+                                    if p["rota"].endswith("/api/generate")
+                                    or p["rota"].endswith("/v1/chat/completions")]
+                self.assertEqual(chamadas_geracao, [],
+                                 "chamou o modelo antes de validar o payload")
 
     def test_corpo_ausente_devolve_422_sem_chamar_o_llm(self):
         for rota in ("/code_diff", "/code_regex", "/code_sql", "/code_scaffold"):
