@@ -81,8 +81,7 @@ _GENERATED_DIRS = {"__pycache__", ".pytest_cache", "pytest-tmp",
 # fora de manifest/backup/verificacao/remocao, mas NAO e apagada -- como
 # pytest-tmp, ignorar nao e apagar (so src-tauri/target e limpo a parte).
 _GENERATED_DIR_RE = re.compile(
-    r"^(pytest-tmp|pytest-.*|\.pytest_cache|test_.*_tmp|tmp_?test.*"
-    r"|build-target)$", re.I)
+    r"^(?:\.pytest-.*|pytest-tmp|pytest-.*|\.pytest_cache|test_.*_tmp|tmp_?test.*|tempmyra-.*|build-target)$", re.I)
 _SECRET_NAME = re.compile(
     r"(^\.env($|\.)|local_token$|token\.(txt|json|key)$|^\.token|^\.telegram_|\.(key|pem|sqlite3?|db)$"
     r"|secret|api[_-]?key|apikey)", re.I)
@@ -745,18 +744,27 @@ def _restore_code(root: Path, backup: Path) -> None:
         for f in config_dir.glob("*.json"):
             if f.name not in (meta.get("config") or []):
                 f.unlink()
-    # Binário anterior volta (ou sai, se não existia).
+    # Não tocar no executável bloqueado quando ele já é o binário anterior.
+    exe_rel = meta.get("exe_rel")
+    saved = (backup / ".myra-rollback" / Path(exe_rel).name
+             if exe_rel else None)
     for candidate in _exe_candidates(root):
-        if candidate.is_file():
-            candidate.unlink()
-    if meta.get("exe_rel"):
-        saved = backup / ".myra-rollback" / Path(meta["exe_rel"]).name
-        if saved.is_file():
-            target = root / meta["exe_rel"]
+        if not candidate.is_file():
+            continue
+        if (saved and saved.is_file() and candidate == root / exe_rel
+                and hashlib.sha256(candidate.read_bytes()).digest()
+                == hashlib.sha256(saved.read_bytes()).digest()):
+            continue
+        candidate.unlink()
+    if exe_rel:
+        if not saved or not saved.is_file():
+            raise RuntimeError("Executável anterior ausente no backup de rollback")
+        target = root / exe_rel
+        if (not target.is_file()
+                or hashlib.sha256(target.read_bytes()).digest()
+                != hashlib.sha256(saved.read_bytes()).digest()):
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(saved, target)
-            if meta.get("exe_mtime"):
-                os.utime(target, (meta["exe_mtime"], meta["exe_mtime"]))
 
 
 def _apply_tree(source: Path, root: Path, manifest: dict) -> None:
