@@ -1,6 +1,8 @@
 name: Publish MYRA release
 
 on:
+  pull_request:
+    branches: [main]
   push:
     tags:
       - "v*.*.*"
@@ -23,6 +25,7 @@ jobs:
           fetch-depth: 0
 
       - name: Validate tag matches application version
+        if: github.event_name == 'push'
         shell: pwsh
         run: |
           $tagVersion = "${{ github.ref_name }}".TrimStart("v")
@@ -56,6 +59,7 @@ jobs:
           "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Install core and test dependencies
+        if: github.event_name == 'push'
         shell: pwsh
         run: |
           python -m pip install --upgrade pip
@@ -73,6 +77,7 @@ jobs:
           node --check src/desktop.js
 
       - name: Run full test suite
+        if: github.event_name == 'push'
         env:
           MYRA_TASK_DB: ${{ runner.temp }}\myra-release-tasks.sqlite3
           MYRA_OBSERVER_SCREENSHOT: "0"
@@ -99,6 +104,7 @@ jobs:
         run: python scripts/prepare_release.py --out dist/release --artifacts dist/release-artifacts
 
       - name: Publish GitHub Release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
           name: MYRA ${{ github.ref_name }}
