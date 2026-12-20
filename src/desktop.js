@@ -1297,13 +1297,23 @@
         // Bolha ao vivo: tokens aparecem a medida que o modelo gera;
         // antes do primeiro token, progresso com segundos decorridos
         // no composer (nunca espera cega ate ao timeout).
-        let liveRow=null;
+        let liveRow=null,liveTextNode=null,liveRenderTimer=null,livePendingText="";
         const showLive=(text)=>{
           if(activeId!==c.id)return;
-          if(!liveRow){appendMessage("assistant",text||"…",true,Date.now());liveRow=$("messages").lastElementChild}
-          const body=liveRow.querySelector(".message-content");
-          if(body){const label=body.querySelector(".message-label");body.textContent="";if(label)body.append(label);const div=document.createElement("div");div.textContent=text;body.append(div)}
-          chatIrParaFim();
+          livePendingText=String(text||"");
+          const paint=()=>{
+            liveRenderTimer=null;
+            if(activeId!==c.id)return;
+            if(!liveRow){appendMessage("assistant","...",true,Date.now());liveRow=$("messages").lastElementChild}
+            if(!liveTextNode){
+              const body=liveRow?.querySelector(".message-content");
+              if(body){const label=body.querySelector(".message-label");body.replaceChildren();if(label)body.append(label);liveTextNode=document.createElement("div");body.append(liveTextNode)}
+            }
+            if(liveTextNode)liveTextNode.textContent=livePendingText;
+            chatIrParaFim();
+          };
+          if(!liveRow){paint();return}
+          if(liveRenderTimer===null)liveRenderTimer=setTimeout(paint,16);
         };
         const querVozStream=voicePrefs().auto_speak||voicePrefs().continuous||speakNextResponse||liveVoiceMode;
         if(querVozStream)voiceStreamStart();
@@ -1314,6 +1324,7 @@
              onChunk:(full)=>{showLive(full);voiceStreamPush(full)},
              onProgress:(secs,stage)=>{const el=$("composer-task-progress");if(el&&busy){el.hidden=false;el.textContent=(stage==="pensando"?"◌ Pensando… (modelo local)":"◌ Gerando resposta… "+secs+"s (modelo local; pode interromper)")}}});
         }finally{
+          if(liveRenderTimer!==null){clearTimeout(liveRenderTimer);liveRenderTimer=null}
           if(liveRow)liveRow.remove();
         }
         if(typeof answer!=="string"||!answer.trim())throw new Error("A MYRA retornou uma resposta vazia.");
@@ -1495,7 +1506,8 @@
       const modeBar=document.createElement("div");modeBar.className="model-mode-bar";modeBar.setAttribute("role","group");modeBar.setAttribute("aria-label","Modo de escolha do modelo");
       const modeLabel=document.createElement("span");modeLabel.textContent="Prioridade:";modeBar.append(modeLabel);
       [["qualidade","Qualidade"],["equilibrio","Equilíbrio"],["velocidade","Velocidade"]].forEach(([value,label])=>{const b=document.createElement("button");b.type="button";b.textContent=label;b.className="model-mode"+((data.modo||"equilibrio")===value?" active":"");b.setAttribute("aria-pressed",String((data.modo||"equilibrio")===value));b.addEventListener("click",async()=>{await fetch(API+"/models/mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:value,auto:data.roteamento_automatico!==false})}).catch(()=>{});refreshModels(false)});modeBar.append(b)});
-      const autoLabel=document.createElement("label");autoLabel.className="model-auto";const autoBox=document.createElement("input");autoBox.type="checkbox";autoBox.checked=data.roteamento_automatico!==false;autoBox.addEventListener("change",async()=>{await fetch(API+"/models/mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:data.modo||"equilibrio",auto:autoBox.checked})}).catch(()=>{});refreshModels(false)});autoLabel.append(autoBox,document.createTextNode(" Escolher por tarefa"));modeBar.append(autoLabel);list.prepend(modeBar);
+      const autoLabel=document.createElement("label");autoLabel.className="model-auto";const autoBox=document.createElement("input");autoBox.type="checkbox";autoBox.checked=data.roteamento_automatico!==false;autoBox.addEventListener("change",async()=>{await fetch(API+"/models/mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:data.modo||"equilibrio",auto:autoBox.checked,fallback:data.fallback_automatico===true})}).catch(()=>{});refreshModels(false)});autoLabel.append(autoBox,document.createTextNode(" Escolher por tarefa"));modeBar.append(autoLabel);
+       const fallbackLabel=document.createElement("label");fallbackLabel.className="model-auto";const fallbackBox=document.createElement("input");fallbackBox.type="checkbox";fallbackBox.checked=data.fallback_automatico===true;fallbackBox.addEventListener("change",async()=>{fallbackBox.disabled=true;try{const r=await fetch(API+"/models/mode",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({mode:data.modo||"equilibrio",auto:data.roteamento_automatico!==false,fallback:fallbackBox.checked})});if(!r.ok)throw new Error("Falha ao salvar");}catch(_){fallbackBox.checked=!fallbackBox.checked}finally{fallbackBox.disabled=false;refreshModels(false)}});fallbackLabel.append(fallbackBox,document.createTextNode(" Permitir fallback autom?tico entre modelos"));fallbackLabel.title="Quando desligado, se o modelo escolhido falhar, a MYRA informa o erro sem trocar de modelo.";modeBar.append(fallbackLabel);list.prepend(modeBar);
       if($("settings-routing-summary"))$("settings-routing-summary").textContent=(data.roteamento_automatico!==false?"Automático":"Manual")+" · "+({qualidade:"Qualidade",equilibrio:"Equilíbrio",velocidade:"Velocidade"}[data.modo||"equilibrio"]);if($("routing-summary"))$("routing-summary").textContent=(data.roteamento_automatico!==false?"Automático":"Manual")+" · "+({qualidade:"Qualidade",equilibrio:"Equilíbrio",velocidade:"Velocidade"}[data.modo||"equilibrio"]);
       if((data.fallback_ordem||[]).length>1){const note=document.createElement("p");note.className="model-fallback-note";note.textContent="Fallback automático: se o modelo em uso não responder, a Myra tenta "+data.fallback_ordem.slice(1,4).join(" → ")+" e avisa você.";list.append(note)}
       const hist=data.historico_fallback||{};if(hist.total){const h=document.createElement("details");h.className="model-criteria";const hs=document.createElement("summary");hs.textContent="Histórico de fallback ("+hist.total+")";const ul=document.createElement("ul");Object.entries(hist.por_modelo||{}).forEach(([name,c])=>{const li=document.createElement("li");li.textContent=name+": falhou "+c.falhou+"× · assumiu "+c.assumiu+"×";ul.append(li)});h.append(hs,ul);list.append(h)}

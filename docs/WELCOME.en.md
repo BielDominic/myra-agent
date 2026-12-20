@@ -18,7 +18,7 @@ I'm Myra (version 0.26.51), a local-first personal agent that runs on your own c
 - **Time, date and weather** (`time-weather`): Report local time/date and the weather forecast for the requested city.
 - **PC and screen vision** (`pc-vision`): Screenshot, list/focus windows, click, type and use vision to find elements on screen. (requires Windows with a display)
 - **Autonomous tasks** (`autonomous-tasks`): Run multi-step tasks with pause, resume, cancellation and a timeline. (requires local Ollama with a model installed)
-- **Hey Myra (voice call)** (`remira`): Voice call with live transcription, automatic sending and barge-in; action requests use the real tools. (requires a microphone and local Ollama)
+- **Hey Myra (voice call)** (`hey_myra`): Voice call with live transcription, automatic sending and barge-in; action requests use the real tools. (requires a microphone and local Ollama)
 - **Routines and reminders** (`routines`): Scheduled recurring routines (daily, weekly or every interval) with due items, pause and complete.
 - **Approvals and undo** (`approvals-undo`): Approval inbox to decide pending requests and an undo stack for reversible operations.
 - **Local document search** (`knowledge-search`): Search local documents (text, code, PDF, DOCX, PPTX, XLSX, CSV) and answer with source, page/slide/sheet and excerpt.
@@ -77,6 +77,7 @@ Privacy: by default I run locally — models via Ollama on your computer, and yo
 
 - Widget: removido o M/label de todos os estados; só o mascote
   representa a Myra no widget, como combinado.
+- Chamada de voz com identidade Hey Myra e controles consistentes no widget.
 - Atualizador ignora pastas temporárias de teste (pytest-*) sem
   permissão em vez de falhar a atualização inteira; erro vira
   mensagem simples.

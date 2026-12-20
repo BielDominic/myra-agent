@@ -32,9 +32,9 @@ def test_hey_myra_aliases_e_nome():
     rotas = {getattr(r, "path", "") for r in agent.app.routes}
     rotas |= {getattr(r, "path", "") for r in _media_router.routes}
     assert {"/hey-myra/status", "/hey-myra/turn", "/hey-myra/stream",
-            "/remira/status", "/code/panel", "/code/preview",
+            "/hey-myra/status", "/code/panel", "/code/preview",
             "/task_steer"} <= rotas
-    status = agent.remira_status()
+    status = agent.hey_myra_status()
     assert status["nome"] == "Hey Myra" and status["hey_myra"] is True
 
 

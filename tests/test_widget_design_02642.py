@@ -10,7 +10,7 @@ class Design(unittest.TestCase):
   self.assertIn("brand.appendChild(state);brand.after(clock)",js)
   self.assertNotIn("Mostrar horário no widget",js)
   self.assertIn("let showClock=true",js)
-  self.assertIn('body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-remira{order:6;display:flex!important',css)
+  self.assertIn('body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-hey-myra{order:6;display:flex!important',css)
   self.assertIn('.widget-state{font-size:11px',css)
   self.assertIn('compact: [264, 64]',main);self.assertIn('"compact-no-clock" => (264.0, 64.0)',rust)
  def test_glass_and_play(self):
@@ -56,9 +56,9 @@ class TimerRestart(unittest.TestCase):
 class CallRedPhone(unittest.TestCase):
  def test_red_hangup_widget_compact_expanded_platform(self):
   css,main=rd('src/widget-design.css'),rd('src/main.js')
-  self.assertIn('#btn-remira.is-calling',css);self.assertIn('#dc2626',css)
+  self.assertIn('#btn-hey-myra.is-calling',css);self.assertIn('#dc2626',css)
   self.assertIn('rotate(135deg)',css)
-  self.assertIn('body[data-compact="on"][data-call="on"] .view-idle #btn-remira{display:flex!important',css)
+  self.assertIn('body[data-compact="on"][data-call="on"] .view-idle #btn-hey-myra{display:flex!important',css)
   self.assertIn('document.body.dataset.call',main)
   desk_js,desk_css=rd('src/desktop.js'),rd('src/desktop-glass.css')
   self.assertIn('"top-wake-toggle","composer-call"',desk_js)

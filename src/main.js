@@ -184,7 +184,7 @@ function larguraCompacto() {
         visivel(document.querySelector(".widget-timer-btns")),
         visivel(document.getElementById("music-show-player")),
         document.body.dataset.call === "on"
-            ? visivel(document.getElementById("btn-remira")) : 0,
+            ? visivel(document.getElementById("btn-hey-myra")) : 0,
         Math.max(30, visivel(document.getElementById("btn-open-settings"))),
     ].filter(w => w > 0);
     // O relogio e ABSOLUTO no centro da pilula (widget-design.css):
@@ -1922,7 +1922,7 @@ function setupOrbQuickActions() {
                 setTimeout(() => document.getElementById("quick-ask-input")?.focus(), 60);
             }],
             ["Capturar área da tela", () => window.myraWidgetExtras?.acao("captura")],
-            ["Chamada de voz", () => document.getElementById("btn-remira")?.click()],
+            ["Chamada de voz", () => document.getElementById("btn-hey-myra")?.click()],
             ["Música", () => {
                 if (window.myraSetCompact) window.myraSetCompact(false);
                 setTimeout(() => document.getElementById("music-search-input")?.focus(), 60);
@@ -2285,19 +2285,19 @@ document.addEventListener("keydown", (e) => {
 });
 
 // ============================================================
-// Remira — chamada de voz em tempo real (um toque, contínua)
+// hey_myra — chamada de voz em tempo real (um toque, contínua)
 // STT: Web Speech API do WebView; TTS: speechSynthesis pt-BR.
-// Backend: POST /remira/turn (autenticado). Sem STT/TTS, mostra
+// Backend: POST /hey-myra/turn (autenticado). Sem STT/TTS, mostra
 // fallback claro e não remove nenhum fluxo existente.
 // ============================================================
-const remira = { active:false, state:"off", recognition:null, history:[], speaking:false };
-function remiraSetState(state, transcript) {
-    remira.state = state;
+const hey_myra = { active:false, state:"off", recognition:null, history:[], speaking:false };
+function heyMyraSetState(state, transcript) {
+    hey_myra.state = state;
     const labels = {off:"Desligada",listening:"Ouvindo…",thinking:"Pensando…",speaking:"Falando…",error:"Erro na chamada Hey Myra"};
     // Widget: só ícone de telefone (sem texto visível); estado vai em
     // data-state/classe + aria-label/tooltip. Configurações mantêm o
     // texto Ligar/Encerrar.
-    const callBtn = document.getElementById("btn-remira");
+    const callBtn = document.getElementById("btn-hey-myra");
     if (callBtn) {
         const aria = {
             off: "Iniciar chamada Hey Myra",
@@ -2324,7 +2324,7 @@ function remiraSetState(state, transcript) {
     document.body.dataset.call =
         (state === "listening" || state === "thinking" || state === "speaking")
             ? "on" : "off";
-    const settingsBtn = document.getElementById("btn-remira-settings");
+    const settingsBtn = document.getElementById("btn-hey-myra-settings");
     if (settingsBtn) {
         settingsBtn.dataset.state = state;
         settingsBtn.textContent = state === "off" ? "Ligar" : "Encerrar";
@@ -2335,10 +2335,10 @@ function remiraSetState(state, transcript) {
     } else if (state === "off") {
         updateMascotState(lastState || "idle");
     }
-    const stateEl = document.getElementById("remira-state");
+    const stateEl = document.getElementById("hey-myra-state");
     if (stateEl) stateEl.textContent = labels[state] || state;
     if (transcript) {
-        const el = document.getElementById("remira-transcript");
+        const el = document.getElementById("hey-myra-transcript");
         if (el) el.textContent = transcript;
     }
 }
@@ -2346,17 +2346,17 @@ function remiraSetState(state, transcript) {
 // toda a fala da Myra; se o usuário falar por cima, o TTS para na hora e
 // a frase dele é transcrita e vira o próximo turno. Eco da própria voz
 // dela não interrompe (AEC + VAD adaptativo + filtro de transcrição).
-function remiraInterruptSpeech() {
-    remira._turnGen = (remira._turnGen || 0) + 1;
-    remira._bargeCapturing = true;
-    remira._speakAbort?.abort();
-    remira._audio?.pause();
+function heyMyraInterruptSpeech() {
+    hey_myra._turnGen = (hey_myra._turnGen || 0) + 1;
+    hey_myra._bargeCapturing = true;
+    hey_myra._speakAbort?.abort();
+    hey_myra._audio?.pause();
     window.speechSynthesis?.cancel();
-    try { remira._reader?.cancel(); } catch (_) {}
-    remira.speaking = false;
-    remiraSetState("listening", "Ouvindo…");
+    try { hey_myra._reader?.cancel(); } catch (_) {}
+    hey_myra.speaking = false;
+    heyMyraSetState("listening", "Ouvindo…");
 }
-async function remiraBargeUtterance(blob, spokenText) {
+async function heyMyraBargeUtterance(blob, spokenText) {
     let text = "";
     try {
         const response = await myraAuthFetch("http://127.0.0.1:8000/voice/transcribe", {
@@ -2364,38 +2364,38 @@ async function remiraBargeUtterance(blob, spokenText) {
         const data = await response.json().catch(() => ({}));
         if (response.ok) text = String(data.text || "").trim();
     } catch (_) {}
-    remira._bargeCapturing = false;
-    if (!remira.active) return;
+    hey_myra._bargeCapturing = false;
+    if (!hey_myra.active) return;
     if (!text || window.MyraBargeIn?.isEchoTranscript(text, spokenText)) {
-        remiraListen();  // era eco/ruído: volta a ouvir sem responder a si mesma
+        heyMyraListen();  // era eco/ruído: volta a ouvir sem responder a si mesma
         return;
     }
-    void remiraTurn(text);
+    void heyMyraTurn(text);
 }
-function remiraBargeMonitor() {
-    if (!remira._barge && window.MyraBargeIn) {
-        remira._barge = new window.MyraBargeIn.Monitor({
-            onBargeIn: () => remiraInterruptSpeech(),
-            onUtterance: (blob, spoken) => { void remiraBargeUtterance(blob, spoken); },
+function heyMyraBargeMonitor() {
+    if (!hey_myra._barge && window.MyraBargeIn) {
+        hey_myra._barge = new window.MyraBargeIn.Monitor({
+            onBargeIn: () => heyMyraInterruptSpeech(),
+            onUtterance: (blob, spoken) => { void heyMyraBargeUtterance(blob, spoken); },
         });
     }
-    return remira._barge || null;
+    return hey_myra._barge || null;
 }
-async function remiraVoicePrefs() {
+async function heyMyraVoicePrefs() {
     // Preferências guardadas na plataforma (voz/velocidade/estilo/tom);
     // o widget ignorava-as e forçava tom grave = voz abafada/robotizada.
-    if (remira._voicePrefs && Date.now() - remira._voicePrefsAt < 30000)
-        return remira._voicePrefs;
+    if (hey_myra._voicePrefs && Date.now() - hey_myra._voicePrefsAt < 30000)
+        return hey_myra._voicePrefs;
     let prefs = {};
     try {
         const r = await myraAuthFetch("http://127.0.0.1:8000/runtime/config");
         if (r.ok) prefs = (await r.json()).voice || {};
     } catch (_) {}
-    remira._voicePrefs = prefs; remira._voicePrefsAt = Date.now();
+    hey_myra._voicePrefs = prefs; hey_myra._voicePrefsAt = Date.now();
     return prefs;
 }
-async function remiraFetchSpeech(text, controller) {
-    const prefs = await remiraVoicePrefs();
+async function heyMyraFetchSpeech(text, controller) {
+    const prefs = await heyMyraVoicePrefs();
     const response = await myraAuthFetch("http://127.0.0.1:8000/voice/speak", {
         method:"POST", headers:{"Content-Type":"application/json"},
         body:JSON.stringify({text,
@@ -2411,17 +2411,17 @@ async function remiraFetchSpeech(text, controller) {
     if (!response.ok) throw new Error("Kokoro indisponível");
     return URL.createObjectURL(await response.blob());
 }
-async function remiraSpeak(text, prefetched) {
+async function heyMyraSpeak(text, prefetched) {
     // Voz natural local (Kokoro, grátis) por frase; speechSynthesis
     // (voz do sistema, robotizada) só como reserva honesta.
-    remira.speaking = true; remiraSetState("speaking", text);
-    const controller = new AbortController(); remira._speakAbort = controller;
-    await remiraBargeMonitor()?.arm(text);
+    hey_myra.speaking = true; heyMyraSetState("speaking", text);
+    const controller = new AbortController(); hey_myra._speakAbort = controller;
+    await heyMyraBargeMonitor()?.arm(text);
     try {
         const url = prefetched ? await prefetched
-                               : await remiraFetchSpeech(text, controller);
+                               : await heyMyraFetchSpeech(text, controller);
         await new Promise((resolve) => {
-            const audio = new Audio(url); remira._audio = audio;
+            const audio = new Audio(url); hey_myra._audio = audio;
             audio.onended = audio.onerror = () => { URL.revokeObjectURL(url); resolve(); };
             controller.signal.addEventListener("abort", () => { audio.pause(); resolve(); });
             audio.play().catch(resolve);
@@ -2430,7 +2430,7 @@ async function remiraSpeak(text, prefetched) {
         if (!controller.signal.aborted && "speechSynthesis" in window) {
             await new Promise((resolve) => {
                 const u = new SpeechSynthesisUtterance(text);
-                u.lang = "pt-BR"; u.rate = Math.min(1.15,Math.max(0.85,(remira._voicePrefs||{}).tts_speed||0.98)); u.pitch = Math.min(2,Math.max(0.5,Math.pow(2,((remira._voicePrefs||{}).tts_tone??0)/12)));
+                u.lang = "pt-BR"; u.rate = Math.min(1.15,Math.max(0.85,(hey_myra._voicePrefs||{}).tts_speed||0.98)); u.pitch = Math.min(2,Math.max(0.5,Math.pow(2,((hey_myra._voicePrefs||{}).tts_tone??0)/12)));
                 const voices = window.speechSynthesis.getVoices().filter(v => /^pt[-_]BR/i.test(v.lang));
                 u.voice = voices.find(v => /natural|neural|francisca|maria|luciana|fernanda/i.test(v.name)) || voices[0] || null;
                 u.onend = u.onerror = resolve;
@@ -2439,51 +2439,51 @@ async function remiraSpeak(text, prefetched) {
             });
         }
     } finally {
-        remira.speaking = false; remira._audio = null;
-        if (!remira._bargeCapturing) remira._barge?.disarm();
+        hey_myra.speaking = false; hey_myra._audio = null;
+        if (!hey_myra._bargeCapturing) hey_myra._barge?.disarm();
     }
     return true;
 }
-async function remiraTurn(text) {
+async function heyMyraTurn(text) {
     // Guard anti-duplo-turno: o timer de silêncio e o resultado final do
     // reconhecimento podem disparar o mesmo texto; só um turno por fala.
     const now = Date.now();
-    if (remira._lastTurnText === text && now - (remira._lastTurnAt || 0) < 3000) return;
-    if (remira.state === "thinking" || remira.speaking) {
+    if (hey_myra._lastTurnText === text && now - (hey_myra._lastTurnAt || 0) < 3000) return;
+    if (hey_myra.state === "thinking" || hey_myra.speaking) {
         // Fila, nunca descartar: prompt novo (incl. barge-in) espera o
         // turno atual e entra logo a seguir.
-        remira._queue = remira._queue || [];
-        if (!remira._queue.includes(text)) remira._queue.push(text);
-        remiraSetState(remira.state, "Na fila: " + text);
+        hey_myra._queue = hey_myra._queue || [];
+        if (!hey_myra._queue.includes(text)) hey_myra._queue.push(text);
+        heyMyraSetState(hey_myra.state, "Na fila: " + text);
         return;
     }
-    remira._lastTurnText = text; remira._lastTurnAt = now;
+    hey_myra._lastTurnText = text; hey_myra._lastTurnAt = now;
     // Comando local do timer por voz (criar/pausar/reiniciar/cancelar).
     if (window.myraMusicCommand?.(text)) {
-        remiraSetState("speaking", "Tocando no widget.");
-        await remiraSpeak("Tocando no widget.");
-        if (remira.active && !remira._bargeCapturing) remiraListen();
+        heyMyraSetState("speaking", "Tocando no widget.");
+        await heyMyraSpeak("Tocando no widget.");
+        if (hey_myra.active && !hey_myra._bargeCapturing) heyMyraListen();
         return;
     }
     if (window.myraTimer?.command?.(text)) {
-        remiraSetState("speaking", "Pronto.");
-        await remiraSpeak("Pronto.");
-        if (remira.active && !remira._bargeCapturing) remiraListen();
+        heyMyraSetState("speaking", "Pronto.");
+        await heyMyraSpeak("Pronto.");
+        if (hey_myra.active && !hey_myra._bargeCapturing) heyMyraListen();
         return;
     }
-    const turnGen = remira._turnGen || 0;
-    remiraSetState("thinking", "Você: " + text);
-    const priorHistory = remira.history.slice(-12);
-    remira.history.push({role:"user",content:text});
+    const turnGen = hey_myra._turnGen || 0;
+    heyMyraSetState("thinking", "Você: " + text);
+    const priorHistory = hey_myra.history.slice(-12);
+    hey_myra.history.push({role:"user",content:text});
     try {
         // Streaming: tokens chegam e a Myra fala por frases completas,
         // sem esperar a resposta inteira (fluxo de chamada).
-        const response = await myraAuthFetch("http://127.0.0.1:8000/remira/stream", {
+        const response = await myraAuthFetch("http://127.0.0.1:8000/hey-myra/stream", {
             method:"POST", headers:{"Content-Type":"application/json"},
             body: JSON.stringify({text, history: priorHistory})
         });
         if (!response.ok || !response.body) throw new Error("HTTP " + response.status);
-        const reader = response.body.getReader(); remira._reader = reader;
+        const reader = response.body.getReader(); hey_myra._reader = reader;
         const decoder = new TextDecoder();
         let buffer = "", reply = "", pendingSpeech = "";
         const speakQueue = [];
@@ -2494,14 +2494,14 @@ async function remiraTurn(text) {
             for (const sentence of parts) if (sentence.trim()) speakQueue.push({text: sentence.trim(), promise: null});
             if (flush && pendingSpeech.trim()) speakQueue.push({text: pendingSpeech.trim(), promise: null});
             speakingPromise = speakingPromise.then(async () => {
-                while (speakQueue.length && remira.active && (remira._turnGen || 0) === turnGen) {
+                while (speakQueue.length && hey_myra.active && (hey_myra._turnGen || 0) === turnGen) {
                     const atual = speakQueue.shift();
                     const seguinte = speakQueue[0];
                     // Prefetch: sintetiza a próxima enquanto esta toca.
                     if (seguinte && !seguinte.promise)
-                        seguinte.promise = remiraFetchSpeech(
+                        seguinte.promise = heyMyraFetchSpeech(
                             seguinte.text, new AbortController()).catch(() => null);
-                    await remiraSpeak(atual.text, atual.promise);
+                    await heyMyraSpeak(atual.text, atual.promise);
                 }
                 return true;
             });
@@ -2518,40 +2518,40 @@ async function remiraTurn(text) {
                 if (dataText === "[DONE]") continue;
                 const data = JSON.parse(dataText);
                 if (data.error) throw new Error(data.error);
-                if (data.token) { reply += data.token; pendingSpeech += data.token; remiraSetState("thinking", reply); enqueueSentences(false); }
+                if (data.token) { reply += data.token; pendingSpeech += data.token; heyMyraSetState("thinking", reply); enqueueSentences(false); }
             }
         }
         enqueueSentences(true);
-        remira.history.push({role:"assistant",content:reply});
+        hey_myra.history.push({role:"assistant",content:reply});
         await speakingPromise;
         if (!reply.trim()) throw new Error("O modelo não retornou resposta.");
     } catch (err) {
-        remiraSetState("error", String(err.message || err));
+        heyMyraSetState("error", String(err.message || err));
     }
-    const queued = (remira._queue || []).shift();
-    if (queued && remira.active) { void remiraTurn(queued); return; }
-    if (remira.active && !remira._bargeCapturing) remiraListen();
+    const queued = (hey_myra._queue || []).shift();
+    if (queued && hey_myra.active) { void heyMyraTurn(queued); return; }
+    if (hey_myra.active && !hey_myra._bargeCapturing) heyMyraListen();
 }
-function remiraListen() {
-    if (!remira.active || remira.speaking) return;
+function heyMyraListen() {
+    if (!hey_myra.active || hey_myra.speaking) return;
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) {
-        remira.active = false;
-        remiraSetState("error", "Reconhecimento de voz indisponível neste WebView. Verifique a permissão do microfone no Windows ou use o chat por texto.");
+        hey_myra.active = false;
+        heyMyraSetState("error", "Reconhecimento de voz indisponível neste WebView. Verifique a permissão do microfone no Windows ou use o chat por texto.");
         return;
     }
     const recognition = new Recognition();
-    remira.recognition = recognition;
+    hey_myra.recognition = recognition;
     recognition.lang = "pt-BR";
     recognition.interimResults = true;
     recognition.continuous = false;
-    remiraSetState("listening");
-    clearTimeout(remira._idleTimer);
-    remira._idleTimer = setTimeout(() => {
-        if (remira.active && remira.state === "listening") {
-            remira.active = false;
+    heyMyraSetState("listening");
+    clearTimeout(hey_myra._idleTimer);
+    hey_myra._idleTimer = setTimeout(() => {
+        if (hey_myra.active && hey_myra.state === "listening") {
+            hey_myra.active = false;
             try { recognition.stop(); } catch (_) {}
-            remiraSetState("off", "Chamada pausada por silêncio. Toque no telefone para falar de novo.");
+            heyMyraSetState("off", "Chamada pausada por silêncio. Toque no telefone para falar de novo.");
         }
     }, 30000);
     recognition.onresult = (event) => {
@@ -2560,79 +2560,79 @@ function remiraListen() {
             if (result.isFinal) finalText += result[0].transcript;
             else interim += result[0].transcript;
         }
-        clearTimeout(remira._idleTimer);
+        clearTimeout(hey_myra._idleTimer);
         if (interim) {
             // Transcrição parcial em tempo real + detecção de silêncio:
             // 0,7s sem fala nova envia automaticamente, sem apertar botão.
-            remiraSetState("listening", interim);
-            clearTimeout(remira._silenceTimer);
+            heyMyraSetState("listening", interim);
+            clearTimeout(hey_myra._silenceTimer);
             const snapshot = interim.trim();
-            remira._silenceTimer = setTimeout(() => {
-                if (remira.active && remira.state === "listening" && snapshot) {
+            hey_myra._silenceTimer = setTimeout(() => {
+                if (hey_myra.active && hey_myra.state === "listening" && snapshot) {
                     try { recognition.stop(); } catch (_) {}
-                    void remiraTurn(snapshot);
+                    void heyMyraTurn(snapshot);
                 }
             }, 700);
         }
-        if (finalText.trim()) { clearTimeout(remira._silenceTimer); recognition.stop(); void remiraTurn(finalText.trim()); }
+        if (finalText.trim()) { clearTimeout(hey_myra._silenceTimer); recognition.stop(); void heyMyraTurn(finalText.trim()); }
     };
     recognition.onerror = (event) => {
-        if (!remira.active) return;
+        if (!hey_myra.active) return;
         if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-            remira.active = false;
-            remiraSetState("error", "Microfone bloqueado. Permita o microfone para a Myra nas configurações de privacidade do Windows e toque em Remira de novo.");
+            hey_myra.active = false;
+            heyMyraSetState("error", "Microfone bloqueado. Permita o microfone para a Myra nas configurações de privacidade do Windows e toque em Hey Myra de novo.");
         } else if (event.error !== "aborted") {
-            remiraSetState("error", "Não consegui ouvir (" + event.error + "). Tentando de novo…");
-            setTimeout(remiraListen, 800);
+            heyMyraSetState("error", "Não consegui ouvir (" + event.error + "). Tentando de novo…");
+            setTimeout(heyMyraListen, 800);
         }
     };
     recognition.onend = () => {
-        if (remira.active && remira.state === "listening") setTimeout(remiraListen, 250);
+        if (hey_myra.active && hey_myra.state === "listening") setTimeout(heyMyraListen, 250);
     };
-    try { recognition.start(); } catch (_) { setTimeout(remiraListen, 800); }
+    try { recognition.start(); } catch (_) { setTimeout(heyMyraListen, 800); }
 }
-async function toggleRemira() {
+async function toggleHeyMyra() {
     // Barge-in: durante a fala, um toque interrompe e volta a ouvir.
-    if (remira.active && remira.speaking) {
-        remiraInterruptSpeech();
-        remira._bargeCapturing = false;
-        remira._barge?.disarm();
-        remiraListen();
+    if (hey_myra.active && hey_myra.speaking) {
+        heyMyraInterruptSpeech();
+        hey_myra._bargeCapturing = false;
+        hey_myra._barge?.disarm();
+        heyMyraListen();
         return;
     }
-    if (remira.active) {
-        remira.active = false;
-        clearTimeout(remira._idleTimer); clearTimeout(remira._silenceTimer);
-        try { remira.recognition?.stop(); } catch (_) {}
-        remira._speakAbort?.abort(); remira._audio?.pause(); window.speechSynthesis?.cancel();
-        remira._barge?.dispose(); remira._barge = null; remira._bargeCapturing = false;
-        remira.speaking = false;
-        remiraSetState("off", "Chamada encerrada.");
+    if (hey_myra.active) {
+        hey_myra.active = false;
+        clearTimeout(hey_myra._idleTimer); clearTimeout(hey_myra._silenceTimer);
+        try { hey_myra.recognition?.stop(); } catch (_) {}
+        hey_myra._speakAbort?.abort(); hey_myra._audio?.pause(); window.speechSynthesis?.cancel();
+        hey_myra._barge?.dispose(); hey_myra._barge = null; hey_myra._bargeCapturing = false;
+        hey_myra.speaking = false;
+        heyMyraSetState("off", "Chamada encerrada.");
         return;
     }
-    remira.active = true;
-    remira.history = [];
-    remiraSetState("listening", "Ouvindo… fale agora.");
+    hey_myra.active = true;
+    hey_myra.history = [];
+    heyMyraSetState("listening", "Ouvindo… fale agora.");
     // Um toque: pede microfone (permissão do sistema) e já entra na chamada.
     try {
         if (navigator.mediaDevices?.getUserMedia) {
             const stream = await navigator.mediaDevices.getUserMedia(
                 window.MyraBargeIn?.MIC_CONSTRAINTS || {audio:true});
             stream.getTracks().forEach(track => track.stop());
-            await remiraBargeMonitor()?.arm("");  // abre mic+AEC antes da saudação
-            remira._barge?.disarm();
+            await heyMyraBargeMonitor()?.arm("");  // abre mic+AEC antes da saudação
+            hey_myra._barge?.disarm();
         }
     } catch (_) {
-        remira.active = false;
-        remiraSetState("error", "Microfone não autorizado. Permita o microfone para a Myra no sistema e toque no telefone de novo.");
+        hey_myra.active = false;
+        heyMyraSetState("error", "Microfone não autorizado. Permita o microfone para a Myra no sistema e toque no telefone de novo.");
         return;
     }
-    await remiraSpeak(window.MyraI18n ? window.MyraI18n.greeting() : "Oi. Estou ouvindo.");
-    if (remira.active && !remira._bargeCapturing) remiraListen();
+    await heyMyraSpeak(window.MyraI18n ? window.MyraI18n.greeting() : "Oi. Estou ouvindo.");
+    if (hey_myra.active && !hey_myra._bargeCapturing) heyMyraListen();
 }
-window.toggleRemira = toggleRemira;
+window.toggleHeyMyra = toggleHeyMyra;
 window.addEventListener("DOMContentLoaded", () => {
-    document.getElementById("btn-remira")?.addEventListener("click", (e) => { e.stopPropagation(); void toggleRemira(); });
-    document.getElementById("btn-remira-settings")?.addEventListener("click", () => void toggleRemira());
+    document.getElementById("btn-hey-myra")?.addEventListener("click", (e) => { e.stopPropagation(); void toggleHeyMyra(); });
+    document.getElementById("btn-hey-myra-settings")?.addEventListener("click", () => void toggleHeyMyra());
 });
 

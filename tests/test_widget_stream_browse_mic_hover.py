@@ -23,13 +23,13 @@ class TestMicSoBotaoLigar(unittest.TestCase):
         self.assertNotIn("ev-hold", vida)
         self.assertNotIn("SpeechRecognition", vida)
         self.assertNotIn('mascote.addEventListener("pointerdown"', vida)
-        self.assertNotIn("btn-remira", vida)  # extras não ligam o mic
+        self.assertNotIn("btn-hey-myra", vida)  # extras não ligam o mic
 
     def test_botao_telefone_continua_a_ser_o_caminho(self):
         html = read("src/index.html")
-        self.assertIn('id="btn-remira"', html)
+        self.assertIn('id="btn-hey-myra"', html)
         main = read("src/main.js")
-        self.assertIn('getElementById("btn-remira")?.addEventListener("click"',
+        self.assertIn('getElementById("btn-hey-myra")?.addEventListener("click"',
                       main)
 
 

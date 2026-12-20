@@ -351,7 +351,12 @@ def accept_terms(version: str, consents=None, lang="pt-BR") -> dict:
 _WELCOME_NOTES = {
     "0.26.51": {
         "pt": {
-            "novidades": [],
+            "novidades": [
+                "A chamada de voz agora aparece com o nome Hey Myra em toda a interface.",
+                "As preferencias de voz sao aplicadas ao widget e a transcricao.",
+                "A amostra de voz usa o idioma e a voz que voce escolheu.",
+                "Cada controle de voz salva sua propria configuracao automaticamente.",
+            ],
             "corrigido": [
                 "O widget voltou a mostrar só o mascote, sem o M ao lado.",
                 "A atualização não trava mais em pasta temporária de teste.",
@@ -360,7 +365,12 @@ _WELCOME_NOTES = {
             "ajustes": [],
         },
         "en": {
-            "novidades": [],
+            "novidades": [
+                "The voice call is now named Hey Myra throughout the interface.",
+                "Voice preferences apply to the widget and transcription.",
+                "The voice preview uses your selected language and voice.",
+                "Each voice control saves its own setting automatically.",
+            ],
             "corrigido": [
                 "The widget shows only the mascot again, without the M beside it.",
                 "Updating no longer gets stuck on a temporary test folder.",

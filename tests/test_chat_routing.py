@@ -17,6 +17,14 @@ def test_explicit_computer_commands_are_routed():
     assert agent._myra_explicit_action("Open GitHub")
     assert agent._myra_explicit_action("Pesquise no YouTube sobre robótica")
 
+def test_open_known_site_uses_browser_tool_without_planner_guessing():
+    from tasks import intent_router
+
+    assert agent._myra_explicit_action("Abra o LinkedIn")
+    assert intent_router.direct_intent("Abra o LinkedIn") == (
+        "browser_new_tab", {"url": "https://www.linkedin.com"}
+    )
+
 
 def test_task_followup_commands_are_classified():
     assert agent._myra_control_intent("Qual o status da tarefa?") == "status"

@@ -185,7 +185,7 @@ class MemoriaEWidgetTests(unittest.TestCase):
                 self.assertEqual(
                     len(structured_memory.search("portugues brasil")), 1)
 
-    def test_remira_guard_duplo_turno_e_historico(self):
+    def test_hey_myra_guard_duplo_turno_e_historico(self):
         from pathlib import Path
         js = (Path(__file__).resolve().parents[1] / "src" / "main.js").read_text(
             encoding="utf-8")

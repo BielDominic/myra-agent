@@ -43,7 +43,7 @@ MATRIX = {
                    "/connectors/wikipedia", "/connectors/osm",
                    "/ollama/models", "/ollama/pull"),
     "memoria": ("/memory/search", "/memory/remember"),
-    "saude": ("/models/status", "/remira/status", "/telegram/status",
+    "saude": ("/models/status", "/hey-myra/status", "/telegram/status",
               "/remote_access/status"),
     "timeline": ("/task_timeline/{task_id}",),
 }
@@ -140,12 +140,12 @@ class TestPanelMatrix(unittest.TestCase):
         self.assertIn('id="btn-save-local-routine"', HTML)
         self.assertIn('id="btn-save-routine"', HTML)
 
-    def test_remira_reachable_and_daily_summary_out_of_widget(self):
+    def test_hey_myra_reachable_and_daily_summary_out_of_widget(self):
         # Decisao do Gabriel (pos-0.26.44): sem resumo diario no
         # widget (sem painel/botao/disparo); continua na plataforma.
-        self.assertIn('id="btn-remira"', HTML)
-        self.assertIn('id="btn-remira-settings"', HTML)
-        self.assertIn("/remira/stream", MAIN_JS)
+        self.assertIn('id="btn-hey-myra"', HTML)
+        self.assertIn('id="btn-hey-myra-settings"', HTML)
+        self.assertIn("/hey-myra/stream", MAIN_JS)
         self.assertNotIn('data-panel="resumo"', HTML)
         self.assertNotIn('src="daily-briefing.js"', HTML)
 

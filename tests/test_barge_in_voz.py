@@ -80,8 +80,8 @@ def test_widget_e_plataforma_ligados_ao_barge_in():
     desk_html = (ROOT / "src/desktop.html").read_text(encoding="utf-8")
     assert 'src="barge-in.js"' in index and 'src="barge-in.js"' in desk_html
     # Widget: arma durante a fala, para áudio/fila/stream, transcreve a frase.
-    assert "remiraBargeMonitor()?.arm(text)" in main
-    assert "remiraInterruptSpeech" in main and "_reader?.cancel()" in main
+    assert "heyMyraBargeMonitor()?.arm(text)" in main
+    assert "heyMyraInterruptSpeech" in main and "_reader?.cancel()" in main
     assert "/voice/transcribe" in main and "isEchoTranscript" in main
     assert "_bargeCapturing" in main  # não religa reconhecimento durante a captura
     # Plataforma: idem, sem encerrar o modo ao vivo/Hey Myra.

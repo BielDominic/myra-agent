@@ -1,0 +1,118 @@
+name: Publish MYRA release
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    tags:
+      - "v*.*.*"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout tagged source
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag matches application version
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $tagVersion = "${{ github.ref_name }}".TrimStart("v")
+          $sourceVersion = (Select-String -Path "tasks/version.py" -Pattern '^VERSION = "([^"]+)"').Matches[0].Groups[1].Value
+          if ($tagVersion -ne $sourceVersion) {
+            throw "Tag ${{ github.ref_name }} does not match tasks/version.py ($sourceVersion)."
+          }
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $isccDir = "C:\Program Files (x86)\Inno Setup 6"
+          if (-not (Test-Path (Join-Path $isccDir "ISCC.exe"))) {
+            throw "Inno Setup compiler was not installed."
+          }
+          $env:PATH = "$isccDir;$env:PATH"
+          "PATH=$env:PATH" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Install core and test dependencies
+        if: github.event_name == 'push'
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          $skip = @('numpy==', 'opencv-python==', 'onnxruntime==', 'torch==', 'ultralytics==', 'pywebview==')
+          $lines = Get-Content requirements.txt | Where-Object {
+            $line = $_.Trim()
+            $line -eq '' -or $line.StartsWith('#') -or -not ($skip | Where-Object { $line.StartsWith($_, [System.StringComparison]::OrdinalIgnoreCase) })
+          }
+          $lines | Set-Content requirements-ci.txt -Encoding utf8
+          python -m pip install -r requirements-ci.txt
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check src/main.js
+          node --check src/desktop.js
+
+      - name: Run full test suite
+        if: github.event_name == 'push'
+        env:
+          MYRA_TASK_DB: ${{ runner.temp }}\myra-release-tasks.sqlite3
+          MYRA_OBSERVER_SCREENSHOT: "0"
+        run: python -m unittest discover -s tests -t . -v
+
+      - name: Build MYRA desktop executable
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Package Windows installer and archive
+        shell: pwsh
+        run: |
+          ./scripts/build-windows-installer.ps1
+          if (-not (Test-Path "dist/Myra-Setup.exe")) {
+            throw "The Windows setup executable was not generated."
+          }
+          if (-not (Test-Path "dist/Myra-windows.zip")) {
+            Compress-Archive -Path "dist/Myra-windows" -DestinationPath "dist/Myra-windows.zip" -Force
+          }
+          New-Item -ItemType Directory -Force "dist/release-artifacts" | Out-Null
+          Copy-Item "dist/Myra-Setup.exe" "dist/release-artifacts/"
+          Copy-Item "dist/Myra-windows.zip" "dist/release-artifacts/"
+
+      - name: Prepare release notes and checksums
+        run: python scripts/prepare_release.py --out dist/release --artifacts dist/release-artifacts
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: MYRA ${{ github.ref_name }}
+          body_path: dist/release/RELEASE-NOTES.md
+          files: |
+            dist/release-artifacts/*
+            dist/release/manifest.json
+            dist/release/SHA256SUMS.txt
+          draft: false
+          prerelease: false
+          make_latest: true

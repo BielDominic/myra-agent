@@ -20,7 +20,7 @@ from tasks import (conversation_context as cc, engines, identity,
 # ------------------------------------------------ orçamento de contexto
 def test_system_prompt_enxuto_mas_com_identidade():
     for lang in ("pt-BR", "en"):
-        for surface in ("chat", "planner", "remira", "telegram"):
+        for surface in ("chat", "planner", "hey_myra", "telegram"):
             prompt = identity.system_prompt(lang, surface)
             assert len(prompt) < 3000, (lang, surface, len(prompt))
     assert "Você é a Myra" in identity.system_prompt("pt-BR", "chat")

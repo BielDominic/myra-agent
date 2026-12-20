@@ -7,7 +7,7 @@ from tasks import identity, model_index as mi
 ROOT = Path(__file__).resolve().parent.parent
 
 def test_prompt_direto_sem_moralizar_pt_en_todas_superficies():
-    for surface in ("chat", "planner", "remira", "telegram"):
+    for surface in ("chat", "planner", "hey_myra", "telegram"):
         pt = identity.system_prompt("pt-BR", surface)
         en = identity.system_prompt("en", surface)
         assert len(pt) < 3000 and len(en) < 3000

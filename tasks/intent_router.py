@@ -9,7 +9,7 @@ existindo (e-mail, arquivos, PC, YouTube, notas...). O planner, por sua
 vez, dependia só do modelo 3B para o primeiro passo.
 
 Este módulo é puro (sem rede, sem imports pesados) para ser testável em
-qualquer ambiente e compartilhado por chat, planner e Remira.
+qualquer ambiente e compartilhado por chat, planner e hey_myra.
 """
 from __future__ import annotations
 
@@ -197,7 +197,7 @@ def is_explicit_action(text) -> bool:
     if _IMPERATIVE_STARTERS.match(value):
         # Imperativo genérico só vira ação com objeto de domínio conhecido
         # ou alvo de navegador; "escreve um poema" continua conversa/criação.
-        if _has(value, r"\b(google|github|gitlab|site|pagina|website|browser|navegador|chrome|youtube|e-?mail|gmail|arquivo|pasta|nota|tela|janela|botao|campo|codigo|python|video|web|internet)\b"):
+        if _has(value, r"\b(google|github|gitlab|linkedin|instagram|facebook|reddit|twitter|site|pagina|website|browser|navegador|chrome|youtube|e-?mail|gmail|arquivo|pasta|nota|tela|janela|botao|campo|codigo|python|video|web|internet)\b"):
             return True
         # Nome de ficheiro com extensao e objeto de dominio: "criar x.txt"
         # / "escrever notas.md" pedem ferramenta de ficheiros. Sem isto
@@ -240,6 +240,22 @@ def direct_intent(text):
                 ("state", r"\b(estado|status|como esta|progresso)\b")):
             if _has(value, padrao):
                 return ("planner_control", {"acao": acao})
+
+    # Navegação direta para sites conhecidos: pedidos simples como "abra o LinkedIn"
+    # não devem depender do planner LLM decidir se chama uma ferramenta.
+    sites = (
+        (r"\b(linkedin)\b", "https://www.linkedin.com"),
+        (r"\b(github)\b", "https://github.com"),
+        (r"\b(youtube)\b", "https://www.youtube.com"),
+        (r"\b(instagram)\b", "https://www.instagram.com"),
+        (r"\b(facebook)\b", "https://www.facebook.com"),
+        (r"\b(reddit)\b", "https://www.reddit.com"),
+        (r"\b(twitter|x)\b", "https://x.com"),
+    )
+    if _has(value, r"\b(abra|abrir|abre|acessa|acesse|acessar|entre|entra|visite|visitar|navegue|navegar|open|launch|visit|go to)\b"):
+        for padrao, url in sites:
+            if _has(value, padrao):
+                return ("browser_new_tab", {"url": url})
 
     # Hora / data
     if _has(value, r"\b(que horas sao|que hora e|qual a hora|qual e a hora|hora atual|horario atual|"

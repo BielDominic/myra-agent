@@ -44,7 +44,7 @@ def test_mic_so_pelo_botao_de_ligar_e_clipboard_real():
     vida = read('src/extras-vida.js')
     assert 'ev-hold' not in vida
     assert 'mascote.addEventListener("pointerdown"' not in vida
-    assert 'btn-remira' not in vida
+    assert 'btn-hey-myra' not in vida
     assert 'navigator.clipboard.readText' in vida
     assert '/clipboard/transform' in vida
 

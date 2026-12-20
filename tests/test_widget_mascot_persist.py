@@ -242,14 +242,14 @@ class MascoteFrontendContratoTest(unittest.TestCase):
 
 class BotaoTelefoneHeyMyraTest(unittest.TestCase):
     def botao(self):
-        m = re.search(r'<button id="btn-remira".*?</button>', HTML, re.S)
+        m = re.search(r'<button id="btn-hey-myra".*?</button>', HTML, re.S)
         self.assertIsNotNone(m)
         return m.group(0)
 
     def test_so_icone_svg_sem_texto_visivel(self):
         botao = self.botao()
         self.assertIn("<svg", botao)
-        self.assertIn("remira-phone-icon", botao)
+        self.assertIn("hey-myra-phone-icon", botao)
         texto = re.sub(r"<[^>]+>", "", botao).strip()
         self.assertEqual(texto, "")
         self.assertNotIn(">Hey Myra<", botao)
@@ -261,11 +261,11 @@ class BotaoTelefoneHeyMyraTest(unittest.TestCase):
         self.assertIn('data-state="off"', botao)
 
     def test_estados_por_data_state_e_aria_sem_textcontent(self):
-        trecho = MAIN[MAIN.index("function remiraSetState"):
-                      MAIN.index("function remiraSpeak")]
+        trecho = MAIN[MAIN.index("function heyMyraSetState"):
+                      MAIN.index("function heyMyraSpeak")]
         for estado in ("listening", "thinking", "speaking", "error"):
             self.assertIn(estado, trecho)
-            self.assertIn(f'#btn-remira[data-state="{estado}"]', CSS)
+            self.assertIn(f'#btn-hey-myra[data-state="{estado}"]', CSS)
         self.assertIn("callBtn.dataset.state = state", trecho)
         self.assertIn('callBtn.setAttribute("aria-label", aria)', trecho)
         self.assertIn("callBtn.title = aria", trecho)
@@ -273,16 +273,16 @@ class BotaoTelefoneHeyMyraTest(unittest.TestCase):
         self.assertNotIn("callBtn.textContent", trecho)
         # Configurações mantêm Ligar/Encerrar.
         self.assertIn('"Ligar" : "Encerrar"', trecho)
-        self.assertIn('id="btn-remira-settings"', HTML)
+        self.assertIn('id="btn-hey-myra-settings"', HTML)
 
     def test_encerrar_continua_no_mesmo_botao(self):
-        # toggleRemira: ativo -> encerra (mesmo botão ícone).
-        trecho = MAIN[MAIN.index("async function toggleRemira"):]
-        self.assertIn('remiraSetState("off", "Chamada encerrada.")', trecho)
-        self.assertIn('getElementById("btn-remira")', MAIN)
+        # toggleHeyMyra: ativo -> encerra (mesmo botão ícone).
+        trecho = MAIN[MAIN.index("async function toggleHeyMyra"):]
+        self.assertIn('heyMyraSetState("off", "Chamada encerrada.")', trecho)
+        self.assertIn('getElementById("btn-hey-myra")', MAIN)
 
     def test_compacto_continua_sem_botao_chamada(self):
-        self.assertIn('body[data-compact="on"] .view-idle #btn-remira',
+        self.assertIn('body[data-compact="on"] .view-idle #btn-hey-myra',
                       CSS)
 
 

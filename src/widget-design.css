@@ -10,7 +10,7 @@ body[data-compact="on"] .widget-clock{order:2;position:absolute;left:50%;top:50%
 body[data-compact="on"][data-show-clock="off"] .widget-clock{display:none!important}
 body[data-compact="on"] .widget-state{order:3;margin-left:auto}
 body[data-compact="on"] #btn-open-settings{order:4;margin-left:0!important}
-body[data-compact="on"] .view-idle .label,body[data-compact="on"] .view-idle .status-dot,body[data-compact="on"] #btn-remira,body[data-compact="on"] #btn-quick,body[data-compact="on"] #btn-extras,body[data-compact="on"] #btn-minimize{display:none!important}
+body[data-compact="on"] .view-idle .label,body[data-compact="on"] .view-idle .status-dot,body[data-compact="on"] #btn-hey-myra,body[data-compact="on"] #btn-quick,body[data-compact="on"] #btn-extras,body[data-compact="on"] #btn-minimize{display:none!important}
 body:not([data-compact="on"]) .widget-clock{margin-left:2px}
 body:not([data-compact="on"]) .widget-state{display:none}
 body[data-compact="on"][data-music-track="on"] .widget-clock,body[data-compact="on"][data-music-track="on"] .widget-state{display:none!important}
@@ -41,13 +41,13 @@ body:not([data-compact="on"]) .idle-row{gap:8px!important}
 body:not([data-compact="on"]) .view-idle .label{order:1;font-size:11px!important;font-weight:600;letter-spacing:.14em!important;opacity:.92}
 body:not([data-compact="on"]) .view-idle .status-dot{order:2;margin-left:-2px}
 body:not([data-compact="on"]) .view-idle .widget-clock{order:3;margin-left:auto!important;padding-left:18px;font-size:14px!important;font-weight:600;opacity:.85}
-body:not([data-compact="on"]) #btn-remira{order:4;margin-left:6px}
+body:not([data-compact="on"]) #btn-hey-myra{order:4;margin-left:6px}
 body:not([data-compact="on"]) #btn-quick{order:5}
 body:not([data-compact="on"]) #btn-extras{order:6}
 body:not([data-compact="on"]) #btn-minimize{order:7}
 body:not([data-compact="on"]) #btn-open-settings{order:8}
 body:not([data-compact="on"])[data-show-clock="off"] .view-idle .widget-clock{display:none!important}
-body:not([data-compact="on"])[data-show-clock="off"] #btn-remira{margin-left:auto}
+body:not([data-compact="on"])[data-show-clock="off"] #btn-hey-myra{margin-left:auto}
 /* cronometro substitui horario: verde -> amarelo -> laranja -> vermelho */
 .widget-timer-btns{display:inline-flex;gap:4px;align-items:center}
 .widget-timer-btns[hidden]{display:none!important}
@@ -103,12 +103,12 @@ body:not([data-compact="on"]) .island.idle .view-idle{position:relative!importan
 body:not([data-compact="on"]) .music-miniplayer{flex:none!important}
 body:not([data-compact="on"]) .music-extra:empty{display:none!important}
 /* chamada Hey Myra ativa: telefone VERMELHO de desligar (icone virado) */
-#btn-remira.is-calling,#btn-remira[data-state="listening"],#btn-remira[data-state="thinking"],#btn-remira[data-state="speaking"]{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important;animation:none}
-#btn-remira.is-calling .remira-phone-icon{transform:rotate(135deg)}
-#btn-remira-settings[data-state="listening"],#btn-remira-settings[data-state="thinking"],#btn-remira-settings[data-state="speaking"]{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important}
+#btn-hey-myra.is-calling,#btn-hey-myra[data-state="listening"],#btn-hey-myra[data-state="thinking"],#btn-hey-myra[data-state="speaking"]{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important;animation:none}
+#btn-hey-myra.is-calling .hey-myra-phone-icon{transform:rotate(135deg)}
+#btn-hey-myra-settings[data-state="listening"],#btn-hey-myra-settings[data-state="thinking"],#btn-hey-myra-settings[data-state="speaking"]{background:#dc2626!important;color:#fff!important;border-color:#dc2626!important}
 /* compacto em chamada: telefone vermelho visivel p/ desligar
    (estado sai p/ nao apertar a pilula; horario continua no centro) */
-body[data-compact="on"][data-call="on"] .view-idle #btn-remira{display:flex!important;order:3;margin-left:auto;width:30px;height:30px;min-width:30px;align-items:center;justify-content:center}
+body[data-compact="on"][data-call="on"] .view-idle #btn-hey-myra{display:flex!important;order:3;margin-left:auto;width:30px;height:30px;min-width:30px;align-items:center;justify-content:center}
 body[data-compact="on"][data-call="on"] .widget-state{display:none!important}
 body[data-compact="on"][data-call="on"] #btn-open-settings{order:4}
 
@@ -615,7 +615,7 @@ body:not([data-compact="on"]) .view-idle .mascot{width:40px!important;height:40p
 .orb-fallback-mascot{border-radius:46% 54% 52% 48%/58% 58% 42% 42%;box-shadow:inset -4px -6px 0 rgba(0,0,0,.14),inset 3px 4px 0 rgba(255,255,255,.55)}
 .orb-fallback-mascot i{top:36%;width:15%;height:24%}
 body[data-theme="light"] .orb-fallback-mascot{box-shadow:inset -4px -6px 0 rgba(255,255,255,.18),inset 3px 4px 0 rgba(0,0,0,.25)}
-#btn-minimize,#btn-open-settings,#btn-quick,#btn-extras,#btn-remira{width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:none}
+#btn-minimize,#btn-open-settings,#btn-quick,#btn-extras,#btn-hey-myra{width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:none}
 #btn-open-settings{margin-right:2px}
 body[data-compact="on"] .view-idle #btn-open-settings{width:32px!important;height:32px!important;min-width:32px!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-open-settings{width:24px!important;height:32px!important;min-width:24px!important;margin-right:0}
@@ -688,7 +688,7 @@ body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-clock{order:3;position:static!important;transform:none!important;margin-left:auto!important;text-align:left;font-size:16px}
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-timer-btns{order:4;margin-left:0!important}
 body[data-compact="on"]:not([data-music-player-visible="on"]) #music-show-player{order:5;margin-left:0!important}
-body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-remira{order:6;display:flex!important;align-items:center;justify-content:center;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:none;margin-left:0!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-hey-myra{order:6;display:flex!important;align-items:center;justify-content:center;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:none;margin-left:0!important}
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-minimize{order:7;display:flex!important;align-items:center;justify-content:center;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important;flex:none;opacity:1}
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-open-settings{order:8!important;width:32px!important;height:32px!important;min-width:32px!important;min-height:32px!important}
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .status-dot,
@@ -700,7 +700,7 @@ body[data-compact="on"][data-timer="on"]:not([data-music-player-visible="on"]) .
 /* Miniplayer compacto com faixa visivel: desenho aprovado intocado;
    marca/relogio/telefone/minimizar saem p/ a pilula de musica caber */
 body[data-compact="on"][data-music-player-visible="on"] .idle-row .widget-brand,
-body[data-compact="on"][data-music-player-visible="on"] .idle-row #btn-remira,
+body[data-compact="on"][data-music-player-visible="on"] .idle-row #btn-hey-myra,
 body[data-compact="on"][data-music-player-visible="on"] .idle-row #btn-minimize{display:none!important}
 /* Executando compacto (fora da pilula de tarefa): relogio e botoes
    do cabecalho visiveis; pilula de tarefa mantem toggle/cancelar */
@@ -844,8 +844,8 @@ body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-min
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-widget-close-full,
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-quick,
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row #btn-extras{display:none!important}
-body[data-compact="on"]:not([data-music-player-visible="on"]):not([data-call="on"]) .idle-row #btn-remira{display:none!important}
-body[data-compact="on"][data-call="on"]:not([data-music-player-visible="on"]) .idle-row #btn-remira{order:3!important;display:flex!important;margin-left:auto!important}
+body[data-compact="on"]:not([data-music-player-visible="on"]):not([data-call="on"]) .idle-row #btn-hey-myra{display:none!important}
+body[data-compact="on"][data-call="on"]:not([data-music-player-visible="on"]) .idle-row #btn-hey-myra{order:3!important;display:flex!important;margin-left:auto!important}
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-state{order:3!important;display:block!important;margin-left:auto!important;font-size:11px!important;font-weight:500;opacity:.85}
 body[data-compact="on"][data-call="on"]:not([data-music-player-visible="on"]) .idle-row .widget-state{display:none!important}
 body[data-compact="on"]:not([data-music-player-visible="on"]) .idle-row .widget-timer-btns{order:4!important}
@@ -860,7 +860,7 @@ body[data-compact="on"]:not([data-music-player-visible="on"]) .quick-ask{display
 body:not([data-compact="on"]) #btn-widget-close-full{order:9!important;display:flex!important;align-items:center;justify-content:center;width:30px!important;height:30px!important;min-width:30px!important;border-radius:50%;background:transparent;border:0;color:inherit;opacity:.72;cursor:pointer;padding:0}
 body:not([data-compact="on"]) #btn-widget-close-full svg{width:13px;height:13px}
 body:not([data-compact="on"]) #btn-widget-close-full:hover,body:not([data-compact="on"]) #btn-widget-close-full:focus-visible{opacity:1}
-body:not([data-compact="on"]) .idle-row #btn-remira{order:4!important}
+body:not([data-compact="on"]) .idle-row #btn-hey-myra{order:4!important}
 body:not([data-compact="on"]) .idle-row #btn-minimize{order:7!important}
 body:not([data-compact="on"]) .idle-row #btn-open-settings{order:8!important}
 /* Completo com ou sem musica: Hoje/player -> chips -> prompt.
@@ -893,7 +893,7 @@ body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .
 body[data-theme="light"][data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .island.idle::after{background:linear-gradient(100deg,rgba(255,255,255,.46),rgba(255,255,255,.20) 52%,rgba(255,255,255,.42))!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .view-idle{display:flex!important;flex-direction:row!important;align-items:center!important;width:100%!important;height:100%!important;min-height:0!important;padding:0 10px 4px!important;gap:6px!important;box-sizing:border-box!important;overflow:hidden!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .idle-row{display:contents!important}
-body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-hoje,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-quick-chips,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .quick-ask,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-brand,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-clock,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-state,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .status-dot,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-remira,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-minimize,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-quick,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-extras,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-widget-close-full,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #music-search-form,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-extra,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-state,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-time{display:none!important}
+body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-hoje,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-quick-chips,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .quick-ask,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-brand,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-clock,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .widget-state,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .status-dot,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-hey-myra,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-minimize,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-quick,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-extras,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #btn-widget-close-full,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #music-search-form,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-extra,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-state,body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-time{display:none!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .view-idle .mascot{order:1!important;flex:none!important;width:34px!important;height:34px!important;min-width:34px!important;min-height:34px!important;max-width:34px!important;max-height:34px!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] #music-miniplayer{order:2!important;flex:1 1 auto!important;min-width:0!important;width:auto!important;display:block!important}
 body[data-compact="on"][data-music-track="on"][data-music-player-visible="on"] .music-compact-bar{display:flex!important;align-items:center!important;width:100%!important;min-width:0!important;gap:6px!important;flex-wrap:nowrap!important}

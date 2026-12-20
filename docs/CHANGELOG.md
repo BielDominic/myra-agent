@@ -4,6 +4,7 @@
 
 - Widget: removido o M/label de todos os estados; só o mascote
   representa a Myra no widget, como combinado.
+- Chamada de voz com identidade Hey Myra e controles consistentes no widget.
 - Atualizador ignora pastas temporárias de teste (pytest-*) sem
   permissão em vez de falhar a atualização inteira; erro vira
   mensagem simples.
@@ -881,7 +882,7 @@ Este arquivo segue o formato [Keep a Changelog](https://keepachangelog.com/en/1.
 - macOS: setup.sh/start.sh, diagnóstico (scripts/doctor.py), dependências por plataforma (sem pywin32/PowerShell/PyGetWindow no caminho Mac), dados em ~/Library/Application Support/MYRA, guias docs/MACOS.md e docs/MACOS.en.md (permissões, Gatekeeper/quarentena). Backend não quebra mais no Mac por imports só-Windows; Windows preservado.
 
 ### Fase 0 — identidade, i18n, usuário novo, boas-vindas e atualização (0.2.0)
-- Identidade canônica única (tasks/identity.py): nome, propósito local-first, capacidades reais do registro, limites honestos, privacidade, autonomia local com salvaguardas e personalidade; usada em chat, planner, Remira, Telegram, overlay/WebUI e primeira execução, em pt-BR e en, com respostas determinísticas para "quem é você?", "se apresente" e "o que você sabe fazer?" (e equivalentes em inglês).
+- Identidade canônica única (tasks/identity.py): nome, propósito local-first, capacidades reais do registro, limites honestos, privacidade, autonomia local com salvaguardas e personalidade; usada em chat, planner, hey_myra, Telegram, overlay/WebUI e primeira execução, em pt-BR e en, com respostas determinísticas para "quem é você?", "se apresente" e "o que você sabe fazer?" (e equivalentes em inglês).
 - Interface multilíngue pt-BR/en com botão de troca rápida persistente, traduzindo telas, painéis, ações, estados e erros.
 - Usuário novo do zero: sem segredos/dados/caminhos de outra pessoa no repo, padrões locais gratuitos sem conta, assistente de primeira execução (idioma, modelo local/Ollama, permissões, conectores opcionais com credenciais do próprio usuário, privacidade, pular e usar só local), memória/histórico vazios, conectores desconectados com motivo claro, exportação e reset dos próprios dados.
 - Boas-vindas geradas automaticamente do registro de capacidades + versão + changelog (docs/WELCOME.md e docs/WELCOME.en.md), com teste que falha se função registrada não aparecer.
