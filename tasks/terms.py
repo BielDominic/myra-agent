@@ -355,6 +355,7 @@ _WELCOME_NOTES = {
                 "O navegador da Myra agora funciona sem extensão, no perfil próprio dela: você faz login uma vez e fica salvo só ali.",
                 "Quando ela precisar de uma permissão, aparece uma carta no chat para você permitir uma vez, permitir sempre ou recusar.",
                 "Você pode ligar ou desligar o fallback automático de cada modelo nas configurações.",
+                "Nas configurações do navegador, você pode escolher entre o perfil da Myra e o seu perfil do Chrome.",
             ],
             "corrigido": [
                 "A fila funciona de verdade: a segunda mensagem espera a primeira terminar, sem erro e sem interromper.",
@@ -368,6 +369,7 @@ _WELCOME_NOTES = {
                 "Myra's browser now works without an extension, in her own profile: log in once and it stays saved only there.",
                 "When she needs a permission, a card appears in the chat so you can allow once, always allow, or decline.",
                 "You can turn automatic fallback on or off for each model in settings.",
+                "In the browser settings, you can choose between Myra's profile and your Chrome profile.",
             ],
             "corrigido": [
                 "The queue really works: the second message waits for the first to finish, with no error and no interruption.",
